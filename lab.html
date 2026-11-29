@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Лаборатория СЭМа: проверка моделей</title>
+<style>
+  :root { --bg: #070B1C; --card: #0F1733; --line: rgba(186,230,253,0.22); --ink: #F4F7FF; --muted: #A9B6D3; --blue: #7DD3FC; --ok: #6EE7B7; --bad: #FCA5A5; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px 16px 60px; background: var(--bg); color: var(--ink); font: 16px/1.5 "Segoe UI", system-ui, Roboto, Arial, sans-serif; }
+  main { max-width: 1000px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 26px; }
+  h2 { margin: 28px 0 10px; font-size: 18px; }
+  p { margin: 6px 0; color: var(--muted); }
+  .card { padding: 16px; border-radius: 16px; border: 1px solid var(--line); background: var(--card); margin-top: 14px; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  input, select, button { font: inherit; color: var(--ink); min-height: 44px; border-radius: 12px; border: 1px solid var(--line); background: #0A1128; padding: 0 14px; }
+  input { flex: 1 1 260px; min-width: 0; }
+  select { flex: 1 1 220px; min-width: 0; }
+  button { cursor: pointer; background: linear-gradient(135deg, #38BDF8, #6366F1); border: 0; font-weight: 600; }
+  button.ghost { background: #0A1128; border: 1px solid var(--line); font-weight: 500; }
+  button:disabled { opacity: 0.45; cursor: default; }
+  #state { margin-top: 10px; font-size: 14px; }
+  .good { color: var(--ok); } .warn { color: #FDE68A; } .err { color: var(--bad); }
+  .nums { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+  .num { padding: 14px; border-radius: 14px; background: #0A1128; border: 1px solid var(--line); }
+  .num b { display: block; font-size: 28px; }
+  .num span { font-size: 13px; color: var(--muted); }
+  progress { width: 100%; height: 10px; margin-top: 10px; }
+  .wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 720px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid rgba(186,230,253,0.12); vertical-align: top; }
+  th { color: var(--muted); font-weight: 500; white-space: nowrap; }
+  td.ok { color: var(--ok); } td.no { color: var(--bad); }
+  code { background: #0A1128; padding: 2px 6px; border-radius: 6px; font-size: 14px; }
+  textarea { width: 100%; min-height: 120px; margin-top: 10px; border-radius: 12px; border: 1px solid var(--line); background: #0A1128; color: var(--ink); font: 13px/1.4 Consolas, monospace; padding: 10px; }
+  ol { margin: 6px 0; padding-left: 22px; color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Лаборатория СЭМа</h1>
+  <p>Проверяем, насколько хорошо модель на вашем компьютере понимает русские фразы: кто говорит (ищет или предлагает), о чём речь и какой специалист нужен. Рядом для сравнения показан результат правил, которые уже работают в приложении.</p>
+
+  <div class="card">
+    <h2 style="margin-top:0">1. Связь с Ollama</h2>
+    <div class="row">
+      <input id="host" value="http://localhost:11434" aria-label="Адрес Ollama">
+      <button id="check" class="ghost">Проверить связь</button>
+    </div>
+    <div id="state">Нажмите «Проверить связь».</div>
+    <div id="help" hidden>
+      <p class="warn">Страница не может достучаться до Ollama. Проверьте по порядку:</p>
+      <ol>
+        <li>Ollama запущена: в браузере по адресу <code>http://localhost:11434</code> должна открываться надпись «Ollama is running».</li>
+        <li>Ollama разрешает запросы с этой страницы. Откройте «Пуск», наберите <code>cmd</code>, запустите и выполните команду:<br><code id="cmd"></code><br>Затем закройте Ollama (значок возле часов, «Quit») и запустите снова.</li>
+        <li>Если браузер спросил разрешение на доступ к устройствам в локальной сети, ответьте «Разрешить».</li>
+      </ol>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0">2. Модель и запуск</h2>
+    <div class="row">
+      <select id="model" aria-label="Модель" disabled><option>сначала проверьте связь</option></select>
+      <button id="run" disabled>Запустить проверку</button>
+      <button id="stop" class="ghost" disabled>Остановить</button>
+    </div>
+    <p>Первая фраза идёт дольше остальных: модель загружается в память. Проверка всех фраз занимает от одной до нескольких минут.</p>
+    <progress id="bar" value="0" max="1" hidden></progress>
+  </div>
+
+  <h2>3. Итог</h2>
+  <div class="nums">
+    <div class="num"><b id="nModel">—</b><span>точность модели, все три признака</span></div>
+    <div class="num"><b id="nRules">—</b><span>точность правил приложения</span></div>
+    <div class="num"><b id="nProf">—</b><span>модель: верно назвала специалиста</span></div>
+    <div class="num"><b id="nTime">—</b><span>секунд на фразу, в среднем</span></div>
+    <div class="num"><b id="nSpeed">—</b><span>слов-токенов в секунду</span></div>
+    <div class="num"><b id="nJson">—</b><span>ответов в неверном формате</span></div>
+  </div>
+  <textarea id="report" readonly placeholder="Здесь появится итог. Скопируйте его и отправьте Claude."></textarea>
+  <div class="row" style="margin-top:10px"><button id="copy" class="ghost" disabled>Скопировать итог</button></div>
+
+  <h2>4. По фразам</h2>
+  <div class="wrap"><table>
+    <thead><tr><th>Фраза</th><th>Ожидалось</th><th>Модель</th><th>Правила</th><th>сек</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table></div>
+</main>
+<script src="js/catalog.js"></script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var C = window.APP_CATALOG, stopped = false, results = [];
+  /* [фраза, кто говорит, о чём, специалист] */
+  var CASES = [
+    ['у меня течёт кран на кухне', 'seek', 'service', 'Сантехник'],
+    ['выбивает автомат, когда включаю чайник', 'seek', 'service', 'Электрик'],
+    ['надо бы волосы привести в порядок перед свадьбой', 'seek', 'service', 'Парикмахер'],
+    ['сын отстаёт по алгебре, нужна помощь', 'seek', 'service', 'Репетитор по математике'],
+    ['сосед сверху затопил, с кого требовать деньги', 'seek', 'service', 'Юрист'],
+    ['машина дёргается при переключении передач', 'seek', 'service', 'Автомеханик'],
+    ['ноутбук еле работает и постоянно зависает', 'seek', 'service', 'Компьютерный мастер'],
+    ['бельё после стирки остаётся мокрым', 'seek', 'service', 'Мастер по стиральным машинам'],
+    ['нужно перевезти вещи на новую квартиру', 'seek', 'service', 'Грузоперевозки и грузчики'],
+    ['кошка третий день ничего не ест', 'seek', 'service', 'Ветеринар'],
+    ['ищу человека посидеть с малышом по вечерам', 'seek', 'service', 'Няня'],
+    ['хочу торт на день рождения дочки', 'seek', 'service', 'Кондитер'],
+    ['пломба выпала', 'seek', 'service', 'Стоматолог'],
+    ['надо оформить доверенность на машину', 'seek', 'service', 'Нотариус'],
+    ['кто может снять нашу свадьбу на видео', 'seek', 'service', 'Видеограф'],
+    ['дома нужно навести порядок после ремонта', 'seek', 'service', 'Уборка'],
+    ['экран на телефоне треснул', 'seek', 'service', 'Ремонт телефонов и планшетов'],
+    ['в комнате жарко, кондиционер гонит тёплый воздух', 'seek', 'service', 'Мастер по кондиционерам'],
+    ['нужен сантехник', 'seek', 'service', 'Сантехник'],
+    ['ищу хорошего адвоката', 'seek', 'service', 'Адвокат'],
+    ['нужен бухгалтер сдать отчётность', 'seek', 'service', 'Бухгалтер'],
+    ['я электрик, беру заказы', 'offer', 'service', 'Электрик'],
+    ['делаю ремонт стиральных машин на дому', 'offer', 'service', 'Мастер по стиральным машинам'],
+    ['стригу на дому, мужские и детские стрижки', 'offer', 'service', 'Парикмахер'],
+    ['занимаюсь с детьми английским', 'offer', 'service', 'Репетитор английского'],
+    ['пеку торты на заказ', 'offer', 'service', 'Кондитер'],
+    ['перевожу мебель на своей газели', 'offer', 'service', 'Грузоперевозки и грузчики'],
+    ['ищу работу сантехником', 'offer', 'job', 'Сантехник'],
+    ['ищу работу водителем, стаж десять лет', 'offer', 'job', 'Водитель'],
+    ['требуется продавец в магазин одежды', 'seek', 'job', ''],
+    ['ищем бухгалтера в штат на полный день', 'seek', 'job', 'Бухгалтер'],
+    ['нужен аккумулятор для машины', 'seek', 'goods', ''],
+    ['где купить детскую коляску', 'seek', 'goods', ''],
+    ['ищу недорогой холодильник', 'seek', 'goods', ''],
+    ['продаю аккумуляторы для легковых автомобилей', 'offer', 'goods', ''],
+    ['продам диван в хорошем состоянии', 'offer', 'goods', ''],
+    ['отдам даром детские вещи', 'offer', 'goods', ''],
+    ['как найти мастера в приложении', 'none', 'question', ''],
+    ['кто видит мой номер телефона', 'none', 'question', ''],
+    ['мне одиноко', 'none', 'question', ''],
+    ['не могу уснуть по ночам', 'none', 'question', ''],
+    ['сколько стоит приложение', 'none', 'question', ''],
+    ['привет, как дела', 'none', 'question', ''],
+    ['как стать исполнителем', 'none', 'question', '']
+  ];
+  var NAMES = C.ITEMS.map(function (it) { return it.name; });
+  var SYSTEM = 'Ты разбираешь одну фразу пользователя приложения, в котором люди ищут специалистов, товары и работу или предлагают их. ' +
+    'Ответь только JSON-объектом с тремя полями и ничем больше.\n' +
+    '"direction": "seek", если человек ищет или ему что-то нужно; "offer", если человек сам что-то предлагает, продаёт или ищет работу для себя; "none", если это вопрос или просто разговор.\n' +
+    '"kind": "service" — нужен или предлагается специалист, услуга, разовая работа; "goods" — покупка или продажа вещи; "job" — постоянная работа, вакансия, резюме; "question" — вопрос о приложении или о жизни, разговор.\n' +
+    '"profession": точное название из списка, если фраза связана со специалистом; иначе пустая строка. Своих названий не придумывай.\n' +
+    'Список специалистов: ' + NAMES.join('; ') + '.\n' +
+    'Пример: фраза «течёт кран» → {"direction":"seek","kind":"service","profession":"Сантехник"}';
+
+  function host() { return $('host').value.replace(/\/+$/, ''); }
+  function setState(text, cls) { var s = $('state'); s.textContent = text; s.className = cls || ''; }
+  /* Что говорят правила приложения про ту же фразу. */
+  function rules(text) {
+    var q = /^(как|что|кто|где купить|когда|почему|зачем|сколько|можно|есть ли|какой|какая|какие)( |$)/.test(C.norm(text)) && !/^где купить/.test(C.norm(text));
+    var top = q ? null : C.find(text, 1)[0], dir = q ? '' : C.direction(text), job = C.isJob(text), buy = C.isBuy(text);
+    var kind = job ? 'job' : (top ? 'service' : (buy ? 'goods' : (dir === 'offer' ? 'goods' : 'question')));
+    var direction = dir || (top ? 'seek' : 'none');
+    if (kind === 'question') { direction = 'none'; }
+    return { direction: direction, kind: kind, profession: top && kind !== 'goods' ? top.item.name : '' };
+  }
+  function same(got, exp) {
+    if (!got) { return false; }
+    return got.direction === exp[1] && got.kind === exp[2] && (exp[2] === 'goods' || exp[2] === 'question' ? true : (got.profession || '') === exp[3]);
+  }
+  function show(o) { return o ? (o.direction + ' · ' + o.kind + (o.profession ? ' · ' + o.profession : '')) : 'не JSON'; }
+  function pct(a, b) { return b ? Math.round(100 * a / b) + '%' : '—'; }
+
+  $('cmd').textContent = 'setx OLLAMA_ORIGINS "' + location.origin + '"';
+  $('check').addEventListener('click', function () {
+    setState('Проверяю…'); $('help').hidden = true;
+    fetch(host() + '/api/tags').then(function (r) { if (!r.ok) { throw new Error('код ' + r.status); } return r.json(); }).then(function (d) {
+      var list = (d.models || []).map(function (m) { return m.name; });
+      var sel = $('model'); sel.textContent = '';
+      if (!list.length) {
+        setState('Ollama отвечает, но моделей пока нет. Скачайте модель командой «ollama pull …» и нажмите «Проверить связь» ещё раз.', 'warn');
+        sel.disabled = true; $('run').disabled = true; return;
+      }
+      list.forEach(function (n) { var o = document.createElement('option'); o.value = o.textContent = n; sel.appendChild(o); });
+      sel.disabled = false; $('run').disabled = false;
+      setState('Связь есть. Моделей на компьютере: ' + list.length + '.', 'good');
+    }).catch(function (e) { setState('Связи нет: ' + e.message, 'err'); $('help').hidden = false; });
+  });
+
+  function askModel(model, text) {
+    var t0 = performance.now();
+    return fetch(host() + '/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+      model: model, stream: false, format: 'json', options: { temperature: 0 },
+      messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: 'Фраза: «' + text + '»' }] }) })
+      .then(function (r) { if (!r.ok) { throw new Error('код ' + r.status); } return r.json(); })
+      .then(function (d) {
+        var out = null;
+        try { var j = JSON.parse(d.message.content); out = { direction: String(j.direction || ''), kind: String(j.kind || ''), profession: String(j.profession || '') }; } catch (e) { out = null; }
+        return { out: out, sec: (performance.now() - t0) / 1000, tokens: d.eval_count || 0, evalSec: (d.eval_duration || 0) / 1e9 };
+      });
+  }
+  function summary(model) {
+    var n = results.length, okM = 0, okR = 0, prof = 0, profAll = 0, bad = 0, sec = 0, tok = 0, ev = 0;
+    results.forEach(function (r, i) {
+      if (r.okM) { okM++; } if (r.okR) { okR++; } if (!r.out) { bad++; }
+      if (r.exp[3]) { profAll++; if (r.out && r.out.profession === r.exp[3]) { prof++; } }
+      if (i > 0) { sec += r.sec; } tok += r.tokens; ev += r.evalSec;
+    });
+    $('nModel').textContent = pct(okM, n); $('nRules').textContent = pct(okR, n); $('nProf').textContent = pct(prof, profAll);
+    $('nTime').textContent = n > 1 ? (sec / (n - 1)).toFixed(1) : '—'; $('nSpeed').textContent = ev ? Math.round(tok / ev) : '—'; $('nJson').textContent = String(bad);
+    var wrong = results.filter(function (r) { return !r.okM; }).map(function (r) { return '  «' + r.exp[0] + '»: ждали ' + r.exp.slice(1).join(' · ') + '; модель: ' + show(r.out); });
+    $('report').value = 'Модель: ' + model + '\nФраз проверено: ' + n + ' из ' + CASES.length + '\nТочность модели: ' + pct(okM, n) + '\nТочность правил: ' + pct(okR, n) +
+      '\nСпециалист назван верно: ' + pct(prof, profAll) + '\nСекунд на фразу: ' + $('nTime').textContent + '\nТокенов в секунду: ' + $('nSpeed').textContent +
+      '\nНеверный формат: ' + bad + (wrong.length ? '\nОшибки модели:\n' + wrong.join('\n') : '\nОшибок модели нет.');
+    $('copy').disabled = false;
+  }
+  $('run').addEventListener('click', function () {
+    var model = $('model').value, i = 0;
+    stopped = false; results = []; $('rows').textContent = '';
+    $('run').disabled = true; $('stop').disabled = false; $('bar').hidden = false; $('bar').max = CASES.length; $('bar').value = 0;
+    setState('Идёт проверка модели ' + model + '…');
+    function next() {
+      if (stopped || i >= CASES.length) { finish(stopped ? 'Проверка остановлена.' : 'Проверка закончена.', stopped ? 'warn' : 'good'); return; }
+      var exp = CASES[i];
+      askModel(model, exp[0]).then(function (res) {
+        var r = rules(exp[0]);
+        var row = { exp: exp, out: res.out, sec: res.sec, tokens: res.tokens, evalSec: res.evalSec, okM: same(res.out, exp), okR: same(r, exp) };
+        results.push(row);
+        var tr = document.createElement('tr');
+        [[exp[0], ''], [exp.slice(1).filter(Boolean).join(' · '), ''], [show(res.out), row.okM ? 'ok' : 'no'], [show(r), row.okR ? 'ok' : 'no'], [res.sec.toFixed(1), '']].forEach(function (c) {
+          var td = document.createElement('td'); td.textContent = c[0]; if (c[1]) { td.className = c[1]; } tr.appendChild(td);
+        });
+        $('rows').appendChild(tr);
+        i++; $('bar').value = i; summary(model); next();
+      }).catch(function (e) { finish('Ошибка запроса к модели: ' + e.message, 'err'); });
+    }
+    function finish(text, cls) { $('run').disabled = false; $('stop').disabled = true; setState(text, cls); if (results.length) { summary(model); } }
+    next();
+  });
+  $('stop').addEventListener('click', function () { stopped = true; });
+  $('copy').addEventListener('click', function () {
+    var t = $('report'); t.select();
+    if (navigator.clipboard) { navigator.clipboard.writeText(t.value).then(function () { $('copy').textContent = 'Скопировано'; }, function () { document.execCommand('copy'); }); } else { document.execCommand('copy'); }
+  });
+  window.LAB = { rules: rules, CASES: CASES, same: same };
+})();
+</script>
+</body>
+</html>
