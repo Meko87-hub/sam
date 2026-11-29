@@ -10,7 +10,7 @@
   var panel = $('assistant'), log = $('log'), suggest = $('suggest'), form = $('form'), input = $('q');
   var miniEarth = $('miniEarth'), status = $('aStatus'), toast = $('toast');
   var eq = document.querySelector('.eq');
-  var greeted = false, toastTimer = null, listening = false, lastAnswer = '';
+  var greeted = false, toastTimer = null, listening = false, lastAnswer = '', speakingNow = false;
 
   /* ---------- настройки на этом устройстве ---------- */
   function load(key, fallback) {
@@ -63,6 +63,7 @@
     return (prefs.uri && byUri(prefs.uri)) || (prefs.kind && bestOf(prefs.kind)) || voices[0] || null;
   }
   function talking(on) {
+    speakingNow = on; if (typeof wakeSync === 'function') { wakeSync(); }
     miniEarth.classList.toggle('talk', on);
     if (eq) { eq.classList.toggle('live', on); }
     status.textContent = on ? 'Говорю…' : (listening ? 'Слушаю вас…' : 'Отвечаю на ваши вопросы');
@@ -336,11 +337,13 @@
          Распознавание часто пишет имя как «сам» или «сем», поэтому в начале и в конце фразы считаем это именем. */
       var NAME = '(?:сэм|сем|сам|сэмм|sam)';
       var t = plain(text);
-      var HELLO = /^(привет|приветик|здравствуйте|здравствуй|здрасте|добрый день|добрый вечер|доброе утро|салам алейкум|салам|хай|алло|эй)(?=\s|$)\s*/;
+      var HELLO = /^(привет|приветик|здравствуйте|здравствуй|здрасте|добрый день|добрый вечер|доброе утро|салам алейкум|салам|хай|хей|хэй|окей|океи|о кей|ок|алло|эй)(?=\s|$)\s*/;
       var hello = HELLO.test(t);
       t = t.replace(HELLO, '');
       t = t.replace(new RegExp('^' + NAME + '(?=\\s|$)\\s*'), '').replace(new RegExp('(^|\\s)' + NAME + '$'), '').trim();
       if (!t) { reply(hello ? 'Здравствуйте. Чем помочь?' : 'Слушаю вас.', true); return; }
+      if (/^(помоги|помоги мне|помоги пожалуйста|найди|найди мне|мне нужна помощь|нужна помощь)$/.test(t)) { reply('Скажите, что нужно. Например: «течёт кран на кухне» или «как найти мастера».', true); return; }
+      if (/^(ты меня слышишь|слышишь меня|ты здесь|ты тут|ты слышишь)$/.test(t)) { reply('Да, слушаю вас.', true); return; }
       if (/^(как дела|как ты|как поживаешь|как жизнь|что нового)$/.test(t)) { reply('Всё хорошо, спасибо. Расскажите, что вам нужно.', true); return; }
       if (/^(спасибо|благодарю|спасибо большое|большое спасибо|спс)$/.test(t)) { reply('Пожалуйста. Обращайтесь.', true); return; }
       if (command(t)) { return; }
@@ -394,14 +397,16 @@
     input.placeholder = listening ? 'Говорите…' : 'Напишите или скажите';
   }
   function stopListening() { if (rec && listening) { try { rec.abort(); } catch (e) { /* уже остановлено */ } } }
-  function listen() {
+  function listen(auto) {
+    auto = auto === true;
     if (!Rec) { reply('Этот браузер не умеет распознавать речь. Откройте приложение в Edge или Chrome, либо напишите вопрос текстом.', false); return; }
     if (listening) { try { rec.stop(); } catch (e) { /* уже остановлено */ } return; }
+    wakeHold = true; wakeSync();          // дежурное прослушивание уступает место вопросу
     stopSpeaking();                       // чтобы СЭМ не услышал сам себя
     var heard = '', failed = '';
     rec = new Rec();
     rec.lang = 'ru-RU'; rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 1;
-    rec.onstart = function () { listening = true; micDraw(); };
+    rec.onstart = function () { listening = true; wakeHold = false; micDraw(); wakeSync(); };
     rec.onresult = function (ev) {
       var fin = '', tmp = '';
       for (var i = 0; i < ev.results.length; i++) {
@@ -413,14 +418,63 @@
     };
     rec.onerror = function (ev) { failed = ev.error || 'unknown'; };
     rec.onend = function () {
-      listening = false; micDraw();
+      listening = false; wakeHold = false; micDraw(); window.setTimeout(wakeSync, 400);
       var text = heard || input.value.trim();
       input.value = '';
       if (failed === 'aborted') { return; }
       if (failed && failed !== 'no-speech') { reply(MIC_ERRORS[failed] || 'Не получилось распознать речь. Попробуйте ещё раз или напишите вопрос текстом.', false); return; }
-      if (text) { ask(text); } else { reply(MIC_ERRORS['no-speech'], false); }
+      if (text) { ask(text); } else if (!auto) { reply(MIC_ERRORS['no-speech'], false); }
     };
-    try { rec.start(); } catch (e) { listening = false; micDraw(); reply('Не получилось включить микрофон. Попробуйте ещё раз.', false); }
+    try { rec.start(); } catch (e) { listening = false; wakeHold = false; micDraw(); reply('Не получилось включить микрофон. Попробуйте ещё раз.', false); }
+  }
+
+  /* ---------- режим «Привет, Сэм» ----------
+     Работает только пока приложение открыто на экране и только если человек сам включил режим.
+     Пока СЭМ говорит или уже слушает вопрос, дежурное прослушивание стоит на паузе. */
+  var wakeOn = load('sam.wake', false), wakeRec = null, wakeRunning = false, wakeHold = false, wakeBusy = 0, wakeTimer = null;
+  var WAKE = /^(?:(привет|приветик|хей|хэй|эй|окей|океи|о кей|ок|ok|okay|hey|здравствуй|здравствуйте)\s+)?(сэм|сем|сэмм|sam|сам)(?=\s|$)\s*(.*)$/;
+  function wakeDraw() {
+    var b = $('wakeBtn');
+    b.setAttribute('aria-checked', wakeOn ? 'true' : 'false');
+    b.disabled = !Rec;
+    $('dockMic').classList.toggle('armed', wakeOn && wakeRunning);
+    if (!Rec) { $('wakeNote').textContent = 'Этот браузер не умеет распознавать речь, поэтому режим недоступен.'; }
+  }
+  function wakeHeard(text) {
+    var m = WAKE.exec(plain(text));
+    if (!m) { return; }
+    var hello = m[1] || '', name = m[2], rest = (m[3] || '').trim();
+    /* «сам» без приветствия считаем именем только перед явной просьбой: иначе будут ложные срабатывания. */
+    if (name === 'сам' && !hello && !/^(ты меня слыш|найди|помоги|открой|покажи|скажи|повтори|новый запрос|мои дела)/.test(rest)) { return; }
+    if (panel.hidden && $('deals').hidden && $('request').hidden) { panel.hidden = false; greet(null, true, true); }
+    else if (panel.hidden) { return; }                      // открыт другой раздел: не мешаем
+    if (!rest || /^(ты меня слышишь|ты здесь|ты тут|слышишь меня|ты слышишь)$/.test(rest)) {
+      addUser(text); reply('Да, слушаю вас.', true);
+      window.setTimeout(function waitThenListen() { if (speakingNow) { window.setTimeout(waitThenListen, 250); } else if (!listening) { listen(true); } }, 600);
+    } else { ask(text); }
+  }
+  function wakeStart() {
+    if (wakeRunning || !Rec) { return; }
+    wakeRec = new Rec(); wakeRec.lang = 'ru-RU'; wakeRec.continuous = true; wakeRec.interimResults = false;
+    var mine = wakeRec;
+    mine.onstart = function () { wakeRunning = true; wakeDraw(); };
+    mine.onresult = function (ev) {
+      for (var i = ev.resultIndex || 0; i < ev.results.length; i++) { if (ev.results[i].isFinal) { wakeHeard(ev.results[i][0].transcript); } }
+    };
+    mine.onerror = function (ev) {
+      if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed' || ev.error === 'audio-capture') {
+        wakeOn = false; save('sam.wake', false);
+        $('wakeNote').textContent = 'Микрофон закрыт, поэтому режим выключен. Разрешите доступ к микрофону и включите снова.';
+      }
+    };
+    mine.onend = function () { wakeRunning = false; wakeDraw(); window.clearTimeout(wakeTimer); wakeTimer = window.setTimeout(wakeSync, 500); };
+    try { mine.start(); } catch (e) { wakeRunning = false; }
+  }
+  function wakeSync() {
+    var should = wakeOn && !!Rec && !document.hidden && !listening && !speakingNow && !wakeHold && wakeBusy === 0;
+    if (should && !wakeRunning) { wakeStart(); }
+    else if (!should && wakeRunning && wakeRec) { try { wakeRec.abort(); } catch (e) { /* уже остановлено */ } }
+    wakeDraw();
   }
 
   /* ---------- открыть и закрыть ---------- */
@@ -429,7 +483,7 @@
     /* Голос подбирается сам; поменять его можно кнопкой настроек. */
     greet(firstQuestion, byVoice);
   }
-  function greet(firstQuestion, byVoice) {
+  function greet(firstQuestion, byVoice, quiet) {
     if (!greeted) {
       greeted = true;
       var hello = 'Здравствуйте. Я СЭМ. Отвечаю на вопросы о приложении и о том, что вас беспокоит. Выберите вопрос или напишите свой.';
@@ -437,7 +491,8 @@
       setSuggestions(defaultSuggestions(''));
       if (!firstQuestion && !byVoice) { speak(hello); }
     }
-    if (firstQuestion) { ask(firstQuestion.q, firstQuestion); } else if (byVoice) { listen(); } else { input.focus(); }
+    if (quiet) { return; }
+    if (firstQuestion) { ask(firstQuestion.q, firstQuestion); } else if (byVoice) { listen(false); } else { input.focus(); }
   }
   function closePanel() { stopListening(); stopSpeaking(); panel.hidden = true; $('openAssistant').focus(); }
   function showToast(text) {
@@ -457,10 +512,8 @@
     b.addEventListener('click', function () { openPanel(e); });
     quick.appendChild(b);
   });
-  $('openAssistant').addEventListener('click', function (ev) {
-    var mic = $('askMic');
-    openPanel(null, !!Rec && mic.contains(ev.target));
-  });
+  $('openAssistant').addEventListener('click', function () { openPanel(null, false); });
+  $('dockMic').addEventListener('click', function () { openPanel(null, !!Rec); });
   $('closeAssistant').addEventListener('click', closePanel);
   $('soundBtn').addEventListener('click', function () {
     soundOn = !soundOn;
@@ -468,7 +521,7 @@
     if (!soundOn) { stopSpeaking(); }
     drawSound();
   });
-  $('micBtn').addEventListener('click', listen);
+  $('micBtn').addEventListener('click', function () { listen(false); });
   $('voiceBtn').addEventListener('click', function () { stopListening(); openSheet(null); });
   $('vsDone').addEventListener('click', closeSheet);
   $('vsF').addEventListener('click', function () { switchTo('f'); });
@@ -484,8 +537,15 @@
   Array.prototype.forEach.call(document.querySelectorAll('.dock [data-soon]'), function (b) {
     b.addEventListener('click', function () { showToast('Раздел «' + b.getAttribute('data-soon') + '» появится на следующих этапах.'); });
   });
+  $('wakeBtn').addEventListener('click', function () {
+    wakeOn = !wakeOn; save('sam.wake', wakeOn);
+    if (wakeOn) { $('wakeNote').textContent = 'Включено. Скажите «Привет, Сэм», когда приложение открыто на экране.'; }
+    wakeSync();
+  });
+  document.addEventListener('visibilitychange', wakeSync);
   $('dockDeals').addEventListener('click', function () { window.APP_DEALS.openList(); });
-  window.APP_SAM = { speak: speak, stop: stopSpeaking };
+  window.APP_SAM = { speak: speak, stop: stopSpeaking, busy: function (on) { wakeBusy = Math.max(0, wakeBusy + (on ? 1 : -1)); window.setTimeout(wakeSync, on ? 0 : 400); } };
+  wakeSync();
   /* Экран не должен сдвигаться: фон шире окна, и фокус на кнопке мог прокрутить его. */
   var appBox = $('app');
   appBox.addEventListener('scroll', function () { if (appBox.scrollTop || appBox.scrollLeft) { appBox.scrollTop = 0; appBox.scrollLeft = 0; } });

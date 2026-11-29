@@ -243,3 +243,20 @@ h1 { margin: 0; font-size: clamp(28px, 9vw, 36px); line-height: 1.06; font-weigh
   .dock { margin-top: 14px; }
   .dock button { min-height: 48px; }
 }
+
+/* ---------- микрофон в центре нижнего меню ---------- */
+.dock { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto minmax(0, 1fr) minmax(0, 1fr); align-items: center; overflow: visible; }
+.dock button.dock-mic { position: relative; width: 66px; height: 66px; min-height: 0; margin: -22px 6px -6px; border-radius: 50%; color: #061029; background: linear-gradient(135deg, #E0F2FE, #38BDF8 50%, #6366F1); box-shadow: 0 0 0 5px rgba(6,10,28,0.9), 0 0 34px rgba(56,189,248,0.85); display: flex; align-items: center; justify-content: center; }
+.dock button.dock-mic.armed::after { content: ""; position: absolute; inset: -9px; border-radius: 50%; border: 2px solid rgba(125,211,252,0.8); animation: armed 2.2s ease-out infinite; }
+@keyframes armed { 0% { transform: scale(0.9); opacity: 0.9; } 100% { transform: scale(1.25); opacity: 0; } }
+.ask-go { width: 48px; height: 48px; flex: 0 0 48px; border-radius: 50%; display: flex; align-items: center; justify-content: center; border: 1px solid var(--line); background: rgba(24,34,70,0.72); }
+.switch { position: relative; width: 56px; height: 32px; flex: 0 0 56px; border-radius: 16px; border: 1px solid var(--line); background: rgba(24,34,70,0.8); padding: 0; }
+.switch i { position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #C9D3E6; transition: transform 0.18s ease; }
+.switch[aria-checked="true"] { background: linear-gradient(135deg, #38BDF8, #6366F1); border-color: transparent; }
+.switch[aria-checked="true"] i { transform: translateX(24px); background: #fff; }
+.sheet-sub#wakeNote { margin: 6px 0 0; font-size: 13px; }
+@media (max-height: 700px) { .dock button.dock-mic { width: 56px; height: 56px; margin-top: -16px; } }
+@media (min-width: 700px) { .dock button.dock-mic { width: 80px; height: 80px; min-height: 0; margin: -28px 14px -8px; } }
+@media (min-width: 700px) and (max-height: 860px) { .dock button.dock-mic { width: 66px; height: 66px; min-height: 0; margin-top: -22px; } }
+@media (prefers-reduced-motion: reduce) { .dock button.dock-mic.armed::after { animation: none; opacity: 0.6; } }
+@media (max-width: 699px) { .dock { padding: 6px; } .dock button { font-size: 13px; } .dock button.dock-mic { margin-left: 4px; margin-right: 4px; } }

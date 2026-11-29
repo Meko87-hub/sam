@@ -171,6 +171,7 @@
     var base = $('rText').value.trim(), failed = '';
     rec = new Rec(); rec.lang = 'ru-RU'; rec.interimResults = true; rec.continuous = false;
     rec.onstart = function () { dictating = true; micDraw(); note(''); };
+    if (window.APP_SAM && window.APP_SAM.busy) { window.APP_SAM.busy(true); }
     rec.onresult = function (ev) {
       var all = '';
       for (var i = 0; i < ev.results.length; i++) { all += ev.results[i][0].transcript; }
@@ -180,12 +181,13 @@
     rec.onerror = function (ev) { failed = ev.error || ''; };
     rec.onend = function () {
       dictating = false; micDraw();
+      if (window.APP_SAM && window.APP_SAM.busy) { window.APP_SAM.busy(false); }
       if (failed === 'not-allowed' || failed === 'service-not-allowed') { note('Микрофон закрыт. Разрешите доступ в браузере: значок слева от адреса страницы.', true); }
       else if (failed === 'network') { note('Для распознавания речи нужен интернет. Напишите текстом.', true); }
       else if (failed === 'no-speech') { note('Ничего не слышно. Нажмите кнопку и скажите ещё раз.', true); }
       check();
     };
-    try { rec.start(); } catch (e) { dictating = false; micDraw(); }
+    try { rec.start(); } catch (e) { dictating = false; micDraw(); if (window.APP_SAM && window.APP_SAM.busy) { window.APP_SAM.busy(false); } }
   }
 
   /* ---------- место: только по нажатию кнопки ---------- */
