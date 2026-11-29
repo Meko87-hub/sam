@@ -423,6 +423,8 @@
       input.value = '';
       if (failed === 'aborted') { return; }
       if (failed && failed !== 'no-speech') { reply(MIC_ERRORS[failed] || 'Не получилось распознать речь. Попробуйте ещё раз или напишите вопрос текстом.', false); return; }
+      /* Обрывок в одну-две буквы — это шум или хвост слова, а не вопрос. */
+      if (text && plain(text).length < 3) { text = ''; if (auto) { return; } }
       if (text) { ask(text); } else if (!auto) { reply(MIC_ERRORS['no-speech'], false); }
     };
     try { rec.start(); } catch (e) { listening = false; wakeHold = false; micDraw(); reply('Не получилось включить микрофон. Попробуйте ещё раз.', false); }
