@@ -75,6 +75,7 @@
   <div class="nums">
     <div class="num"><b id="nModel">—</b><span>точность модели, все три признака</span></div>
     <div class="num"><b id="nRules">—</b><span>точность правил приложения</span></div>
+    <div class="num"><b id="nHyb">—</b><span>связка: правила, а где они молчат, модель</span></div>
     <div class="num"><b id="nProf">—</b><span>модель: верно назвала специалиста</span></div>
     <div class="num"><b id="nTime">—</b><span>секунд на фразу, в среднем</span></div>
     <div class="num"><b id="nSpeed">—</b><span>слов-токенов в секунду</span></div>
@@ -232,16 +233,17 @@
     });
   }
   function summary(model) {
-    var n = results.length, okM = 0, okR = 0, prof = 0, profAll = 0, bad = 0, sec = 0, tok = 0, ev = 0;
+    var n = results.length, okM = 0, okR = 0, okH = 0, asked = 0, prof = 0, profAll = 0, bad = 0, sec = 0, tok = 0, ev = 0;
     results.forEach(function (r, i) {
-      if (r.okM) { okM++; } if (r.okR) { okR++; } if (!r.out) { bad++; }
+      if (r.okM) { okM++; } if (r.okR) { okR++; } if (r.okH) { okH++; } if (r.asked) { asked++; } if (!r.out) { bad++; }
       if (r.exp[3]) { profAll++; if (r.out && r.out.profession === r.exp[3]) { prof++; } }
       if (i > 0) { sec += r.sec; } tok += r.tokens; ev += r.evalSec;
     });
-    $('nModel').textContent = pct(okM, n); $('nRules').textContent = pct(okR, n); $('nProf').textContent = pct(prof, profAll);
+    $('nModel').textContent = pct(okM, n); $('nRules').textContent = pct(okR, n); $('nHyb').textContent = pct(okH, n); $('nProf').textContent = pct(prof, profAll);
     $('nTime').textContent = n > 1 ? (sec / (n - 1)).toFixed(1) : '—'; $('nSpeed').textContent = ev ? Math.round(tok / ev) : '—'; $('nJson').textContent = String(bad);
     var wrong = results.filter(function (r) { return !r.okM; }).map(function (r) { return '  «' + r.exp[0] + '»: ждали ' + r.exp.slice(1).join(' · ') + '; модель: ' + show(r.out); });
     $('report').value = 'Модель: ' + model + '\nСпособ: ' + ($('mode').value === 'strict' ? 'строгий с примерами' : 'простой') + '\nФраз проверено: ' + n + ' из ' + CASES.length + '\nТочность модели: ' + pct(okM, n) + '\nТочность правил: ' + pct(okR, n) +
+      '\nТочность связки: ' + pct(okH, n) + ' (модель понадобилась в ' + asked + ' фразах из ' + n + ')' +
       '\nСпециалист назван верно: ' + pct(prof, profAll) + '\nСекунд на фразу: ' + $('nTime').textContent + '\nТокенов в секунду: ' + $('nSpeed').textContent +
       '\nНеверный формат: ' + bad + (wrong.length ? '\nОшибки модели:\n' + wrong.join('\n') : '\nОшибок модели нет.');
     $('copy').disabled = false;
@@ -256,7 +258,9 @@
       var exp = CASES[i];
       askModel(model, exp[0]).then(function (res) {
         var r = rules(exp[0]);
-        var row = { exp: exp, out: res.out, sec: res.sec, tokens: res.tokens, evalSec: res.evalSec, okM: same(res.out, exp), okR: same(r, exp) };
+        /* Связка: правилам верим, когда они что-то нашли; если они сочли фразу простым вопросом, спрашиваем модель. */
+        var hyb = r.kind !== 'question' ? r : (res.out || r);
+        var row = { exp: exp, out: res.out, sec: res.sec, tokens: res.tokens, evalSec: res.evalSec, okM: same(res.out, exp), okR: same(r, exp), okH: same(hyb, exp), asked: r.kind === 'question' };
         results.push(row);
         var tr = document.createElement('tr');
         [[exp[0], ''], [exp.slice(1).filter(Boolean).join(' · '), ''], [show(res.out), row.okM ? 'ok' : 'no'], [show(r), row.okR ? 'ok' : 'no'], [res.sec.toFixed(1), '']].forEach(function (c) {
