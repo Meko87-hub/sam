@@ -305,8 +305,14 @@
     if (/^(выключи|отключи|убери) (звук|голос)$/.test(t)) { setSound(false); reply('Голос выключен. Отвечаю текстом.', false); return true; }
     if (/^(включи|верни) (звук|голос)$/.test(t)) { setSound(true); reply('Голос включён.', true); return true; }
     if (/^(закрой|закрыть|закройся|выход|выйти|пока|до свидания)$/.test(t)) { closePanel(); return true; }
+    if (/^(новый запрос|создай запрос|создать запрос|сделай запрос|оформи запрос|вызови мастера|вызвать мастера|нужен мастер|мне нужен мастер)$/.test(t)) {
+      reply('Открываю новый запрос.', true); panel.hidden = true; window.APP_DEALS.openRequest(''); return true;
+    }
+    if (/^(мои дела|покажи мои дела|мои запросы|покажи мои запросы|открой дела|дела)$/.test(t)) {
+      reply('Открываю ваши запросы.', true); panel.hidden = true; window.APP_DEALS.openList(); return true;
+    }
     if (/^(что ты умеешь|какие команды|команды|помощь|список команд)$/.test(t)) {
-      reply('Меня можно спросить о приложении или о том, что вас беспокоит. Ещё я понимаю команды: «повтори», «стоп», «говори медленнее», «говори быстрее», «женский голос», «мужской голос», «выключи звук», «закрой».', true);
+      reply('Меня можно спросить о приложении или о том, что вас беспокоит. Ещё я понимаю команды: «повтори», «стоп», «говори медленнее», «говори быстрее», «женский голос», «мужской голос», «новый запрос», «мои дела», «выключи звук», «закрой».', true);
       return true;
     }
     return false;
@@ -338,6 +344,11 @@
       addBot(r.entry.a, r.crisis ? '' : r.entry.q, r.entry.note || '', true);
       speak(r.entry.a);
       setSuggestions(r.crisis ? [] : defaultSuggestions(r.entry.id));
+      if (r.entry.id === 'find_master') {
+        var go = el('button', 'again', 'Создать запрос'); go.type = 'button';
+        go.addEventListener('click', function () { stopSpeaking(); panel.hidden = true; window.APP_DEALS.openRequest(''); });
+        log.lastChild.appendChild(document.createTextNode(' ')); log.lastChild.appendChild(go); scrollDown();
+      }
     } else {
       remember(text);
       var hint = r.suggestions.length ? 'На это у меня пока нет ответа. Возможно, вы имели в виду один из вопросов ниже.' : 'На это у меня пока нет ответа. Выберите один из вопросов ниже или спросите иначе.';
@@ -456,6 +467,8 @@
   Array.prototype.forEach.call(document.querySelectorAll('.dock [data-soon]'), function (b) {
     b.addEventListener('click', function () { showToast('Раздел «' + b.getAttribute('data-soon') + '» появится на следующих этапах.'); });
   });
+  $('dockDeals').addEventListener('click', function () { window.APP_DEALS.openList(); });
+  window.APP_SAM = { speak: speak, stop: stopSpeaking };
   /* Экран не должен сдвигаться: фон шире окна, и фокус на кнопке мог прокрутить его. */
   var appBox = $('app');
   appBox.addEventListener('scroll', function () { if (appBox.scrollTop || appBox.scrollLeft) { appBox.scrollTop = 0; appBox.scrollLeft = 0; } });
