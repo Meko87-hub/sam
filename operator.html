@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>СЭМ: оператор</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 20px 14px 80px; background: #070B1C; color: #F4F7FF; font: 16px/1.45 "Segoe UI", system-ui, Roboto, Arial, sans-serif; }
+  main { max-width: 820px; margin: 0 auto; }
+  h1 { margin: 0 0 4px; font-size: 22px; } h2 { margin: 0; font-size: 18px; }
+  p, small { color: #A9B6D3; } p { margin: 6px 0 14px; }
+  button { font: inherit; color: #fff; min-height: 46px; padding: 0 18px; border-radius: 14px; border: 0; background: linear-gradient(135deg, #38BDF8, #6366F1); font-weight: 600; cursor: pointer; }
+  button.ghost { background: #0A1128; border: 1px solid rgba(186,230,253,0.22); font-weight: 500; }
+  button.small { min-height: 36px; padding: 0 12px; font-size: 14px; }
+  button:disabled { opacity: 0.45; }
+  input, select { width: 100%; height: 46px; padding: 0 12px; border-radius: 12px; border: 1px solid rgba(186,230,253,0.22); background: #0A1128; color: #F4F7FF; font: inherit; }
+  label { display: grid; gap: 4px; font-size: 13px; color: #A9B6D3; }
+  .card { padding: 14px; margin-bottom: 12px; border-radius: 16px; border: 1px solid rgba(186,230,253,0.22); background: #0F1733; }
+  .card.new { border-color: rgba(56,189,248,0.8); } .card.chosen { border-color: rgba(110,231,183,0.7); }
+  .top { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+  .tag { font-size: 13px; padding: 3px 10px; border-radius: 999px; background: rgba(56,189,248,0.16); white-space: nowrap; }
+  .chosen .tag { background: rgba(110,231,183,0.18); }
+  .text { margin: 8px 0 4px; overflow-wrap: anywhere; }
+  .meta { font-size: 14px; color: #A9B6D3; overflow-wrap: anywhere; }
+  .phone { margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; background: rgba(110,231,183,0.12); font-weight: 600; }
+  .phone a { color: #6EE7B7; }
+  .offer { display: flex; justify-content: space-between; gap: 10px; align-items: center; padding: 8px 10px; margin-top: 8px; border-radius: 12px; background: #0A1128; font-size: 14px; }
+  .offer.picked { outline: 2px solid #6EE7B7; }
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+  .grid .wide { grid-column: 1 / -1; }
+  .bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 14px 0; }
+  .bar button.on { background: linear-gradient(135deg, #38BDF8, #6366F1); border-color: transparent; }
+  #msg { min-height: 22px; color: #FCA5A5; margin: 8px 0; } #msg.ok { color: #6EE7B7; }
+  #login { max-width: 380px; display: grid; gap: 12px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>СЭМ: оператор</h1>
+  <div id="msg" role="status"></div>
+
+  <form id="login" hidden>
+    <p>Вход только для оператора. Обычные пользователи эту страницу не используют.</p>
+    <label>Почта <input type="email" id="email" autocomplete="username" required></label>
+    <label>Пароль <input type="password" id="pass" autocomplete="current-password" required></label>
+    <button type="submit" id="enter">Войти</button>
+  </form>
+
+  <section id="work" hidden>
+    <div class="bar">
+      <button type="button" class="ghost small" data-f="open">В работе</button>
+      <button type="button" class="ghost small" data-f="chosen">Мастер выбран</button>
+      <button type="button" class="ghost small" data-f="all">Все</button>
+      <span style="flex:1"></span>
+      <small id="stamp"></small>
+      <button type="button" class="ghost small" id="refresh">Обновить</button>
+      <button type="button" class="ghost small" id="exit">Выйти</button>
+    </div>
+    <div id="list"></div>
+  </section>
+</main>
+<script src="js/vendor/supabase.js"></script>
+<script src="js/config.js"></script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var cfg = window.APP_CONFIG || {};
+  /* Своё хранилище входа: оператор и обычный пользователь на одном устройстве не мешают друг другу. */
+  var db = window.OPERATOR_DB || window.supabase.createClient(cfg.serverUrl, cfg.publicKey, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'sam.operator' } });
+  var filter = 'open', kinds = {}, openForm = '', timer = null, busy = false;
+  var STATUS = { new: 'Новый', offers: 'Предложения отправлены', chosen: 'Мастер выбран', done: 'Работа выполнена', rated: 'Оценён', cancelled: 'Отменён' };
+  var KIND = { fix: 'цена работы', diag: 'диагностика', talk: 'первая встреча' };
+
+  function el(tag, cls, text) { var n = document.createElement(tag); if (cls) { n.className = cls; } if (text !== undefined) { n.textContent = text; } return n; }
+  function msg(text, ok) { $('msg').textContent = text || ''; $('msg').className = ok ? 'ok' : ''; }
+  function when(iso) { var d = new Date(iso), p = function (n) { return (n < 10 ? '0' : '') + n; }; return p(d.getDate()) + '.' + p(d.getMonth() + 1) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()); }
+  function check(r) { if (r.error) { throw new Error(r.error.message); } return r.data; }
+
+  function show(signedIn) { $('login').hidden = signedIn; $('work').hidden = !signedIn; if (!signedIn) { window.clearInterval(timer); } }
+
+  function start(user) {
+    return db.from('profiles').select('role').eq('id', user.id).then(function (r) {
+      var rows = check(r);
+      if (!rows.length || rows[0].role !== 'operator') {
+        return db.auth.signOut().then(function () { show(false); msg('У этой учётной записи нет прав оператора.'); });
+      }
+      show(true); msg('');
+      return db.from('professions').select('name, price_kind').then(function (p) {
+        (check(p) || []).forEach(function (x) { kinds[x.name] = x.price_kind; });
+        window.clearInterval(timer);
+        timer = window.setInterval(function () { if (!document.hidden && !openForm) { load(); } }, 15000);
+        return load();
+      });
+    });
+  }
+
+  function load() {
+    if (busy) { return Promise.resolve(); }
+    busy = true;
+    var q = db.from('requests').select('*').order('created_at', { ascending: false }).limit(100);
+    if (filter === 'open') { q = q.in('status', ['new', 'offers']); } else if (filter === 'chosen') { q = q.in('status', ['chosen', 'done']); }
+    return q.then(function (r) {
+      var reqs = check(r), ids = reqs.map(function (x) { return x.id; });
+      if (!ids.length) { return draw(reqs, []); }
+      return db.from('offers').select('*').in('request_id', ids).order('created_at').then(function (o) { draw(reqs, check(o)); });
+    }).then(function () { $('stamp').textContent = 'Обновлено в ' + when(new Date().toISOString()).slice(6); })
+      .catch(function (e) { msg('Не получилось загрузить: ' + e.message); })
+      .then(function () { busy = false; });
+  }
+
+  function field(label, input, wide) { var l = el('label', wide ? 'wide' : '', label); l.appendChild(input); return l; }
+  function input(type, value, attrs) { var i = el('input'); i.type = type; i.value = value; for (var k in (attrs || {})) { i.setAttribute(k, attrs[k]); } return i; }
+
+  function form(req) {
+    var f = el('form', 'grid');
+    var name = input('text', '', { maxlength: 40, required: '' }), rating = input('number', '', { min: 1, max: 5, step: '0.1', placeholder: 'пусто, если новый' });
+    var jobs = input('number', '0', { min: 0, step: 1 }), price = input('number', '', { min: 0, step: 1, required: '' });
+    var kind = el('select'); Object.keys(KIND).forEach(function (k) { var o = el('option', '', KIND[k]); o.value = k; kind.appendChild(o); });
+    kind.value = kinds[req.profession] || 'fix';
+    var day = req.when_pref === 'Завтра' ? 'завтра' : (req.when_pref === 'Сегодня' ? 'сегодня' : '');
+    var time = input('text', day ? day + ', ' : '', { maxlength: 60, required: '', placeholder: 'завтра, 15:00–16:00' });
+    var warranty = input('number', '0', { min: 0, step: 1 });
+    var terms = input('text', 'Отмена бесплатно за час до назначенного времени', { maxlength: 160, required: '' });
+    var chk = el('select'); ['личность проверена', 'личность и документы проверены'].forEach(function (t) { var o = el('option', '', t); o.value = t; chk.appendChild(o); });
+    f.appendChild(field('Имя мастера', name)); f.appendChild(field('Цена, число без валюты (' + req.region + ')', price));
+    f.appendChild(field('За что цена', kind)); f.appendChild(field('Когда придёт', time));
+    f.appendChild(field('Рейтинг, от 1 до 5', rating)); f.appendChild(field('Сколько работ выполнил', jobs));
+    f.appendChild(field('Гарантия, дней (0, если нет)', warranty)); f.appendChild(field('Проверка', chk));
+    f.appendChild(field('Условия отмены', terms, true));
+    var go = el('button', 'wide', 'Отправить предложение заказчику'); go.type = 'submit'; f.appendChild(go);
+    f.addEventListener('submit', function (ev) {
+      ev.preventDefault(); go.disabled = true;
+      db.from('offers').insert({ request_id: req.id, master_name: name.value.trim(), rating: rating.value ? Number(rating.value) : null, jobs: Number(jobs.value) || 0, price: Math.round(Number(price.value)),
+        price_kind: kind.value, time_text: time.value.trim(), warranty_days: Number(warranty.value) || 0, terms: terms.value.trim(), check_text: chk.value }).select()
+        .then(function (r) { check(r); return req.status === 'new' ? db.from('requests').update({ status: 'offers' }).eq('id', req.id).select().then(check) : null; })
+        .then(function () { openForm = ''; msg('Предложение отправлено. Заказчик увидит его в течение нескольких секунд.', true); return load(); })
+        .catch(function (e) { go.disabled = false; msg('Не получилось сохранить: ' + e.message); });
+    });
+    return f;
+  }
+
+  function draw(reqs, offers) {
+    var box = $('list'); box.textContent = '';
+    if (!reqs.length) { box.appendChild(el('p', '', filter === 'open' ? 'Новых запросов нет. Страница сама проверяет сервер каждые 15 секунд.' : 'Здесь пока пусто.')); return; }
+    reqs.forEach(function (r) {
+      var mine = offers.filter(function (o) { return o.request_id === r.id; });
+      var card = el('article', 'card ' + r.status);
+      var top = el('div', 'top'); top.appendChild(el('h2', '', r.profession)); top.appendChild(el('span', 'tag', STATUS[r.status] || r.status)); card.appendChild(top);
+      card.appendChild(el('div', 'text', r.text));
+      card.appendChild(el('div', 'meta', 'Когда: ' + r.when_pref + (r.place ? ' · ' + r.place : '') + (r.lat ? ' · место на карте: ' + r.lat + ', ' + r.lon : '') + ' · страна: ' + r.region + ' · создан ' + when(r.created_at)));
+      if (r.phone && (r.status === 'chosen' || r.status === 'done')) {
+        var ph = el('div', 'phone', 'Телефон заказчика: '), a = el('a', '', r.phone); a.href = 'tel:' + r.phone; ph.appendChild(a); card.appendChild(ph);
+      } else if (r.status === 'chosen') { card.appendChild(el('div', 'meta', 'Телефон заказчик не оставил.')); }
+      if (r.stars) { card.appendChild(el('div', 'meta', 'Оценка: ' + r.stars + ' из 5' + (r.tags && r.tags.length ? ' · ' + r.tags.join(', ') : ''))); }
+      mine.forEach(function (o) {
+        var row = el('div', 'offer' + (r.chosen_offer === o.id ? ' picked' : ''));
+        row.appendChild(el('span', '', (r.chosen_offer === o.id ? 'ВЫБРАН · ' : '') + o.master_name + ' · ' + o.price + ' (' + KIND[o.price_kind] + ') · ' + o.time_text + (o.rating ? ' · ★ ' + o.rating : '') + (o.warranty_days ? ' · гарантия ' + o.warranty_days + ' дн.' : '')));
+        if (r.status === 'new' || r.status === 'offers') {
+          var del = el('button', 'ghost small', 'Убрать'); del.type = 'button';
+          del.addEventListener('click', function () {
+            if (del.getAttribute('data-sure') !== '1') { del.setAttribute('data-sure', '1'); del.textContent = 'Точно?'; return; }
+            db.from('offers').delete().eq('id', o.id).select().then(check).then(load).catch(function (e) { msg('Не получилось убрать: ' + e.message); });
+          });
+          row.appendChild(del);
+        }
+        card.appendChild(row);
+      });
+      if (r.status === 'new' || r.status === 'offers') {
+        if (openForm === r.id) { card.appendChild(form(r)); }
+        else {
+          var add = el('button', mine.length ? 'ghost small' : 'small', mine.length ? 'Добавить ещё предложение' : 'Внести предложение мастера'); add.type = 'button'; add.style.marginTop = '10px';
+          add.addEventListener('click', function () { openForm = r.id; load(); });
+          card.appendChild(add);
+        }
+      }
+      box.appendChild(card);
+    });
+  }
+
+  function marks() { Array.prototype.forEach.call(document.querySelectorAll('[data-f]'), function (b) { b.classList.toggle('on', b.getAttribute('data-f') === filter); }); }
+  Array.prototype.forEach.call(document.querySelectorAll('[data-f]'), function (b) { b.addEventListener('click', function () { filter = b.getAttribute('data-f'); openForm = ''; marks(); load(); }); });
+  marks();
+  $('refresh').addEventListener('click', function () { openForm = ''; load(); });
+  $('exit').addEventListener('click', function () { db.auth.signOut().then(function () { show(false); msg(''); }); });
+  $('login').addEventListener('submit', function (ev) {
+    ev.preventDefault(); $('enter').disabled = true; msg('');
+    db.auth.signInWithPassword({ email: $('email').value.trim(), password: $('pass').value }).then(function (r) {
+      $('enter').disabled = false; $('pass').value = '';
+      if (r.error) { msg(/Invalid login/i.test(r.error.message) ? 'Почта или пароль не подходят.' : 'Не получилось войти: ' + r.error.message); return; }
+      return start(r.data.user);
+    }).catch(function (e) { $('enter').disabled = false; msg('Нет связи с сервером: ' + e.message); });
+  });
+  db.auth.getSession().then(function (r) {
+    if (r.data && r.data.session) { return start(r.data.session.user); }
+    show(false);
+  }).catch(function () { show(false); });
+})();
+</script>
+</body>
+</html>

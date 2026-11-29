@@ -1,0 +1,4 @@
+-- СЭМ: телефон заказчика. Записывается только в момент подтверждения заказа.
+alter table public.requests add column if not exists phone text check (phone is null or char_length(phone) between 7 and 20);
+grant update (phone) on public.requests to authenticated;
+notify pgrst, 'reload schema';

@@ -184,8 +184,10 @@ h1 { margin: 0; font-size: clamp(28px, 9vw, 36px); line-height: 1.06; font-weigh
 .r-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .r-chips button { min-height: 44px; padding: 0 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--glass); font-size: 14px; }
 .r-chips button.on { border-color: var(--blue); background: rgba(56,189,248,0.2); font-weight: 600; }
-.page textarea, .page input[type=text] { width: 100%; padding: 14px 16px; border-radius: 18px; border: 1px solid var(--line); background: rgba(12,20,48,0.8); color: var(--ink); font: inherit; font-size: 16px; line-height: 1.4; resize: none; }
-.page input[type=text] { height: 54px; padding: 0 16px; }
+.page textarea, .page input[type=text], .page input[type=tel] { width: 100%; padding: 14px 16px; border-radius: 18px; border: 1px solid var(--line); background: rgba(12,20,48,0.8); color: var(--ink); font: inherit; font-size: 16px; line-height: 1.4; resize: none; }
+.page input[type=text], .page input[type=tel] { height: 54px; padding: 0 16px; }
+.page label.field { display: grid; gap: 8px; font-size: 14px; color: var(--muted); margin-top: 6px; }
+.page input.bad { border-color: rgba(252,165,165,0.8); }
 .page textarea::placeholder, .page input::placeholder { color: #8C99B4; }
 .r-line { min-height: 48px; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 0 14px; border-radius: 14px; border: 1px dashed rgba(186,230,253,0.45); background: rgba(24,34,70,0.5); font-size: 15px; }
 .r-line[hidden] { display: none; }

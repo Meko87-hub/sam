@@ -108,6 +108,8 @@ grant select on public.professions to anon, authenticated;
 grant select on public.profiles to authenticated;
 grant update (display_name, region) on public.profiles to authenticated;   -- роль человек сам себе поменять не может
 grant select, insert, delete on public.requests to authenticated;
-grant update (status, chosen_offer, stars, tags) on public.requests to authenticated;
+-- телефон заказчика: записывается только в момент подтверждения заказа
+alter table public.requests add column if not exists phone text check (phone is null or char_length(phone) between 7 and 20);
+grant update (status, chosen_offer, stars, tags, phone) on public.requests to authenticated;
 grant select, insert, delete on public.offers to authenticated;
 grant execute on function public.is_operator() to authenticated;

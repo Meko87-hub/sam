@@ -43,4 +43,9 @@ ok('А не может назначить себя оператором', !!(awa
 ok('А видит только свой профиль', (await as(A,'authenticated',()=>tryq('select * from public.profiles'))).rows.length === 1);
 ok('оценка вне 1–5 отклоняется', !!(await as(A,'authenticated',()=>tryq(`update public.requests set stars=9 where id=$1`,[rid]))).error);
 ok('А ставит оценку', !(await as(A,'authenticated',()=>tryq(`update public.requests set status='rated', stars=5, tags=array['Пришёл вовремя'] where id=$1`,[rid]))).error);
+await db.exec(fs.readFileSync('02-phone.txt','utf8').replace(/notify[^;]*;/,''));   // дополнение можно запускать и поверх готовой базы
+ok('А записывает телефон', !(await as(A,'authenticated',()=>tryq(`update public.requests set phone='+79001234567' where id=$1`,[rid]))).error);
+ok('слишком короткий телефон отклоняется', !!(await as(A,'authenticated',()=>tryq(`update public.requests set phone='12' where id=$1`,[rid]))).error);
+ok('Б не видит телефон А', (await as(B,'authenticated',()=>tryq('select phone from public.requests'))).rows.length === 0);
+ok('оператор видит телефон', (await as(OP,'authenticated',()=>tryq('select phone from public.requests'))).rows[0].phone === '+79001234567');
 console.log('ошибок:', bad); process.exit(bad?1:0);

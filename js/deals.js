@@ -1,5 +1,6 @@
-/* Этап 2. Раздел «Дела»: новый запрос с фото и список своих запросов.
-   Пробный режим: запросы хранятся только на этом устройстве. */
+/* Раздел «Дела»: новый запрос, список своих запросов, предложения, условия, оценка.
+   Запросы уходят на сервер, а на устройстве хранится их копия: список открывается сразу и без связи.
+   Адрес со словом ?demo включает показ с ненастоящими мастерами, сервер при этом не трогается. */
 (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
@@ -29,6 +30,9 @@
   }
   var deals = $('deals'), req = $('request');
   var draft = null, rec = null, dictating = false;
+  var SRV = window.APP_SERVER;
+  var ONLINE = !!(SRV && SRV.available && SRV.available()) && !/[?&]demo(?:[=&]|$)/.test(window.location.search);
+  var TRASH = 'deals.trash';
 
   function load() { try { return JSON.parse(window.localStorage.getItem(KEY) || '[]') || []; } catch (e) { return []; } }
   function save(list) {
@@ -46,7 +50,9 @@
   }
 
   /* ---------- список своих запросов ---------- */
-  var STATUS = { new: ['Ищем мастеров', ''], offers: ['3 предложения', 's-offers'], chosen: ['Мастер выбран', 's-chosen'], done: ['Ждёт оценки', 's-chosen'], rated: ['Завершён', 's-rated'] };
+  var STATUS = { new: ['Ищем мастеров', ''], offers: ['Есть предложения', 's-offers'], chosen: ['Мастер выбран', 's-chosen'], done: ['Ждёт оценки', 's-chosen'], rated: ['Завершён', 's-rated'] };
+  function plural(n, one, few, many) { var a = n % 10, b = n % 100; return n + ' ' + (a === 1 && b !== 11 ? one : (a >= 2 && a <= 4 && (b < 12 || b > 14) ? few : many)); }
+  /* update меняет только копию на устройстве; change ещё и сообщает серверу. */
   function update(id, patch) {
     var list = load(), out = null;
     list.forEach(function (r) { if (r.id === id) { for (var k in patch) { r[k] = patch[k]; } out = r; } });
@@ -54,12 +60,100 @@
     return out;
   }
   function find(id) { var out = null; load().forEach(function (r) { if (r.id === id) { out = r; } }); return out; }
-  function drawList() {
+
+  /* ---------- сервер ---------- */
+  function live(r) { return ONLINE && r && r.srv; }
+  var uploading = {};
+  /* Запрос, которого ещё нет на сервере, отправляем один раз, даже если спросили дважды подряд. */
+  function upload(r) {
+    if (r.sid) { return Promise.resolve(r); }
+    if (!uploading[r.id]) {
+      uploading[r.id] = SRV.createRequest({ cat: r.cat, text: r.text.slice(0, 600), when: r.when, place: r.place, geo: r.geo, region: REG.id() })
+        .then(function (row) { delete uploading[r.id]; return update(r.id, { sid: row.id }) || r; }, function (e) { delete uploading[r.id]; throw e; });
+    }
+    return uploading[r.id];
+  }
+  function serverPatch(patch) {
+    var p = {}, any = false;
+    if ('status' in patch) { p.status = patch.status; any = true; }
+    if ('chosen' in patch) { p.chosen_offer = patch.chosen ? (patch.chosen.sid || null) : null; any = true; }
+    if ('stars' in patch) { p.stars = patch.stars; any = true; }
+    if ('tags' in patch) { p.tags = patch.tags; any = true; }
+    if ('phone' in patch) { p.phone = patch.phone; any = true; }
+    return any ? p : null;
+  }
+  /* Если связи нет, изменение не теряется: оно ждёт в поле unsent и уходит при следующей сверке. */
+  function sendUnsent(r) {
+    if (!r.sid || !r.unsent) { return Promise.resolve(); }
+    var sent = JSON.stringify(r.unsent);
+    function done() { var now = find(r.id); if (now && JSON.stringify(now.unsent) === sent) { update(r.id, { unsent: null }); } }
+    return SRV.update(r.sid, r.unsent).then(done, function (e) {
+      /* сервер ещё не знает про поле «телефон»: остальное всё равно должно дойти */
+      if (!('phone' in r.unsent) || !/phone|42703|42501|PGRST204/.test(String(e.code) + ' ' + e.message)) { throw e; }
+      var rest = {}; for (var k in r.unsent) { if (k !== 'phone') { rest[k] = r.unsent[k]; } }
+      return SRV.update(r.sid, rest).then(done);
+    });
+  }
+  function change(id, patch) {
+    var r = update(id, patch), p = serverPatch(patch);
+    if (!live(r) || !p) { return r; }
+    var u = r.unsent || {}; for (var k in p) { u[k] = p[k]; }
+    r = update(id, { unsent: u });
+    if (r.sid) { sendUnsent(r).catch(function () { /* уйдёт при следующей сверке */ }); }
+    return r;
+  }
+  function trash() { try { return JSON.parse(window.localStorage.getItem(TRASH) || '[]') || []; } catch (e) { return []; } }
+  function dropFromServer(sid) {
+    var t = trash(); if (sid && t.indexOf(sid) < 0) { t.push(sid); }
+    try { window.localStorage.setItem(TRASH, JSON.stringify(t)); } catch (e) { /* нет места */ }
+    t.forEach(function (x) {
+      SRV.remove(x).then(function () {
+        try { window.localStorage.setItem(TRASH, JSON.stringify(trash().filter(function (y) { return y !== x; }))); } catch (e) { /* нет места */ }
+      }).catch(function () { /* попробуем при следующей сверке */ });
+    });
+  }
+  function offerFromRow(o) {
+    var kind = o.price_kind || 'fix', price = o.price;
+    return { sid: o.id, name: o.master_name, rating: o.rating === null || o.rating === undefined ? '' : String(o.rating).replace('.', ','), jobs: o.jobs || 0, warranty: o.warranty_days || 0,
+      terms: o.terms, time: o.time_text, price: price, kind: kind, diag: kind === 'diag', check: o.check_text,
+      priceText: kind === 'diag' ? 'диагностика ' + REG.money(price) : (kind === 'talk' ? 'первая встреча ' + REG.money(price) : REG.money(price)), priceShort: REG.short(price), priceFull: REG.money(price) };
+  }
+  function byRating(a, b) { return (parseFloat(String(b.rating).replace(',', '.')) || 0) - (parseFloat(String(a.rating).replace(',', '.')) || 0) || a.price - b.price; }
+  function stats(o) { return (o.rating ? '★ ' + o.rating + ' · ' : '') + (o.jobs ? plural(o.jobs, 'работа', 'работы', 'работ') : 'новый мастер'); }
+  var syncing = false;
+  /* Сверка с сервером: досылаем неотправленное и забираем новые статусы. */
+  function sync() {
+    if (!ONLINE || syncing) { return; }
+    var mine = load().filter(function (r) { return r.srv; });
+    if (!mine.length && !trash().length) { return; }
+    syncing = true;
+    if (trash().length) { dropFromServer(''); }
+    Promise.all(mine.map(function (r) { return upload(r).then(sendUnsent).catch(function () { /* нет связи */ }); }))
+      .then(function () { return SRV.myRequests(); })
+      .then(function (rows) {
+        var map = {}, changed = false, list = load();
+        rows.forEach(function (x) { map[x.id] = x; });
+        list.forEach(function (r) {
+          var row = r.sid && map[r.sid];
+          if (!row || r.unsent || row.status === 'cancelled' || row.status === r.status) { return; }
+          r.status = row.status; changed = true;
+        });
+        if (changed) { save(list); if (!deals.hidden) { drawList(true); } }
+        setInfo('');
+      })
+      .catch(function () { if (!deals.hidden) { setInfo('Нет связи с сервером. Запросы сохранены на устройстве и уйдут, когда связь появится.'); } })
+      .then(function () { syncing = false; });
+  }
+  var infoAuto = false;
+  function setInfo(text) { if (text) { $('dInfo').textContent = text; infoAuto = true; } else if (infoAuto) { $('dInfo').textContent = ''; infoAuto = false; } }
+
+  function drawList(noSync) {
     var box = $('dList'), list = load();
     box.textContent = '';
     $('dEmpty').hidden = list.length > 0;
     list.slice().reverse().forEach(function (r) {
       var st = STATUS[r.status || 'offers'] || STATUS.offers;
+      if (r.status === 'offers' && r.offers && r.offers.length) { st = [plural(r.offers.length, 'предложение', 'предложения', 'предложений'), st[1]]; }
       var card = el('article', 'd-card');
       var top = el('div', 'd-top');
       top.appendChild(el('strong', '', r.cat));
@@ -77,24 +171,25 @@
       var row = el('div', 'd-row');
       var act = null;
       if (!r.status || r.status === 'new' || r.status === 'offers') { act = ['Посмотреть предложения', function () { showOffers(r.id, false); }]; }
-      else if (r.status === 'chosen') { act = ['Работа выполнена', function () { update(r.id, { status: 'done' }); showRate(r.id); }]; }
+      else if (r.status === 'chosen') { act = ['Работа выполнена', function () { change(r.id, { status: 'done' }); showRate(r.id); }]; }
       else if (r.status === 'done') { act = ['Оценить работу', function () { showRate(r.id); }]; }
       if (act) { var ab = el('button', 'd-act', act[0]); ab.type = 'button'; ab.addEventListener('click', act[1]); row.appendChild(ab); }
       var del = el('button', 'd-del', r.status === 'chosen' ? 'Отменить заказ' : 'Удалить'); del.type = 'button';
       del.addEventListener('click', function () {
         if (del.getAttribute('data-sure') !== '1') { del.setAttribute('data-sure', '1'); del.textContent = r.status === 'chosen' ? 'Точно отменить?' : 'Точно удалить?'; return; }
-        if (r.status === 'chosen') { update(r.id, { status: 'offers', chosen: null }); $('dInfo').textContent = 'Заказ отменён. До назначенного времени больше часа, поэтому отмена бесплатная.'; }
-        else { save(load().filter(function (x) { return x.id !== r.id; })); }
-        drawList();
+        if (r.status === 'chosen') { change(r.id, { status: 'offers', chosen: null, phone: null }); infoAuto = false; $('dInfo').textContent = live(r) ? 'Заказ отменён.' : 'Заказ отменён. До назначенного времени больше часа, поэтому отмена бесплатная.'; }
+        else { save(load().filter(function (x) { return x.id !== r.id; })); if (live(r) && r.sid) { dropFromServer(r.sid); } }
+        drawList(true);
       });
       row.appendChild(del);
       card.appendChild(row);
       box.appendChild(card);
     });
+    if (!noSync) { sync(); }
   }
 
   /* ---------- предложения мастеров (пока примеры) ---------- */
-  var flow = $('flow'), flowTimer = null;
+  var flow = $('flow'), flowTimer = null, flowRun = 0;
   var REG = window.APP_REGION;
   var MASTERS = [
     { name: 'Мердан', rating: '4,9', jobs: 214, warranty: 30, terms: 'Отмена бесплатно за час до назначенного времени' },
@@ -115,41 +210,52 @@
   }
   function head(title, sub) { $('fTitle').textContent = title; $('fSub').textContent = sub; }
   function mainBtn(text, fn) { var b = $('fMain'); b.hidden = !text; b.textContent = text || ''; b.onclick = fn || null; b.disabled = false; }
-  function openFlow() { window.clearTimeout(flowTimer); deals.hidden = true; req.hidden = true; flow.hidden = false; $('fBody').textContent = ''; $('fBody').scrollTop = 0; }
-  function closeFlow() { window.clearTimeout(flowTimer); flow.hidden = true; openList(); }
+  function openFlow() { flowRun += 1; window.clearTimeout(flowTimer); deals.hidden = true; req.hidden = true; flow.hidden = false; $('fBody').textContent = ''; $('fBody').scrollTop = 0; }
+  function closeFlow() { flowRun += 1; window.clearTimeout(flowTimer); flow.hidden = true; openList(); }
   function fact(label, value) { var f = el('div', 'fact'); f.appendChild(el('b', '', label)); f.appendChild(document.createTextNode(value)); return f; }
   function speak(text) { if (window.APP_SAM && window.APP_SAM.speak) { window.APP_SAM.speak(text); } }
+
+  function spokenTime(t) { return t.replace('–', ' до ').replace(', ', ' в '); }
+  function drawOffers(r, id, demo) {
+    var body = $('fBody');
+    head('Предложения', r.cat + ' · ' + r.when.toLowerCase());
+    body.textContent = '';
+    if (demo) { body.appendChild(el('span', 'demo-tag', 'Пример: мастера и цены ненастоящие')); }
+    r.offers.forEach(function (o, i) {
+      var c = el('article', 'offer' + (i === 0 && r.offers.length > 1 ? ' best' : ''));
+      c.style.animationDelay = (i * 0.12) + 's';
+      if (i === 0 && r.offers.length > 1) { c.appendChild(el('span', 'offer-best', demo ? 'СЭМ советует: лучший рейтинг и опыт' : 'СЭМ советует: лучший рейтинг')); }
+      var top = el('div', 'offer-top');
+      top.appendChild(el('div', 'ava', o.name.charAt(0)));
+      var nm = el('div', 'offer-name'); nm.appendChild(el('strong', '', o.name)); nm.appendChild(el('span', '', stats(o) + ' · ' + (o.check || 'личность проверена')));
+      top.appendChild(nm);
+      var pr = el('div', 'offer-price', o.priceShort || REG.short(o.price)); pr.appendChild(el('small', '', o.kind === 'diag' ? 'диагностика' : (o.kind === 'talk' ? 'первая встреча' : 'цена работы')));
+      top.appendChild(pr);
+      c.appendChild(top);
+      var facts = el('div', 'facts');
+      facts.appendChild(fact('Когда', o.time));
+      facts.appendChild(o.warranty ? fact('Гарантия', plural(o.warranty, 'день', 'дня', 'дней')) : fact('Отмена', demo ? 'бесплатно за час' : 'по условиям'));
+      c.appendChild(facts);
+      var b = el('button', '', 'Выбрать'); b.type = 'button'; b.setAttribute('aria-label', 'Выбрать мастера: ' + o.name);
+      b.addEventListener('click', function () { showConfirm(id, i); });
+      c.appendChild(b);
+      body.appendChild(c);
+    });
+  }
+  function announce(offers) {
+    var o = offers[0], tail = o.name + ', ' + o.priceText + ', ' + spokenTime(o.time) + '.';
+    speak(offers.length === 1 ? 'Есть предложение: ' + tail : 'Предложений: ' + offers.length + '. Советую: ' + tail);
+  }
 
   function showOffers(id, fresh) {
     var r = find(id); if (!r) { return; }
     openFlow(); mainBtn('');
+    if (live(r)) { showLive(r, fresh); return; }
     var body = $('fBody');
     function list() {
       r = update(id, { status: r.status === 'chosen' ? 'chosen' : 'offers', offers: r.offers || makeOffers(r) });
-      head('Предложения', r.cat + ' · ' + r.when.toLowerCase());
-      body.textContent = '';
-      body.appendChild(el('span', 'demo-tag', 'Пример: мастера и цены ненастоящие'));
-      r.offers.forEach(function (o, i) {
-        var c = el('article', 'offer' + (i === 0 ? ' best' : ''));
-        c.style.animationDelay = (i * 0.12) + 's';
-        if (i === 0) { c.appendChild(el('span', 'offer-best', 'СЭМ советует: лучший рейтинг и опыт')); }
-        var top = el('div', 'offer-top');
-        top.appendChild(el('div', 'ava', o.name.charAt(0)));
-        var nm = el('div', 'offer-name'); nm.appendChild(el('strong', '', o.name)); nm.appendChild(el('span', '', '★ ' + o.rating + ' · ' + o.jobs + ' работ · ' + (o.check || 'личность проверена')));
-        top.appendChild(nm);
-        var pr = el('div', 'offer-price', o.priceShort || REG.short(o.price)); pr.appendChild(el('small', '', o.kind === 'diag' ? 'диагностика' : (o.kind === 'talk' ? 'первая встреча' : 'цена работы')));
-        top.appendChild(pr);
-        c.appendChild(top);
-        var facts = el('div', 'facts');
-        facts.appendChild(fact('Когда', o.time));
-        facts.appendChild(o.warranty ? fact('Гарантия', o.warranty + ' дней') : fact('Отмена', 'бесплатно за час'));
-        c.appendChild(facts);
-        var b = el('button', '', 'Выбрать'); b.type = 'button'; b.setAttribute('aria-label', 'Выбрать мастера: ' + o.name);
-        b.addEventListener('click', function () { showConfirm(id, i); });
-        c.appendChild(b);
-        body.appendChild(c);
-      });
-      if (fresh) { speak('Есть три предложения. Советую: ' + r.offers[0].name + ', ' + r.offers[0].priceText + ', ' + r.offers[0].time.replace('–', ' до ').replace(', ', ' в ') + '.'); }
+      drawOffers(r, id, true);
+      if (fresh) { announce(r.offers); }
     }
     if (fresh) {
       head('Ищем мастеров', 'Обычно это занимает несколько минут');
@@ -159,6 +265,43 @@
     } else { list(); }
   }
 
+  /* Настоящие предложения: ждём, пока их внесут, и показываем, как только появятся. */
+  function showLive(r, fresh) {
+    var id = r.id, run = flowRun, body = $('fBody'), shown = '', waitText = '';
+    function sign(list) { return list.map(function (o) { return o.sid; }).join(','); }
+    function wait(text) {
+      if (waitText === text) { return; }
+      waitText = text; shown = '';
+      head('Ищем мастеров', 'Обычно это занимает несколько минут');
+      body.textContent = '';
+      var w = el('div', 'searching'); w.appendChild(el('div', 'radar')); w.appendChild(el('span', '', text));
+      body.appendChild(w);
+      body.appendChild(el('small', 'center', 'Окно можно закрыть: запрос сохранён в разделе «Дела», предложения появятся там.'));
+    }
+    function show(list, say) {
+      var s = sign(list); if (s === shown) { return; }
+      shown = s; waitText = '';
+      r = update(id, { offers: list, status: r.status === 'new' ? 'offers' : r.status }) || r;
+      drawOffers(r, id, false);
+      if (say) { announce(list); }
+    }
+    function tick() {
+      if (run !== flowRun) { return; }
+      upload(r).then(function (x) { r = x; return SRV.offersFor(r.sid); }).then(function (rows) {
+        if (run !== flowRun) { return; }
+        var list = rows.map(offerFromRow).sort(byRating);
+        if (list.length) { show(list, fresh || !!waitText); } else { update(id, { offers: null }); wait('Запрос отправлен. Жду предложения от проверенных мастеров…'); }
+        flowTimer = window.setTimeout(tick, list.length ? 20000 : 8000);
+      }).catch(function () {
+        if (run !== flowRun) { return; }
+        if (!shown) { wait('Нет связи с сервером. Запрос сохранён на устройстве, отправлю его, как только связь появится.'); }
+        flowTimer = window.setTimeout(tick, 8000);
+      });
+    }
+    if (r.offers && r.offers.length && !fresh) { show(r.offers, false); } else { wait('Отправляю запрос проверенным мастерам…'); }
+    tick();
+  }
+
   function showConfirm(id, i) {
     var r = find(id); if (!r || !r.offers) { return; }
     var o = r.offers[i];
@@ -166,7 +309,7 @@
     head('Условия заказа', 'Проверьте и подтвердите');
     var body = $('fBody');
     var top = el('div', 'offer-top'); top.appendChild(el('div', 'ava', o.name.charAt(0)));
-    var nm = el('div', 'offer-name'); nm.appendChild(el('strong', '', o.name)); nm.appendChild(el('span', '', '★ ' + o.rating + ' · ' + o.jobs + ' работ')); top.appendChild(nm);
+    var nm = el('div', 'offer-name'); nm.appendChild(el('strong', '', o.name)); nm.appendChild(el('span', '', stats(o))); top.appendChild(nm);
     body.appendChild(top);
     var ul = el('ul', 'terms');
     [['Что нужно сделать', r.text],
@@ -175,14 +318,24 @@
      ['Когда', o.time.charAt(0).toUpperCase() + o.time.slice(1)],
      ['Оплата', 'Наличными после работы'],
      ['Отмена', o.terms]
-    ].concat(o.warranty ? [['Гарантия', o.warranty + ' дней на выполненную работу']] : []).forEach(function (t) { var li = el('li'); li.appendChild(el('b', '', t[0])); li.appendChild(document.createTextNode(t[1])); ul.appendChild(li); });
+    ].concat(o.warranty ? [['Гарантия', plural(o.warranty, 'день', 'дня', 'дней') + ' на выполненную работу']] : []).forEach(function (t) { var li = el('li'); li.appendChild(el('b', '', t[0])); li.appendChild(document.createTextNode(t[1])); ul.appendChild(li); });
     body.appendChild(ul);
-    body.appendChild(el('small', '', 'После подтверждения специалист увидит ваш телефон и адрес. До этого их не видит никто.'));
+    var phone = null;
+    if (live(r)) {
+      var lab = el('label', 'field', 'Ваш телефон для связи');
+      phone = el('input'); phone.type = 'tel'; phone.id = 'fPhone'; phone.autocomplete = 'tel'; phone.inputMode = 'tel'; phone.maxLength = 20; phone.placeholder = 'Номер с кодом страны';
+      try { phone.value = window.localStorage.getItem('sam.phone') || ''; } catch (e) { /* хранилище закрыто */ }
+      lab.appendChild(phone); body.appendChild(lab);
+      body.appendChild(el('small', '', 'Телефон увидят только оператор СЭМа и выбранный мастер, и только после подтверждения.'));
+    } else { body.appendChild(el('small', '', 'После подтверждения специалист увидит ваш телефон и адрес. До этого их не видит никто.')); }
     mainBtn('Подтвердить заказ', function () {
-      update(id, { status: 'chosen', chosen: o });
-      flow.hidden = true; openList();
-      $('dInfo').textContent = 'Заказ подтверждён: ' + o.name + ', ' + o.time + '. Условия записаны и не меняются.';
-      speak('Заказ подтверждён. Время: ' + o.time.replace('–', ' до ').replace(', ', ' в ') + '.');
+      var tel = phone ? phone.value.replace(/[^\d+]/g, '') : '';
+      if (phone && tel.replace(/\D/g, '').length < 7) { phone.focus(); phone.classList.add('bad'); speak('Напишите телефон, чтобы мастер мог с вами связаться.'); return; }
+      if (phone) { try { window.localStorage.setItem('sam.phone', phone.value.trim()); } catch (e) { /* хранилище закрыто */ } }
+      change(id, phone ? { status: 'chosen', chosen: o, phone: tel } : { status: 'chosen', chosen: o });
+      flowRun += 1; flow.hidden = true; openList();
+      infoAuto = false; $('dInfo').textContent = 'Заказ подтверждён: ' + o.name + ', ' + o.time + '. Условия записаны и не меняются.';
+      speak('Заказ подтверждён. Время: ' + spokenTime(o.time) + '.');
     });
   }
 
@@ -218,9 +371,9 @@
     body.appendChild(el('small', 'center', 'Мастер тоже оценит заказ. Оценки открываются одновременно, когда поставили оба.'));
     mainBtn('Отправить оценку', function () {
       if (!stars) { return; }
-      update(id, { status: 'rated', stars: stars, tags: Object.keys(picked).filter(function (k) { return picked[k]; }) });
+      change(id, { status: 'rated', stars: stars, tags: Object.keys(picked).filter(function (k) { return picked[k]; }) });
       flow.hidden = true; openList();
-      $('dInfo').textContent = 'Спасибо. Ваша оценка помогает другим выбирать мастера.';
+      infoAuto = false; $('dInfo').textContent = 'Спасибо. Ваша оценка помогает другим выбирать мастера.';
       speak('Спасибо за оценку.');
     });
     $('fMain').disabled = true;
@@ -304,7 +457,7 @@
     if (!check()) { note('Опишите задачу хотя бы несколькими словами.', true); return; }
     if (!draft.cat) { draft.cat = 'Другое'; }
     var list = load();
-    var item = { status: 'new', id: Date.now().toString(36), at: new Date().toISOString(), cat: draft.cat, text: $('rText').value.trim(), when: draft.when, photos: draft.photos, place: $('rPlace').value.trim(), geo: draft.geo };
+    var item = { status: 'new', srv: ONLINE, id: Date.now().toString(36), at: new Date().toISOString(), cat: draft.cat, text: $('rText').value.trim(), when: draft.when, photos: draft.photos, place: $('rPlace').value.trim(), geo: draft.geo };
     list.push(item);
     if (!save(list)) {
       item.photos = []; list[list.length - 1] = item;
@@ -317,7 +470,7 @@
   /* Запрос, собранный СЭМом в разговоре: форма не нужна. */
   function create(data) {
     var list = load();
-    var item = { status: 'new', id: Date.now().toString(36), at: new Date().toISOString(), cat: data.cat || 'Другое', text: data.text, when: data.when || 'Не срочно', photos: [], place: data.place || '', geo: data.geo || null };
+    var item = { status: 'new', srv: ONLINE, id: Date.now().toString(36), at: new Date().toISOString(), cat: data.cat || 'Другое', text: data.text, when: data.when || 'Не срочно', photos: [], place: data.place || '', geo: data.geo || null };
     list.push(item);
     if (!save(list)) { return false; }
     showOffers(item.id, true);
@@ -398,6 +551,9 @@
     if (ev.key !== 'Escape') { return; }
     if (!flow.hidden) { closeFlow(); } else if (!req.hidden) { closeRequest(true); openList(); } else if (!deals.hidden) { closeList(); }
   });
+
+  /* Пока список открыт, сверяемся с сервером сами: статус меняется без нажатий. */
+  window.setInterval(function () { if (ONLINE && !deals.hidden && !document.hidden) { sync(); } }, 15000);
 
   window.APP_DEALS = { openList: openList, openRequest: openRequest, guess: guess, create: create, count: function () { return load().length; } };
 })();
