@@ -264,3 +264,40 @@ h1 { margin: 0; font-size: clamp(28px, 9vw, 36px); line-height: 1.06; font-weigh
 .wake-line { position: relative; flex: 0 0 auto; margin: 10px 0 0; min-height: 20px; text-align: center; font-size: 13px; line-height: 1.35; color: var(--blue); align-self: center; max-width: 720px; overflow-wrap: anywhere; }
 .wake-line[hidden] { display: none; }
 .wake-line.warn { color: #FDE68A; }
+
+/* ---------- этап 3: предложения, условия, оценка ---------- */
+.demo-tag { align-self: flex-start; padding: 4px 10px; border-radius: 10px; border: 1px solid rgba(252,211,77,0.5); background: rgba(252,211,77,0.12); font-size: 12px; color: #FDE68A; }
+.searching { margin: 40px 0; display: flex; flex-direction: column; align-items: center; gap: 18px; text-align: center; font-size: 16px; color: var(--muted); }
+.radar { position: relative; width: 120px; height: 120px; border-radius: 50%; border: 1px solid var(--line); background: radial-gradient(circle, rgba(56,189,248,0.35), rgba(56,189,248,0) 70%); }
+.radar::before, .radar::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid rgba(125,211,252,0.8); animation: armed 1.8s ease-out infinite; }
+.radar::after { animation-delay: 0.9s; }
+.offer { position: relative; padding: 16px; border-radius: 20px; border: 1px solid var(--line); background: var(--glass); display: flex; flex-direction: column; gap: 10px; text-align: left; animation: rise 0.35s ease-out both; }
+.offer.best { border-color: var(--blue); box-shadow: 0 0 0 1px var(--blue), 0 0 26px rgba(56,189,248,0.3); }
+.offer-best { align-self: flex-start; padding: 4px 10px; border-radius: 10px; background: linear-gradient(135deg, #38BDF8, #6366F1); font-size: 12px; font-weight: 600; color: #fff; }
+.offer-top { display: flex; align-items: center; gap: 12px; }
+.ava { width: 48px; height: 48px; flex: 0 0 48px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 700; color: #061029; background: linear-gradient(135deg, #BAE6FD, #A5B4FC); }
+.offer-name { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.offer-name strong { font-size: 17px; }
+.offer-name span { font-size: 13px; color: var(--muted); }
+.offer-price { font-size: 22px; font-weight: 800; white-space: nowrap; }
+.offer-price small { display: block; font-size: 12px; font-weight: 500; color: var(--muted); text-align: right; }
+.facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.fact { padding: 10px 12px; border-radius: 14px; background: rgba(24,34,70,0.6); font-size: 14px; line-height: 1.3; }
+.fact b { display: block; font-size: 12px; font-weight: 500; color: var(--muted); margin-bottom: 2px; }
+.offer > button, .d-card .d-act { min-height: 48px; border-radius: 14px; border: 0; background: linear-gradient(135deg, #38BDF8, #6366F1); color: #fff; font-size: 15px; font-weight: 600; }
+.offer:not(.best) > button { background: rgba(24,34,70,0.8); border: 1px solid var(--line); }
+.d-card .d-act { padding: 0 16px; align-self: stretch; }
+.d-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.d-status.s-offers { background: rgba(56,189,248,0.18); border-color: rgba(125,211,252,0.6); }
+.d-status.s-chosen { background: rgba(165,180,252,0.2); border-color: rgba(165,180,252,0.7); }
+.d-status.s-rated { background: rgba(252,211,77,0.14); border-color: rgba(252,211,77,0.5); }
+.terms { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.terms li { padding: 12px 14px; border-radius: 14px; background: rgba(24,34,70,0.6); font-size: 15px; line-height: 1.35; }
+.terms li b { display: block; font-size: 12px; font-weight: 500; color: var(--muted); margin-bottom: 2px; }
+.stars { display: flex; justify-content: center; gap: 6px; margin: 8px 0; }
+.stars button { width: 54px; height: 54px; border: 0; background: transparent; font-size: 40px; line-height: 1; color: rgba(201,211,230,0.35); }
+.stars button.on { color: #FCD34D; text-shadow: 0 0 18px rgba(252,211,77,0.7); }
+.center { text-align: center; }
+.page-body h2 { margin: 8px 0 0; font-size: 20px; }
+@media (min-width: 700px) { .facts { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+#fBody > .r-chips { justify-content: center; }

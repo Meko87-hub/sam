@@ -44,15 +44,24 @@
   }
 
   /* ---------- список своих запросов ---------- */
+  var STATUS = { new: ['Ищем мастеров', ''], offers: ['3 предложения', 's-offers'], chosen: ['Мастер выбран', 's-chosen'], done: ['Ждёт оценки', 's-chosen'], rated: ['Завершён', 's-rated'] };
+  function update(id, patch) {
+    var list = load(), out = null;
+    list.forEach(function (r) { if (r.id === id) { for (var k in patch) { r[k] = patch[k]; } out = r; } });
+    save(list);
+    return out;
+  }
+  function find(id) { var out = null; load().forEach(function (r) { if (r.id === id) { out = r; } }); return out; }
   function drawList() {
     var box = $('dList'), list = load();
     box.textContent = '';
     $('dEmpty').hidden = list.length > 0;
     list.slice().reverse().forEach(function (r) {
+      var st = STATUS[r.status || 'offers'] || STATUS.offers;
       var card = el('article', 'd-card');
       var top = el('div', 'd-top');
       top.appendChild(el('strong', '', r.cat));
-      top.appendChild(el('span', 'd-status', 'Сохранён'));
+      top.appendChild(el('span', 'd-status ' + st[1], st[0]));
       card.appendChild(top);
       card.appendChild(el('p', '', r.text));
       if (r.photos && r.photos.length) {
@@ -60,18 +69,161 @@
         r.photos.forEach(function (src) { var i = el('img'); i.src = src; i.alt = 'Фото к запросу'; ph.appendChild(i); });
         card.appendChild(ph);
       }
+      if (r.chosen) { card.appendChild(el('p', '', 'Мастер: ' + r.chosen.name + ' · ' + r.chosen.time + ' · ' + r.chosen.priceText)); }
+      if (r.status === 'rated' && r.stars) { card.appendChild(el('p', '', 'Ваша оценка: ' + new Array(r.stars + 1).join('★'))); }
       card.appendChild(el('small', '', 'Когда: ' + r.when + (r.place ? ' · ' + r.place : '') + ' · создан ' + when(r.at)));
-      var del = el('button', 'd-del', 'Удалить'); del.type = 'button';
+      var row = el('div', 'd-row');
+      var act = null;
+      if (!r.status || r.status === 'new' || r.status === 'offers') { act = ['Посмотреть предложения', function () { showOffers(r.id, false); }]; }
+      else if (r.status === 'chosen') { act = ['Работа выполнена', function () { update(r.id, { status: 'done' }); showRate(r.id); }]; }
+      else if (r.status === 'done') { act = ['Оценить работу', function () { showRate(r.id); }]; }
+      if (act) { var ab = el('button', 'd-act', act[0]); ab.type = 'button'; ab.addEventListener('click', act[1]); row.appendChild(ab); }
+      var del = el('button', 'd-del', r.status === 'chosen' ? 'Отменить заказ' : 'Удалить'); del.type = 'button';
       del.addEventListener('click', function () {
-        if (del.getAttribute('data-sure') !== '1') { del.setAttribute('data-sure', '1'); del.textContent = 'Точно удалить?'; return; }
-        save(load().filter(function (x) { return x.id !== r.id; }));
+        if (del.getAttribute('data-sure') !== '1') { del.setAttribute('data-sure', '1'); del.textContent = r.status === 'chosen' ? 'Точно отменить?' : 'Точно удалить?'; return; }
+        if (r.status === 'chosen') { update(r.id, { status: 'offers', chosen: null }); $('dInfo').textContent = 'Заказ отменён. До приезда мастера больше часа, поэтому отмена бесплатная.'; }
+        else { save(load().filter(function (x) { return x.id !== r.id; })); }
         drawList();
       });
-      card.appendChild(del);
+      row.appendChild(del);
+      card.appendChild(row);
       box.appendChild(card);
     });
   }
-  function openList() { closeRequest(true); deals.hidden = false; drawList(); $('dNew').focus({ preventScroll: true }); }
+
+  /* ---------- предложения мастеров (пока примеры) ---------- */
+  var flow = $('flow'), flowTimer = null;
+  var PRICE = { 'Сантехника': [90, 120, 150], 'Электрика': [80, 110, 140], 'Бытовая техника': [50, 60, 70], 'Мебель и двери': [100, 140, 180], 'Уборка': [150, 200, 260], 'Другое': [100, 130, 170] };
+  var MASTERS = [
+    { name: 'Мердан', rating: '4,9', jobs: 214, warranty: 30, terms: 'Отмена бесплатно за час до приезда' },
+    { name: 'Сергей', rating: '4,8', jobs: 131, warranty: 14, terms: 'Отмена бесплатно за час до приезда' },
+    { name: 'Батыр', rating: '4,6', jobs: 58, warranty: 7, terms: 'Отмена бесплатно в любой момент до выезда' }
+  ];
+  function makeOffers(r) {
+    var p = PRICE[r.cat] || PRICE['Другое'], diag = r.cat === 'Бытовая техника';
+    var day = r.when === 'Завтра' ? 'завтра' : (r.when === 'Сегодня' ? 'сегодня' : 'в субботу');
+    var times = [day + ', 18:00–19:00', day + ', 15:00–16:00', day + ', 20:00–21:00'];
+    var order = [1, 0, 2];                                   // средняя цена у самого опытного, дешёвая у новичка
+    return MASTERS.map(function (m, i) {
+      var price = p[order[i]];
+      return { name: m.name, rating: m.rating, jobs: m.jobs, warranty: m.warranty, terms: m.terms, time: times[i], price: price, diag: diag,
+        priceText: diag ? 'диагностика ' + price + ' манатов' : price + ' манатов' };
+    });
+  }
+  function head(title, sub) { $('fTitle').textContent = title; $('fSub').textContent = sub; }
+  function mainBtn(text, fn) { var b = $('fMain'); b.hidden = !text; b.textContent = text || ''; b.onclick = fn || null; b.disabled = false; }
+  function openFlow() { window.clearTimeout(flowTimer); deals.hidden = true; req.hidden = true; flow.hidden = false; $('fBody').textContent = ''; $('fBody').scrollTop = 0; }
+  function closeFlow() { window.clearTimeout(flowTimer); flow.hidden = true; openList(); }
+  function fact(label, value) { var f = el('div', 'fact'); f.appendChild(el('b', '', label)); f.appendChild(document.createTextNode(value)); return f; }
+  function speak(text) { if (window.APP_SAM && window.APP_SAM.speak) { window.APP_SAM.speak(text); } }
+
+  function showOffers(id, fresh) {
+    var r = find(id); if (!r) { return; }
+    openFlow(); mainBtn('');
+    var body = $('fBody');
+    function list() {
+      r = update(id, { status: r.status === 'chosen' ? 'chosen' : 'offers', offers: r.offers || makeOffers(r) });
+      head('Предложения', r.cat + ' · ' + r.when.toLowerCase());
+      body.textContent = '';
+      body.appendChild(el('span', 'demo-tag', 'Пример: мастера и цены ненастоящие'));
+      r.offers.forEach(function (o, i) {
+        var c = el('article', 'offer' + (i === 0 ? ' best' : ''));
+        c.style.animationDelay = (i * 0.12) + 's';
+        if (i === 0) { c.appendChild(el('span', 'offer-best', 'СЭМ советует: лучший рейтинг и гарантия')); }
+        var top = el('div', 'offer-top');
+        top.appendChild(el('div', 'ava', o.name.charAt(0)));
+        var nm = el('div', 'offer-name'); nm.appendChild(el('strong', '', o.name)); nm.appendChild(el('span', '', '★ ' + o.rating + ' · ' + o.jobs + ' работ · личность проверена'));
+        top.appendChild(nm);
+        var pr = el('div', 'offer-price', o.price + ' ман.'); pr.appendChild(el('small', '', o.diag ? 'диагностика' : 'цена работы'));
+        top.appendChild(pr);
+        c.appendChild(top);
+        var facts = el('div', 'facts');
+        facts.appendChild(fact('Приедет', o.time));
+        facts.appendChild(fact('Гарантия', o.warranty + ' дней'));
+        c.appendChild(facts);
+        var b = el('button', '', 'Выбрать'); b.type = 'button'; b.setAttribute('aria-label', 'Выбрать мастера: ' + o.name);
+        b.addEventListener('click', function () { showConfirm(id, i); });
+        c.appendChild(b);
+        body.appendChild(c);
+      });
+      if (fresh) { speak('Есть три предложения. Советую мастера по имени ' + r.offers[0].name + ': ' + r.offers[0].priceText + ', приедет ' + r.offers[0].time.replace('–', ' до ').replace(', ', ' в ') + '.'); }
+    }
+    if (fresh) {
+      head('Ищем мастеров', 'Обычно это занимает несколько минут');
+      var w = el('div', 'searching'); w.appendChild(el('div', 'radar')); w.appendChild(el('span', '', 'Отправляю запрос проверенным мастерам рядом с вами…'));
+      body.appendChild(w);
+      flowTimer = window.setTimeout(list, 2600);
+    } else { list(); }
+  }
+
+  function showConfirm(id, i) {
+    var r = find(id); if (!r || !r.offers) { return; }
+    var o = r.offers[i];
+    openFlow();
+    head('Условия заказа', 'Проверьте и подтвердите');
+    var body = $('fBody');
+    var top = el('div', 'offer-top'); top.appendChild(el('div', 'ava', o.name.charAt(0)));
+    var nm = el('div', 'offer-name'); nm.appendChild(el('strong', '', o.name)); nm.appendChild(el('span', '', '★ ' + o.rating + ' · ' + o.jobs + ' работ')); top.appendChild(nm);
+    body.appendChild(top);
+    var ul = el('ul', 'terms');
+    [['Что нужно сделать', r.text],
+     ['Цена', o.diag ? 'Диагностика ' + o.price + ' манатов. Цену ремонта мастер назовёт после осмотра, и вы решите, соглашаться или нет.' : o.price + ' манатов. Мастер не может изменить цену без вашего согласия.'],
+     ['Когда', o.time.charAt(0).toUpperCase() + o.time.slice(1)],
+     ['Оплата', 'Наличными мастеру после работы'],
+     ['Отмена', o.terms],
+     ['Гарантия', o.warranty + ' дней на выполненную работу']
+    ].forEach(function (t) { var li = el('li'); li.appendChild(el('b', '', t[0])); li.appendChild(document.createTextNode(t[1])); ul.appendChild(li); });
+    body.appendChild(ul);
+    body.appendChild(el('small', '', 'После подтверждения мастер увидит ваш телефон и адрес. До этого их не видит никто.'));
+    mainBtn('Подтвердить заказ', function () {
+      update(id, { status: 'chosen', chosen: o });
+      flow.hidden = true; openList();
+      $('dInfo').textContent = 'Заказ подтверждён. ' + o.name + ' приедет ' + o.time + '. Условия записаны и не меняются.';
+      speak('Заказ подтверждён. Мастер приедет ' + o.time.replace('–', ' до ').replace(', ', ' в ') + '.');
+    });
+  }
+
+  var TAGS = { good: ['Пришёл вовремя', 'Цена как договорились', 'Аккуратно', 'Вежливый', 'Объяснил, что сделал'], bad: ['Опоздал', 'Цена изменилась', 'Неаккуратно', 'Грубил', 'Не доделал'] };
+  function showRate(id) {
+    var r = find(id); if (!r || !r.chosen) { return; }
+    openFlow();
+    head('Оценка работы', 'Мастер ' + r.chosen.name);
+    var body = $('fBody'), stars = 0, picked = {};
+    body.appendChild(el('h2', 'center', 'Как прошла работа?'));
+    var sb = el('div', 'stars'), tagBox = el('div', 'r-chips'), hint = el('small', 'center', 'Поставьте оценку от одной до пяти звёзд.');
+    function drawTags() {
+      tagBox.textContent = '';
+      if (!stars) { return; }
+      (stars >= 4 ? TAGS.good : TAGS.bad).forEach(function (t) {
+        var b = el('button', picked[t] ? 'on' : '', t); b.type = 'button'; b.setAttribute('aria-pressed', picked[t] ? 'true' : 'false');
+        b.addEventListener('click', function () { picked[t] = !picked[t]; drawTags(); });
+        tagBox.appendChild(b);
+      });
+    }
+    function drawStars() {
+      sb.textContent = '';
+      for (var n = 1; n <= 5; n++) {
+        (function (n) {
+          var b = el('button', n <= stars ? 'on' : '', '★'); b.type = 'button'; b.setAttribute('aria-label', 'Оценка ' + n + ' из 5');
+          b.addEventListener('click', function () { if ((stars >= 4) !== (n >= 4)) { picked = {}; } stars = n; drawStars(); drawTags(); hint.textContent = stars >= 4 ? 'Что понравилось? Отметьте, если хотите.' : 'Что пошло не так? Отметьте, если хотите.'; $('fMain').disabled = false; });
+          sb.appendChild(b);
+        })(n);
+      }
+    }
+    drawStars();
+    body.appendChild(sb); body.appendChild(hint); body.appendChild(tagBox);
+    body.appendChild(el('small', 'center', 'Мастер тоже оценит заказ. Оценки открываются одновременно, когда поставили оба.'));
+    mainBtn('Отправить оценку', function () {
+      if (!stars) { return; }
+      update(id, { status: 'rated', stars: stars, tags: Object.keys(picked).filter(function (k) { return picked[k]; }) });
+      flow.hidden = true; openList();
+      $('dInfo').textContent = 'Спасибо. Ваша оценка помогает другим выбирать мастера.';
+      speak('Спасибо за оценку.');
+    });
+    $('fMain').disabled = true;
+  }
+
+  function openList() { closeRequest(true); flow.hidden = true; deals.hidden = false; drawList(); $('dNew').focus({ preventScroll: true }); }
   function closeList() { deals.hidden = true; }
 
   /* ---------- новый запрос ---------- */
@@ -142,17 +294,14 @@
     if (!check()) { note('Опишите задачу хотя бы несколькими словами.', true); return; }
     if (!draft.cat) { draft.cat = 'Другое'; }
     var list = load();
-    var item = { id: Date.now().toString(36), at: new Date().toISOString(), cat: draft.cat, text: $('rText').value.trim(), when: draft.when, photos: draft.photos, place: $('rPlace').value.trim(), geo: draft.geo };
+    var item = { status: 'new', id: Date.now().toString(36), at: new Date().toISOString(), cat: draft.cat, text: $('rText').value.trim(), when: draft.when, photos: draft.photos, place: $('rPlace').value.trim(), geo: draft.geo };
     list.push(item);
     if (!save(list)) {
       item.photos = []; list[list.length - 1] = item;
       if (!save(list)) { note('Не получилось сохранить запрос: на устройстве нет места.', true); return; }
     }
     req.hidden = true;
-    deals.hidden = false; drawList();
-    var done = 'Запрос сохранён. Сейчас идёт пробный режим: мастера начнут получать запросы на следующем этапе.';
-    $('dInfo').textContent = done;
-    if (window.APP_SAM && window.APP_SAM.speak) { window.APP_SAM.speak('Запрос сохранён.'); }
+    showOffers(item.id, true);
   }
 
   /* ---------- диктовка описания ---------- */
@@ -207,6 +356,7 @@
   /* ---------- события ---------- */
   $('dNew').addEventListener('click', function () { openRequest(''); });
   $('dClose').addEventListener('click', closeList);
+  $('fClose').addEventListener('click', closeFlow);
   $('rClose').addEventListener('click', function () { closeRequest(true); openList(); });
   $('rText').addEventListener('input', check);
   $('rMic').addEventListener('click', dictate);
@@ -226,7 +376,7 @@
   });
   document.addEventListener('keydown', function (ev) {
     if (ev.key !== 'Escape') { return; }
-    if (!req.hidden) { closeRequest(true); openList(); } else if (!deals.hidden) { closeList(); }
+    if (!flow.hidden) { closeFlow(); } else if (!req.hidden) { closeRequest(true); openList(); } else if (!deals.hidden) { closeList(); }
   });
 
   window.APP_DEALS = { openList: openList, openRequest: openRequest, guess: guess, count: function () { return load().length; } };

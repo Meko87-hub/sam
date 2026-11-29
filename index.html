@@ -24,7 +24,7 @@
 
   <header class="top">
     <div class="brand">ВАШ ПОМОЩНИК</div>
-    <div class="stage">Этап 2</div>
+    <div class="stage">Этап 3</div>
   </header>
 
   <div class="globe-wrap" aria-hidden="true">
@@ -105,7 +105,7 @@
       </button>
     </header>
     <div class="page-body">
-      <p class="info" id="dInfo">Пробный режим: запросы сохраняются на этом устройстве. Мастера начнут получать их на следующем этапе.</p>
+      <p class="info" id="dInfo">Пробный режим: запросы хранятся на этом устройстве, а мастера и цены показаны для примера.</p>
       <p class="d-empty" id="dEmpty">Запросов пока нет. Опишите, что нужно починить или сделать, и добавьте фото.</p>
       <div id="dList"></div>
     </div>
@@ -142,6 +142,17 @@
       <p class="info" id="rNote" hidden></p>
     </div>
     <button type="button" class="big-btn" id="rSend" disabled>Сохранить запрос</button>
+  </section>
+
+  <section class="page" id="flow" aria-labelledby="fTitle" hidden>
+    <header class="a-head">
+      <div class="a-title"><strong id="fTitle"></strong><span id="fSub"></span></div>
+      <button type="button" class="icon-btn" id="fClose" aria-label="Назад к запросам">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+      </button>
+    </header>
+    <div class="page-body" id="fBody"></div>
+    <button type="button" class="big-btn" id="fMain" hidden></button>
   </section>
 
   <section class="sheet" id="voiceSheet" role="dialog" aria-modal="true" aria-labelledby="vsTitle" hidden>

@@ -465,7 +465,7 @@
     var hello = m[1] || '', name = m[2], rest = (m[3] || '').trim();
     /* «сам» без приветствия считаем именем только перед явной просьбой: иначе будут ложные срабатывания. */
     if (name === 'сам' && !hello && !/^(ты меня слыш|найди|помоги|открой|покажи|скажи|повтори|новый запрос|мои дела)/.test(rest)) { return; }
-    if (panel.hidden && $('deals').hidden && $('request').hidden) { panel.hidden = false; greet(null, true, true); }
+    if (panel.hidden && $('deals').hidden && $('request').hidden && $('flow').hidden) { panel.hidden = false; greet(null, true, true); }
     else if (panel.hidden) { return; }                      // открыт другой раздел: не мешаем
     if (!rest || /^(ты меня слышишь|ты здесь|ты тут|слышишь меня|ты слышишь)$/.test(rest)) {
       addUser(text); reply('Да, слушаю вас.', true);
