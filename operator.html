@@ -26,6 +26,8 @@
   .meta { font-size: 14px; color: #A9B6D3; overflow-wrap: anywhere; }
   .phone { margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; background: rgba(110,231,183,0.12); font-weight: 600; }
   .phone a { color: #6EE7B7; }
+  .photos { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .photos img { width: 96px; height: 96px; object-fit: cover; border-radius: 12px; border: 1px solid rgba(186,230,253,0.22); display: block; }
   .offer { display: flex; justify-content: space-between; gap: 10px; align-items: center; padding: 8px 10px; margin-top: 8px; border-radius: 12px; background: #0A1128; font-size: 14px; }
   .offer.picked { outline: 2px solid #6EE7B7; }
   .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
@@ -157,6 +159,17 @@
       if (r.phone && (r.status === 'chosen' || r.status === 'done')) {
         var ph = el('div', 'phone', 'Телефон заказчика: '), a = el('a', '', r.phone); a.href = 'tel:' + r.phone; ph.appendChild(a); card.appendChild(ph);
       } else if (r.status === 'chosen') { card.appendChild(el('div', 'meta', 'Телефон заказчик не оставил.')); }
+      if (r.photos && r.photos.length) {
+        var strip = el('div', 'photos'); card.appendChild(strip);
+        db.storage.from('request-photos').createSignedUrls(r.photos, 3600).then(function (res) {
+          if (res.error) { strip.appendChild(el('span', 'meta', 'Фото не открылись: ' + res.error.message)); return; }
+          (res.data || []).forEach(function (f) {
+            if (!f.signedUrl) { return; }
+            var a = el('a'); a.href = f.signedUrl; a.target = '_blank'; a.rel = 'noopener';
+            var img = el('img'); img.src = f.signedUrl; img.alt = 'Фото от заказчика'; img.loading = 'lazy'; a.appendChild(img); strip.appendChild(a);
+          });
+        });
+      }
       if (r.stars) { card.appendChild(el('div', 'meta', 'Оценка: ' + r.stars + ' из 5' + (r.tags && r.tags.length ? ' · ' + r.tags.join(', ') : ''))); }
       mine.forEach(function (o) {
         var row = el('div', 'offer' + (r.chosen_offer === o.id ? ' picked' : ''));

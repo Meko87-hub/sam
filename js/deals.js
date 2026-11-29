@@ -69,9 +69,20 @@
     if (r.sid) { return Promise.resolve(r); }
     if (!uploading[r.id]) {
       uploading[r.id] = SRV.createRequest({ cat: r.cat, text: r.text.slice(0, 600), when: r.when, place: r.place, geo: r.geo, region: REG.id() })
-        .then(function (row) { delete uploading[r.id]; return update(r.id, { sid: row.id }) || r; }, function (e) { delete uploading[r.id]; throw e; });
+        .then(function (row) { delete uploading[r.id]; var saved = update(r.id, { sid: row.id }) || r; sendPhotos(saved); return saved; }, function (e) { delete uploading[r.id]; throw e; });
     }
     return uploading[r.id];
+  }
+  /* Фото уходят после самого запроса и не задерживают его: предложения можно получать и без них. */
+  var photoBusy = {};
+  function sendPhotos(r) {
+    if (!r || !r.sid || r.photosSent || !r.photos || !r.photos.length || photoBusy[r.id] || !SRV.uploadPhoto) { return; }
+    photoBusy[r.id] = true;
+    Promise.all(r.photos.map(function (data, i) { return SRV.uploadPhoto(r.sid, i + 1, data); }))
+      .then(function (paths) { return SRV.update(r.sid, { photos: paths }); })
+      .then(function () { update(r.id, { photosSent: true }); })
+      .catch(function () { /* попробуем при следующей сверке */ })
+      .then(function () { delete photoBusy[r.id]; });
   }
   function serverPatch(patch) {
     var p = {}, any = false;
@@ -130,6 +141,7 @@
     if (!mine.length && !trash().length) { return; }
     syncing = true;
     if (trash().length) { dropFromServer(''); }
+    mine.forEach(sendPhotos);
     Promise.all(mine.map(function (r) { return upload(r).then(sendUnsent).catch(function () { /* нет связи */ }); }))
       .then(function () { return SRV.myRequests(); })
       .then(function (rows) {
@@ -571,7 +583,7 @@
   });
 
   /* Пока список открыт, сверяемся с сервером сами: статус меняется без нажатий. */
-  function waiting() { return load().some(function (r) { return r.srv && (r.status === 'new' || !r.sid || r.unsent); }); }
+  function waiting() { return load().some(function (r) { return r.srv && (r.status === 'new' || !r.sid || r.unsent || (r.photos && r.photos.length && !r.photosSent)); }); }
   window.setInterval(function () { if (ONLINE && !document.hidden && (!deals.hidden || (flow.hidden && waiting()))) { sync(); } }, 15000);
 
   window.APP_DEALS = { openList: openList, openRequest: openRequest, guess: guess, create: create, count: function () { return load().length; } };

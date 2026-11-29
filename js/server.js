@@ -40,7 +40,24 @@
     myRequests: function () { return ready().then(function (u) { return rows(client.from('requests').select('*').eq('user_id', u.id).order('created_at', { ascending: false })); }); },
     offersFor: function (requestId) { return ready().then(function () { return rows(client.from('offers').select('*').eq('request_id', requestId).order('created_at')); }); },
     update: function (requestId, patch) { return ready().then(function () { return one(client.from('requests').update(patch).eq('id', requestId).select()); }); },
-    remove: function (requestId) { return ready().then(function () { return rows(client.from('requests').delete().eq('id', requestId).select()); }); },
+    /* Вместе с запросом удаляются и его фото. */
+    remove: function (requestId) {
+      return ready().then(function () { return one(client.from('requests').select('*').eq('id', requestId)); }).then(function (row) {
+        var paths = row && row.photos ? row.photos : [];
+        var files = paths.length ? client.storage.from('request-photos').remove(paths).then(function () {}, function () {}) : Promise.resolve();
+        return files.then(function () { return rows(client.from('requests').delete().eq('id', requestId).select()); });
+      });
+    },
+    /* Фото запроса: лежат в закрытом хранилище, в папке владельца. Видит их только он сам и оператор. */
+    uploadPhoto: function (requestId, index, dataUrl) {
+      return ready().then(function (u) {
+        var bin = atob(String(dataUrl).split(',')[1] || ''), bytes = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) { bytes[i] = bin.charCodeAt(i); }
+        var path = u.id + '/' + requestId + '/' + index + '.jpg';
+        return client.storage.from('request-photos').upload(path, new Blob([bytes], { type: 'image/jpeg' }), { contentType: 'image/jpeg', upsert: true })
+          .then(function (r) { if (r.error) { fail(r.error); } return path; });
+      });
+    },
     /* только для проверки защиты: обычному пользователю сервер должен отказать */
     tryAddOffer: function (requestId) { return ready().then(function () { return client.from('offers').insert({ request_id: requestId, master_name: 'проверка', price: 1, time_text: 'проверка' }).select(); }); }
   };

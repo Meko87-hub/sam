@@ -21,7 +21,7 @@
       var op = u && u.id === 'op';
       if (this.op === 'insert') {
         if (this.t === 'offers' && !op) { return { data: null, error: { code: '42501', message: 'row-level security' } }; }
-        var row = Object.assign({ id: uid(), created_at: new Date().toISOString() }, this.t === 'requests' ? { user_id: u.id, status: 'new', chosen_offer: null, stars: null, tags: [], phone: null } : { jobs: 0, warranty_days: 0 }, this.p);
+        var row = Object.assign({ id: uid(), created_at: new Date().toISOString() }, this.t === 'requests' ? { user_id: u.id, status: 'new', chosen_offer: null, stars: null, tags: [], phone: null, photos: [] } : { jobs: 0, warranty_days: 0 }, this.p);
         rows.push(row); put(d); return { data: [row], error: null };
       }
       if (this.t === 'requests' && !op) { rows = rows.filter(function (r) { return r.user_id === u.id; }); }
@@ -37,6 +37,16 @@
     Q.prototype.then = function (a, b) { var self = this; return new Promise(function (ok) { setTimeout(function () { ok(self.run()); }, 20); }).then(a, b); };
     return {
       from: function (t) { return new Q(t); },
+      storage: { from: function (bucket) { return {
+        upload: function (path, blob) {
+          if (localStorage.getItem('fake.offline') === '1') { return Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }); }
+          if (path.split('/')[0] !== me().id) { return Promise.resolve({ data: null, error: { message: 'row-level security' } }); }
+          var f = JSON.parse(localStorage.getItem('fake.files') || '{}'); f[bucket + ':' + path] = [blob.size, blob.type]; localStorage.setItem('fake.files', JSON.stringify(f));
+          return Promise.resolve({ data: { path: path }, error: null });
+        },
+        remove: function (paths) { var f = JSON.parse(localStorage.getItem('fake.files') || '{}'); paths.forEach(function (x) { delete f[bucket + ':' + x]; }); localStorage.setItem('fake.files', JSON.stringify(f)); return Promise.resolve({ data: [], error: null }); },
+        createSignedUrls: function (paths) { return Promise.resolve({ data: paths.map(function (x) { return { path: x, signedUrl: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7#' + x }; }), error: null }); }
+      }; } },
       auth: {
         getSession: function () { var u = me(); return Promise.resolve({ data: { session: u ? { user: u } : null }, error: null }); },
         signInAnonymously: function () {

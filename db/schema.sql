@@ -110,6 +110,8 @@ grant update (display_name, region) on public.profiles to authenticated;   -- р
 grant select, insert, delete on public.requests to authenticated;
 -- телефон заказчика: записывается только в момент подтверждения заказа
 alter table public.requests add column if not exists phone text check (phone is null or char_length(phone) between 7 and 20);
-grant update (status, chosen_offer, stars, tags, phone) on public.requests to authenticated;
+alter table public.requests add column if not exists photos text[] not null default '{}';
+grant update (status, chosen_offer, stars, tags, phone, photos) on public.requests to authenticated;
+-- хранилище фото и его правила: см. 03-photos.txt
 grant select, insert, delete on public.offers to authenticated;
 grant execute on function public.is_operator() to authenticated;

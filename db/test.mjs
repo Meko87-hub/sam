@@ -48,4 +48,18 @@ ok('А записывает телефон', !(await as(A,'authenticated',()=>tr
 ok('слишком короткий телефон отклоняется', !!(await as(A,'authenticated',()=>tryq(`update public.requests set phone='12' where id=$1`,[rid]))).error);
 ok('Б не видит телефон А', (await as(B,'authenticated',()=>tryq('select phone from public.requests'))).rows.length === 0);
 ok('оператор видит телефон', (await as(OP,'authenticated',()=>tryq('select phone from public.requests'))).rows[0].phone === '+79001234567');
+// заглушка хранилища Supabase: проверяем, что дополнение выполняется и правила работают
+await db.exec(`create schema storage;
+  create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
+  create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text, name text);
+  alter table storage.objects enable row level security;
+  create function storage.foldername(name text) returns text[] language sql immutable as $$ select (string_to_array(name,'/'))[1:array_length(string_to_array(name,'/'),1)-1] $$;
+  grant usage on schema storage to authenticated; grant all on storage.objects to authenticated; grant execute on function storage.foldername(text) to authenticated;`);
+const photosSql = fs.readFileSync('03-photos.txt','utf8').replace(/notify[^;]*;/,'');
+await db.exec(photosSql); await db.exec(photosSql);
+ok('А кладёт фото в свою папку', !(await as(A,'authenticated',()=>tryq(`insert into storage.objects (bucket_id,name) values ('request-photos',$1)`,[A+'/'+rid+'/1.jpg']))).error);
+ok('А не может положить фото в папку Б', !!(await as(A,'authenticated',()=>tryq(`insert into storage.objects (bucket_id,name) values ('request-photos',$1)`,[B+'/x/1.jpg']))).error);
+ok('Б не видит фото А', (await as(B,'authenticated',()=>tryq('select * from storage.objects'))).rows.length === 0);
+ok('оператор видит фото', (await as(OP,'authenticated',()=>tryq('select * from storage.objects'))).rows.length === 1);
+ok('А записывает список фото', !(await as(A,'authenticated',()=>tryq(`update public.requests set photos=array[$2] where id=$1`,[rid,A+'/'+rid+'/1.jpg']))).error);
 console.log('ошибок:', bad); process.exit(bad?1:0);
