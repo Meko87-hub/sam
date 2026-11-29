@@ -148,12 +148,22 @@
   function drawSheet() {
     var kinds = $('vsKinds'), note = $('vsNote'), rate = $('vsRate'), all = $('vsAll');
     kinds.textContent = ''; rate.textContent = ''; all.textContent = '';
-    kinds.appendChild(kindCard('f', 'Женский'));
-    kinds.appendChild(kindCard('m', 'Мужской'));
     var hasF = !!bestOf('f'), hasM = !!bestOf('m'), msg = '';
+    if (hasF || hasM) {
+      kinds.appendChild(kindCard('f', 'Женский'));
+      kinds.appendChild(kindCard('m', 'Мужской'));
+    } else if (voices.length) {
+      /* Устройство не сообщает тип голоса (так бывает на Android): показываем один голос устройства. */
+      var one = currentVoice(), card = el('div', 'vs-kind on wide');
+      card.appendChild(el('strong', '', 'Голос этого устройства'));
+      card.appendChild(el('small', '', 'Женский он или мужской, задаётся в настройках самого устройства.'));
+      var row = el('div', 'vs-row'), listen = el('button', 'pick', 'Послушать'); listen.type = 'button';
+      listen.addEventListener('click', function () { say(SAMPLE, one, prefs.rate); });
+      row.appendChild(listen); card.appendChild(row); kinds.appendChild(card);
+    }
     if (!synth) { msg = 'На этом устройстве нет встроенного голоса. СЭМ отвечает текстом.'; }
     else if (!voices.length) { msg = 'На устройстве не найден русский голос. Установите его в настройках устройства: раздел «Язык и речь» или «Синтез речи».'; }
-    else if (!hasF && !hasM && voices.length === 1) { msg = 'На этом устройстве один русский голос. Другие голоса, женские и мужские, можно добавить в настройках устройства: раздел «Синтез речи» или «Язык и речь».'; }
+    else if (!hasF && !hasM && voices.length === 1) { msg = 'Чтобы поменять голос: Настройки устройства, поиск по словам «Синтез речи», затем значок настроек рядом с синтезатором и выбор голоса для русского языка.'; }
     else if (!hasF && !hasM) { msg = 'Устройство не сообщает, какой голос женский, а какой мужской. Откройте список ниже, послушайте и выберите тот, что нравится.'; }
     else if (!hasF || !hasM) { msg = 'На этом устройстве есть только ' + (hasF ? 'женский' : 'мужской') + ' русский голос. Второй можно добавить в настройках устройства, раздел «Язык и речь».'; }
     note.textContent = msg; note.hidden = !msg;

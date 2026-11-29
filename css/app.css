@@ -153,3 +153,6 @@ h1 { margin: 0; font-size: clamp(28px, 9vw, 36px); line-height: 1.06; font-weigh
 .a-form button.mic.listening { color: #fff; border-color: transparent; background: linear-gradient(135deg, #F43F5E, #FB7185); animation: micpulse 1.2s ease-out infinite; }
 @keyframes micpulse { 0% { box-shadow: 0 0 0 0 rgba(244,63,94,0.7); } 100% { box-shadow: 0 0 0 16px rgba(244,63,94,0); } }
 @media (prefers-reduced-motion: reduce) { .a-form button.mic.listening { animation: none; } }
+
+.vs-kind.wide { grid-column: 1 / -1; }
+.vs-kind.wide small { min-height: 0; }
