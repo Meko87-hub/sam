@@ -1,0 +1,230 @@
+-- СЭМ: первая версия базы. Справочник профессий, пользователи, запросы, предложения.
+-- Все таблицы закрыты защитой строк (RLS): человек видит только своё, оператор видит всё.
+
+-- ---------- справочник профессий ----------
+create table if not exists public.professions (
+  id text primary key,
+  grp text not null,
+  name text not null unique,
+  price_kind text not null check (price_kind in ('fix','diag','talk')),
+  check_level int not null check (check_level in (2,3)),
+  names text[] not null default '{}',
+  problems text[] not null default '{}'
+);
+alter table public.professions enable row level security;
+drop policy if exists professions_read on public.professions;
+create policy professions_read on public.professions for select to anon, authenticated using (true);
+
+-- ---------- пользователи ----------
+create table if not exists public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  display_name text,
+  region text not null default 'tm',
+  role text not null default 'user' check (role in ('user','operator'))
+);
+alter table public.profiles enable row level security;
+
+-- Оператор ли текущий пользователь. Функция читает profiles в обход защиты строк, иначе правило ссылалось бы само на себя.
+create or replace function public.is_operator() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.profiles where id = auth.uid() and role = 'operator');
+$$;
+
+drop policy if exists profiles_read on public.profiles;
+create policy profiles_read on public.profiles for select to authenticated using (id = auth.uid() or public.is_operator());
+drop policy if exists profiles_update on public.profiles;
+create policy profiles_update on public.profiles for update to authenticated using (id = auth.uid()) with check (id = auth.uid());
+
+-- При появлении нового пользователя сама создаётся строка профиля.
+create or replace function public.handle_new_user() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.profiles (id) values (new.id) on conflict (id) do nothing;
+  return new;
+end; $$;
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created after insert on auth.users for each row execute function public.handle_new_user();
+
+-- ---------- запросы ----------
+create table if not exists public.requests (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  profession text not null,
+  text text not null check (char_length(text) between 3 and 600),
+  when_pref text not null default 'Не срочно' check (when_pref in ('Сегодня','Завтра','Не срочно')),
+  place text not null default '',
+  lat double precision,
+  lon double precision,
+  region text not null default 'tm',
+  status text not null default 'new' check (status in ('new','offers','chosen','done','rated','cancelled')),
+  chosen_offer uuid,
+  stars int check (stars between 1 and 5),
+  tags text[] not null default '{}'
+);
+create index if not exists requests_user_idx on public.requests (user_id, created_at desc);
+create index if not exists requests_status_idx on public.requests (status, created_at desc);
+alter table public.requests enable row level security;
+drop policy if exists requests_read on public.requests;
+create policy requests_read on public.requests for select to authenticated using (user_id = auth.uid() or public.is_operator());
+drop policy if exists requests_insert on public.requests;
+create policy requests_insert on public.requests for insert to authenticated with check (user_id = auth.uid());
+drop policy if exists requests_update on public.requests;
+create policy requests_update on public.requests for update to authenticated
+  using (user_id = auth.uid() or public.is_operator()) with check (user_id = auth.uid() or public.is_operator());
+drop policy if exists requests_delete on public.requests;
+create policy requests_delete on public.requests for delete to authenticated using (user_id = auth.uid());
+
+-- ---------- предложения мастеров ----------
+create table if not exists public.offers (
+  id uuid primary key default gen_random_uuid(),
+  request_id uuid not null references public.requests(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  created_by uuid not null default auth.uid() references auth.users(id),
+  master_name text not null,
+  rating numeric(2,1) check (rating between 1 and 5),
+  jobs int not null default 0,
+  price int not null check (price >= 0),
+  price_kind text not null default 'fix' check (price_kind in ('fix','diag','talk')),
+  time_text text not null,
+  warranty_days int not null default 0,
+  terms text not null default 'Отмена бесплатно за час до назначенного времени',
+  check_text text not null default 'личность проверена'
+);
+create index if not exists offers_request_idx on public.offers (request_id);
+alter table public.offers enable row level security;
+drop policy if exists offers_read on public.offers;
+create policy offers_read on public.offers for select to authenticated
+  using (public.is_operator() or exists (select 1 from public.requests r where r.id = request_id and r.user_id = auth.uid()));
+drop policy if exists offers_insert on public.offers;
+create policy offers_insert on public.offers for insert to authenticated with check (public.is_operator());
+drop policy if exists offers_delete on public.offers;
+create policy offers_delete on public.offers for delete to authenticated using (public.is_operator());
+
+-- ---------- кто к каким таблицам вообще допущен ----------
+grant usage on schema public to anon, authenticated;
+grant select on public.professions to anon, authenticated;
+grant select on public.profiles to authenticated;
+grant update (display_name, region) on public.profiles to authenticated;   -- роль человек сам себе поменять не может
+grant select, insert, delete on public.requests to authenticated;
+grant update (status, chosen_offer, stars, tags) on public.requests to authenticated;
+grant select, insert, delete on public.offers to authenticated;
+grant execute on function public.is_operator() to authenticated;
+
+-- Справочник профессий: 113 записей
+insert into public.professions (id, grp, name, price_kind, check_level, names, problems) values
+('santeh', 'Дом и ремонт', 'Сантехник', 'fix', 2, array['сантехник']::text[], array['кран$','крана$','смесител','унитаз','раковин','течет','протека','подтека','засор','канализац','бачок','сифон','труба$','трубу$','трубы$','прорвало','счетчик воды']::text[]),
+('elektrik', 'Дом и ремонт', 'Электрик', 'fix', 2, array['электрик']::text[], array['розетк','проводк','выключател','щиток','выбивает','замыкан','искрит','нет света','свет не','люстр','лампочк','счетчик электр']::text[]),
+('muzh', 'Дом и ремонт', 'Мастер на час', 'fix', 2, array['мастер на час','муж на час','разнорабоч']::text[], array['повесить','прибить','просверлить','карниз','полку$','полки$','мелкий ремонт']::text[]),
+('mebel', 'Дом и ремонт', 'Сборщик мебели', 'fix', 2, array['сборщик мебел','мебельщик']::text[], array['собрать шкаф','собрать мебел','собрать кроват','собрать стол','разобрать шкаф','шкаф','кроват','комод','кухонный гарнитур']::text[]),
+('dveri', 'Дом и ремонт', 'Мастер по дверям и замкам', 'fix', 2, array['замочник','вскрытие']::text[], array['замок$','замка$','замки$','двер','петл','заклинил','захлопнул','ключ сломал','поменять личинк']::text[]),
+('okna', 'Дом и ремонт', 'Мастер по окнам', 'fix', 2, array['оконщик']::text[], array['окно$','окна$','окон$','стеклопакет','москитн','подоконник','дует из']::text[]),
+('klining', 'Дом и ремонт', 'Уборка', 'fix', 2, array['уборщиц','клинер','клининг','домработниц']::text[], array['уборк','убрать квартир','убрать дом','убраться','помыть окна','генеральн','уборка после ремонта']::text[]),
+('himchistka', 'Дом и ремонт', 'Химчистка мебели и ковров', 'fix', 2, array['химчистк']::text[], array['почистить диван','почистить ковер','пятно на диване','стирка ковр','чистка ковр','почистить матрас']::text[]),
+('kondic', 'Дом и ремонт', 'Мастер по кондиционерам', 'diag', 2, array['кондиционерщик']::text[], array['кондиционер','сплит','не холодит','заправить кондиционер']::text[]),
+('gaz', 'Дом и ремонт', 'Мастер по газовым котлам и колонкам', 'diag', 3, array['газовщик']::text[], array['газовый котел','газовая колонк','газовую колонк','котел$','котла$','колонка не','газовую плиту подключить']::text[]),
+('dezinsek', 'Дом и ремонт', 'Обработка от насекомых', 'fix', 2, array['дезинсек','дезинфек']::text[], array['таракан','клоп','мыши$','мышей$','муравь','насеком','потравить']::text[]),
+('sadovnik', 'Дом и ремонт', 'Садовник', 'fix', 2, array['садовник']::text[], array['газон','обрезать дерев','в саду','сад$','полив','участок убрать','покосить трав']::text[]),
+('shveya', 'Дом и ремонт', 'Швея, ателье', 'fix', 2, array['швея$','швею$','портн','ателье']::text[], array['подшить','ушить','сшить','молнию$','укоротить брюки','шторы сшить']::text[]),
+('obuv', 'Дом и ремонт', 'Мастер по обуви', 'fix', 2, array['сапожник','обувщик']::text[], array['обув','набойк','каблук','подошв','ботинк','туфл','сапоги$','кроссовк']::text[]),
+('chasy', 'Дом и ремонт', 'Часовой мастер', 'fix', 2, array['часовщик']::text[], array['часы$','часов$','батарейку в час','ремешок']::text[]),
+('kluch', 'Дом и ремонт', 'Изготовление ключей', 'fix', 2, array['ключник']::text[], array['дубликат ключ','сделать ключ','копию ключ']::text[]),
+('yuvelir', 'Дом и ремонт', 'Ювелир', 'fix', 2, array['ювелир']::text[], array['кольцо$','цепочк','серьг','золото почин','уменьшить кольцо']::text[]),
+('velo', 'Дом и ремонт', 'Ремонт велосипедов и самокатов', 'fix', 2, array['веломастер']::text[], array['велосипед','самокат']::text[]),
+('pech', 'Дом и ремонт', 'Печник, тамдыр', 'fix', 2, array['печник']::text[], array['тамдыр','печь$','печку$','камин','мангал сложить']::text[]),
+('skvazh', 'Дом и ремонт', 'Бурение скважин и колодцев', 'fix', 2, array['бурильщик']::text[], array['скважин','колодец','пробурить']::text[]),
+('prach', 'Дом и ремонт', 'Стирка и глажка', 'fix', 2, array['прачечн']::text[], array['постирать','погладить','стирка белья','глажк']::text[]),
+('plitka', 'Стройка и отделка', 'Плиточник', 'fix', 2, array['плиточник']::text[], array['плитк','кафел','затирк']::text[]),
+('malyar', 'Стройка и отделка', 'Маляр-штукатур', 'fix', 2, array['маляр','штукатур']::text[], array['покрасить стен','покрасить потолок','шпакле','оштукатур','обои$','обоев$','поклеить']::text[]),
+('stroitel', 'Стройка и отделка', 'Строительная бригада', 'fix', 2, array['строител','бригад','прораб']::text[], array['ремонт квартир','ремонт дома','построить дом','пристройк','под ключ','капитальный ремонт']::text[]),
+('krovlya', 'Стройка и отделка', 'Кровельщик', 'fix', 2, array['кровельщик']::text[], array['крыша$','крышу$','крыши$','кровл','течет крыш','шифер']::text[]),
+('svarka', 'Стройка и отделка', 'Сварщик', 'fix', 2, array['сварщик']::text[], array['сварк','сварить','ворота$','решетк','навес$','забор из']::text[]),
+('potolki', 'Стройка и отделка', 'Натяжные потолки', 'fix', 2, array['потолочник']::text[], array['натяжн','потолок натян','натянуть потолок']::text[]),
+('poly', 'Стройка и отделка', 'Мастер по полам', 'fix', 2, array['паркетчик']::text[], array['ламинат','линолеум','паркет','постелить пол','стяжк','залить пол']::text[]),
+('gipso', 'Стройка и отделка', 'Гипсокартонщик', 'fix', 2, array['гипсокартонщик']::text[], array['гипсокартон','перегородк']::text[]),
+('plotnik', 'Стройка и отделка', 'Плотник, столяр', 'fix', 2, array['плотник','столяр']::text[], array['из дерева','беседк','деревянн лестниц','топчан']::text[]),
+('steklo', 'Стройка и отделка', 'Стекольщик', 'fix', 2, array['стекольщик']::text[], array['стекло$','стекла$','зеркал','разбили окно','вставить стекло']::text[]),
+('interyer', 'Стройка и отделка', 'Дизайнер интерьера', 'talk', 2, array['дизайнер интерьер']::text[], array['дизайн квартир','дизайн-проект','дизайн проект','планировк']::text[]),
+('arhitekt', 'Стройка и отделка', 'Архитектор, проектировщик', 'talk', 3, array['архитектор','проектировщик']::text[], array['проект дома','чертеж']::text[]),
+('stiral', 'Техника и электроника', 'Мастер по стиральным машинам', 'diag', 2, array['мастер по стиральн']::text[], array['стиральн','стиралк','не сливает','не отжимает','барабан']::text[]),
+('holod', 'Техника и электроника', 'Мастер по холодильникам', 'diag', 2, array['холодильщик']::text[], array['холодильник','морозил','не морозит']::text[]),
+('tv', 'Техника и электроника', 'Телемастер', 'diag', 2, array['телемастер']::text[], array['телевизор','антенн','приставк','спутников']::text[]),
+('plita', 'Техника и электроника', 'Мастер по плитам и духовкам', 'diag', 2, array['мастер по плитам']::text[], array['плита$','плиту$','плиты$','духовк','конфорк','варочн']::text[]),
+('phone', 'Техника и электроника', 'Ремонт телефонов и планшетов', 'diag', 2, array['мастер по телефон']::text[], array['телефон','смартфон','айфон','разбил экран','экран разбил','не заряжается','планшет']::text[]),
+('comp', 'Техника и электроника', 'Компьютерный мастер', 'diag', 2, array['компьютерщик','сисадмин']::text[], array['компьютер','ноутбук','виндовс','windows','вирус','принтер','роутер','вайфай','wi fi','интернет не работ','переустановить']::text[]),
+('melkaya', 'Техника и электроника', 'Мастер по мелкой бытовой технике', 'diag', 2, array['мастер по бытовой']::text[], array['посудомо','микроволнов','пылесос','утюг$','мультивар','кофемашин','мясорубк']::text[]),
+('boiler', 'Техника и электроника', 'Мастер по водонагревателям', 'diag', 2, array['мастер по бойлер']::text[], array['бойлер','водонагревател','аристон']::text[]),
+('kamery', 'Техника и электроника', 'Установка камер и домофонов', 'fix', 2, array['монтажник']::text[], array['видеонаблюд','камеру наблюд','камеры наблюд','домофон','сигнализац']::text[]),
+('avtomeh', 'Авто', 'Автомеханик', 'diag', 2, array['автомеханик','автослесар','моторист']::text[], array['двигател','мотор$','машина не заводится','не заводится','стук в','коробк передач','сцеплен','замена масла','тормоз','подвеск']::text[]),
+('avtoel', 'Авто', 'Автоэлектрик', 'diag', 2, array['автоэлектрик']::text[], array['стартер','генератор','сел аккумулятор','аккумулятор сел','не горит фар','прикурить']::text[]),
+('shiny', 'Авто', 'Шиномонтаж', 'fix', 2, array['шиномонтаж']::text[], array['колесо$','колеса$','шину$','шины$','прокол','балансировк','переобу']::text[]),
+('kuzov', 'Авто', 'Кузовной ремонт', 'diag', 2, array['кузовщик','жестянщик']::text[], array['вмятин','царапин','бампер','покрасить машин','кузов','после аварии','после дтп']::text[]),
+('evak', 'Авто', 'Эвакуатор', 'fix', 2, array['эвакуатор']::text[], array['эвакуир','отбуксир','машина не едет']::text[]),
+('moyka', 'Авто', 'Автомойка, химчистка салона', 'fix', 2, array['автомойщик']::text[], array['помыть машин','автомойк','химчистка салон','полировк']::text[]),
+('podbor', 'Авто', 'Проверка автомобиля перед покупкой', 'fix', 2, array['автоподбор','автоэксперт']::text[], array['проверить машину','диагностика авто','осмотр авто','перед покупкой машин']::text[]),
+('avtosteklo', 'Авто', 'Автостёкла и тонировка', 'fix', 2, array['автостекольщик']::text[], array['лобов','тонировк','стекло на машин']::text[]),
+('instruktor', 'Авто', 'Автоинструктор', 'talk', 3, array['автоинструктор','инструктор по вожден']::text[], array['научиться водить','вожден','получить права']::text[]),
+('voditel', 'Авто', 'Водитель', 'fix', 3, array['водител','шофер']::text[], array['трезвый водитель','встретить в аэропорту','отвезти в']::text[]),
+('taxi', 'Перевозки', 'Такси', 'fix', 3, array['такси','таксист']::text[], array['доехать до','машина до аэропорта','машину до аэропорта']::text[]),
+('gruz', 'Перевозки', 'Грузоперевозки и грузчики', 'fix', 2, array['грузоперевоз','грузчик']::text[], array['перевезти','перевожу мебел','перевожу вещи','переезд','газел','грузовик','перевозка мебел','вывоз мусор','вывезти мусор']::text[]),
+('spectech', 'Перевозки', 'Самосвал и спецтехника', 'fix', 2, array['самосвал','экскаватор','манипулятор','тракторист']::text[], array['привезти песок','песок привезти','щебен','грунт','строймусор','кран манипулятор']::text[]),
+('kurier', 'Перевозки', 'Курьер', 'fix', 2, array['курьер']::text[], array['доставить','отвезти посылк','привезти документ','забрать посылк']::text[]),
+('logist', 'Перевозки', 'Логист, экспедитор', 'talk', 2, array['логист','экспедитор','таможенный брокер']::text[], array['растаможк','вагон','контейнер','международная перевозк']::text[]),
+('parik', 'Красота', 'Парикмахер', 'fix', 2, array['парикмахер','барбер','стилист']::text[], array['стрижк','стригу','подстричь','подстричься','покрасить волос','окрашиван','укладк','прическ','бород']::text[]),
+('manik', 'Красота', 'Мастер маникюра', 'fix', 2, array['маникюр','педикюр']::text[], array['ногти$','ногтей$','гель лак','наращивание ногт']::text[]),
+('kosmet', 'Красота', 'Косметолог', 'fix', 3, array['косметолог']::text[], array['чистка лица','пилинг','уход за кож']::text[]),
+('vizazh', 'Красота', 'Визажист', 'fix', 2, array['визажист']::text[], array['макияж']::text[]),
+('brovi', 'Красота', 'Мастер по бровям и ресницам', 'fix', 2, array['бровист','лешмейкер']::text[], array['брови$','бровей$','ресниц']::text[]),
+('massazh', 'Красота', 'Массажист', 'fix', 3, array['массажист']::text[], array['массаж']::text[]),
+('epil', 'Красота', 'Мастер эпиляции', 'fix', 2, array['мастер эпиляц']::text[], array['эпиляц','шугаринг','депиляц']::text[]),
+('tatu', 'Красота', 'Тату-мастер', 'fix', 2, array['татуировщик','тату мастер']::text[], array['татуировк','татуаж','перманент']::text[]),
+('vrach', 'Здоровье', 'Врач', 'talk', 3, array['врач','терапевт','доктор']::text[], array['вызвать врача','врача на дом']::text[]),
+('stomat', 'Здоровье', 'Стоматолог', 'talk', 3, array['стоматолог','дантист','зубной']::text[], array['зуб$','зуба$','зубы$','пломб','десн']::text[]),
+('pediatr', 'Здоровье', 'Педиатр', 'talk', 3, array['педиатр','детский врач']::text[], array['ребенок заболел','у ребенка температур']::text[]),
+('medsestra', 'Здоровье', 'Медсестра на дом', 'fix', 3, array['медсестр']::text[], array['укол$','уколы$','капельниц','перевязк']::text[]),
+('sidelka', 'Здоровье', 'Сиделка', 'fix', 3, array['сиделк']::text[], array['уход за пожил','уход за больн','лежач']::text[]),
+('psiholog', 'Здоровье', 'Психолог', 'talk', 3, array['психолог','психотерапевт']::text[], array['семейная консультац','консультация психолог']::text[]),
+('logoped', 'Здоровье', 'Логопед', 'talk', 3, array['логопед']::text[], array['не выговаривает','речь ребенк']::text[]),
+('trener', 'Здоровье', 'Фитнес-тренер', 'talk', 2, array['фитнес тренер','тренер по фитнес','персональный тренер']::text[], array['похудеть','тренировк','спортзал','накачат']::text[]),
+('rep_math', 'Обучение', 'Репетитор по математике', 'talk', 3, array['репетитор по математик','учитель математик']::text[], array['математик','алгебр','геометри']::text[]),
+('rep_eng', 'Обучение', 'Репетитор английского', 'talk', 3, array['репетитор английск','репетитор по английск','учитель английск']::text[], array['английск','ielts','toefl']::text[]),
+('rep_rus', 'Обучение', 'Репетитор русского языка', 'talk', 3, array['репетитор русск','репетитор по русск']::text[], array['русский язык','русскому язык','сочинени','диктант']::text[]),
+('rep_lang', 'Обучение', 'Преподаватель иностранных языков', 'talk', 3, array['преподаватель язык']::text[], array['китайск','турецк','немецк','французск','арабск','выучить язык']::text[]),
+('rep_school', 'Обучение', 'Подготовка к школе, начальные классы', 'talk', 3, array['учитель начальных']::text[], array['подготовка к школ','начальные класс','домашнее задани','уроки с ребенк']::text[]),
+('rep_sci', 'Обучение', 'Репетитор по физике, химии, биологии', 'talk', 3, array['репетитор по физик','репетитор по хими']::text[], array['физик','хими','биологи']::text[]),
+('music', 'Обучение', 'Учитель музыки', 'talk', 2, array['учитель музык','преподаватель вокал']::text[], array['гитар','пианино','фортепиано','вокал','научиться петь','дутар']::text[]),
+('sport_deti', 'Обучение', 'Детский тренер', 'talk', 3, array['детский тренер','тренер по теннис','тренер по плаван']::text[], array['теннис','плаван','футбольная секц','борьб','шахмат','гимнастик']::text[]),
+('rep', 'Обучение', 'Репетитор', 'talk', 3, array['репетитор','учител','преподавател']::text[], array['подготовка к экзамен','поступлен']::text[]),
+('yurist', 'Право и документы', 'Юрист', 'talk', 3, array['юрист']::text[], array['составить договор','договор составить','иск$','суд$','суде$','претензи','наследств','развод','не возвращает долг','долг не возвращ','не платят зарплат','юридическая консультац']::text[]),
+('advokat', 'Право и документы', 'Адвокат', 'talk', 3, array['адвокат']::text[], array['уголовн','защита в суд','задержали']::text[]),
+('notarius', 'Право и документы', 'Нотариус', 'fix', 3, array['нотариус']::text[], array['доверенност','заверить','завещани']::text[]),
+('perevod', 'Право и документы', 'Переводчик', 'fix', 2, array['переводчик']::text[], array['перевести документ','перевод документ','перевод с','синхронный перевод']::text[]),
+('rieltor', 'Право и документы', 'Риелтор', 'talk', 3, array['риелтор','риэлтор','агент по недвижим']::text[], array['продать квартир','купить квартир','снять квартир','сдать квартир','аренда квартир','продать дом','купить дом']::text[]),
+('ocenka', 'Право и документы', 'Оценщик', 'fix', 3, array['оценщик']::text[], array['оценка квартир','оценка авто','оценить имуществ']::text[]),
+('visa', 'Право и документы', 'Помощь с визами и документами', 'talk', 2, array['визовый агент']::text[], array['виза$','визу$','визы$','приглашение на','апостил','легализац']::text[]),
+('buh', 'Финансы и бизнес', 'Бухгалтер', 'talk', 3, array['бухгалтер']::text[], array['отчетност','налог','декларац','баланс$','оформить патент']::text[]),
+('market', 'Финансы и бизнес', 'Маркетолог, SMM', 'talk', 2, array['маркетолог','смм','smm','таргетолог']::text[], array['продвижен','раскрутить','вести инстаграм','настроить реклам']::text[]),
+('kopir', 'Финансы и бизнес', 'Копирайтер', 'fix', 2, array['копирайтер']::text[], array['написать текст','написать статью','написать пост']::text[]),
+('bizkons', 'Финансы и бизнес', 'Бизнес-консультант', 'talk', 2, array['бизнес консультант']::text[], array['бизнес план','открыть ип','зарегистрировать фирм','открыть бизнес']::text[]),
+('hr', 'Финансы и бизнес', 'Подбор персонала', 'talk', 2, array['рекрутер','кадровик','кадровое агентств']::text[], array['подобрать персонал','подбор персонал']::text[]),
+('strah', 'Финансы и бизнес', 'Страховой агент', 'talk', 3, array['страховой агент','страховщик']::text[], array['страховк','осаго','каско']::text[]),
+('program', 'IT и дизайн', 'Программист', 'talk', 2, array['программист','разработчик']::text[], array['сделать сайт','сайт сделать','сделать приложение','телеграм бот','бота$','1с$']::text[]),
+('dizain', 'IT и дизайн', 'Графический дизайнер', 'fix', 2, array['графический дизайнер','дизайнер']::text[], array['логотип','баннер','визитк','фирменный стил']::text[]),
+('montazh', 'IT и дизайн', 'Видеомонтажёр', 'fix', 2, array['монтажер','видеомонтаж']::text[], array['смонтировать','монтаж видео','монтаж ролик']::text[]),
+('nabor', 'IT и дизайн', 'Набор текста, презентации, таблицы', 'fix', 2, array['оператор пк']::text[], array['набрать текст','распечатать','сделать презентаци','таблицу в excel']::text[]),
+('foto', 'События и досуг', 'Фотограф', 'fix', 2, array['фотограф']::text[], array['фотосесси','фото на свадьб','сфотографир']::text[]),
+('video', 'События и досуг', 'Видеограф', 'fix', 2, array['видеограф','видеооператор']::text[], array['снять свадьб','видеосъемк','съемка тоя','съемка свадьб']::text[]),
+('tamada', 'События и досуг', 'Ведущий, тамада', 'fix', 2, array['тамада','ведущий','ведущего']::text[], array['провести той','вести свадьб','провести юбилей']::text[]),
+('muz', 'События и досуг', 'Музыканты, диджей', 'fix', 2, array['диджей','музыкант','певец','певиц']::text[], array['музыка на свадьб','живая музык','музыка на той']::text[]),
+('povar', 'События и досуг', 'Повар', 'fix', 2, array['повар']::text[], array['приготовить на','плов на','готовить на праздник','банкет']::text[]),
+('konditer', 'События и досуг', 'Кондитер', 'fix', 2, array['кондитер']::text[], array['торт','пирожн','капкейк']::text[]),
+('animator', 'События и досуг', 'Аниматор', 'fix', 2, array['аниматор','клоун']::text[], array['детский праздник','день рождения ребенк']::text[]),
+('florist', 'События и досуг', 'Флорист, оформитель', 'fix', 2, array['флорист','декоратор','оформител']::text[], array['букет','украсить зал','шары$','оформление зал','оформление праздник']::text[]),
+('gid', 'События и досуг', 'Гид, экскурсовод', 'fix', 2, array['гид$','гида$','экскурсовод']::text[], array['экскурси','показать город']::text[]),
+('tur', 'События и досуг', 'Турагент', 'talk', 3, array['турагент']::text[], array['путевк','тур в','отдых на море','билеты на самолет','авиабилет']::text[]),
+('nyanya', 'Семья и животные', 'Няня', 'fix', 3, array['няня$','няню$','няни$']::text[], array['посидеть с ребенк','присмотреть за ребенк']::text[]),
+('veter', 'Семья и животные', 'Ветеринар', 'talk', 3, array['ветеринар']::text[], array['собака болеет','кошка болеет','прививка собак','прививку собак','кот не ест','заболела кошк','заболела собак']::text[]),
+('grumer', 'Семья и животные', 'Грумер', 'fix', 2, array['грумер']::text[], array['подстричь собак','стрижка собак','стрижка кошк','подстричь кошк']::text[]),
+('kinolog', 'Семья и животные', 'Кинолог, передержка животных', 'fix', 2, array['кинолог']::text[], array['выгул','передержк','дрессировк']::text[])
+on conflict (id) do update set grp=excluded.grp, name=excluded.name, price_kind=excluded.price_kind, check_level=excluded.check_level, names=excluded.names, problems=excluded.problems;

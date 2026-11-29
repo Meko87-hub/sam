@@ -1,0 +1,46 @@
+import { PGlite } from '@electric-sql/pglite';
+import fs from 'fs';
+const db = new PGlite();
+// заглушка того, что в Supabase уже есть: схема auth, роли, auth.uid()
+await db.exec(`
+  create schema auth;
+  create table auth.users (id uuid primary key default gen_random_uuid(), email text);
+  create role anon nologin; create role authenticated nologin;
+  create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.sub', true), '')::uuid $$;
+  grant usage on schema auth to anon, authenticated; grant execute on function auth.uid() to anon, authenticated;
+`);
+await db.exec(fs.readFileSync('schema.sql','utf8'));
+await db.exec(fs.readFileSync('schema.sql','utf8'));           // повторный запуск не должен ломаться
+await db.exec(fs.readFileSync('seed.sql','utf8'));
+await db.exec(fs.readFileSync('seed.sql','utf8'));
+let bad = 0;
+const ok = (name, cond, info='') => { if (!cond) bad++; console.log((cond?'OK  ':'BAD ')+name, info); };
+const ids = (await db.query(`insert into auth.users (email) values ('a@x'),('b@x'),('op@x') returning id`)).rows.map(r=>r.id);
+const [A,B,OP] = ids;
+await db.query(`update public.profiles set role='operator' where id=$1`,[OP]);
+ok('профили создаются сами', (await db.query('select count(*)::int n from public.profiles')).rows[0].n === 3);
+ok('профессий 113', (await db.query('select count(*)::int n from public.professions')).rows[0].n === 113);
+const as = async (uid, role, fn) => { await db.exec(`set role ${role}; select set_config('request.jwt.sub','${uid||''}',false);`); try { return await fn(); } finally { await db.exec(`reset role; select set_config('request.jwt.sub','',false);`); } };
+const tryq = async (sql, p=[]) => { try { return await db.query(sql,p); } catch(e) { return { error: e.message }; } };
+ok('гость читает справочник', (await as(null,'anon',()=>tryq('select count(*)::int n from public.professions'))).rows[0].n === 113);
+ok('гость не видит запросы', !!(await as(null,'anon',()=>tryq('select * from public.requests'))).error);
+const r1 = await as(A,'authenticated',()=>tryq(`insert into public.requests (profession,text,when_pref,place) values ('Сантехник','течёт кран','Завтра','Парахат 7') returning id,user_id,status`));
+ok('А создаёт запрос', !r1.error && r1.rows[0].user_id === A && r1.rows[0].status==='new', r1.error||'');
+const rid = r1.rows[0].id;
+ok('А не может создать запрос от имени Б', !!(await as(A,'authenticated',()=>tryq(`insert into public.requests (user_id,profession,text) values ($1,'Электрик','розетка')`,[B]))).error);
+ok('Б не видит запрос А', (await as(B,'authenticated',()=>tryq('select * from public.requests'))).rows.length === 0);
+ok('оператор видит запрос А', (await as(OP,'authenticated',()=>tryq('select * from public.requests'))).rows.length === 1);
+ok('А не может добавить предложение', !!(await as(A,'authenticated',()=>tryq(`insert into public.offers (request_id,master_name,price,time_text) values ($1,'Я сам',1,'сейчас')`,[rid]))).error);
+const o1 = await as(OP,'authenticated',()=>tryq(`insert into public.offers (request_id,master_name,rating,jobs,price,time_text,warranty_days) values ($1,'Мердан',4.9,214,120,'завтра, 18:00–19:00',30) returning id`,[rid]));
+ok('оператор добавляет предложение', !o1.error, o1.error||'');
+ok('оператор меняет статус', !(await as(OP,'authenticated',()=>tryq(`update public.requests set status='offers' where id=$1`,[rid]))).error);
+ok('А видит предложение по своему запросу', (await as(A,'authenticated',()=>tryq('select * from public.offers'))).rows.length === 1);
+ok('Б не видит чужое предложение', (await as(B,'authenticated',()=>tryq('select * from public.offers'))).rows.length === 0);
+ok('А выбирает мастера', !(await as(A,'authenticated',()=>tryq(`update public.requests set status='chosen', chosen_offer=$2 where id=$1`,[rid,o1.rows[0].id]))).error);
+ok('Б не может изменить запрос А', (await as(B,'authenticated',()=>tryq(`update public.requests set status='cancelled' where id=$1 returning id`,[rid]))).rows?.length === 0);
+ok('А не может переписать текст задним числом', !!(await as(A,'authenticated',()=>tryq(`update public.requests set text='другое' where id=$1`,[rid]))).error);
+ok('А не может назначить себя оператором', !!(await as(A,'authenticated',()=>tryq(`update public.profiles set role='operator' where id=$1`,[A]))).error);
+ok('А видит только свой профиль', (await as(A,'authenticated',()=>tryq('select * from public.profiles'))).rows.length === 1);
+ok('оценка вне 1–5 отклоняется', !!(await as(A,'authenticated',()=>tryq(`update public.requests set stars=9 where id=$1`,[rid]))).error);
+ok('А ставит оценку', !(await as(A,'authenticated',()=>tryq(`update public.requests set status='rated', stars=5, tags=array['Пришёл вовремя'] where id=$1`,[rid]))).error);
+console.log('ошибок:', bad); process.exit(bad?1:0);
