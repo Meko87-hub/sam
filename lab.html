@@ -63,6 +63,7 @@
     <h2 style="margin-top:0">2. Модель и запуск</h2>
     <div class="row">
       <select id="model" aria-label="Модель" disabled><option>сначала проверьте связь</option></select>
+      <select id="mode" aria-label="Способ запроса" style="flex:0 1 230px"><option value="strict">Способ: строгий с примерами</option><option value="plain">Способ: простой</option></select>
       <button id="run" disabled>Запустить проверку</button>
       <button id="stop" class="ghost" disabled>Остановить</button>
     </div>
@@ -150,6 +151,30 @@
     'Список специалистов: ' + NAMES.join('; ') + '.\n' +
     'Пример: фраза «течёт кран» → {"direction":"seek","kind":"service","profession":"Сантехник"}';
 
+  /* Строгий способ: модель обязана выбрать значения из готовых списков и видит несколько примеров.
+     Придумать «Тортора» или свой вид запроса она в этом режиме не может. */
+  var SCHEMA = { type: 'object', required: ['direction', 'kind', 'profession'], properties: {
+    direction: { type: 'string', enum: ['seek', 'offer', 'none'] },
+    kind: { type: 'string', enum: ['service', 'goods', 'job', 'question'] },
+    profession: { type: 'string', enum: NAMES.concat(['']) } } };
+  var SYSTEM2 = 'Ты разбираешь одну фразу пользователя приложения, где люди ищут специалистов, товары и работу или сами их предлагают. Ответь JSON с полями direction, kind, profession.\n' +
+    'direction: "offer" — человек говорит о том, что делает или продаёт САМ (глаголы от первого лица: делаю, чиню, стригу, пеку, продаю, отдам, ищу работу); "seek" — человеку что-то нужно от других; "none" — вопрос или разговор.\n' +
+    'kind: "service" — специалист или услуга; "goods" — вещь, которую покупают или продают; "job" — постоянная работа, вакансия; "question" — вопрос о приложении, о жизни, приветствие.\n' +
+    'profession: специалист из списка, который делает эту работу. Для вещей и вопросов — пустая строка.\n' +
+    'Список специалистов: ' + NAMES.join('; ') + '.';
+  var SHOTS = [
+    ['Нужен электрик', 'seek', 'service', 'Электрик'], ['Чиню обувь, недорого', 'offer', 'service', 'Мастер по обуви'],
+    ['У ребёнка болит зуб', 'seek', 'service', 'Стоматолог'], ['Куплю ноутбук', 'seek', 'goods', ''],
+    ['Продаю велосипед', 'offer', 'goods', ''], ['Ищу работу поваром', 'offer', 'job', 'Повар'],
+    ['Нужен официант в кафе на постоянную работу', 'seek', 'job', ''], ['Как отменить заказ?', 'none', 'question', ''], ['Мне грустно', 'none', 'question', '']
+  ];
+  function messages(text, strict) {
+    if (!strict) { return [{ role: 'system', content: SYSTEM }, { role: 'user', content: 'Фраза: «' + text + '»' }]; }
+    var m = [{ role: 'system', content: SYSTEM2 }];
+    SHOTS.forEach(function (s) { m.push({ role: 'user', content: 'Фраза: «' + s[0] + '»' }); m.push({ role: 'assistant', content: JSON.stringify({ direction: s[1], kind: s[2], profession: s[3] }) }); });
+    m.push({ role: 'user', content: 'Фраза: «' + text + '»' });
+    return m;
+  }
   function host() { return $('host').value.replace(/\/+$/, ''); }
   function setState(text, cls) { var s = $('state'); s.textContent = text; s.className = cls || ''; }
   /* Что говорят правила приложения про ту же фразу. */
@@ -190,8 +215,8 @@
   function askModel(model, text) {
     var t0 = performance.now();
     function call(withThink) {
-      var body = { model: model, stream: false, format: 'json', options: { temperature: 0 },
-        messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: 'Фраза: «' + text + '»' }] };
+      var strict = $('mode').value === 'strict';
+      var body = { model: model, stream: false, format: strict ? SCHEMA : 'json', options: { temperature: 0 }, messages: messages(text, strict) };
       if (withThink) { body.think = false; }
       return fetch(host() + '/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
         .then(function (r) {
@@ -216,7 +241,7 @@
     $('nModel').textContent = pct(okM, n); $('nRules').textContent = pct(okR, n); $('nProf').textContent = pct(prof, profAll);
     $('nTime').textContent = n > 1 ? (sec / (n - 1)).toFixed(1) : '—'; $('nSpeed').textContent = ev ? Math.round(tok / ev) : '—'; $('nJson').textContent = String(bad);
     var wrong = results.filter(function (r) { return !r.okM; }).map(function (r) { return '  «' + r.exp[0] + '»: ждали ' + r.exp.slice(1).join(' · ') + '; модель: ' + show(r.out); });
-    $('report').value = 'Модель: ' + model + '\nФраз проверено: ' + n + ' из ' + CASES.length + '\nТочность модели: ' + pct(okM, n) + '\nТочность правил: ' + pct(okR, n) +
+    $('report').value = 'Модель: ' + model + '\nСпособ: ' + ($('mode').value === 'strict' ? 'строгий с примерами' : 'простой') + '\nФраз проверено: ' + n + ' из ' + CASES.length + '\nТочность модели: ' + pct(okM, n) + '\nТочность правил: ' + pct(okR, n) +
       '\nСпециалист назван верно: ' + pct(prof, profAll) + '\nСекунд на фразу: ' + $('nTime').textContent + '\nТокенов в секунду: ' + $('nSpeed').textContent +
       '\nНеверный формат: ' + bad + (wrong.length ? '\nОшибки модели:\n' + wrong.join('\n') : '\nОшибок модели нет.');
     $('copy').disabled = false;
