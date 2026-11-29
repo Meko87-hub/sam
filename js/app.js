@@ -433,7 +433,23 @@
      Пока СЭМ говорит или уже слушает вопрос, дежурное прослушивание стоит на паузе. */
   var wakeOn = load('sam.wake', false), wakeRec = null, wakeRunning = false, wakeHold = false, wakeBusy = 0, wakeTimer = null;
   var WAKE = /^(?:(привет|приветик|хей|хэй|эй|окей|океи|о кей|ок|ok|okay|hey|здравствуй|здравствуйте)\s+)?(сэм|сем|сэмм|sam|сам)(?=\s|$)\s*(.*)$/;
+  var wakeBlocked = false, wakeTried = false, wakeMsg = '', wakeMsgTimer = null, wakeNet = false;
+  function wakeSay(text, ms) {
+    wakeMsg = text; window.clearTimeout(wakeMsgTimer);
+    if (ms) { wakeMsgTimer = window.setTimeout(function () { wakeMsg = ''; wakeDraw(); }, ms); }
+    wakeDraw();
+  }
   function wakeDraw() {
+    var line = $('wakeLine');
+    line.hidden = !wakeOn;
+    var text = wakeMsg, warn = false;
+    if (!text) {
+      if (wakeBlocked) { text = 'Коснитесь экрана, чтобы СЭМ начал слушать.'; warn = true; }
+      else if (wakeNet) { text = 'Нет связи с распознаванием речи: СЭМ сейчас не слышит.'; warn = true; }
+      else if (wakeRunning) { text = 'СЭМ слушает. Скажите: «Привет, Сэм».'; }
+      else { text = 'СЭМ сейчас не слушает.'; }
+    }
+    line.textContent = text; line.classList.toggle('warn', warn);
     var b = $('wakeBtn');
     b.setAttribute('aria-checked', wakeOn ? 'true' : 'false');
     b.disabled = !Rec;
@@ -442,7 +458,8 @@
   }
   function wakeHeard(text) {
     var m = WAKE.exec(plain(text));
-    if (!m) { return; }
+    wakeNet = false;
+    if (!m) { wakeSay('Слышу: «' + String(text).trim().slice(0, 60) + '». Чтобы позвать меня, скажите: «Привет, Сэм».', 5000); return; }
     var hello = m[1] || '', name = m[2], rest = (m[3] || '').trim();
     /* «сам» без приветствия считаем именем только перед явной просьбой: иначе будут ложные срабатывания. */
     if (name === 'сам' && !hello && !/^(ты меня слыш|найди|помоги|открой|покажи|скажи|повтори|новый запрос|мои дела)/.test(rest)) { return; }
@@ -462,16 +479,21 @@
       for (var i = ev.resultIndex || 0; i < ev.results.length; i++) { if (ev.results[i].isFinal) { wakeHeard(ev.results[i][0].transcript); } }
     };
     mine.onerror = function (ev) {
-      if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed' || ev.error === 'audio-capture') {
-        wakeOn = false; save('sam.wake', false);
-        $('wakeNote').textContent = 'Микрофон закрыт, поэтому режим выключен. Разрешите доступ к микрофону и включите снова.';
-      }
+      if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') {
+        /* Браузер мог отказать только потому, что человек ещё не коснулся экрана: ждём касания и пробуем снова. */
+        if (!wakeTried) { wakeBlocked = true; }
+        else {
+          wakeOn = false; save('sam.wake', false);
+          $('wakeNote').textContent = 'Микрофон закрыт, поэтому режим выключен. Разрешите доступ к микрофону и включите снова.';
+        }
+      } else if (ev.error === 'audio-capture') { wakeSay('Микрофон занят другим приложением.', 6000); }
+      else if (ev.error === 'network') { wakeNet = true; }
     };
     mine.onend = function () { wakeRunning = false; wakeDraw(); window.clearTimeout(wakeTimer); wakeTimer = window.setTimeout(wakeSync, 500); };
     try { mine.start(); } catch (e) { wakeRunning = false; }
   }
   function wakeSync() {
-    var should = wakeOn && !!Rec && !document.hidden && !listening && !speakingNow && !wakeHold && wakeBusy === 0;
+    var should = wakeOn && !wakeBlocked && !!Rec && !document.hidden && !listening && !speakingNow && !wakeHold && wakeBusy === 0;
     if (should && !wakeRunning) { wakeStart(); }
     else if (!should && wakeRunning && wakeRec) { try { wakeRec.abort(); } catch (e) { /* уже остановлено */ } }
     wakeDraw();
@@ -538,11 +560,12 @@
     b.addEventListener('click', function () { showToast('Раздел «' + b.getAttribute('data-soon') + '» появится на следующих этапах.'); });
   });
   $('wakeBtn').addEventListener('click', function () {
-    wakeOn = !wakeOn; save('sam.wake', wakeOn);
+    wakeOn = !wakeOn; save('sam.wake', wakeOn); wakeTried = true; wakeBlocked = false; wakeNet = false;
     if (wakeOn) { $('wakeNote').textContent = 'Включено. Скажите «Привет, Сэм», когда приложение открыто на экране.'; }
     wakeSync();
   });
   document.addEventListener('visibilitychange', wakeSync);
+  document.addEventListener('pointerdown', function () { if (wakeBlocked) { wakeBlocked = false; wakeTried = true; window.setTimeout(wakeSync, 50); } }, true);
   $('dockDeals').addEventListener('click', function () { window.APP_DEALS.openList(); });
   window.APP_SAM = { speak: speak, stop: stopSpeaking, busy: function (on) { wakeBusy = Math.max(0, wakeBusy + (on ? 1 : -1)); window.setTimeout(wakeSync, on ? 0 : 400); } };
   wakeSync();
