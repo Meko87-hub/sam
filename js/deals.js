@@ -95,16 +95,14 @@
 
   /* ---------- предложения мастеров (пока примеры) ---------- */
   var flow = $('flow'), flowTimer = null;
-  var PRICE = { 'Дом и ремонт': [90, 120, 150], 'Стройка и отделка': [200, 260, 320], 'Техника и электроника': [50, 60, 70], 'Авто': [60, 80, 100], 'Перевозки': [80, 110, 140],
-    'Красота': [60, 90, 120], 'Здоровье': [100, 150, 200], 'Обучение': [50, 70, 100], 'Право и документы': [150, 200, 300], 'Финансы и бизнес': [150, 200, 300],
-    'IT и дизайн': [200, 300, 400], 'События и досуг': [300, 400, 600], 'Семья и животные': [80, 100, 140], '': [100, 130, 170] };
+  var REG = window.APP_REGION;
   var MASTERS = [
     { name: 'Мердан', rating: '4,9', jobs: 214, warranty: 30, terms: 'Отмена бесплатно за час до назначенного времени' },
     { name: 'Сергей', rating: '4,8', jobs: 131, warranty: 14, terms: 'Отмена бесплатно за час до назначенного времени' },
     { name: 'Батыр', rating: '4,6', jobs: 58, warranty: 7, terms: 'Отмена бесплатно в любой момент до начала' }
   ];
   function makeOffers(r) {
-    var it = CAT.byName(r.cat), group = it ? it.group : '', p = PRICE[group] || PRICE[''], kind = it ? it.price : 'fix';
+    var it = CAT.byName(r.cat), group = it ? it.group : '', p = REG.prices(group), kind = it ? it.price : 'fix';
     var warranty = CAT.hasWarranty(it), check = it && it.check === 3 ? 'личность и документы проверены' : 'личность проверена';
     var day = r.when === 'Завтра' ? 'завтра' : (r.when === 'Сегодня' ? 'сегодня' : 'в субботу');
     var times = [day + ', 18:00–19:00', day + ', 15:00–16:00', day + ', 20:00–21:00'];
@@ -112,7 +110,7 @@
     return MASTERS.map(function (m, i) {
       var price = p[order[i]];
       return { name: m.name, rating: m.rating, jobs: m.jobs, warranty: warranty ? m.warranty : 0, terms: m.terms, time: times[i], price: price, kind: kind, diag: kind === 'diag', check: check,
-        priceText: kind === 'diag' ? 'диагностика ' + price + ' манатов' : (kind === 'talk' ? 'первая встреча ' + price + ' манатов' : price + ' манатов') };
+        priceText: kind === 'diag' ? 'диагностика ' + REG.money(price) : (kind === 'talk' ? 'первая встреча ' + REG.money(price) : REG.money(price)), priceShort: REG.short(price), priceFull: REG.money(price) };
     });
   }
   function head(title, sub) { $('fTitle').textContent = title; $('fSub').textContent = sub; }
@@ -139,7 +137,7 @@
         top.appendChild(el('div', 'ava', o.name.charAt(0)));
         var nm = el('div', 'offer-name'); nm.appendChild(el('strong', '', o.name)); nm.appendChild(el('span', '', '★ ' + o.rating + ' · ' + o.jobs + ' работ · ' + (o.check || 'личность проверена')));
         top.appendChild(nm);
-        var pr = el('div', 'offer-price', o.price + ' ман.'); pr.appendChild(el('small', '', o.kind === 'diag' ? 'диагностика' : (o.kind === 'talk' ? 'первая встреча' : 'цена работы')));
+        var pr = el('div', 'offer-price', o.priceShort || REG.short(o.price)); pr.appendChild(el('small', '', o.kind === 'diag' ? 'диагностика' : (o.kind === 'talk' ? 'первая встреча' : 'цена работы')));
         top.appendChild(pr);
         c.appendChild(top);
         var facts = el('div', 'facts');
@@ -172,8 +170,8 @@
     body.appendChild(top);
     var ul = el('ul', 'terms');
     [['Что нужно сделать', r.text],
-     ['Цена', o.kind === 'diag' ? 'Диагностика ' + o.price + ' манатов. Цену ремонта мастер назовёт после осмотра, и вы решите, соглашаться или нет.'
-       : (o.kind === 'talk' ? 'Первая встреча ' + o.price + ' манатов. Стоимость дальнейшей работы вы согласуете после неё, и она тоже будет записана.' : o.price + ' манатов. Цена не меняется без вашего согласия.')],
+     ['Цена', o.kind === 'diag' ? 'Диагностика ' + REG.money(o.price) + '. Цену ремонта мастер назовёт после осмотра, и вы решите, соглашаться или нет.'
+       : (o.kind === 'talk' ? 'Первая встреча ' + REG.money(o.price) + '. Стоимость дальнейшей работы вы согласуете после неё, и она тоже будет записана.' : REG.money(o.price) + '. Цена не меняется без вашего согласия.')],
      ['Когда', o.time.charAt(0).toUpperCase() + o.time.slice(1)],
      ['Оплата', 'Наличными после работы'],
      ['Отмена', o.terms]
@@ -284,12 +282,18 @@
     $('rSend').disabled = !ok;
     return ok;
   }
-  function openRequest(prefill) {
+  function openRequest(prefill, preset) {
     closeList();
     draft = { cat: '', when: 'Сегодня', photos: [], place: '', geo: null, catManual: false, whenManual: false };
     $('rText').value = prefill || '';
     $('rPlace').value = '';
     $('rGeo').textContent = 'Определить место';
+    if (preset) {
+      if (preset.cat) { draft.cat = preset.cat; draft.catManual = true; }
+      if (preset.when) { draft.when = preset.when; draft.whenManual = true; }
+      if (preset.place) { $('rPlace').value = preset.place; }
+      if (preset.geo) { draft.geo = preset.geo; $('rGeo').textContent = 'Место определено'; }
+    }
     note('');
     chips('rCats', catChoices(), 'cat'); chips('rWhen', WHEN, 'when'); drawPhotos(); check();
     req.hidden = false;
@@ -308,6 +312,16 @@
     }
     req.hidden = true;
     showOffers(item.id, true);
+  }
+
+  /* Запрос, собранный СЭМом в разговоре: форма не нужна. */
+  function create(data) {
+    var list = load();
+    var item = { status: 'new', id: Date.now().toString(36), at: new Date().toISOString(), cat: data.cat || 'Другое', text: data.text, when: data.when || 'Не срочно', photos: [], place: data.place || '', geo: data.geo || null };
+    list.push(item);
+    if (!save(list)) { return false; }
+    showOffers(item.id, true);
+    return true;
   }
 
   /* ---------- диктовка описания ---------- */
@@ -385,5 +399,5 @@
     if (!flow.hidden) { closeFlow(); } else if (!req.hidden) { closeRequest(true); openList(); } else if (!deals.hidden) { closeList(); }
   });
 
-  window.APP_DEALS = { openList: openList, openRequest: openRequest, guess: guess, count: function () { return load().length; } };
+  window.APP_DEALS = { openList: openList, openRequest: openRequest, guess: guess, create: create, count: function () { return load().length; } };
 })();

@@ -319,6 +319,95 @@
     return false;
   }
 
+  /* ---------- контрольные вопросы ----------
+     СЭМ сам доспрашивает то, чего не хватает для запроса: что сделать, когда, где.
+     Спрашивает только недостающее и не больше одного вопроса за раз. */
+  var dlg = null, viaVoice = false;
+  var YES = /^(да|ага|угу|да сохранить|сохрани|сохранить|сохраняй|верно|все верно|правильно|подтверждаю|ок|окей|хорошо|давай|конечно)( |$)/;
+  var NO = /^(нет|не надо|не нужно|отмена|отмени|отменить|передумал|передумала|стоп)( |$)/;
+  function options(list) {
+    suggest.textContent = '';
+    list.forEach(function (label) {
+      var b = el('button', '', label); b.type = 'button';
+      b.addEventListener('click', function () { viaVoice = false; ask(label); });
+      suggest.appendChild(b);
+    });
+  }
+  function sayAndListen(text) {
+    reply(text, true);
+    if (!viaVoice || !Rec) { return; }
+    window.setTimeout(function wait() { if (!dlg) { return; } if (speakingNow) { window.setTimeout(wait, 250); } else if (!listening) { listen(true); } }, 700);
+  }
+  function whenOf(t) {
+    if (/(не срочно|несрочно|на неделе|когда удобно|в любое время|послезавтра|не спешу|не важно|неважно)/.test(t)) { return 'Не срочно'; }
+    if (/завтра/.test(t)) { return 'Завтра'; }
+    if (/(сегодня|срочно|сейчас|как можно скорее|побыстрее|немедленно)/.test(t)) { return 'Сегодня'; }
+    return '';
+  }
+  function placeOf(raw) {
+    var m = /(?:^|[\s,])(в районе|район|на улице|улица|ул\.?|микрорайон|мкр\.?|проспект|пр\.?|по адресу|адрес)\s+([^,.;!?]{2,40})/i.exec(raw);
+    return m ? (m[1] + ' ' + m[2]).trim() : '';
+  }
+  function dlgNext() {
+    if (!dlg) { return; }
+    if (!dlg.text) { dlg.step = 'what'; options(['Отмена']); sayAndListen(dlg.cat + ': понятно. Коротко опишите, что нужно сделать.'); return; }
+    if (!dlg.when) { dlg.step = 'when'; options(['Сегодня', 'Завтра', 'Не срочно']); sayAndListen('Когда нужно: сегодня, завтра или не срочно?'); return; }
+    if (dlg.place === null) { dlg.step = 'place'; options(['Определить место', 'Пропустить']); sayAndListen('В каком районе или на какой улице? Точный адрес не нужен.'); return; }
+    dlg.step = 'confirm';
+    options(['Да, сохранить', 'Добавить фото', 'Изменить', 'Отмена']);
+    sayAndListen('Запрос готов. ' + dlg.cat + ': ' + dlg.text + '. ' + dlg.when + (dlg.place ? ', ' + dlg.place : '') + '. Сохранить?');
+  }
+  function dlgStart(t, raw) {
+    var CAT = window.APP_CATALOG, top = CAT.find(t, 1)[0];
+    /* Если человек назвал только профессию («парикмахер»), описания задачи ещё нет. */
+    var onlyName = top && top.byName && t.split(' ').length <= 3 && top.score <= 5;
+    dlg = { cat: top ? top.item.name : 'Другое', text: onlyName ? '' : raw, when: whenOf(t), place: placeOf(raw) || null, geo: null, step: '', tries: 0 };
+    dlgNext();
+  }
+  function dlgEnd(text) { dlg = null; setSuggestions(defaultSuggestions('')); if (text) { reply(text, true); } }
+  function dlgOpenForm() {
+    var d = dlg; dlg = null; stopSpeaking(); panel.hidden = true; setSuggestions(defaultSuggestions(''));
+    window.APP_DEALS.openRequest(d.text, { cat: d.cat, when: d.when, place: d.place || '', geo: d.geo });
+  }
+  /* Ответ человека на вопрос СЭМа. */
+  function dlgAnswer(t, raw) {
+    if (/^(закрой|закрыть|закройся|выход|выйти)$/.test(t)) { closePanel(); return; }
+    if (NO.test(t)) { dlgEnd('Хорошо, запрос отменён.'); return; }
+    if (dlg.step === 'what') {
+      if (t.length < 4) { sayAndListen('Опишите задачу несколькими словами.'); return; }
+      dlg.text = raw; if (!dlg.when) { dlg.when = whenOf(t); } if (dlg.place === null) { dlg.place = placeOf(raw) || null; }
+      dlgNext(); return;
+    }
+    if (dlg.step === 'when') {
+      var w = whenOf(t);
+      if (!w && dlg.tries < 1) { dlg.tries += 1; sayAndListen('Скажите одно из трёх: сегодня, завтра или не срочно.'); return; }
+      dlg.when = w || 'Не срочно'; dlg.tries = 0; dlgNext(); return;
+    }
+    if (dlg.step === 'place') {
+      if (/^(пропустить|пропусти|не знаю|не важно|неважно|без адреса|потом)( |$)/.test(t)) { dlg.place = ''; dlgNext(); return; }
+      if (/^(определить место|определи место|определи|где я|мое место|по геолокации|здесь|тут)( |$)/.test(t)) {
+        if (!navigator.geolocation) { sayAndListen('Это устройство не умеет определять место. Назовите район словами.'); return; }
+        reply('Определяю место…', false);
+        navigator.geolocation.getCurrentPosition(function (pos) {
+          if (!dlg) { return; }
+          dlg.geo = { lat: +pos.coords.latitude.toFixed(5), lon: +pos.coords.longitude.toFixed(5) }; dlg.place = 'место определено'; dlgNext();
+        }, function () { if (dlg) { sayAndListen('Место определить не получилось. Назовите район или улицу словами.'); } }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 });
+        return;
+      }
+      dlg.place = raw.slice(0, 80); dlgNext(); return;
+    }
+    if (dlg.step === 'confirm') {
+      if (YES.test(t)) {
+        var d = dlg; dlg = null; setSuggestions(defaultSuggestions(''));
+        stopSpeaking(); panel.hidden = true;
+        if (!window.APP_DEALS.create({ cat: d.cat, text: d.text, when: d.when, place: d.place === 'место определено' ? '' : d.place, geo: d.geo })) { panel.hidden = false; reply('Не получилось сохранить запрос: на устройстве нет места.', true); }
+        return;
+      }
+      if (/(фото|изменить|измени|исправить|исправь|поправить|открой форму|форму)/.test(t)) { dlgOpenForm(); return; }
+      sayAndListen('Скажите «да», чтобы сохранить, или «отмена».');
+    }
+  }
+
   /* Фраза похожа на задачу для мастера («течёт кран», «сломалась стиральная машина»), а не на вопрос. */
   function isTask(t) {
     if (/^(как|что|кто|где|когда|почему|зачем|сколько|можно|можно ли|а если|если|есть ли|какой|какая|какие)(?=\s|$)/.test(t)) { return false; }
@@ -343,6 +432,7 @@
       t = t.replace(HELLO, '');
       t = t.replace(new RegExp('^' + NAME + '(?=\\s|$)\\s*'), '').replace(new RegExp('(^|\\s)' + NAME + '$'), '').trim();
       if (!t) { reply(hello ? 'Здравствуйте. Чем помочь?' : 'Слушаю вас.', true); return; }
+      if (dlg) { dlgAnswer(t, said.replace(/^\s*((сэм|сем|сам)[\s,!.]+)?/i, '').trim()); return; }
       if (/^(помоги|помоги мне|помоги пожалуйста|найди|найди мне|мне нужна помощь|нужна помощь)$/.test(t)) { reply('Скажите, что нужно. Например: «течёт кран на кухне» или «как найти мастера».', true); return; }
       if (/^(ты меня слышишь|слышишь меня|ты здесь|ты тут|ты слышишь)$/.test(t)) { reply('Да, слушаю вас.', true); return; }
       if (/^(как дела|как ты|как поживаешь|как жизнь|что нового)$/.test(t)) { reply('Всё хорошо, спасибо. Расскажите, что вам нужно.', true); return; }
@@ -368,10 +458,8 @@
       if (!prof && CAT.isBuy(text)) { remember(text); reply('Поиск товаров и объявлений появится на одном из следующих этапов. Сейчас я помогаю найти мастера или специалиста. Ваш запрос записан: по таким записям мы решаем, что добавить первым.', true); return; }
     }
     if (!known && !r.crisis && isTask(text)) {
-      reply('Готовлю запрос. Проверьте и нажмите «Сохранить».', true);
-      panel.hidden = true;
-      var raw = said.replace(/^\s*((привет|здравствуйте|здравствуй|эй)[\s,!.]+)?((сэм|сем|сам)[\s,!.]+)?/i, '').trim() || text;
-      window.APP_DEALS.openRequest(raw.charAt(0).toUpperCase() + raw.slice(1));
+      var raw = said.replace(/^\s*((привет|здравствуйте|здравствуй|эй|хей|окей|ок)[\s,!.]+)?((сэм|сем|сам)[\s,!.]+)?/i, '').trim() || text;
+      dlgStart(text, raw.charAt(0).toUpperCase() + raw.slice(1));
       return;
     }
     if (r.entry) {
@@ -442,7 +530,7 @@
       if (failed && failed !== 'no-speech') { reply(MIC_ERRORS[failed] || 'Не получилось распознать речь. Попробуйте ещё раз или напишите вопрос текстом.', false); return; }
       /* Обрывок в одну-две буквы — это шум или хвост слова, а не вопрос. */
       if (text && plain(text).length < 3) { text = ''; if (auto) { return; } }
-      if (text) { ask(text); } else if (!auto) { reply(MIC_ERRORS['no-speech'], false); }
+      if (text) { viaVoice = true; ask(text); } else if (!auto) { reply(MIC_ERRORS['no-speech'], false); }
     };
     try { rec.start(); } catch (e) { listening = false; wakeHold = false; micDraw(); reply('Не получилось включить микрофон. Попробуйте ещё раз.', false); }
   }
@@ -487,7 +575,7 @@
     if (!rest || /^(ты меня слышишь|ты здесь|ты тут|слышишь меня|ты слышишь)$/.test(rest)) {
       addUser(text); reply('Да, слушаю вас.', true);
       window.setTimeout(function waitThenListen() { if (speakingNow) { window.setTimeout(waitThenListen, 250); } else if (!listening) { listen(true); } }, 600);
-    } else { ask(text); }
+    } else { viaVoice = true; ask(text); }
   }
   function wakeStart() {
     if (wakeRunning || !Rec) { return; }
@@ -535,7 +623,7 @@
     if (quiet) { return; }
     if (firstQuestion) { ask(firstQuestion.q, firstQuestion); } else if (byVoice) { listen(false); } else { input.focus(); }
   }
-  function closePanel() { stopListening(); stopSpeaking(); panel.hidden = true; $('openAssistant').focus(); }
+  function closePanel() { dlg = null; stopListening(); stopSpeaking(); panel.hidden = true; $('openAssistant').focus(); }
   function showToast(text) {
     toast.textContent = text;
     toast.hidden = false;
@@ -572,6 +660,7 @@
     ev.preventDefault();
     var text = input.value;
     input.value = '';
+    viaVoice = false;
     ask(text);
   });
   document.addEventListener('keydown', function (ev) { if (ev.key !== 'Escape') { return; } if (!sheet.hidden) { closeSheet(); } else if (!panel.hidden) { closePanel(); } });
