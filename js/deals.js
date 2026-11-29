@@ -7,6 +7,24 @@
   var CATS = ['Сантехника', 'Электрика', 'Бытовая техника', 'Мебель и двери', 'Уборка', 'Другое'];
   var WHEN = ['Сегодня', 'Завтра', 'Не срочно'];
   var MAX_PHOTOS = 3;
+  /* По словам в описании сами определяем вид работы и срок: меньше нажатий. */
+  var HINTS = [
+    ['Сантехника', /(кран|труб|унитаз|смесител|раковин|течет|течь|протека|подтека|засор|канализац|бачок|сантехник|душ|ванн|сифон)/],
+    ['Электрика', /(розетк|проводк|выключател|лампочк|лампа|люстр|щиток|выбивает|электрик|замыкан|искрит|нет света|свет не)/],
+    ['Бытовая техника', /(стиральн|стиралк|холодильник|морозил|кондиционер|телевизор|плита|плиту|духовк|микроволнов|посудомо|пылесос|бойлер|водонагревател|машинк)/],
+    ['Мебель и двери', /(шкаф|диван|кроват|стол|стул|двер|замок|петл|мебел|полк|комод)/],
+    ['Уборка', /(уборк|убрать|убраться|помыть|мойка окон|химчистк|генеральн)/]
+  ];
+  function norm(text) { return String(text || '').toLowerCase().replace(/ё/g, 'е'); }
+  function guess(text) {
+    var t = norm(text), out = { cat: '', when: '' };
+    for (var i = 0; i < HINTS.length; i++) { if (HINTS[i][1].test(t)) { out.cat = HINTS[i][0]; break; } }
+    if (/(не срочно|несрочно|на неделе|когда удобно|в любое время)/.test(t)) { out.when = 'Не срочно'; }
+    else if (/(послезавтра)/.test(t)) { out.when = 'Не срочно'; }
+    else if (/(завтра)/.test(t)) { out.when = 'Завтра'; }
+    else if (/(сегодня|срочно|сейчас|прямо сейчас|как можно скорее)/.test(t)) { out.when = 'Сегодня'; }
+    return out;
+  }
   var deals = $('deals'), req = $('request');
   var draft = null, rec = null, dictating = false;
 
@@ -62,7 +80,7 @@
     items.forEach(function (name) {
       var b = el('button', draft[field] === name ? 'on' : '', name); b.type = 'button';
       b.setAttribute('aria-pressed', draft[field] === name ? 'true' : 'false');
-      b.addEventListener('click', function () { draft[field] = name; chips(boxId, items, field); check(); });
+      b.addEventListener('click', function () { draft[field] = name; draft[field + 'Manual'] = true; chips(boxId, items, field); check(); });
       box.appendChild(b);
     });
   }
@@ -95,14 +113,22 @@
     var n = $('rNote'); n.textContent = text || ''; n.hidden = !text; n.classList.toggle('bad', !!bad);
     if (text) { var body = n.parentNode; body.scrollTop = body.scrollHeight; }
   }
+  /* Пока человек не выбрал сам, подставляем вид работы и срок по тексту. */
+  function autofill() {
+    var g = guess($('rText').value), changed = false;
+    if (!draft.catManual && g.cat && g.cat !== draft.cat) { draft.cat = g.cat; changed = true; }
+    if (!draft.whenManual && g.when && g.when !== draft.when) { draft.when = g.when; changed = true; }
+    if (changed) { chips('rCats', CATS, 'cat'); chips('rWhen', WHEN, 'when'); }
+  }
   function check() {
-    var ok = draft.cat && $('rText').value.trim().length >= 5 && draft.when;
+    autofill();
+    var ok = $('rText').value.trim().length >= 5;
     $('rSend').disabled = !ok;
     return ok;
   }
   function openRequest(prefill) {
     closeList();
-    draft = { cat: '', when: '', photos: [], place: '', geo: null };
+    draft = { cat: '', when: 'Сегодня', photos: [], place: '', geo: null, catManual: false, whenManual: false };
     $('rText').value = prefill || '';
     $('rPlace').value = '';
     $('rGeo').textContent = 'Определить место';
@@ -113,7 +139,8 @@
   }
   function closeRequest(silent) { stopDictation(); req.hidden = true; if (!silent) { deals.hidden = true; } }
   function send() {
-    if (!check()) { note('Выберите, что нужно, опишите задачу и укажите, когда.', true); return; }
+    if (!check()) { note('Опишите задачу хотя бы несколькими словами.', true); return; }
+    if (!draft.cat) { draft.cat = 'Другое'; }
     var list = load();
     var item = { id: Date.now().toString(36), at: new Date().toISOString(), cat: draft.cat, text: $('rText').value.trim(), when: draft.when, photos: draft.photos, place: $('rPlace').value.trim(), geo: draft.geo };
     list.push(item);
@@ -200,5 +227,5 @@
     if (!req.hidden) { closeRequest(true); openList(); } else if (!deals.hidden) { closeList(); }
   });
 
-  window.APP_DEALS = { openList: openList, openRequest: openRequest, count: function () { return load().length; } };
+  window.APP_DEALS = { openList: openList, openRequest: openRequest, guess: guess, count: function () { return load().length; } };
 })();

@@ -24,7 +24,7 @@
 
   <header class="top">
     <div class="brand">ВАШ ПОМОЩНИК</div>
-    <div class="stage">Этап 1</div>
+    <div class="stage">Этап 2</div>
   </header>
 
   <div class="globe-wrap" aria-hidden="true">
@@ -42,13 +42,13 @@
 
   <main class="hero">
     <h1>Весь ваш мир в одном месте</h1>
-    <p>Спросите меня о приложении или о том, что вас беспокоит.</p>
+    <p>Скажите СЭМу, что вам нужно. Одной фразой.</p>
 
     <button class="ask" id="openAssistant" type="button">
       <span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
-      <span class="ask-text">Задать вопрос</span>
-      <span class="ask-mic" aria-hidden="true">
-        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16v10H9l-5 4V6z"></path></svg>
+      <span class="ask-text">Скажите или напишите</span>
+      <span class="ask-mic" id="askMic" aria-hidden="true">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0M12 18v3"></path></svg>
       </span>
     </button>
 
@@ -69,12 +69,8 @@
         <strong>СЭМ</strong>
         <span id="aStatus">Отвечаю на ваши вопросы</span>
       </div>
-      <button type="button" class="icon-btn" id="voiceBtn" aria-label="Выбрать голос СЭМа">
+      <button type="button" class="icon-btn" id="voiceBtn" aria-label="Настройки голоса СЭМа">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"></path><circle cx="16" cy="7" r="2"></circle><circle cx="8" cy="17" r="2"></circle></svg>
-      </button>
-      <button type="button" class="icon-btn" id="soundBtn" aria-pressed="true" aria-label="Голос включён. Выключить голос">
-        <svg id="soundOn" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h4l5 4V6L8 10H4z"></path><path d="M16.500 8.500a5 5 0 0 1 0 7"></path><path d="M19 6a8.500 8.500 0 0 1 0 12"></path></svg>
-        <svg id="soundOff" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" hidden><path d="M4 10v4h4l5 4V6L8 10H4z"></path><path d="M17 9l5 6M22 9l-5 6"></path></svg>
       </button>
       <button type="button" class="icon-btn" id="closeAssistant" aria-label="Закрыть помощника">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"></path></svg>
@@ -116,7 +112,7 @@
 
   <section class="page" id="request" aria-label="Новый запрос" hidden>
     <header class="a-head">
-      <div class="a-title"><strong>Новый запрос</strong><span>Три шага: что, когда, где</span></div>
+      <div class="a-title"><strong>Новый запрос</strong><span>Расскажите одной фразой. Остальное заполнится само</span></div>
       <button type="button" class="icon-btn" id="rClose" aria-label="Закрыть без сохранения">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"></path></svg>
       </button>
@@ -152,6 +148,12 @@
       <p class="sheet-sub">Выберите, каким голосом СЭМ будет с вами говорить. Поменять можно в любой момент.</p>
       <div class="vs-kinds" id="vsKinds"></div>
       <p class="vs-note" id="vsNote" hidden></p>
+      <div class="vs-sound"><span>Отвечать голосом</span>
+      <button type="button" class="icon-btn" id="soundBtn" aria-pressed="true" aria-label="Голос включён. Выключить голос">
+        <svg id="soundOn" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h4l5 4V6L8 10H4z"></path><path d="M16.500 8.500a5 5 0 0 1 0 7"></path><path d="M19 6a8.500 8.500 0 0 1 0 12"></path></svg>
+        <svg id="soundOff" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" hidden><path d="M4 10v4h4l5 4V6L8 10H4z"></path><path d="M17 9l5 6M22 9l-5 6"></path></svg>
+      </button>
+      </div>
       <h3>Скорость речи</h3>
       <div class="vs-seg" id="vsRate"></div>
       <details class="vs-all" id="vsAllBox">

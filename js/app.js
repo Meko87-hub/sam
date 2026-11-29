@@ -318,10 +318,18 @@
     return false;
   }
 
+  /* Фраза похожа на задачу для мастера («течёт кран», «сломалась стиральная машина»), а не на вопрос. */
+  function isTask(t) {
+    if (/^(как|что|кто|где|когда|почему|зачем|сколько|можно|можно ли|а если|если|есть ли|какой|какая|какие)(?=\s|$)/.test(t)) { return false; }
+    if (t.split(' ').length < 2) { return false; }
+    return !!window.APP_DEALS.guess(t).cat;
+  }
+
   /* ---------- вопрос и ответ ---------- */
   function ask(text, known) {
     text = String(text || '').trim();
     if (!text) { return; }
+    var said = text;
     addUser(text);
     if (!known) {
       /* Обращение по имени убираем: «Сэм, найди мастера» и «найди мастера» равны.
@@ -339,6 +347,13 @@
       text = t;
     }
     var r = known ? { entry: known, suggestions: [], crisis: false } : matcher.find(index, data.CRISIS, text);
+    if (!known && !r.crisis && isTask(text)) {
+      reply('Готовлю запрос. Проверьте и нажмите «Сохранить».', true);
+      panel.hidden = true;
+      var raw = said.replace(/^\s*((привет|здравствуйте|здравствуй|эй)[\s,!.]+)?((сэм|сем|сам)[\s,!.]+)?/i, '').trim() || text;
+      window.APP_DEALS.openRequest(raw.charAt(0).toUpperCase() + raw.slice(1));
+      return;
+    }
     if (r.entry) {
       lastAnswer = r.entry.a;
       addBot(r.entry.a, r.crisis ? '' : r.entry.q, r.entry.note || '', true);
@@ -409,21 +424,20 @@
   }
 
   /* ---------- открыть и закрыть ---------- */
-  function openPanel(firstQuestion) {
+  function openPanel(firstQuestion, byVoice) {
     panel.hidden = false;
-    /* При первом знакомстве сначала даём выбрать голос. */
-    if (synth && !prefs.kind && !prefs.uri) { openSheet(function () { greet(firstQuestion); }); return; }
-    greet(firstQuestion);
+    /* Голос подбирается сам; поменять его можно кнопкой настроек. */
+    greet(firstQuestion, byVoice);
   }
-  function greet(firstQuestion) {
+  function greet(firstQuestion, byVoice) {
     if (!greeted) {
       greeted = true;
       var hello = 'Здравствуйте. Я СЭМ. Отвечаю на вопросы о приложении и о том, что вас беспокоит. Выберите вопрос или напишите свой.';
       addBot(hello, '', synth ? '' : 'На этом устройстве нет встроенного голоса, поэтому я отвечаю текстом.', false);
       setSuggestions(defaultSuggestions(''));
-      if (!firstQuestion) { speak(hello); }
+      if (!firstQuestion && !byVoice) { speak(hello); }
     }
-    if (firstQuestion) { ask(firstQuestion.q, firstQuestion); } else { input.focus(); }
+    if (firstQuestion) { ask(firstQuestion.q, firstQuestion); } else if (byVoice) { listen(); } else { input.focus(); }
   }
   function closePanel() { stopListening(); stopSpeaking(); panel.hidden = true; $('openAssistant').focus(); }
   function showToast(text) {
@@ -443,7 +457,10 @@
     b.addEventListener('click', function () { openPanel(e); });
     quick.appendChild(b);
   });
-  $('openAssistant').addEventListener('click', function () { openPanel(null); });
+  $('openAssistant').addEventListener('click', function (ev) {
+    var mic = $('askMic');
+    openPanel(null, !!Rec && mic.contains(ev.target));
+  });
   $('closeAssistant').addEventListener('click', closePanel);
   $('soundBtn').addEventListener('click', function () {
     soundOn = !soundOn;

@@ -195,3 +195,51 @@ h1 { margin: 0; font-size: clamp(28px, 9vw, 36px); line-height: 1.06; font-weigh
 .r-photo button { position: absolute; top: -8px; right: -8px; width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line); background: rgba(6,10,28,0.92); font-size: 20px; line-height: 1; }
 .page-body > * { flex: 0 0 auto; }
 .page textarea { min-height: 96px; }
+
+.vs-sound { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; font-size: 15px; }
+.auto-tag { font-size: 12px; font-weight: 500; color: var(--blue); margin-left: 8px; }
+
+/* ---------- планшет и широкий экран: приложение занимает весь экран ---------- */
+@media (min-width: 700px) {
+  :root { --g: clamp(240px, min(42vw, 36vh), 420px); }
+  .app { max-width: none; padding-left: 32px; padding-right: 32px; }
+  .top, .globe-wrap, .hero, .dock { width: 100%; max-width: 720px; align-self: center; }
+  .hero { text-align: center; align-items: stretch; }
+  h1 { font-size: clamp(40px, 6vw, 60px); }
+  .hero p { font-size: 20px; }
+  .ask { margin-top: 28px; padding: 16px 16px 16px 28px; border-radius: 40px; text-align: left; }
+  .ask-text { font-size: 20px; }
+  .ask-mic { width: 76px; height: 76px; flex-basis: 76px; }
+  .quick { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 20px; }
+  .chip { min-height: 60px; font-size: 15px; }
+  .dock { margin-top: 20px; }
+  .dock button { min-height: 58px; font-size: 16px; }
+  .assistant, .page { padding-left: 32px; padding-right: 32px; }
+  .assistant > *, .page > * { width: 100%; max-width: 760px; align-self: center; }
+  .msg { font-size: 18px; }
+  .a-title strong { font-size: 22px; }
+  .a-title span { font-size: 15px; }
+  .sheet { align-items: center; justify-content: center; padding: 24px; }
+  .sheet-card { max-width: 560px; border-radius: 26px; border-bottom: 1px solid var(--line); }
+  .toast { left: 50%; right: auto; transform: translateX(-50%); min-width: 320px; }
+  .c1 { top: 12%; } .c2 { top: 34%; }
+}
+@media (min-width: 700px) {
+  .globe-wrap { margin-top: auto; }
+  .hero { flex: 0 0 auto; }
+  .dock { margin-top: auto; }
+  .hero + .dock, .dock { margin-bottom: 0; }
+}
+/* широкий, но низкий экран: планшет на боку, ноутбук */
+@media (min-width: 700px) and (max-height: 860px) {
+  :root { --g: clamp(140px, 26vh, 230px); }
+  .top, .globe-wrap, .hero, .dock { max-width: 920px; }
+  h1 { font-size: clamp(34px, 4.2vw, 44px); }
+  .hero p { display: block; font-size: 17px; margin-top: 8px; }
+  .ask { margin-top: 14px; padding: 10px 10px 10px 24px; }
+  .ask-mic { width: 58px; height: 58px; flex-basis: 58px; }
+  .quick { margin-top: 12px; gap: 10px; }
+  .chip { min-height: 46px; font-size: 14px; }
+  .dock { margin-top: 14px; }
+  .dock button { min-height: 48px; }
+}
