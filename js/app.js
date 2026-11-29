@@ -344,10 +344,30 @@
     if (/(сегодня|срочно|сейчас|как можно скорее|побыстрее|немедленно)/.test(t)) { return 'Сегодня'; }
     return '';
   }
+  /* Место заканчивается там, где человек перешёл к времени или пожеланиям: «в районе Мир 2 | с хорошим рейтингом». */
+  var PLACE_END = /\s+(?:с\s+(?:хорош|высок|отличн|лучш|гарант|опыт|рейтинг|отзыв)|завтра|сегодня|послезавтра|срочно|не\s*срочно|недорог|подешевле|дешевле|подешевле|(?:в|к|на|до|после|часов\s+в)\s+\d{1,2}(?:[:.]\d{2}|\s*(?:час|утра|дня|вечера))).*$/i;
   function placeOf(raw) {
     var m = /(?:^|[\s,])(в районе|район|на улице|улица|ул\.?|микрорайон|мкр\.?|проспект|пр\.?|по адресу|адрес)\s+([^,.;!?]{2,40})/i.exec(raw);
-    return m ? (m[1] + ' ' + m[2]).trim() : '';
+    if (!m) { return ''; }
+    var name = m[2].replace(PLACE_END, '').trim();
+    return name.length >= 2 ? (m[1] + ' ' + name).trim() : '';
   }
+  /* Точное время: «в 16:00», «к 9 утра», «в 4 часа дня», «после 18». */
+  function timeOf(raw) {
+    var m = /(?:^|\s)(в|к|на|до|после|с)\s+(\d{1,2})(?:[:.\s](\d{2}))?\s*(часов|часа|час|ч)?\.?\s*(утра|дня|вечера|ночи)?(?=[\s,.;!?]|$)/i.exec(raw);
+    if (!m || (!m[3] && !m[4] && !m[5])) { return ''; }
+    var h = +m[2], min = m[3] || '00', part = (m[5] || '').toLowerCase(), word = m[1].toLowerCase();
+    if ((part === 'дня' || part === 'вечера') && h < 12) { h += 12; }
+    if (h > 23 || +min > 59) { return ''; }
+    return (word === 'на' ? 'в' : word) + ' ' + h + ':' + min;
+  }
+  /* Пожелания к мастеру: по ним СЭМ выбирает, кого советовать. */
+  function wishOf(t) {
+    if (/(хорош\S* рейтинг|высок\S* рейтинг|лучш\S* рейтинг|отличн\S* рейтинг|с рейтингом|хорош\S* отзыв|лучш\S* мастер|самого лучшего|самый лучший|проверенн)/.test(t)) { return 'rating'; }
+    if (/(недорог|подешевле|дешевле|дешев|бюджетн|эконом)/.test(t)) { return 'cheap'; }
+    return '';
+  }
+  var WISH = { rating: 'Подберу мастеров с лучшим рейтингом.', cheap: 'Подберу тех, кто дешевле.' };
   function dlgNext() {
     if (!dlg) { return; }
     if (!dlg.text) { dlg.step = 'what'; options(['Отмена']); sayAndListen(dlg.cat + ': понятно. Коротко опишите, что нужно сделать.'); return; }
@@ -355,19 +375,23 @@
     if (dlg.place === null) { dlg.step = 'place'; options(['Определить место', 'Пропустить']); sayAndListen('В каком районе или на какой улице? Точный адрес не нужен.'); return; }
     dlg.step = 'confirm';
     options(['Да, сохранить', 'Добавить фото', 'Изменить', 'Отмена']);
-    sayAndListen('Запрос готов. ' + dlg.cat + ': ' + dlg.text + '. ' + dlg.when + (dlg.place ? ', ' + dlg.place : '') + '. Сохранить?');
+    /* Если человек сказал всё одной фразой, не пересказываем её целиком: только суть. */
+    var whenText = dlg.when + (dlg.time ? ' ' + dlg.time : '') + (dlg.place ? ', ' + dlg.place : '');
+    sayAndListen(dlg.full ? dlg.cat + '. ' + whenText + '. ' + (dlg.wish ? WISH[dlg.wish] + ' ' : '') + 'Сохранить?'
+      : 'Запрос готов. ' + dlg.cat + ': ' + dlg.text + '. ' + whenText + '. ' + (dlg.wish ? WISH[dlg.wish] + ' ' : '') + 'Сохранить?');
   }
   function dlgStart(t, raw) {
     var CAT = window.APP_CATALOG, top = CAT.find(t, 1)[0];
     /* Если человек назвал только профессию («парикмахер»), описания задачи ещё нет. */
     var onlyName = top && top.byName && t.split(' ').length <= 3 && top.score <= 5;
-    dlg = { cat: top ? top.item.name : 'Другое', text: onlyName ? '' : raw, when: whenOf(t), place: placeOf(raw) || null, geo: null, step: '', tries: 0 };
+    dlg = { cat: top ? top.item.name : 'Другое', text: onlyName ? '' : raw, when: whenOf(t), time: timeOf(raw), wish: wishOf(t), place: placeOf(raw) || null, geo: null, step: '', tries: 0 };
+    dlg.full = !!(top && dlg.text && dlg.when && dlg.place);
     dlgNext();
   }
   function dlgEnd(text) { dlg = null; setSuggestions(defaultSuggestions('')); if (text) { reply(text, true); } }
   function dlgOpenForm() {
     var d = dlg; dlg = null; stopSpeaking(); panel.hidden = true; setSuggestions(defaultSuggestions(''));
-    window.APP_DEALS.openRequest(d.text, { cat: d.cat, when: d.when, place: d.place || '', geo: d.geo });
+    window.APP_DEALS.openRequest(d.text, { cat: d.cat, when: d.when, time: d.time, wish: d.wish, place: d.place || '', geo: d.geo });
   }
   /* Ответ человека на вопрос СЭМа. */
   function dlgAnswer(t, raw) {
@@ -376,6 +400,7 @@
     if (dlg.step === 'what') {
       if (t.length < 4) { sayAndListen('Опишите задачу несколькими словами.'); return; }
       dlg.text = raw; if (!dlg.when) { dlg.when = whenOf(t); } if (dlg.place === null) { dlg.place = placeOf(raw) || null; }
+      if (!dlg.time) { dlg.time = timeOf(raw); } if (!dlg.wish) { dlg.wish = wishOf(t); }
       dlgNext(); return;
     }
     if (dlg.step === 'when') {
@@ -400,7 +425,7 @@
       if (YES.test(t)) {
         var d = dlg; dlg = null; setSuggestions(defaultSuggestions(''));
         stopSpeaking(); panel.hidden = true;
-        if (!window.APP_DEALS.create({ cat: d.cat, text: d.text, when: d.when, place: d.place === 'место определено' ? '' : d.place, geo: d.geo })) { panel.hidden = false; reply('Не получилось сохранить запрос: на устройстве нет места.', true); }
+        if (!window.APP_DEALS.create({ cat: d.cat, text: d.text, when: d.when, time: d.time, wish: d.wish, place: d.place === 'место определено' ? '' : d.place, geo: d.geo })) { panel.hidden = false; reply('Не получилось сохранить запрос: на устройстве нет места.', true); }
         return;
       }
       if (/(фото|изменить|измени|исправить|исправь|поправить|открой форму|форму)/.test(t)) { dlgOpenForm(); return; }

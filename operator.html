@@ -115,6 +115,7 @@
   function field(label, input, wide) { var l = el('label', wide ? 'wide' : '', label); l.appendChild(input); return l; }
   function input(type, value, attrs) { var i = el('input'); i.type = type; i.value = value; for (var k in (attrs || {})) { i.setAttribute(k, attrs[k]); } return i; }
 
+  function r_text(req) { return String(req.text || ''); }
   function form(req) {
     var f = el('form', 'grid');
     var name = input('text', '', { maxlength: 40, required: '' }), rating = input('number', '', { min: 1, max: 5, step: '0.1', placeholder: 'пусто, если новый' });
@@ -122,7 +123,8 @@
     var kind = el('select'); Object.keys(KIND).forEach(function (k) { var o = el('option', '', KIND[k]); o.value = k; kind.appendChild(o); });
     kind.value = kinds[req.profession] || 'fix';
     var day = req.when_pref === 'Завтра' ? 'завтра' : (req.when_pref === 'Сегодня' ? 'сегодня' : '');
-    var time = input('text', day ? day + ', ' : '', { maxlength: 60, required: '', placeholder: 'завтра, 15:00–16:00' });
+    var asked = /(\d{1,2})[:.](\d{2})/.exec(r_text(req));
+    var time = input('text', (day ? day + ', ' : '') + (asked ? asked[1] + ':' + asked[2] : ''), { maxlength: 60, required: '', placeholder: 'завтра, 15:00–16:00' });
     var warranty = input('number', '0', { min: 0, step: 1 });
     var terms = input('text', 'Отмена бесплатно за час до назначенного времени', { maxlength: 160, required: '' });
     var chk = el('select'); ['личность проверена', 'личность и документы проверены'].forEach(function (t) { var o = el('option', '', t); o.value = t; chk.appendChild(o); });

@@ -119,6 +119,8 @@
       priceText: kind === 'diag' ? 'диагностика ' + REG.money(price) : (kind === 'talk' ? 'первая встреча ' + REG.money(price) : REG.money(price)), priceShort: REG.short(price), priceFull: REG.money(price) };
   }
   function byRating(a, b) { return (parseFloat(String(b.rating).replace(',', '.')) || 0) - (parseFloat(String(a.rating).replace(',', '.')) || 0) || a.price - b.price; }
+  function byPrice(a, b) { return a.price - b.price || byRating(a, b); }
+  var WISH = { rating: ['хороший рейтинг', 'СЭМ советует: лучший рейтинг, как вы просили'], cheap: ['подешевле', 'СЭМ советует: самая низкая цена, как вы просили'] };
   function stats(o) { return (o.rating ? '★ ' + o.rating + ' · ' : '') + (o.jobs ? plural(o.jobs, 'работа', 'работы', 'работ') : 'новый мастер'); }
   var syncing = false;
   /* Сверка с сервером: досылаем неотправленное и забираем новые статусы. */
@@ -167,7 +169,7 @@
       }
       if (r.chosen) { card.appendChild(el('p', '', 'Выбран: ' + r.chosen.name + ' · ' + r.chosen.time + ' · ' + r.chosen.priceText)); }
       if (r.status === 'rated' && r.stars) { card.appendChild(el('p', '', 'Ваша оценка: ' + new Array(r.stars + 1).join('★'))); }
-      card.appendChild(el('small', '', 'Когда: ' + r.when + (r.place ? ' · ' + r.place : '') + ' · создан ' + when(r.at)));
+      card.appendChild(el('small', '', 'Когда: ' + r.when + (r.time ? ' ' + r.time : '') + (r.place ? ' · ' + r.place : '') + (r.wish ? ' · ' + WISH[r.wish][0] : '') + ' · создан ' + when(r.at)));
       var row = el('div', 'd-row');
       var act = null;
       if (!r.status || r.status === 'new' || r.status === 'offers') { act = ['Посмотреть предложения', function () { showOffers(r.id, false); }]; }
@@ -218,13 +220,13 @@
   function spokenTime(t) { return t.replace('–', ' до ').replace(', ', ' в '); }
   function drawOffers(r, id, demo) {
     var body = $('fBody');
-    head('Предложения', r.cat + ' · ' + r.when.toLowerCase());
+    head('Предложения', r.cat + ' · ' + r.when.toLowerCase() + (r.time ? ' ' + r.time : ''));
     body.textContent = '';
     if (demo) { body.appendChild(el('span', 'demo-tag', 'Пример: мастера и цены ненастоящие')); }
     r.offers.forEach(function (o, i) {
       var c = el('article', 'offer' + (i === 0 && r.offers.length > 1 ? ' best' : ''));
       c.style.animationDelay = (i * 0.12) + 's';
-      if (i === 0 && r.offers.length > 1) { c.appendChild(el('span', 'offer-best', demo ? 'СЭМ советует: лучший рейтинг и опыт' : 'СЭМ советует: лучший рейтинг')); }
+      if (i === 0 && r.offers.length > 1) { c.appendChild(el('span', 'offer-best', r.wish ? WISH[r.wish][1] : (demo ? 'СЭМ советует: лучший рейтинг и опыт' : 'СЭМ советует: лучший рейтинг'))); }
       var top = el('div', 'offer-top');
       top.appendChild(el('div', 'ava', o.name.charAt(0)));
       var nm = el('div', 'offer-name'); nm.appendChild(el('strong', '', o.name)); nm.appendChild(el('span', '', stats(o) + ' · ' + (o.check || 'личность проверена')));
@@ -253,7 +255,7 @@
     if (live(r)) { showLive(r, fresh); return; }
     var body = $('fBody');
     function list() {
-      r = update(id, { status: r.status === 'chosen' ? 'chosen' : 'offers', offers: r.offers || makeOffers(r) });
+      r = update(id, { status: r.status === 'chosen' ? 'chosen' : 'offers', offers: r.offers || makeOffers(r).sort(r.wish === 'cheap' ? byPrice : byRating) });
       drawOffers(r, id, true);
       if (fresh) { announce(r.offers); }
     }
@@ -289,7 +291,7 @@
       if (run !== flowRun) { return; }
       upload(r).then(function (x) { r = x; return SRV.offersFor(r.sid); }).then(function (rows) {
         if (run !== flowRun) { return; }
-        var list = rows.map(offerFromRow).sort(byRating);
+        var list = rows.map(offerFromRow).sort(r.wish === 'cheap' ? byPrice : byRating);
         if (list.length) { show(list, fresh || !!waitText); } else { update(id, { offers: null }); wait('Запрос отправлен. Жду предложения от проверенных мастеров…'); }
         flowTimer = window.setTimeout(tick, list.length ? 20000 : 8000);
       }).catch(function () {
@@ -444,6 +446,7 @@
     if (preset) {
       if (preset.cat) { draft.cat = preset.cat; draft.catManual = true; }
       if (preset.when) { draft.when = preset.when; draft.whenManual = true; }
+      draft.time = preset.time || ''; draft.wish = preset.wish || '';
       if (preset.place) { $('rPlace').value = preset.place; }
       if (preset.geo) { draft.geo = preset.geo; $('rGeo').textContent = 'Место определено'; }
     }
@@ -457,7 +460,7 @@
     if (!check()) { note('Опишите задачу хотя бы несколькими словами.', true); return; }
     if (!draft.cat) { draft.cat = 'Другое'; }
     var list = load();
-    var item = { status: 'new', srv: ONLINE, id: Date.now().toString(36), at: new Date().toISOString(), cat: draft.cat, text: $('rText').value.trim(), when: draft.when, photos: draft.photos, place: $('rPlace').value.trim(), geo: draft.geo };
+    var item = { status: 'new', srv: ONLINE, id: Date.now().toString(36), at: new Date().toISOString(), cat: draft.cat, text: $('rText').value.trim(), when: draft.when, time: draft.time || '', wish: draft.wish || '', photos: draft.photos, place: $('rPlace').value.trim(), geo: draft.geo };
     list.push(item);
     if (!save(list)) {
       item.photos = []; list[list.length - 1] = item;
@@ -470,7 +473,7 @@
   /* Запрос, собранный СЭМом в разговоре: форма не нужна. */
   function create(data) {
     var list = load();
-    var item = { status: 'new', srv: ONLINE, id: Date.now().toString(36), at: new Date().toISOString(), cat: data.cat || 'Другое', text: data.text, when: data.when || 'Не срочно', photos: [], place: data.place || '', geo: data.geo || null };
+    var item = { status: 'new', srv: ONLINE, id: Date.now().toString(36), at: new Date().toISOString(), cat: data.cat || 'Другое', text: data.text, when: data.when || 'Не срочно', time: data.time || '', wish: data.wish || '', photos: [], place: data.place || '', geo: data.geo || null };
     list.push(item);
     if (!save(list)) { return false; }
     showOffers(item.id, true);
