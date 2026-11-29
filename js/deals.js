@@ -4,25 +4,27 @@
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
   var KEY = 'deals.requests';
-  var CATS = ['Сантехника', 'Электрика', 'Бытовая техника', 'Мебель и двери', 'Уборка', 'Другое'];
   var WHEN = ['Сегодня', 'Завтра', 'Не срочно'];
   var MAX_PHOTOS = 3;
-  /* По словам в описании сами определяем вид работы и срок: меньше нажатий. */
-  var HINTS = [
-    ['Сантехника', /(кран|труб|унитаз|смесител|раковин|течет|течь|протека|подтека|засор|канализац|бачок|сантехник|душ|ванн|сифон)/],
-    ['Электрика', /(розетк|проводк|выключател|лампочк|лампа|люстр|щиток|выбивает|электрик|замыкан|искрит|нет света|свет не)/],
-    ['Бытовая техника', /(стиральн|стиралк|холодильник|морозил|кондиционер|телевизор|плита|плиту|духовк|микроволнов|посудомо|пылесос|бойлер|водонагревател|машинк)/],
-    ['Мебель и двери', /(шкаф|диван|кроват|стол|стул|двер|замок|петл|мебел|полк|комод)/],
-    ['Уборка', /(уборк|убрать|убраться|помыть|мойка окон|химчистк|генеральн)/]
-  ];
+  /* По словам в описании сами определяем, какой специалист нужен и когда: меньше нажатий. */
+  var CAT = window.APP_CATALOG;
+  var POPULAR = ['Сантехник', 'Электрик', 'Мастер на час', 'Уборка', 'Парикмахер'];
   function norm(text) { return String(text || '').toLowerCase().replace(/ё/g, 'е'); }
   function guess(text) {
-    var t = norm(text), out = { cat: '', when: '' };
-    for (var i = 0; i < HINTS.length; i++) { if (HINTS[i][1].test(t)) { out.cat = HINTS[i][0]; break; } }
-    if (/(не срочно|несрочно|на неделе|когда удобно|в любое время)/.test(t)) { out.when = 'Не срочно'; }
-    else if (/(послезавтра)/.test(t)) { out.when = 'Не срочно'; }
+    var t = norm(text), top = CAT.find(text, 1)[0], out = { cat: top ? top.item.name : '', when: '' };
+    if (/(не срочно|несрочно|на неделе|когда удобно|в любое время|послезавтра)/.test(t)) { out.when = 'Не срочно'; }
     else if (/(завтра)/.test(t)) { out.when = 'Завтра'; }
     else if (/(сегодня|срочно|сейчас|прямо сейчас|как можно скорее)/.test(t)) { out.when = 'Сегодня'; }
+    return out;
+  }
+  /* Что показать кнопками: подходящие по тексту профессии, затем частые, в конце «Другое». */
+  function catChoices() {
+    var out = [];
+    function add(n) { if (n && out.indexOf(n) < 0 && out.length < 5) { out.push(n); } }
+    if (draft && draft.cat && draft.cat !== 'Другое') { add(draft.cat); }
+    CAT.find($('rText').value, 3).forEach(function (r) { add(r.item.name); });
+    POPULAR.forEach(add);
+    out.push('Другое');
     return out;
   }
   var deals = $('deals'), req = $('request');
@@ -69,7 +71,7 @@
         r.photos.forEach(function (src) { var i = el('img'); i.src = src; i.alt = 'Фото к запросу'; ph.appendChild(i); });
         card.appendChild(ph);
       }
-      if (r.chosen) { card.appendChild(el('p', '', 'Мастер: ' + r.chosen.name + ' · ' + r.chosen.time + ' · ' + r.chosen.priceText)); }
+      if (r.chosen) { card.appendChild(el('p', '', 'Выбран: ' + r.chosen.name + ' · ' + r.chosen.time + ' · ' + r.chosen.priceText)); }
       if (r.status === 'rated' && r.stars) { card.appendChild(el('p', '', 'Ваша оценка: ' + new Array(r.stars + 1).join('★'))); }
       card.appendChild(el('small', '', 'Когда: ' + r.when + (r.place ? ' · ' + r.place : '') + ' · создан ' + when(r.at)));
       var row = el('div', 'd-row');
@@ -81,7 +83,7 @@
       var del = el('button', 'd-del', r.status === 'chosen' ? 'Отменить заказ' : 'Удалить'); del.type = 'button';
       del.addEventListener('click', function () {
         if (del.getAttribute('data-sure') !== '1') { del.setAttribute('data-sure', '1'); del.textContent = r.status === 'chosen' ? 'Точно отменить?' : 'Точно удалить?'; return; }
-        if (r.status === 'chosen') { update(r.id, { status: 'offers', chosen: null }); $('dInfo').textContent = 'Заказ отменён. До приезда мастера больше часа, поэтому отмена бесплатная.'; }
+        if (r.status === 'chosen') { update(r.id, { status: 'offers', chosen: null }); $('dInfo').textContent = 'Заказ отменён. До назначенного времени больше часа, поэтому отмена бесплатная.'; }
         else { save(load().filter(function (x) { return x.id !== r.id; })); }
         drawList();
       });
@@ -93,21 +95,24 @@
 
   /* ---------- предложения мастеров (пока примеры) ---------- */
   var flow = $('flow'), flowTimer = null;
-  var PRICE = { 'Сантехника': [90, 120, 150], 'Электрика': [80, 110, 140], 'Бытовая техника': [50, 60, 70], 'Мебель и двери': [100, 140, 180], 'Уборка': [150, 200, 260], 'Другое': [100, 130, 170] };
+  var PRICE = { 'Дом и ремонт': [90, 120, 150], 'Стройка и отделка': [200, 260, 320], 'Техника и электроника': [50, 60, 70], 'Авто': [60, 80, 100], 'Перевозки': [80, 110, 140],
+    'Красота': [60, 90, 120], 'Здоровье': [100, 150, 200], 'Обучение': [50, 70, 100], 'Право и документы': [150, 200, 300], 'Финансы и бизнес': [150, 200, 300],
+    'IT и дизайн': [200, 300, 400], 'События и досуг': [300, 400, 600], 'Семья и животные': [80, 100, 140], '': [100, 130, 170] };
   var MASTERS = [
-    { name: 'Мердан', rating: '4,9', jobs: 214, warranty: 30, terms: 'Отмена бесплатно за час до приезда' },
-    { name: 'Сергей', rating: '4,8', jobs: 131, warranty: 14, terms: 'Отмена бесплатно за час до приезда' },
-    { name: 'Батыр', rating: '4,6', jobs: 58, warranty: 7, terms: 'Отмена бесплатно в любой момент до выезда' }
+    { name: 'Мердан', rating: '4,9', jobs: 214, warranty: 30, terms: 'Отмена бесплатно за час до назначенного времени' },
+    { name: 'Сергей', rating: '4,8', jobs: 131, warranty: 14, terms: 'Отмена бесплатно за час до назначенного времени' },
+    { name: 'Батыр', rating: '4,6', jobs: 58, warranty: 7, terms: 'Отмена бесплатно в любой момент до начала' }
   ];
   function makeOffers(r) {
-    var p = PRICE[r.cat] || PRICE['Другое'], diag = r.cat === 'Бытовая техника';
+    var it = CAT.byName(r.cat), group = it ? it.group : '', p = PRICE[group] || PRICE[''], kind = it ? it.price : 'fix';
+    var warranty = CAT.hasWarranty(it), check = it && it.check === 3 ? 'личность и документы проверены' : 'личность проверена';
     var day = r.when === 'Завтра' ? 'завтра' : (r.when === 'Сегодня' ? 'сегодня' : 'в субботу');
     var times = [day + ', 18:00–19:00', day + ', 15:00–16:00', day + ', 20:00–21:00'];
     var order = [1, 0, 2];                                   // средняя цена у самого опытного, дешёвая у новичка
     return MASTERS.map(function (m, i) {
       var price = p[order[i]];
-      return { name: m.name, rating: m.rating, jobs: m.jobs, warranty: m.warranty, terms: m.terms, time: times[i], price: price, diag: diag,
-        priceText: diag ? 'диагностика ' + price + ' манатов' : price + ' манатов' };
+      return { name: m.name, rating: m.rating, jobs: m.jobs, warranty: warranty ? m.warranty : 0, terms: m.terms, time: times[i], price: price, kind: kind, diag: kind === 'diag', check: check,
+        priceText: kind === 'diag' ? 'диагностика ' + price + ' манатов' : (kind === 'talk' ? 'первая встреча ' + price + ' манатов' : price + ' манатов') };
     });
   }
   function head(title, sub) { $('fTitle').textContent = title; $('fSub').textContent = sub; }
@@ -129,24 +134,24 @@
       r.offers.forEach(function (o, i) {
         var c = el('article', 'offer' + (i === 0 ? ' best' : ''));
         c.style.animationDelay = (i * 0.12) + 's';
-        if (i === 0) { c.appendChild(el('span', 'offer-best', 'СЭМ советует: лучший рейтинг и гарантия')); }
+        if (i === 0) { c.appendChild(el('span', 'offer-best', 'СЭМ советует: лучший рейтинг и опыт')); }
         var top = el('div', 'offer-top');
         top.appendChild(el('div', 'ava', o.name.charAt(0)));
-        var nm = el('div', 'offer-name'); nm.appendChild(el('strong', '', o.name)); nm.appendChild(el('span', '', '★ ' + o.rating + ' · ' + o.jobs + ' работ · личность проверена'));
+        var nm = el('div', 'offer-name'); nm.appendChild(el('strong', '', o.name)); nm.appendChild(el('span', '', '★ ' + o.rating + ' · ' + o.jobs + ' работ · ' + (o.check || 'личность проверена')));
         top.appendChild(nm);
-        var pr = el('div', 'offer-price', o.price + ' ман.'); pr.appendChild(el('small', '', o.diag ? 'диагностика' : 'цена работы'));
+        var pr = el('div', 'offer-price', o.price + ' ман.'); pr.appendChild(el('small', '', o.kind === 'diag' ? 'диагностика' : (o.kind === 'talk' ? 'первая встреча' : 'цена работы')));
         top.appendChild(pr);
         c.appendChild(top);
         var facts = el('div', 'facts');
-        facts.appendChild(fact('Приедет', o.time));
-        facts.appendChild(fact('Гарантия', o.warranty + ' дней'));
+        facts.appendChild(fact('Когда', o.time));
+        facts.appendChild(o.warranty ? fact('Гарантия', o.warranty + ' дней') : fact('Отмена', 'бесплатно за час'));
         c.appendChild(facts);
         var b = el('button', '', 'Выбрать'); b.type = 'button'; b.setAttribute('aria-label', 'Выбрать мастера: ' + o.name);
         b.addEventListener('click', function () { showConfirm(id, i); });
         c.appendChild(b);
         body.appendChild(c);
       });
-      if (fresh) { speak('Есть три предложения. Советую мастера по имени ' + r.offers[0].name + ': ' + r.offers[0].priceText + ', приедет ' + r.offers[0].time.replace('–', ' до ').replace(', ', ' в ') + '.'); }
+      if (fresh) { speak('Есть три предложения. Советую: ' + r.offers[0].name + ', ' + r.offers[0].priceText + ', ' + r.offers[0].time.replace('–', ' до ').replace(', ', ' в ') + '.'); }
     }
     if (fresh) {
       head('Ищем мастеров', 'Обычно это занимает несколько минут');
@@ -167,19 +172,19 @@
     body.appendChild(top);
     var ul = el('ul', 'terms');
     [['Что нужно сделать', r.text],
-     ['Цена', o.diag ? 'Диагностика ' + o.price + ' манатов. Цену ремонта мастер назовёт после осмотра, и вы решите, соглашаться или нет.' : o.price + ' манатов. Мастер не может изменить цену без вашего согласия.'],
+     ['Цена', o.kind === 'diag' ? 'Диагностика ' + o.price + ' манатов. Цену ремонта мастер назовёт после осмотра, и вы решите, соглашаться или нет.'
+       : (o.kind === 'talk' ? 'Первая встреча ' + o.price + ' манатов. Стоимость дальнейшей работы вы согласуете после неё, и она тоже будет записана.' : o.price + ' манатов. Цена не меняется без вашего согласия.')],
      ['Когда', o.time.charAt(0).toUpperCase() + o.time.slice(1)],
-     ['Оплата', 'Наличными мастеру после работы'],
-     ['Отмена', o.terms],
-     ['Гарантия', o.warranty + ' дней на выполненную работу']
-    ].forEach(function (t) { var li = el('li'); li.appendChild(el('b', '', t[0])); li.appendChild(document.createTextNode(t[1])); ul.appendChild(li); });
+     ['Оплата', 'Наличными после работы'],
+     ['Отмена', o.terms]
+    ].concat(o.warranty ? [['Гарантия', o.warranty + ' дней на выполненную работу']] : []).forEach(function (t) { var li = el('li'); li.appendChild(el('b', '', t[0])); li.appendChild(document.createTextNode(t[1])); ul.appendChild(li); });
     body.appendChild(ul);
-    body.appendChild(el('small', '', 'После подтверждения мастер увидит ваш телефон и адрес. До этого их не видит никто.'));
+    body.appendChild(el('small', '', 'После подтверждения специалист увидит ваш телефон и адрес. До этого их не видит никто.'));
     mainBtn('Подтвердить заказ', function () {
       update(id, { status: 'chosen', chosen: o });
       flow.hidden = true; openList();
-      $('dInfo').textContent = 'Заказ подтверждён. ' + o.name + ' приедет ' + o.time + '. Условия записаны и не меняются.';
-      speak('Заказ подтверждён. Мастер приедет ' + o.time.replace('–', ' до ').replace(', ', ' в ') + '.');
+      $('dInfo').textContent = 'Заказ подтверждён: ' + o.name + ', ' + o.time + '. Условия записаны и не меняются.';
+      speak('Заказ подтверждён. Время: ' + o.time.replace('–', ' до ').replace(', ', ' в ') + '.');
     });
   }
 
@@ -187,7 +192,7 @@
   function showRate(id) {
     var r = find(id); if (!r || !r.chosen) { return; }
     openFlow();
-    head('Оценка работы', 'Мастер ' + r.chosen.name);
+    head('Оценка работы', r.cat + ' · ' + r.chosen.name);
     var body = $('fBody'), stars = 0, picked = {};
     body.appendChild(el('h2', 'center', 'Как прошла работа?'));
     var sb = el('div', 'stars'), tagBox = el('div', 'r-chips'), hint = el('small', 'center', 'Поставьте оценку от одной до пяти звёзд.');
@@ -270,7 +275,8 @@
     var g = guess($('rText').value), changed = false;
     if (!draft.catManual && g.cat && g.cat !== draft.cat) { draft.cat = g.cat; changed = true; }
     if (!draft.whenManual && g.when && g.when !== draft.when) { draft.when = g.when; changed = true; }
-    if (changed) { chips('rCats', CATS, 'cat'); chips('rWhen', WHEN, 'when'); }
+    chips('rCats', catChoices(), 'cat'); if (changed) { chips('rWhen', WHEN, 'when'); }
+    $('rAuto').hidden = !(draft.cat && !draft.catManual && draft.cat !== 'Другое');
   }
   function check() {
     autofill();
@@ -285,7 +291,7 @@
     $('rPlace').value = '';
     $('rGeo').textContent = 'Определить место';
     note('');
-    chips('rCats', CATS, 'cat'); chips('rWhen', WHEN, 'when'); drawPhotos(); check();
+    chips('rCats', catChoices(), 'cat'); chips('rWhen', WHEN, 'when'); drawPhotos(); check();
     req.hidden = false;
     $('rText').focus({ preventScroll: true });
   }

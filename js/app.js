@@ -322,8 +322,9 @@
   /* Фраза похожа на задачу для мастера («течёт кран», «сломалась стиральная машина»), а не на вопрос. */
   function isTask(t) {
     if (/^(как|что|кто|где|когда|почему|зачем|сколько|можно|можно ли|а если|если|есть ли|какой|какая|какие)(?=\s|$)/.test(t)) { return false; }
-    if (t.split(' ').length < 2) { return false; }
-    return !!window.APP_DEALS.guess(t).cat;
+    var top = window.APP_CATALOG.find(t, 1)[0];
+    if (!top) { return false; }
+    return top.byName || t.split(' ').length >= 2;
   }
 
   /* ---------- вопрос и ответ ---------- */
@@ -350,6 +351,22 @@
       text = t;
     }
     var r = known ? { entry: known, suggestions: [], crisis: false } : matcher.find(index, data.CRISIS, text);
+    if (!known && !r.crisis) {
+      var CAT = window.APP_CATALOG, prof = CAT.find(text, 1)[0];
+      if (CAT.isGasAlarm(text)) {
+        reply('Если пахнет газом: откройте окна, не включайте свет и электроприборы, выйдите из помещения и сразу звоните в аварийную газовую службу. Мастера ищите только после этого.', true);
+        return;
+      }
+      if (CAT.direction(text) === 'offer') {
+        var mine = load('sam.offers', []);
+        if (mine.length < 50) { mine.push({ text: said, prof: prof ? prof.item.name : '', at: new Date().toISOString() }); save('sam.offers', mine); }
+        reply(prof ? 'Понятно: вы предлагаете услугу «' + prof.item.name + '». Профиль исполнителя появится на следующем этапе, ваше предложение записано и попадёт в него первым.'
+                   : 'Понятно: вы что-то предлагаете. Объявления и профиль исполнителя появятся на следующих этапах, ваше предложение записано.', true);
+        return;
+      }
+      if (CAT.isJob(text)) { reply('Вакансии и поиск сотрудников появятся на одном из следующих этапов. Сейчас я помогаю найти мастера или специалиста для разовой работы.', true); return; }
+      if (!prof && CAT.isBuy(text)) { remember(text); reply('Поиск товаров и объявлений появится на одном из следующих этапов. Сейчас я помогаю найти мастера или специалиста. Ваш запрос записан: по таким записям мы решаем, что добавить первым.', true); return; }
+    }
     if (!known && !r.crisis && isTask(text)) {
       reply('Готовлю запрос. Проверьте и нажмите «Сохранить».', true);
       panel.hidden = true;
