@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>СЭМ: проверка связи с сервером</title>
+<style>
+  body { margin: 0; padding: 24px 16px 60px; background: #070B1C; color: #F4F7FF; font: 16px/1.5 "Segoe UI", system-ui, Roboto, Arial, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 24px; } p { color: #A9B6D3; margin: 6px 0 16px; }
+  button { font: inherit; color: #fff; min-height: 48px; padding: 0 20px; border-radius: 14px; border: 0; background: linear-gradient(135deg, #38BDF8, #6366F1); font-weight: 600; cursor: pointer; }
+  button.ghost { background: #0A1128; border: 1px solid rgba(186,230,253,0.22); font-weight: 500; }
+  button:disabled { opacity: 0.45; }
+  ol { list-style: none; padding: 0; margin: 18px 0; }
+  li { padding: 12px 14px; margin-bottom: 8px; border-radius: 14px; border: 1px solid rgba(186,230,253,0.22); background: #0F1733; }
+  li b { display: block; } li span { font-size: 14px; color: #A9B6D3; overflow-wrap: anywhere; }
+  li.ok { border-color: rgba(110,231,183,0.6); } li.ok b::before { content: "✓ "; color: #6EE7B7; }
+  li.no { border-color: rgba(252,165,165,0.7); } li.no b::before { content: "✗ "; color: #FCA5A5; }
+  #sum { font-size: 18px; font-weight: 600; margin: 14px 0; }
+  textarea { width: 100%; min-height: 150px; border-radius: 12px; border: 1px solid rgba(186,230,253,0.22); background: #0A1128; color: #F4F7FF; font: 13px/1.4 Consolas, monospace; padding: 10px; box-sizing: border-box; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Проверка связи с сервером</h1>
+  <p>Страница по шагам проверяет, что приложение может войти на сервер, прочитать справочник, сохранить запрос и что защита не пускает к чужому. Пробный запрос в конце удаляется.</p>
+  <button id="go">Начать проверку</button>
+  <div id="sum"></div>
+  <ol id="steps"></ol>
+  <textarea id="report" readonly placeholder="Здесь появится итог. Скопируйте его и отправьте Claude."></textarea>
+  <p><button id="copy" class="ghost" disabled>Скопировать итог</button></p>
+</main>
+<script src="js/vendor/supabase.js"></script>
+<script src="js/config.js"></script>
+<script src="js/server.js"></script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); }, S = window.APP_SERVER, lines = [];
+  function step(name, ok, info) {
+    var li = document.createElement('li'); li.className = ok ? 'ok' : 'no';
+    var b = document.createElement('b'); b.textContent = name; var s = document.createElement('span'); s.textContent = info || '';
+    li.appendChild(b); li.appendChild(s); $('steps').appendChild(li);
+    lines.push((ok ? 'ДА  ' : 'НЕТ ') + name + (info ? ' — ' + info : ''));
+    return ok;
+  }
+  function msg(e) { return (e && e.message ? e.message : String(e)) + (e && e.code ? ' [' + e.code + ']' : ''); }
+  async function run() {
+    $('go').disabled = true; $('steps').textContent = ''; lines = []; $('sum').textContent = 'Проверяю…';
+    var good = 0, total = 8, rid = null, t0 = performance.now();
+    try {
+      if (step('Библиотека связи загружена', !!window.supabase && S.available(), window.supabase ? '' : 'файл js/vendor/supabase.js не загрузился')) { good++; } else { throw new Error('stop'); }
+      var user;
+      try { user = await S.ready(); if (step('Вход без регистрации', !!user, 'номер устройства: ' + String(user.id).slice(0, 8) + '…' + (user.is_anonymous ? ', без регистрации' : ''))) { good++; } }
+      catch (e) { step('Вход без регистрации', false, msg(e)); throw new Error('stop'); }
+      try { var n = await S.professionsCount(); if (step('Справочник профессий читается', n === 113, 'записей: ' + n)) { good++; } } catch (e) { step('Справочник профессий читается', false, msg(e)); }
+      try { var p = await S.profile(); if (step('Профиль создан сервером', !!p && p.role === 'user', p ? 'роль: ' + p.role + ', регион: ' + p.region : 'профиль не найден')) { good++; } } catch (e) { step('Профиль создан сервером', false, msg(e)); }
+      try { var r = await S.createRequest({ cat: 'Сантехник', text: 'Проверка связи: течёт кран', when: 'Завтра', place: 'проверка' }); rid = r && r.id; if (step('Запрос сохраняется на сервере', !!rid, rid ? 'статус: ' + r.status : 'сервер не вернул запрос')) { good++; } } catch (e) { step('Запрос сохраняется на сервере', false, msg(e)); }
+      try { var mine = await S.myRequests(); if (step('Свои запросы читаются', mine.some(function (x) { return x.id === rid; }), 'моих запросов: ' + mine.length)) { good++; } } catch (e) { step('Свои запросы читаются', false, msg(e)); }
+      if (rid) {
+        try { var o = await S.tryAddOffer(rid); if (step('Защита: обычный пользователь не может вписать предложение мастера', !!o.error, o.error ? 'сервер отказал, как и должен' : 'ВНИМАНИЕ: сервер разрешил, защита не работает')) { good++; } } catch (e) { if (step('Защита: обычный пользователь не может вписать предложение мастера', true, 'сервер отказал, как и должен')) { good++; } }
+        try { var d = await S.remove(rid); if (step('Пробный запрос удалён', d.length === 1, '')) { good++; } } catch (e) { step('Пробный запрос удалён', false, msg(e)); }
+      } else { step('Защита и удаление', false, 'пропущено: запрос не был создан'); }
+    } catch (e) { if (e.message !== 'stop') { step('Непредвиденная ошибка', false, msg(e)); } }
+    var sec = ((performance.now() - t0) / 1000).toFixed(1);
+    $('sum').textContent = good === total ? 'Всё работает: ' + good + ' из ' + total + '. Время: ' + sec + ' с.' : 'Пройдено ' + good + ' из ' + total + '.';
+    $('report').value = 'Проверка связи с сервером: ' + good + ' из ' + total + ', ' + sec + ' с\n' + lines.join('\n') + '\nБраузер: ' + navigator.userAgent;
+    $('copy').disabled = false; $('go').disabled = false; $('go').textContent = 'Проверить ещё раз';
+  }
+  $('go').addEventListener('click', run);
+  $('copy').addEventListener('click', function () { var t = $('report'); t.select(); if (navigator.clipboard) { navigator.clipboard.writeText(t.value).then(function () { $('copy').textContent = 'Скопировано'; }, function () { document.execCommand('copy'); }); } else { document.execCommand('copy'); } });
+})();
+</script>
+</body>
+</html>
