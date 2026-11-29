@@ -562,7 +562,7 @@
     var heard = '', failed = '';
     rec = new Rec();
     rec.lang = 'ru-RU'; rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 1;
-    rec.onstart = function () { listening = true; wakeHold = false; micDraw(); wakeSync(); };
+    rec.onstart = function () { listening = true; listenSince = Date.now(); wakeHold = false; micDraw(); wakeSync(); };
     rec.onresult = function (ev) {
       var fin = '', tmp = '';
       for (var i = 0; i < ev.results.length; i++) {
@@ -621,8 +621,9 @@
     var hello = m[1] || '', name = m[2], rest = (m[3] || '').trim();
     /* «сам» без приветствия считаем именем только перед явной просьбой: иначе будут ложные срабатывания. */
     if (name === 'сам' && !hello && !/^(ты меня слыш|найди|помоги|открой|покажи|скажи|повтори|новый запрос|мои дела)/.test(rest)) { return; }
-    if (panel.hidden && $('deals').hidden && $('request').hidden && $('flow').hidden) { panel.hidden = false; greet(null, true, true); }
-    else if (panel.hidden) { return; }                      // открыт другой раздел: не мешаем
+    /* СЭМ отзывается из любого раздела. Не трогаем только форму: в ней человек может править текст. */
+    if (panel.hidden && !$('request').hidden) { wakeSay('Закройте форму запроса, и я отвечу.', 5000); return; }
+    if (panel.hidden) { $('deals').hidden = true; $('flow').hidden = true; panel.hidden = false; greet(null, true, true); }
     if (!rest || /^(ты меня слышишь|ты здесь|ты тут|слышишь меня|ты слышишь)$/.test(rest)) {
       addUser(text); reply('Да, слушаю вас.', true);
       window.setTimeout(function waitThenListen() { if (speakingNow) { window.setTimeout(waitThenListen, 250); } else if (!listening) { listen(true); } }, 600);
@@ -642,6 +643,7 @@
         if (!wakeTried) { wakeBlocked = true; }
         else {
           wakeOn = false; save('sam.wake', false);
+          showToast('Режим «Привет, Сэм» выключился: браузер закрыл микрофон. Включите его снова в настройках голоса.');
           $('wakeNote').textContent = 'Микрофон закрыт, поэтому режим выключен. Разрешите доступ к микрофону и включите снова.';
         }
       } else if (ev.error === 'audio-capture') { wakeSay('Микрофон занят другим приложением.', 6000); }
@@ -732,13 +734,20 @@
   });
   /* Страховка. На телефонах браузер иногда не сообщает, что речь закончилась или что микрофон освободился,
      и дежурное прослушивание могло не вернуться после разговора. Раз в секунду сверяем состояние сами. */
-  var quietTicks = 0, holdTicks = 0;
+  var quietTicks = 0, holdTicks = 0, listenSince = 0, busySince = 0;
   window.setInterval(function () {
     if (speakingNow && synth) {
       quietTicks = (!synth.speaking && !synth.pending) ? quietTicks + 1 : 0;
       if (quietTicks >= 2) { quietTicks = 0; talking(false); }
     } else { quietTicks = 0; }
     if (wakeHold && !listening) { holdTicks += 1; if (holdTicks >= 6) { holdTicks = 0; wakeHold = false; } } else { holdTicks = 0; }
+    /* Прослушивание вопроса не длится дольше 25 секунд: если браузер не сообщил о конце, закрываем сами. */
+    if (listening && listenSince && Date.now() - listenSince > 25000) {
+      try { rec.abort(); } catch (e) { /* уже остановлено */ }
+      listening = false; listenSince = 0; micDraw();
+    }
+    /* Диктовка в форме тоже не может держать микрофон бесконечно. */
+    if (wakeBusy > 0) { if (!busySince) { busySince = Date.now(); } else if (Date.now() - busySince > 90000) { wakeBusy = 0; busySince = 0; } } else { busySince = 0; }
     if (wakeOn && !wakeRunning) { wakeSync(); }
   }, 1000);
   $('wakeBtn').addEventListener('click', function () {
