@@ -93,6 +93,9 @@ h1 { margin: 0; font-size: clamp(28px, 9vw, 36px); line-height: 1.06; font-weigh
 
 .toast { position: absolute; left: 22px; right: 22px; bottom: 96px; z-index: 6; padding: 12px 14px; border-radius: 16px; border: 1px solid var(--line); background: rgba(6,10,28,0.92); font-size: 14px; text-align: center; }
 .toast[hidden] { display: none; }
+.toast.tap { bottom: auto; top: max(14px, env(safe-area-inset-top)); z-index: 30; cursor: pointer; padding: 14px 16px; border-color: rgba(125,211,252,0.7); box-shadow: 0 10px 40px rgba(56,189,248,0.25); font-weight: 600; }
+.dock button.news { position: relative; }
+.dock button.news::after { content: ""; position: absolute; top: 9px; right: calc(50% - 26px); width: 9px; height: 9px; border-radius: 50%; background: #7DD3FC; box-shadow: 0 0 10px #7DD3FC; }
 
 /* невысокие экраны: Земля меньше, чтобы всё поместилось */
 @media (max-height: 760px) { :root { --g: clamp(140px, 40vw, 180px); } .hero p { font-size: 16px; } .ask { margin-top: 14px; } }

@@ -24,14 +24,14 @@ with sync_playwright() as p:
             good='Когда нужно' not in got and ('В каком районе' in got); print('ok ' if good else 'BAD', text,'->',got[:90]); bad+=(not good); pg.close(); continue
         good = got==want; bad+=(not good); print('ok ' if good else 'BAD', text,'\n      ->',got)
         if text.startswith('Сэм'):
-            pg.fill('#q','да'); pg.press('#q','Enter'); pg.wait_for_timeout(3200)
+            pg.fill('#q','да'); pg.press('#q','Enter'); pg.wait_for_timeout(4500); pg.click('#toast'); pg.wait_for_timeout(300)
             r=json.loads(pg.evaluate("localStorage.getItem('deals.requests')"))[0]
             names=pg.locator('.offer strong').all_inner_texts(); best=pg.inner_text('.offer-best'); headt=pg.inner_text('#fSub')
             g=r['time']=='в 16:00' and r['wish']=='rating' and r['place']=='в районе МИР 2' and r['when']=='Завтра' and names[0]=='Мердан' and 'как вы просили' in best and '16:00' in headt
             bad+=(not g); print('ok ' if g else 'BAD','  запрос:',r['cat'],r['when'],r['time'],r['place'],r['wish'],names,best,'|',headt)
             pg.click('#fClose'); pg.wait_for_timeout(300); print('     карточка:',pg.inner_text('.d-card small')); pg.screenshot(path='shots/one_list.png')
         if 'подешевле' in text:
-            pg.fill('#q','да'); pg.press('#q','Enter'); pg.wait_for_timeout(3200)
+            pg.fill('#q','да'); pg.press('#q','Enter'); pg.wait_for_timeout(4500); pg.click('#toast'); pg.wait_for_timeout(300)
             names=pg.locator('.offer strong').all_inner_texts(); g=names[0]=='Сергей' and 'низкая цена' in pg.inner_text('.offer-best'); bad+=(not g); print('ok ' if g else 'BAD','  дешевле первым:',names)
         pg.close()
     b.close()

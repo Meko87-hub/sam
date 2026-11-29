@@ -133,14 +133,16 @@
     Promise.all(mine.map(function (r) { return upload(r).then(sendUnsent).catch(function () { /* нет связи */ }); }))
       .then(function () { return SRV.myRequests(); })
       .then(function (rows) {
-        var map = {}, changed = false, list = load();
+        var map = {}, changed = false, list = load(), news = [];
         rows.forEach(function (x) { map[x.id] = x; });
         list.forEach(function (r) {
           var row = r.sid && map[r.sid];
           if (!row || r.unsent || row.status === 'cancelled' || row.status === r.status) { return; }
+          if (r.status === 'new' && row.status === 'offers' && flow.hidden) { news.push(r); }
           r.status = row.status; changed = true;
         });
         if (changed) { save(list); if (!deals.hidden) { drawList(true); } }
+        if (news.length) { tell(news[news.length - 1]); }
         setInfo('');
       })
       .catch(function () { if (!deals.hidden) { setInfo('Нет связи с сервером. Запросы сохранены на устройстве и уйдут, когда связь появится.'); } })
@@ -381,7 +383,7 @@
     $('fMain').disabled = true;
   }
 
-  function openList() { closeRequest(true); flow.hidden = true; deals.hidden = false; drawList(); $('dNew').focus({ preventScroll: true }); }
+  function openList() { $('dockDeals').classList.remove('news'); closeRequest(true); flow.hidden = true; deals.hidden = false; drawList(); $('dNew').focus({ preventScroll: true }); }
   function closeList() { deals.hidden = true; }
 
   /* ---------- новый запрос ---------- */
@@ -471,13 +473,26 @@
   }
 
   /* Запрос, собранный СЭМом в разговоре: форма не нужна. */
-  function create(data) {
+  /* quiet: запрос создан в разговоре, окно ожидания не открываем, о предложениях сообщим сами. */
+  function create(data, quiet) {
     var list = load();
     var item = { status: 'new', srv: ONLINE, id: Date.now().toString(36), at: new Date().toISOString(), cat: data.cat || 'Другое', text: data.text, when: data.when || 'Не срочно', time: data.time || '', wish: data.wish || '', photos: [], place: data.place || '', geo: data.geo || null };
     list.push(item);
     if (!save(list)) { return false; }
-    showOffers(item.id, true);
+    if (!quiet) { showOffers(item.id, true); return true; }
+    if (live(item)) { upload(item).catch(function () { /* уйдёт при следующей сверке */ }); }
+    else {
+      window.setTimeout(function () {
+        var r = find(item.id); if (!r || r.status !== 'new') { return; }
+        r = update(item.id, { status: 'offers', offers: makeOffers(r).sort(r.wish === 'cheap' ? byPrice : byRating) });
+        tell(r); if (!deals.hidden) { drawList(true); }
+      }, 4000);
+    }
     return true;
+  }
+  function tell(r) {
+    if (!window.APP_SAM || !window.APP_SAM.notify) { return; }
+    window.APP_SAM.notify('Есть предложения по запросу: ' + r.cat + '.', function () { showOffers(r.id, false); });
   }
 
   /* ---------- диктовка описания ---------- */
@@ -530,7 +545,7 @@
   }
 
   /* ---------- события ---------- */
-  $('dNew').addEventListener('click', function () { openRequest(''); });
+  $('dNew').addEventListener('click', function () { deals.hidden = true; if (window.APP_SAM && window.APP_SAM.newRequest) { window.APP_SAM.newRequest(); } else { openRequest(''); } });
   $('dClose').addEventListener('click', closeList);
   $('fClose').addEventListener('click', closeFlow);
   $('rClose').addEventListener('click', function () { closeRequest(true); openList(); });
@@ -556,7 +571,8 @@
   });
 
   /* Пока список открыт, сверяемся с сервером сами: статус меняется без нажатий. */
-  window.setInterval(function () { if (ONLINE && !deals.hidden && !document.hidden) { sync(); } }, 15000);
+  function waiting() { return load().some(function (r) { return r.srv && (r.status === 'new' || !r.sid || r.unsent); }); }
+  window.setInterval(function () { if (ONLINE && !document.hidden && (!deals.hidden || (flow.hidden && waiting()))) { sync(); } }, 15000);
 
   window.APP_DEALS = { openList: openList, openRequest: openRequest, guess: guess, create: create, count: function () { return load().length; } };
 })();
