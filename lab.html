@@ -184,17 +184,27 @@
     }).catch(function (e) { setState('Связи нет: ' + e.message, 'err'); $('help').hidden = false; });
   });
 
+  /* У моделей с режимом «размышления» выключаем его: нам нужен короткий быстрый ответ.
+     Модели без такого режима могут отклонить этот параметр, тогда повторяем запрос без него. */
+  var noThink = {};
   function askModel(model, text) {
     var t0 = performance.now();
-    return fetch(host() + '/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
-      model: model, stream: false, format: 'json', options: { temperature: 0 },
-      messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: 'Фраза: «' + text + '»' }] }) })
-      .then(function (r) { if (!r.ok) { throw new Error('код ' + r.status); } return r.json(); })
-      .then(function (d) {
-        var out = null;
-        try { var j = JSON.parse(d.message.content); out = { direction: String(j.direction || ''), kind: String(j.kind || ''), profession: String(j.profession || '') }; } catch (e) { out = null; }
-        return { out: out, sec: (performance.now() - t0) / 1000, tokens: d.eval_count || 0, evalSec: (d.eval_duration || 0) / 1e9 };
-      });
+    function call(withThink) {
+      var body = { model: model, stream: false, format: 'json', options: { temperature: 0 },
+        messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: 'Фраза: «' + text + '»' }] };
+      if (withThink) { body.think = false; }
+      return fetch(host() + '/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+        .then(function (r) {
+          if (!r.ok && withThink) { noThink[model] = true; return call(false); }
+          if (!r.ok) { throw new Error('код ' + r.status); }
+          return r.json();
+        });
+    }
+    return call(!noThink[model]).then(function (d) {
+      var out = null;
+      try { var j = JSON.parse(d.message.content); out = { direction: String(j.direction || ''), kind: String(j.kind || ''), profession: String(j.profession || '') }; } catch (e) { out = null; }
+      return { out: out, sec: (performance.now() - t0) / 1000, tokens: d.eval_count || 0, evalSec: (d.eval_duration || 0) / 1e9 };
+    });
   }
   function summary(model) {
     var n = results.length, okM = 0, okR = 0, prof = 0, profAll = 0, bad = 0, sec = 0, tok = 0, ev = 0;
