@@ -492,7 +492,7 @@
       else if (ev.error === 'network') { wakeNet = true; }
     };
     mine.onend = function () { wakeRunning = false; wakeDraw(); window.clearTimeout(wakeTimer); wakeTimer = window.setTimeout(wakeSync, 500); };
-    try { mine.start(); } catch (e) { wakeRunning = false; }
+    try { mine.start(); } catch (e) { wakeRunning = false; window.clearTimeout(wakeTimer); wakeTimer = window.setTimeout(wakeSync, 1200); }
   }
   function wakeSync() {
     var should = wakeOn && !wakeBlocked && !!Rec && !document.hidden && !listening && !speakingNow && !wakeHold && wakeBusy === 0;
@@ -561,6 +561,17 @@
   Array.prototype.forEach.call(document.querySelectorAll('.dock [data-soon]'), function (b) {
     b.addEventListener('click', function () { showToast('Раздел «' + b.getAttribute('data-soon') + '» появится на следующих этапах.'); });
   });
+  /* Страховка. На телефонах браузер иногда не сообщает, что речь закончилась или что микрофон освободился,
+     и дежурное прослушивание могло не вернуться после разговора. Раз в секунду сверяем состояние сами. */
+  var quietTicks = 0, holdTicks = 0;
+  window.setInterval(function () {
+    if (speakingNow && synth) {
+      quietTicks = (!synth.speaking && !synth.pending) ? quietTicks + 1 : 0;
+      if (quietTicks >= 2) { quietTicks = 0; talking(false); }
+    } else { quietTicks = 0; }
+    if (wakeHold && !listening) { holdTicks += 1; if (holdTicks >= 6) { holdTicks = 0; wakeHold = false; } } else { holdTicks = 0; }
+    if (wakeOn && !wakeRunning) { wakeSync(); }
+  }, 1000);
   $('wakeBtn').addEventListener('click', function () {
     wakeOn = !wakeOn; save('sam.wake', wakeOn); wakeTried = true; wakeBlocked = false; wakeNet = false;
     if (wakeOn) { $('wakeNote').textContent = 'Включено. Скажите «Привет, Сэм», когда приложение открыто на экране.'; }
