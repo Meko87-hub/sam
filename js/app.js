@@ -1,0 +1,446 @@
+/* Этап 1. Экран и голосовой помощник СЭМ. */
+(function () {
+  'use strict';
+  var data = window.APP_FAQ, matcher = window.APP_MATCHER;
+  var index = matcher.build(data.FAQ);
+  var byId = {};
+  data.FAQ.forEach(function (e) { byId[e.id] = e; });
+
+  var $ = function (id) { return document.getElementById(id); };
+  var panel = $('assistant'), log = $('log'), suggest = $('suggest'), form = $('form'), input = $('q');
+  var miniEarth = $('miniEarth'), status = $('aStatus'), toast = $('toast');
+  var eq = document.querySelector('.eq');
+  var greeted = false, toastTimer = null, listening = false, lastAnswer = '';
+
+  /* ---------- настройки на этом устройстве ---------- */
+  function load(key, fallback) {
+    try { var v = window.localStorage.getItem(key); return v === null ? fallback : JSON.parse(v); } catch (e) { return fallback; }
+  }
+  function save(key, value) {
+    try { window.localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* хранилище недоступно: работаем без него */ }
+  }
+  var soundOn = load('assistant.sound', true);
+
+  /* ---------- голос СЭМа ----------
+     Голоса берём у самого устройства. Пользователь выбирает женский или мужской,
+     скорость речи и при желании конкретный голос из списка. */
+  var synth = window.speechSynthesis || null;
+  var voices = [];                                   // русские голоса устройства
+  var prefs = load('sam.voice', { kind: '', uri: '', rate: 'normal' });
+  var RATES = { calm: 0.86, normal: 0.96, fast: 1.1 };
+  var RATE_NAMES = { calm: 'Спокойно', normal: 'Обычно', fast: 'Быстро' };
+  var SAMPLE = 'Здравствуйте. Я СЭМ. Скажите, что вам нужно, и я помогу это найти.';
+  var FEMALE = /(irina|svetlana|milena|dariya|daria|darya|katya|ekaterina|elena|alena|alyona|anna|tatyana|tatiana|oksana|marina|natalia|polina|yelena|female|женск|x-ruc|x-rue|x-dfc)/i;
+  var MALE = /(pavel|dmitry|dmitri|dmitrii|yuri|yury|maxim|maksim|aleksandr|alexander|mikhail|ivan|sergey|sergei|anton|nikolai|\bmale|мужск|x-rud|x-ruf)/i;
+  var GOOD = /(natural|neural|online|premium|enhanced|siri|google|wavenet)/i;
+
+  function kindOf(v) {
+    var n = v.name + ' ' + v.voiceURI;
+    if (FEMALE.test(n)) { return 'f'; }
+    if (MALE.test(n)) { return 'm'; }
+    return '';
+  }
+  function quality(v) { return (GOOD.test(v.name + ' ' + v.voiceURI) ? 2 : 0) + (v.localService ? 0 : 1); }
+  function loadVoices() {
+    if (!synth) { voices = []; return; }
+    var all = synth.getVoices() || [];
+    voices = [];
+    for (var i = 0; i < all.length; i++) { if (/^ru/i.test(all[i].lang)) { voices.push(all[i]); } }
+    voices.sort(function (a, b) { return quality(b) - quality(a); });
+    if (!sheet.hidden) { drawSheet(); }
+    drawSwitch();
+  }
+  function bestOf(kind) {
+    for (var i = 0; i < voices.length; i++) { if (kindOf(voices[i]) === kind) { return voices[i]; } }
+    return null;
+  }
+  function byUri(uri) {
+    for (var i = 0; i < voices.length; i++) { if (voices[i].voiceURI === uri) { return voices[i]; } }
+    return null;
+  }
+  /* Какой голос звучит сейчас: выбранный вручную, иначе лучший нужного типа, иначе любой русский. */
+  function currentVoice() {
+    return (prefs.uri && byUri(prefs.uri)) || (prefs.kind && bestOf(prefs.kind)) || voices[0] || null;
+  }
+  function talking(on) {
+    miniEarth.classList.toggle('talk', on);
+    if (eq) { eq.classList.toggle('live', on); }
+    status.textContent = on ? 'Говорю…' : (listening ? 'Слушаю вас…' : 'Отвечаю на ваши вопросы');
+  }
+  function stopSpeaking() {
+    if (synth) { try { synth.cancel(); } catch (e) { /* нечего останавливать */ } }
+    talking(false);
+  }
+  /* Длинный ответ делим на фразы: речь звучит ровнее и не обрывается на долгих текстах. */
+  function phrases(text) {
+    var parts = String(text).replace(/\s+/g, ' ').match(/[^.!?…]+[.!?…]*/g) || [text];
+    var out = [];
+    parts.forEach(function (p) {
+      p = p.trim();
+      if (!p) { return; }
+      if (out.length && (out[out.length - 1].length + p.length) < 90) { out[out.length - 1] += ' ' + p; } else { out.push(p); }
+    });
+    return out;
+  }
+  function say(text, v, rateKey) {
+    stopSpeaking();
+    if (!synth || !text) { return; }
+    var list = phrases(text), left = list.length;
+    list.forEach(function (p, i) {
+      var u = new window.SpeechSynthesisUtterance(p);
+      u.lang = 'ru-RU';
+      if (v) { u.voice = v; }
+      u.rate = RATES[rateKey] || RATES.normal;
+      u.pitch = 1;
+      if (i === 0) { u.onstart = function () { talking(true); }; }
+      u.onend = u.onerror = function () { left -= 1; if (left <= 0) { talking(false); } };
+      try { synth.speak(u); } catch (e) { talking(false); }
+    });
+  }
+  function speak(text) {
+    if (!soundOn) { stopSpeaking(); return; }
+    if (!voices.length) { loadVoices(); }
+    say(text, currentVoice(), prefs.rate);
+  }
+
+  /* ---------- окно выбора голоса ---------- */
+  var sheet = $('voiceSheet'), afterSheet = null;
+  function choose(kind, uri) {
+    prefs.kind = kind; prefs.uri = uri || '';
+    save('sam.voice', prefs);
+    drawSheet();
+    drawSwitch();
+  }
+  /* Переключатель под шапкой: одно касание меняет голос. */
+  function drawSwitch() {
+    var box = $('vSwitch'), cur = currentVoice(), k = cur ? kindOf(cur) : '';
+    var hasF = !!bestOf('f'), hasM = !!bestOf('m');
+    box.hidden = !(hasF || hasM);
+    [['vsF', 'f', hasF], ['vsM', 'm', hasM]].forEach(function (x) {
+      var b = $(x[0]), on = k === x[1];
+      b.disabled = !x[2];
+      b.className = on ? 'on' : '';
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+  function switchTo(kind) {
+    var v = bestOf(kind);
+    if (!v) { return; }
+    choose(kind, '');
+    if (soundOn) { say(kind === 'f' ? 'Теперь с вами говорит женский голос.' : 'Теперь с вами говорит мужской голос.', v, prefs.rate); }
+  }
+  function kindCard(kind, title) {
+    var v = bestOf(kind), cur = currentVoice();
+    var on = !!v && !!cur && kindOf(cur) === kind && (prefs.kind === kind || !!prefs.uri);
+    var card = el('div', 'vs-kind' + (on ? ' on' : '') + (v ? '' : ' off'));
+    card.appendChild(el('strong', '', title));
+    card.appendChild(el('small', '', v ? v.name.replace(/\s*\(.*$/, '') : 'На этом устройстве такого голоса нет'));
+    var row = el('div', 'vs-row');
+    var listen = el('button', '', 'Послушать'); listen.type = 'button'; listen.disabled = !v;
+    listen.addEventListener('click', function () { say(SAMPLE, v, prefs.rate); });
+    var pick = el('button', 'pick', on ? 'Выбран' : 'Выбрать'); pick.type = 'button'; pick.disabled = !v;
+    pick.setAttribute('aria-pressed', on ? 'true' : 'false');
+    pick.addEventListener('click', function () { choose(kind, ''); say(SAMPLE, v, prefs.rate); });
+    row.appendChild(listen); row.appendChild(pick);
+    card.appendChild(row);
+    return card;
+  }
+  function drawSheet() {
+    var kinds = $('vsKinds'), note = $('vsNote'), rate = $('vsRate'), all = $('vsAll');
+    kinds.textContent = ''; rate.textContent = ''; all.textContent = '';
+    kinds.appendChild(kindCard('f', 'Женский'));
+    kinds.appendChild(kindCard('m', 'Мужской'));
+    var hasF = !!bestOf('f'), hasM = !!bestOf('m'), msg = '';
+    if (!synth) { msg = 'На этом устройстве нет встроенного голоса. СЭМ отвечает текстом.'; }
+    else if (!voices.length) { msg = 'На устройстве не найден русский голос. Установите его в настройках устройства: раздел «Язык и речь» или «Синтез речи».'; }
+    else if (!hasF && !hasM && voices.length === 1) { msg = 'На этом устройстве один русский голос. Другие голоса, женские и мужские, можно добавить в настройках устройства: раздел «Синтез речи» или «Язык и речь».'; }
+    else if (!hasF && !hasM) { msg = 'Устройство не сообщает, какой голос женский, а какой мужской. Откройте список ниже, послушайте и выберите тот, что нравится.'; }
+    else if (!hasF || !hasM) { msg = 'На этом устройстве есть только ' + (hasF ? 'женский' : 'мужской') + ' русский голос. Второй можно добавить в настройках устройства, раздел «Язык и речь».'; }
+    note.textContent = msg; note.hidden = !msg;
+    Object.keys(RATES).forEach(function (key) {
+      var b = el('button', prefs.rate === key ? 'on' : '', RATE_NAMES[key]); b.type = 'button';
+      b.setAttribute('aria-pressed', prefs.rate === key ? 'true' : 'false');
+      b.addEventListener('click', function () { prefs.rate = key; save('sam.voice', prefs); drawSheet(); say(SAMPLE, currentVoice(), key); });
+      rate.appendChild(b);
+    });
+    var cur = currentVoice();
+    $('vsAllBox').hidden = voices.length < 2;
+    if (!hasF && !hasM && voices.length > 1) { $('vsAllBox').open = true; }
+    voices.forEach(function (v) {
+      var k = kindOf(v), item = el('div', 'vs-item' + (cur === v ? ' on' : ''));
+      var name = el('span', '', v.name);
+      name.appendChild(el('b', '', (k === 'f' ? 'женский' : k === 'm' ? 'мужской' : 'тип не указан') + (v.localService ? ', работает без интернета' : ', нужен интернет')));
+      var listen = el('button', '', 'Послушать'); listen.type = 'button';
+      listen.addEventListener('click', function () { say(SAMPLE, v, prefs.rate); });
+      var pick = el('button', '', cur === v ? 'Выбран' : 'Выбрать'); pick.type = 'button';
+      pick.addEventListener('click', function () { choose(k, v.voiceURI); say(SAMPLE, v, prefs.rate); });
+      item.appendChild(name); item.appendChild(listen); item.appendChild(pick);
+      all.appendChild(item);
+    });
+  }
+  function openSheet(then) {
+    afterSheet = then || null;
+    stopSpeaking();
+    loadVoices();
+    sheet.hidden = false;
+    drawSheet();
+    $('vsDone').focus();
+  }
+  function closeSheet() {
+    stopSpeaking();
+    sheet.hidden = true;
+    if (!prefs.kind && !prefs.uri) { var c = currentVoice(); prefs.kind = c ? (kindOf(c) || 'any') : 'any'; }
+    save('sam.voice', prefs);
+    drawSwitch();
+    var then = afterSheet; afterSheet = null;
+    if (then) { then(); } else { $('voiceBtn').focus(); }
+  }
+  if (synth) {
+    loadVoices();
+    if (typeof synth.addEventListener === 'function') { synth.addEventListener('voiceschanged', loadVoices); }
+  }
+  function drawSound() {
+    var btn = $('soundBtn');
+    btn.setAttribute('aria-pressed', soundOn ? 'true' : 'false');
+    btn.setAttribute('aria-label', soundOn ? 'Голос включён. Выключить голос' : 'Голос выключен. Включить голос');
+    $('soundOn').hidden = !soundOn;
+    $('soundOff').hidden = soundOn;
+  }
+
+  /* ---------- сообщения ---------- */
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) { n.className = cls; }
+    if (text !== undefined) { n.textContent = text; }
+    return n;
+  }
+  function scrollDown() { log.scrollTop = log.scrollHeight; }
+  function addUser(text) { log.appendChild(el('div', 'msg me', text)); scrollDown(); }
+  function addBot(text, title, note, canRepeat) {
+    var m = el('div', 'msg bot');
+    if (title) { m.appendChild(el('span', 'q', title)); }
+    m.appendChild(document.createTextNode(text));
+    if (note) { m.appendChild(el('span', 'note', note)); }
+    if (canRepeat && synth) {
+      var b = el('button', 'again', 'Повторить вслух');
+      b.type = 'button';
+      b.addEventListener('click', function () {
+        say(text, currentVoice(), prefs.rate);
+      });
+      m.appendChild(document.createElement('br'));
+      m.appendChild(b);
+    }
+    log.appendChild(m);
+    scrollDown();
+  }
+  function setSuggestions(entries) {
+    suggest.textContent = '';
+    entries.forEach(function (e) {
+      var b = el('button', '', e.q);
+      b.type = 'button';
+      b.addEventListener('click', function () { ask(e.q, e); });
+      suggest.appendChild(b);
+    });
+  }
+  function defaultSuggestions(skipId) {
+    var app = [], life = [];
+    data.FAQ.forEach(function (e) { if (e.id !== skipId) { (e.cat === 'app' ? app : life).push(e); } });
+    var pick = function (list, n) {
+      var copy = list.slice(), out = [];
+      while (copy.length && out.length < n) { out.push(copy.splice(Math.floor(Math.random() * copy.length), 1)[0]); }
+      return out;
+    };
+    return pick(app, 3).concat(pick(life, 3));
+  }
+  function remember(text) {
+    var list = load('assistant.unanswered', []);
+    if (list.length < 300) { list.push({ q: text, at: new Date().toISOString() }); save('assistant.unanswered', list); }
+  }
+
+  /* ---------- команды: работают и голосом, и с клавиатуры ---------- */
+  function plain(text) {
+    return String(text || '').toLowerCase().replace(/ё/g, 'е').replace(/[^a-zа-я0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+  function reply(text, aloud) { addBot(text, '', '', false); if (aloud) { speak(text); } }
+  function setRate(step) {
+    var order = ['calm', 'normal', 'fast'], i = order.indexOf(prefs.rate);
+    if (i < 0) { i = 1; }
+    var next = Math.max(0, Math.min(2, i + step));
+    if (next === i) { reply(step < 0 ? 'Медленнее уже не получится.' : 'Быстрее уже не получится.', true); return; }
+    prefs.rate = order[next]; save('sam.voice', prefs);
+    reply(step < 0 ? 'Хорошо, говорю медленнее.' : 'Хорошо, говорю быстрее.', true);
+  }
+  function setSound(on) {
+    soundOn = on; save('assistant.sound', soundOn); drawSound();
+    if (!on) { stopSpeaking(); }
+  }
+  /* Возвращает true, если фраза была командой и уже выполнена. */
+  function command(t) {
+    if (/^(стоп|хватит|замолчи|помолчи|тихо|тише|остановись)$/.test(t)) { stopSpeaking(); reply('Молчу.', false); return true; }
+    if (/^(повтори|повтори еще раз|еще раз|скажи еще раз|повтори ответ)$/.test(t)) {
+      if (lastAnswer) { addBot('Повторяю последний ответ.', '', '', false); say(lastAnswer, currentVoice(), prefs.rate); }
+      else { reply('Пока нечего повторять. Задайте вопрос.', true); }
+      return true;
+    }
+    if (/женск\S* голос|голос\S* женск|женским голосом/.test(t)) {
+      if (bestOf('f')) { addBot('Теперь с вами говорит женский голос.', '', '', false); switchTo('f'); } else { reply('На этом устройстве нет женского голоса.', true); }
+      return true;
+    }
+    if (/мужск\S* голос|голос\S* мужск|мужским голосом/.test(t)) {
+      if (bestOf('m')) { addBot('Теперь с вами говорит мужской голос.', '', '', false); switchTo('m'); } else { reply('На этом устройстве нет мужского голоса.', true); }
+      return true;
+    }
+    if (/^(говори |давай |можно )?(помедленнее|медленнее|не так быстро)( пожалуйста)?$/.test(t)) { setRate(-1); return true; }
+    if (/^(говори |давай |можно )?(побыстрее|быстрее)( пожалуйста)?$/.test(t)) { setRate(1); return true; }
+    if (/^(выключи|отключи|убери) (звук|голос)$/.test(t)) { setSound(false); reply('Голос выключен. Отвечаю текстом.', false); return true; }
+    if (/^(включи|верни) (звук|голос)$/.test(t)) { setSound(true); reply('Голос включён.', true); return true; }
+    if (/^(закрой|закрыть|закройся|выход|выйти|пока|до свидания)$/.test(t)) { closePanel(); return true; }
+    if (/^(что ты умеешь|какие команды|команды|помощь|список команд)$/.test(t)) {
+      reply('Меня можно спросить о приложении или о том, что вас беспокоит. Ещё я понимаю команды: «повтори», «стоп», «говори медленнее», «говори быстрее», «женский голос», «мужской голос», «выключи звук», «закрой».', true);
+      return true;
+    }
+    return false;
+  }
+
+  /* ---------- вопрос и ответ ---------- */
+  function ask(text, known) {
+    text = String(text || '').trim();
+    if (!text) { return; }
+    addUser(text);
+    if (!known) {
+      /* Обращение по имени убираем: «Сэм, найди мастера» и «найди мастера» равны. */
+      var t = plain(text).replace(/^(сэм|сем|сам|sam|эй сэм|привет сэм)\s*/, '');
+      if (!t) { reply('Слушаю вас.', true); return; }
+      if (command(t)) { return; }
+      text = t;
+    }
+    var r = known ? { entry: known, suggestions: [], crisis: false } : matcher.find(index, data.CRISIS, text);
+    if (r.entry) {
+      lastAnswer = r.entry.a;
+      addBot(r.entry.a, r.crisis ? '' : r.entry.q, r.entry.note || '', true);
+      speak(r.entry.a);
+      setSuggestions(r.crisis ? [] : defaultSuggestions(r.entry.id));
+    } else {
+      remember(text);
+      var hint = r.suggestions.length ? 'На это у меня пока нет ответа. Возможно, вы имели в виду один из вопросов ниже.' : 'На это у меня пока нет ответа. Выберите один из вопросов ниже или спросите иначе.';
+      addBot(hint, '', '', false);
+      speak(hint);
+      setSuggestions(r.suggestions.length ? r.suggestions : defaultSuggestions(''));
+    }
+  }
+
+  /* ---------- микрофон: СЭМ слушает ----------
+     Нажали кнопку, сказали, отпускать не нужно: запись сама закончится на паузе.
+     Доступ к микрофону браузер спрашивает при первом нажатии. */
+  var Rec = window.SpeechRecognition || window.webkitSpeechRecognition || null, rec = null;
+  var MIC_ERRORS = {
+    'not-allowed': 'Микрофон закрыт. Разрешите доступ: нажмите значок слева от адреса страницы и включите микрофон.',
+    'service-not-allowed': 'Микрофон закрыт. Разрешите доступ: нажмите значок слева от адреса страницы и включите микрофон.',
+    'audio-capture': 'Микрофон не найден. Проверьте, что он подключён.',
+    'network': 'Чтобы распознать речь, нужен интернет. Сейчас связи нет. Напишите вопрос текстом.',
+    'no-speech': 'Ничего не слышно. Нажмите микрофон и скажите ещё раз.',
+    'language-not-supported': 'Этот браузер не распознаёт русскую речь. Напишите вопрос текстом.'
+  };
+  function micDraw() {
+    var b = $('micBtn');
+    b.classList.toggle('listening', listening);
+    b.setAttribute('aria-pressed', listening ? 'true' : 'false');
+    b.setAttribute('aria-label', listening ? 'Идёт запись. Нажмите, чтобы закончить' : 'Сказать вопрос голосом');
+    status.textContent = listening ? 'Слушаю вас…' : 'Отвечаю на ваши вопросы';
+    input.placeholder = listening ? 'Говорите…' : 'Напишите или скажите';
+  }
+  function stopListening() { if (rec && listening) { try { rec.abort(); } catch (e) { /* уже остановлено */ } } }
+  function listen() {
+    if (!Rec) { reply('Этот браузер не умеет распознавать речь. Откройте приложение в Edge или Chrome, либо напишите вопрос текстом.', false); return; }
+    if (listening) { try { rec.stop(); } catch (e) { /* уже остановлено */ } return; }
+    stopSpeaking();                       // чтобы СЭМ не услышал сам себя
+    var heard = '', failed = '';
+    rec = new Rec();
+    rec.lang = 'ru-RU'; rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 1;
+    rec.onstart = function () { listening = true; micDraw(); };
+    rec.onresult = function (ev) {
+      var fin = '', tmp = '';
+      for (var i = 0; i < ev.results.length; i++) {
+        var piece = ev.results[i][0].transcript;
+        if (ev.results[i].isFinal) { fin += piece; } else { tmp += piece; }
+      }
+      heard = fin.trim();
+      input.value = (fin + tmp).trim();
+    };
+    rec.onerror = function (ev) { failed = ev.error || 'unknown'; };
+    rec.onend = function () {
+      listening = false; micDraw();
+      var text = heard || input.value.trim();
+      input.value = '';
+      if (failed === 'aborted') { return; }
+      if (failed && failed !== 'no-speech') { reply(MIC_ERRORS[failed] || 'Не получилось распознать речь. Попробуйте ещё раз или напишите вопрос текстом.', false); return; }
+      if (text) { ask(text); } else { reply(MIC_ERRORS['no-speech'], false); }
+    };
+    try { rec.start(); } catch (e) { listening = false; micDraw(); reply('Не получилось включить микрофон. Попробуйте ещё раз.', false); }
+  }
+
+  /* ---------- открыть и закрыть ---------- */
+  function openPanel(firstQuestion) {
+    panel.hidden = false;
+    /* При первом знакомстве сначала даём выбрать голос. */
+    if (synth && !prefs.kind && !prefs.uri) { openSheet(function () { greet(firstQuestion); }); return; }
+    greet(firstQuestion);
+  }
+  function greet(firstQuestion) {
+    if (!greeted) {
+      greeted = true;
+      var hello = 'Здравствуйте. Я СЭМ. Отвечаю на вопросы о приложении и о том, что вас беспокоит. Выберите вопрос или напишите свой.';
+      addBot(hello, '', synth ? '' : 'На этом устройстве нет встроенного голоса, поэтому я отвечаю текстом.', false);
+      setSuggestions(defaultSuggestions(''));
+      if (!firstQuestion) { speak(hello); }
+    }
+    if (firstQuestion) { ask(firstQuestion.q, firstQuestion); } else { input.focus(); }
+  }
+  function closePanel() { stopListening(); stopSpeaking(); panel.hidden = true; $('openAssistant').focus(); }
+  function showToast(text) {
+    toast.textContent = text;
+    toast.hidden = false;
+    window.clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(function () { toast.hidden = true; }, 2600);
+  }
+
+  /* ---------- запуск ---------- */
+  var quick = $('quick');
+  data.QUICK.forEach(function (id) {
+    var e = byId[id];
+    if (!e) { return; }
+    var b = el('button', 'chip', e.q);
+    b.type = 'button';
+    b.addEventListener('click', function () { openPanel(e); });
+    quick.appendChild(b);
+  });
+  $('openAssistant').addEventListener('click', function () { openPanel(null); });
+  $('closeAssistant').addEventListener('click', closePanel);
+  $('soundBtn').addEventListener('click', function () {
+    soundOn = !soundOn;
+    save('assistant.sound', soundOn);
+    if (!soundOn) { stopSpeaking(); }
+    drawSound();
+  });
+  $('micBtn').addEventListener('click', listen);
+  $('voiceBtn').addEventListener('click', function () { stopListening(); openSheet(null); });
+  $('vsDone').addEventListener('click', closeSheet);
+  $('vsF').addEventListener('click', function () { switchTo('f'); });
+  $('vsM').addEventListener('click', function () { switchTo('m'); });
+  sheet.addEventListener('click', function (ev) { if (ev.target === sheet) { closeSheet(); } });
+  form.addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var text = input.value;
+    input.value = '';
+    ask(text);
+  });
+  document.addEventListener('keydown', function (ev) { if (ev.key !== 'Escape') { return; } if (!sheet.hidden) { closeSheet(); } else if (!panel.hidden) { closePanel(); } });
+  Array.prototype.forEach.call(document.querySelectorAll('.dock [data-soon]'), function (b) {
+    b.addEventListener('click', function () { showToast('Раздел «' + b.getAttribute('data-soon') + '» появится на следующих этапах.'); });
+  });
+  /* Экран не должен сдвигаться: фон шире окна, и фокус на кнопке мог прокрутить его. */
+  var appBox = $('app');
+  appBox.addEventListener('scroll', function () { if (appBox.scrollTop || appBox.scrollLeft) { appBox.scrollTop = 0; appBox.scrollLeft = 0; } });
+  window.addEventListener('pagehide', function () { stopListening(); stopSpeaking(); });
+  drawSound();
+})();
