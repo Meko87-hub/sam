@@ -1,0 +1,21 @@
+-- СЭМ: журнал вопросов, на которые он не ответил. Только текст, без привязки к человеку.
+create table if not exists public.misses (
+  id bigint generated always as identity primary key,
+  created_at timestamptz not null default now(),
+  text text not null check (char_length(text) between 3 and 200),
+  kind text not null default 'none' check (kind in ('none', 'clarify', 'buy')),
+  region text not null default '' check (char_length(region) <= 4)
+);
+alter table public.misses enable row level security;
+revoke all on public.misses from anon, authenticated;
+grant insert (text, kind, region) on public.misses to authenticated;
+grant select, delete on public.misses to authenticated;
+
+drop policy if exists misses_insert on public.misses;
+create policy misses_insert on public.misses for insert to authenticated with check (true);
+drop policy if exists misses_read on public.misses;
+create policy misses_read on public.misses for select to authenticated using (public.is_operator());
+drop policy if exists misses_delete on public.misses;
+create policy misses_delete on public.misses for delete to authenticated using (public.is_operator());
+
+notify pgrst, 'reload schema';

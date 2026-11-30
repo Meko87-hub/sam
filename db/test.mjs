@@ -62,4 +62,12 @@ ok('А не может положить фото в папку Б', !!(await as(
 ok('Б не видит фото А', (await as(B,'authenticated',()=>tryq('select * from storage.objects'))).rows.length === 0);
 ok('оператор видит фото', (await as(OP,'authenticated',()=>tryq('select * from storage.objects'))).rows.length === 1);
 ok('А записывает список фото', !(await as(A,'authenticated',()=>tryq(`update public.requests set photos=array[$2] where id=$1`,[rid,A+'/'+rid+'/1.jpg']))).error);
+const missSql = fs.readFileSync('04-misses.txt','utf8').replace(/notify[^;]*;/,'');
+await db.exec(missSql); await db.exec(missSql);
+ok('А записывает вопрос без ответа', !(await as(A,'authenticated',()=>tryq(`insert into public.misses (text, kind, region) values ('какая завтра погода','none','tm')`))).error);
+ok('в журнале нельзя указать чужие поля', !!(await as(A,'authenticated',()=>tryq(`insert into public.misses (text, created_at) values ('проверка', now())`))).error);
+ok('слишком длинный вопрос отклоняется', !!(await as(A,'authenticated',()=>tryq(`insert into public.misses (text) values ($1)`,['я'.repeat(201)]))).error);
+ok('А не читает журнал', (await as(A,'authenticated',()=>tryq('select * from public.misses'))).rows.length === 0);
+ok('оператор читает журнал', (await as(OP,'authenticated',()=>tryq('select * from public.misses'))).rows.length === 1);
+ok('аноним без входа не пишет в журнал', !!(await as(A,'anon',()=>tryq(`insert into public.misses (text) values ('проверка')`))).error);
 console.log('ошибок:', bad); process.exit(bad?1:0);

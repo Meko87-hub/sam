@@ -56,6 +56,7 @@
       <button type="button" class="ghost small" data-f="open">В работе</button>
       <button type="button" class="ghost small" data-f="chosen">Мастер выбран</button>
       <button type="button" class="ghost small" data-f="all">Все</button>
+      <button type="button" class="ghost small" data-f="misses">Вопросы без ответа</button>
       <span style="flex:1"></span>
       <small id="stamp"></small>
       <button type="button" class="ghost small" id="refresh">Обновить</button>
@@ -102,6 +103,7 @@
 
   function load() {
     if (busy) { return Promise.resolve(); }
+    if (filter === 'misses') { return loadMisses(); }
     busy = true;
     var q = db.from('requests').select('*').order('created_at', { ascending: false }).limit(100);
     if (filter === 'open') { q = q.in('status', ['new', 'offers']); } else if (filter === 'chosen') { q = q.in('status', ['chosen', 'done']); }
@@ -112,6 +114,27 @@
     }).then(function () { $('stamp').textContent = 'Обновлено в ' + when(new Date().toISOString()).slice(6); })
       .catch(function (e) { msg('Не получилось загрузить: ' + e.message); })
       .then(function () { busy = false; });
+  }
+
+  /* Вопросы, на которые СЭМ не ответил: одинаковые собраны вместе, частые сверху. */
+  var MISS = { none: 'нет ответа', clarify: 'переспросил', buy: 'поиск товара' };
+  function loadMisses() {
+    busy = true;
+    return db.from('misses').select('text, kind, created_at').order('created_at', { ascending: false }).limit(1000).then(function (r) {
+      var rows = check(r), groups = {}, list = [], box = $('list');
+      rows.forEach(function (x) {
+        var key = x.text.toLowerCase().replace(/ё/g, 'е').replace(/[^a-zа-я0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+        if (!groups[key]) { groups[key] = { text: x.text, kind: x.kind, n: 0, last: x.created_at }; list.push(groups[key]); }
+        groups[key].n += 1;
+      });
+      list.sort(function (a, b) { return b.n - a.n || (a.last < b.last ? 1 : -1); });
+      box.textContent = '';
+      box.appendChild(el('p', '', rows.length ? 'Записей: ' + rows.length + ', разных вопросов: ' + list.length + '. Частые вопросы первыми кандидаты на новый ответ.' : 'Пока пусто. Сюда попадают вопросы, на которые СЭМ не нашёл ответа. Имя и номер человека не записываются.'));
+      list.forEach(function (g) {
+        var row = el('div', 'offer'); row.appendChild(el('span', '', g.text)); row.appendChild(el('span', 'tag', g.n + ' · ' + (MISS[g.kind] || g.kind) + ' · ' + when(g.last))); box.appendChild(row);
+      });
+      $('stamp').textContent = 'Обновлено в ' + when(new Date().toISOString()).slice(6);
+    }).catch(function (e) { msg('Не получилось загрузить: ' + e.message); }).then(function () { busy = false; });
   }
 
   function field(label, input, wide) { var l = el('label', wide ? 'wide' : '', label); l.appendChild(input); return l; }

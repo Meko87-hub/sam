@@ -48,6 +48,11 @@
         return files.then(function () { return rows(client.from('requests').delete().eq('id', requestId).select()); });
       });
     },
+    /* Журнал вопросов без ответа: без имени и без номера пользователя. */
+    logMiss: function (text, kind, region) {
+      return ready().then(function () { return client.from('misses').insert({ text: text, kind: kind, region: region }); })
+        .then(function (r) { if (r.error) { fail(r.error); } });
+    },
     /* Фото запроса: лежат в закрытом хранилище, в папке владельца. Видит их только он сам и оператор. */
     uploadPhoto: function (requestId, index, dataUrl) {
       return ready().then(function (u) {

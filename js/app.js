@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var data = window.APP_FAQ, matcher = window.APP_MATCHER;
-  var index = matcher.build(data.FAQ);
+  var index = matcher.build(data.FAQ, data.SECTIONS);
   var byId = {};
   data.FAQ.forEach(function (e) { byId[e.id] = e; });
 
@@ -255,7 +255,7 @@
   }
   function defaultSuggestions(skipId) {
     var app = [], life = [];
-    data.FAQ.forEach(function (e) { if (e.id !== skipId) { (e.cat === 'app' ? app : life).push(e); } });
+    data.FAQ.forEach(function (e) { if (e.id !== skipId) { (e.sec !== 'life' ? app : life).push(e); } });
     var pick = function (list, n) {
       var copy = list.slice(), out = [];
       while (copy.length && out.length < n) { out.push(copy.splice(Math.floor(Math.random() * copy.length), 1)[0]); }
@@ -263,9 +263,15 @@
     };
     return pick(app, 3).concat(pick(life, 3));
   }
-  function remember(text) {
+  /* Вопрос, на который СЭМ не ответил, уходит в общий журнал: только текст, без привязки к человеку.
+     По этому журналу решается, какие ответы писать следующими. Длинные числа (телефоны) вырезаются. */
+  function remember(text, kind) {
     var list = load('assistant.unanswered', []);
     if (list.length < 300) { list.push({ q: text, at: new Date().toISOString() }); save('assistant.unanswered', list); }
+    var clean = String(text || '').replace(/\d[\d\s()+-]{5,}\d/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200);
+    var S = window.APP_SERVER;
+    if (clean.length < 3 || !S || !S.available || !S.available() || !S.logMiss || /[?&]demo(?:[=&]|$)/.test(window.location.search)) { return; }
+    S.logMiss(clean, kind || 'none', window.APP_REGION.id()).catch(function () { /* журнал не важнее разговора */ });
   }
 
   /* ---------- команды: работают и голосом, и с клавиатуры ---------- */
@@ -455,6 +461,7 @@
   /* Фраза похожа на задачу для мастера («течёт кран», «сломалась стиральная машина»), а не на вопрос. */
   function isTask(t) {
     if (/^(как|что|кто|где|когда|почему|зачем|сколько|можно|можно ли|а если|если|есть ли|какой|какая|какие)(?=\s|$)/.test(t)) { return false; }
+    if (/(^|\s)ли(\s|$)/.test(t)) { return false; }          // «безопасно ли…», «можно ли…»: это вопрос, а не задача
     var top = window.APP_CATALOG.find(t, 1)[0];
     if (!top) { return false; }
     return top.byName || t.split(' ').length >= 2;
@@ -506,25 +513,33 @@
         return;
       }
       if (CAT.isJob(text)) { reply('Вакансии и поиск сотрудников появятся на одном из следующих этапов. Сейчас я помогаю найти мастера или специалиста для разовой работы.', true); return; }
-      if (!prof && CAT.isBuy(text)) { remember(text); reply('Поиск товаров и объявлений появится на одном из следующих этапов. Сейчас я помогаю найти мастера или специалиста. Ваш запрос записан: по таким записям мы решаем, что добавить первым.', true); return; }
+      if (!prof && CAT.isBuy(text)) { remember(text, 'buy'); reply('Поиск товаров и объявлений появится на одном из следующих этапов. Сейчас я помогаю найти мастера или специалиста. Ваш запрос записан: по таким записям мы решаем, что добавить первым.', true); return; }
     }
-    if (!known && !r.crisis && isTask(text)) {
+    /* Если фраза дословно совпала с известным вопросом, это вопрос, даже когда в ней есть слово из справочника профессий. */
+    if (!known && !r.crisis && !(r.entry && r.score >= 99) && isTask(text)) {
       var raw = said.replace(/^\s*((привет|здравствуйте|здравствуй|эй|хей|окей|ок)[\s,!.]+)?((сэм|сем|сам)[\s,!.]+)?/i, '').trim() || text;
       dlgStart(text, raw.charAt(0).toUpperCase() + raw.slice(1));
       return;
     }
     if (r.entry) {
-      lastAnswer = r.entry.a;
+      /* На экране полный ответ, голосом короткий: длинный текст на слух не воспринимается. */
+      lastAnswer = r.entry.say || r.entry.a;
       addBot(r.entry.a, r.crisis ? '' : r.entry.q, r.entry.note || '', true);
-      speak(r.entry.a);
+      speak(lastAnswer);
       setSuggestions(r.crisis ? [] : defaultSuggestions(r.entry.id));
       if (r.entry.id === 'find_master') {
         var go = el('button', 'again', 'Создать запрос'); go.type = 'button';
         go.addEventListener('click', startRequest);
         log.lastChild.appendChild(document.createTextNode(' ')); log.lastChild.appendChild(go); scrollDown();
       }
+    } else if (r.clarify) {
+      /* Подходят две карточки: честнее переспросить, чем угадать. */
+      remember(text, 'clarify');
+      addBot('Уточните, пожалуйста, о чём вопрос.', '', '', false);
+      speak('Уточните, пожалуйста: ' + r.clarify[0].q.replace(/[?.!]+$/, '') + ' или ' + r.clarify[1].q.replace(/[?.!]+$/, '').toLowerCase() + '?');
+      setSuggestions(r.clarify);
     } else {
-      remember(text);
+      remember(text, 'none');
       var hint = r.suggestions.length ? 'На это у меня пока нет ответа. Возможно, вы имели в виду один из вопросов ниже.' : 'На это у меня пока нет ответа. Выберите один из вопросов ниже или спросите иначе.';
       addBot(hint, '', '', false);
       speak(hint);

@@ -2,7 +2,7 @@
    Запуск:  node tests/test_matcher.js  */
 var faq = require('../js/faq.js');
 var m = require('../js/matcher.js');
-var index = m.build(faq.FAQ);
+var index = m.build(faq.FAQ, faq.SECTIONS);
 
 var cases = [
   ['Что это за приложение?', 'what_is'],
