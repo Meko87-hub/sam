@@ -24,7 +24,7 @@
 
   <header class="top">
     <div class="brand">ВАШ ПОМОЩНИК</div>
-    <div class="stage">Этап 4</div>
+    <button type="button" class="me-btn" id="meBtn" aria-label="Моя страница"><span id="meBtnPic">Я</span></button>
   </header>
 
   <div class="globe-wrap" aria-hidden="true">
@@ -181,6 +181,59 @@
     </div>
   </section>
 
+  <!-- Личная страница -->
+  <section class="page" id="me" hidden aria-label="Моя страница">
+    <div class="a-head">
+      <div class="a-title"><strong>Моя страница</strong><span id="meSub">Так вас увидят другие</span></div>
+      <button type="button" class="icon-btn" id="meClose" aria-label="Закрыть">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+      </button>
+    </div>
+    <div class="page-body me-body">
+      <div class="me-card">
+        <button type="button" class="me-ava" id="meAva" aria-label="Выбрать фото">
+          <span class="me-ring" id="meRing"></span>
+          <span class="me-pic" id="mePic">Я</span>
+          <span class="me-cam" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"></path><circle cx="12" cy="13" r="3.5"></circle></svg></span>
+        </button>
+        <input type="file" id="meFile" accept="image/*" hidden>
+        <input type="text" class="me-name" id="meName" maxlength="40" placeholder="Ваше имя" aria-label="Ваше имя" autocomplete="name">
+        <textarea class="me-about" id="meAbout" maxlength="140" rows="2" placeholder="Пара слов о себе: чем живёте, что любите" aria-label="О себе"></textarea>
+        <input type="text" class="me-city" id="meCity" maxlength="40" placeholder="Город" aria-label="Город" autocomplete="address-level2">
+        <div class="me-fill" id="meFill"></div>
+      </div>
+
+      <div class="me-block">
+        <div class="me-top"><h3>Мои интересы</h3><span class="me-vis"><span>Видно всем</span><button type="button" class="switch" role="switch" data-vis="tags" aria-label="Интересы видны всем"><i></i></button></span></div>
+        <div class="r-chips" id="meTags"></div>
+        <small>Выберите до восьми. По ним подберутся люди и лента, близкие вам.</small>
+      </div>
+
+      <div class="me-block">
+        <div class="me-top"><h3>Мои сети</h3><span class="me-vis"><span>Видно всем</span><button type="button" class="switch" role="switch" data-vis="nets" aria-label="Сети видны всем"><i></i></button></span></div>
+        <div class="me-nets" id="meNets"></div>
+        <div class="me-add" id="meNetForm" hidden>
+          <input type="text" id="meNetInput" maxlength="120" autocapitalize="off" autocomplete="off" spellcheck="false">
+          <button type="button" id="meNetSave">Готово</button>
+        </div>
+        <small id="meNetNote">Одна страница вместо трёх ссылок: люди видят, где вас найти.</small>
+      </div>
+
+      <div class="me-block">
+        <div class="me-top"><h3>Моя витрина</h3><span class="me-vis"><span>Видно всем</span><button type="button" class="switch" role="switch" data-vis="pins" aria-label="Витрина видна всем"><i></i></button></span></div>
+        <div class="me-pins" id="mePins"></div>
+        <div class="me-add">
+          <input type="text" id="mePinInput" maxlength="300" placeholder="Вставьте ссылку на свою публикацию" aria-label="Ссылка на публикацию" autocapitalize="off" autocomplete="off" spellcheck="false">
+          <button type="button" id="mePinSave">Закрепить</button>
+        </div>
+        <small id="mePinNote">Лучшие публикации из Telegram, Instagram и TikTok в одном месте. До шести штук.</small>
+      </div>
+
+      <p class="info" id="meInfo">Сейчас страницу видите только вы: она хранится на этом устройстве. Показ другим людям появится на следующем шаге.</p>
+      <p class="me-work">Рабочий профиль мастера или продавца ведётся отдельно от личной страницы и появится позже.</p>
+    </div>
+  </section>
+
   <div class="toast" id="toast" role="status" hidden></div>
 </div>
 <script src="js/faq.js"></script>
@@ -192,5 +245,6 @@
 <script src="js/server.js"></script>
 <script src="js/app.js"></script>
 <script src="js/deals.js"></script>
+<script src="js/me.js"></script>
 </body>
 </html>
