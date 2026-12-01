@@ -39,9 +39,10 @@ try:
     A.fill('#peQ','айл'); A.wait_for_timeout(700); ok('поиск по имени', A.locator('.pe-row').count()==1)
     A.fill('#peQ','мерет'); A.wait_for_timeout(700); ok('себя в поиске нет', A.locator('.pe-row').count()==0 and 'Никого не нашлось' in A.inner_text('#peEmpty'))
     A.fill('#peQ','aylar'); A.wait_for_timeout(700); A.click('.pe-row'); A.wait_for_timeout(300)
-    ok('страница найденного человека', A.is_visible('#me') and A.inner_text('#pfName')=='Айлар' and '@aylar_photo' in A.inner_text('#pfSub') and A.inner_text('.pf-main')=='Написать')
+    ok('страница найденного человека', A.is_visible('#me') and A.inner_text('#pfName')=='Айлар' and '@aylar_photo' in A.inner_text('#pfSub') and A.locator('#pfRail .pf-rb').count()==3 and A.locator('#pfRare [data-act=flag]').count()==1)
+    A.click('#pfRail [data-act=save]'); A.wait_for_timeout(200); ok('закрепил человека', A.inner_text('#pfRail [data-act=save] .pf-rl')=='Закреплено' and json.loads(A.evaluate("localStorage.getItem('me.saved')"))[0]['handle']=='aylar_photo')
     A.screenshot(path='shots/chat_person.png')
-    A.click('.pf-main'); A.wait_for_timeout(500); ok('чат открылся', A.is_visible('#chat') and A.inner_text('#chName')=='Айлар' and 'начало переписки' in A.inner_text('#chLog'))
+    A.click('#pfRail [data-act=write]'); A.wait_for_timeout(500); ok('чат открылся', A.is_visible('#chat') and A.inner_text('#chName')=='Айлар' and 'начало переписки' in A.inner_text('#chLog'))
     ok('пустое не отправить', A.is_disabled('#chSend'))
     A.fill('#chText','Здравствуйте, Айлар! Видел ваши фотографии гор.'); A.click('#chSend'); A.wait_for_timeout(300)
     A.fill('#chText','Вы снимаете семейные праздники?'); A.click('#chSend'); A.wait_for_timeout(400)
@@ -61,7 +62,7 @@ try:
     # сообщение приходит, когда А не в чате
     A.click('#chBack'); A.wait_for_timeout(300); A.click('#peClose'); sync(A,B)
     B.fill('#chText','Напишите дату, я посмотрю календарь.'); B.click('#chSend'); B.wait_for_timeout(400); sync(B,A)
-    A.evaluate("window.APP_CHAT.open()"); A.wait_for_timeout(500); ok('А: непрочитанное в списке', A.inner_text('.pe-badge')=='1' and A.evaluate("document.getElementById('dockPeople').classList.contains('news')"))
+    A.evaluate("window.APP_CHAT.open()"); A.wait_for_timeout(500); ok('закреплённый вверху «Людей»', A.locator('.pe-pins .pe-pin').count()==1 and 'Айлар' in A.inner_text('.pe-pin')); ok('А: непрочитанное в списке', A.inner_text('.pe-badge')=='1' and A.evaluate("document.getElementById('dockPeople').classList.contains('news')"))
     A.click('.pe-row'); A.wait_for_timeout(600); sync(A,B); B.wait_for_timeout(3600); ok('Б: галочки «прочитано»', B.locator('.ch-tick.read').count()==2)
     # нет связи
     A.evaluate("localStorage.setItem('fake.offline','1')"); A.fill('#chText','12 декабря'); A.click('#chSend'); A.wait_for_timeout(500)
@@ -75,6 +76,7 @@ try:
     B.click('#chMenu'); ok('кнопка меняется на «Разблокировать»', B.inner_text('#chBlock')=='Разблокировать')
     # страница собеседника из чата и вёрстка
     A.click('#chWho'); A.wait_for_timeout(300); ok('страница из чата', A.is_visible('#me') and A.inner_text('#pfName')=='Айлар'); A.click('#meClose'); A.wait_for_timeout(300); ok('назад к людям', A.is_visible('#people'))
+    A.click('.pe-pin'); A.wait_for_timeout(500); ok('закреплённый открывает страницу', A.is_visible('#me') and A.inner_text('#pfName')=='Айлар'); A.click('#pfRare [data-act=flag]'); A.click('#pfRare [data-act=flag]'); A.wait_for_timeout(300); ok('жалоба со страницы в два касания', 'Жалоба отправлена' in A.inner_text('#toast')); A.click('#meClose'); A.wait_for_timeout(200)
     for nm,pg in (('телефон',A),('планшет',B)):
         ov=pg.evaluate("[...document.querySelectorAll('#chat *, #people *')].filter(e=>{const r=e.getBoundingClientRect();return r.width&&(r.right>innerWidth+1||r.left<-1)&&!e.closest('.pf-sky')}).length"); ok(nm+': ничего не вылезает', ov==0, ov)
     # режим показа

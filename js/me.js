@@ -249,10 +249,9 @@
     if (own) {
       act.appendChild(btn(p.name ? 'Изменить страницу' : 'Заполнить страницу', 'pf-main', openEdit));
       act.appendChild(btn('Пример страницы', 'pf-ghost', function () { tab = 'posts'; drawView(DEMO); $('pfBody').scrollTop = 0; }));
-    } else {
-      act.appendChild(btn('Написать', 'pf-main', p.remote ? function () { window.APP_CHAT.openWith(p); } : soon('Это пример страницы. Настоящим людям можно написать: найдите их в разделе «Люди».')));
-      act.appendChild(btn('Подписаться', 'pf-ghost', soon('Подписки появятся вместе с лентой.')));
     }
+    act.hidden = !own;
+    drawRail(p, own);
     var al = $('pfAlbums'); al.textContent = '';
     (p.albums || []).forEach(function (a) {
       var b = btn('', 'pf-album', soon('Альбомы появятся вместе с публикациями.'));
@@ -269,6 +268,64 @@
     nt.hidden = !nt.childNodes.length;
     drawTab();
   }
+  /* ---------- быстрые кнопки ---------- */
+  var ICON = {
+    write: '<path d="M4 5.5h16v10.5H9.5L5 20v-4H4z"/>',
+    save: '<path d="M7 4h10v16l-5-4-5 4z"/>',
+    share: '<path d="M12 15V4M7.5 8.5L12 4l4.5 4.5M5 13v6h14v-6"/>',
+    edit: '<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/>',
+    flag: '<path d="M6 21V4M6 5h11l-2 4 2 4H6"/>'
+  };
+  function hand() { try { return window.localStorage.getItem('app.hand') === 'left' ? 'left' : 'right'; } catch (e) { return 'right'; } }
+  function applyHand() { document.documentElement.setAttribute('data-hand', hand()); if ($('meHand')) { $('meHand').setAttribute('aria-checked', hand() === 'left' ? 'true' : 'false'); } }
+  function saved() { try { return JSON.parse(window.localStorage.getItem('me.saved') || '[]') || []; } catch (e) { return []; } }
+  function isSaved(id) { return saved().some(function (x) { return x.id === id; }); }
+  function toggleSaved(p) {
+    var list = saved(), had = isSaved(p.id);
+    list = had ? list.filter(function (x) { return x.id !== p.id; }) : [{ id: p.id, handle: p.handle, name: p.name, photo: p.photo || '' }].concat(list).slice(0, 30);
+    try { window.localStorage.setItem('me.saved', JSON.stringify(list)); } catch (e) { return had; }
+    return !had;
+  }
+  function rb(act, label, fn, cls) {
+    var b = el('button', 'pf-rb' + (cls ? ' ' + cls : '')); b.type = 'button'; b.setAttribute('data-act', act); b.setAttribute('aria-label', label);
+    var ic = el('span', 'pf-ric'); ic.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICON[act] + '</svg>';
+    b.appendChild(ic); b.appendChild(el('span', 'pf-rl', label)); b.addEventListener('click', fn);
+    return b;
+  }
+  function share(p) {
+    var text = (p.name || 'Я') + ' в приложении СЭМ' + (p.handle ? ': @' + p.handle : ''), url = window.location.origin + window.location.pathname;
+    if (navigator.share) { navigator.share({ title: 'СЭМ', text: text, url: url }).catch(function () { /* человек передумал */ }); return; }
+    var line = text + ' ' + url;
+    if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(line).then(soon('Ссылка скопирована.'), soon(line)); } else { soon(line)(); }
+  }
+  /* Порядок сверху вниз: чем ниже кнопка, тем легче до неё достать, поэтому самая частая стоит последней. */
+  function drawRail(p, own) {
+    var main = $('pfRail'), rare = $('pfRare'); main.textContent = ''; rare.textContent = '';
+    if (own) {
+      main.appendChild(rb('share', 'Поделиться', function () { share(p); }));
+      main.appendChild(rb('edit', 'Изменить', openEdit, 'prime'));
+      return;
+    }
+    main.appendChild(rb('share', 'Поделиться', function () { share(p); }));
+    var sv = rb('save', isSaved(p.id) ? 'Закреплено' : 'Закрепить', function () {
+      if (p.demo) { soon('Это пример страницы: закрепить можно настоящего человека.')(); return; }
+      var on = toggleSaved(p); sv.classList.toggle('on', on); sv.querySelector('.pf-rl').textContent = on ? 'Закреплено' : 'Закрепить'; sv.setAttribute('aria-label', on ? 'Закреплено' : 'Закрепить');
+      soon(on ? 'Закреплено. Человек появится вверху раздела «Люди».' : 'Убрано из закреплённых.')();
+    });
+    sv.classList.toggle('on', !p.demo && isSaved(p.id)); main.appendChild(sv);
+    main.appendChild(rb('write', 'Написать', p.remote ? function () { window.APP_CHAT.openWith(p); } : soon('Это пример страницы. Настоящим людям можно написать: найдите их в разделе «Люди».'), 'prime'));
+    if (p.remote) {
+      var fl = rb('flag', 'Жалоба', function () {
+        if (fl.getAttribute('data-sure') !== '1') { fl.setAttribute('data-sure', '1'); fl.querySelector('.pf-rl').textContent = 'Отправить?'; window.setTimeout(function () { fl.removeAttribute('data-sure'); fl.querySelector('.pf-rl').textContent = 'Жалоба'; }, 4000); return; }
+        fl.removeAttribute('data-sure'); fl.querySelector('.pf-rl').textContent = 'Жалоба';
+        SRV.report(p.id, 'other').then(soon('Жалоба отправлена. Мы её рассмотрим.'), soon('Жалоба не отправилась: нет связи с сервером.'));
+      });
+      rare.appendChild(fl);
+    }
+  }
+  applyHand();
+  $('meHand').addEventListener('click', function () { try { window.localStorage.setItem('app.hand', hand() === 'left' ? 'right' : 'left'); } catch (e) { /* хранилище закрыто */ } applyHand(); });
+
   function drawTab() {
     var p = shown, own = !p.demo, grid = $('pfGrid'), pins = $('pfPins'), empty = $('pfEmpty');
     Array.prototype.forEach.call(view.querySelectorAll('[data-tab]'), function (b) { b.setAttribute('aria-selected', b.getAttribute('data-tab') === tab ? 'true' : 'false'); });
@@ -307,5 +364,5 @@
   $('meEditClose').addEventListener('click', open);
   drawPhoto();
 
-  window.APP_ME = { hide: function () { view.hidden = true; page.hidden = true; fromPeople = false; }, open: open, close: close, demo: function (viaPeople) { fromPeople = !!viaPeople; openDemo(); }, edit: openEdit, show: show, ready: ready, readPost: readPost, nets: NETS };
+  window.APP_ME = { hide: function () { view.hidden = true; page.hidden = true; fromPeople = false; }, open: open, close: close, demo: function (viaPeople) { fromPeople = !!viaPeople; openDemo(); }, edit: openEdit, show: show, ready: ready, saved: saved, readPost: readPost, nets: NETS };
 })();

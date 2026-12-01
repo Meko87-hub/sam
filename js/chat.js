@@ -54,6 +54,16 @@
   }
   function drawChats() {
     var box = $('peList'); box.textContent = '';
+    var pinned = window.APP_ME && window.APP_ME.saved ? window.APP_ME.saved() : [];
+    if (pinned.length) {
+      var strip = el('div', 'pe-pins'); strip.setAttribute('aria-label', 'Закреплённые люди');
+      pinned.forEach(function (p) {
+        var b = el('button', 'pe-pin'); b.type = 'button'; var a = el('span', 'ch-ava'); avatar(a, p); b.appendChild(a); b.appendChild(el('span', '', p.name || '@' + p.handle));
+        b.addEventListener('click', function () { window.APP_ME.show(p); SRV.person(p.id).then(function (full) { if (full && !$('me').hidden) { window.APP_ME.show(full); } }).catch(function () {}); });
+        strip.appendChild(b);
+      });
+      box.appendChild(strip);
+    }
     chats.forEach(function (c) {
       box.appendChild(row(c.other, (c.lastMine && c.lastText ? 'Вы: ' : '') + (c.lastText || 'Напишите первым'), c.lastText ? when(c.lastAt) : '', c.unread, function () { openChat(c.id, c.other); }));
     });
