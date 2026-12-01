@@ -48,6 +48,84 @@
         return files.then(function () { return rows(client.from('requests').delete().eq('id', requestId).select()); });
       });
     },
+    /* ---------- люди и чат ---------- */
+    myId: function () { return ready().then(function (u) { return u.id; }); },
+    myCard: function () { return ready().then(function (u) { return one(client.from('people').select('*').eq('id', u.id)); }); },
+    /* Сохранить свою карточку: первая запись создаёт её, следующие обновляют. */
+    saveCard: function (d) {
+      var row = { handle: d.handle, name: d.name, about: d.about || '', city: d.city || '', photo: d.photo || '', tags: d.tags || [] };
+      return ready().then(function (u) {
+        return one(client.from('people').update(row).eq('id', u.id).select('id')).then(function (done) {
+          return done || one(client.from('people').insert(row).select('id'));
+        });
+      });
+    },
+    handleFree: function (handle) {
+      return ready().then(function (u) { return one(client.from('people').select('id').eq('handle', handle)).then(function (row) { return !row || row.id === u.id; }); });
+    },
+    seen: function () { return ready().then(function (u) { return client.from('people').update({ seen_at: new Date().toISOString() }).eq('id', u.id); }).then(function () {}); },
+    findPeople: function (text) {
+      var q = String(text || '').toLowerCase().replace(/^@/, '').replace(/[^a-zа-яё0-9_ ]/g, '').trim().slice(0, 30);
+      if (q.length < 2) { return Promise.resolve([]); }
+      return ready().then(function (u) {
+        return rows(client.from('people').select('id, handle, name, city, about, photo, tags, seen_at').or('handle.ilike.' + q + '%,name.ilike.%' + q + '%').neq('id', u.id).order('handle').limit(20));
+      });
+    },
+    person: function (id) { return ready().then(function () { return one(client.from('people').select('id, handle, name, city, about, photo, tags, seen_at').eq('id', id)); }); },
+    openChat: function (otherId) {
+      return ready().then(function () { return client.rpc('open_chat', { other: otherId }); }).then(function (r) { if (r.error) { fail(r.error); } return r.data; });
+    },
+    /* Список чатов: собеседник, последняя строка и число непрочитанных. */
+    chats: function () {
+      return ready().then(function (u) {
+        return rows(client.from('chats').select('*').order('last_at', { ascending: false }).limit(100)).then(function (list) {
+          if (!list.length) { return []; }
+          var others = list.map(function (c) { return c.a === u.id ? c.b : c.a; });
+          return Promise.all([
+            rows(client.from('people').select('id, handle, name, city, about, photo, tags, seen_at').in('id', others)),
+            rows(client.from('messages').select('chat_id').is('read_at', null).neq('sender', u.id).limit(1000))
+          ]).then(function (res) {
+            var who = {}, unread = {};
+            res[0].forEach(function (p) { who[p.id] = p; });
+            res[1].forEach(function (m) { unread[m.chat_id] = (unread[m.chat_id] || 0) + 1; });
+            return list.map(function (c) {
+              var o = c.a === u.id ? c.b : c.a;
+              return { id: c.id, other: who[o] || { id: o, handle: '', name: 'Человек', photo: '' }, lastText: c.last_text, lastAt: c.last_at, lastMine: c.last_sender === u.id, unread: unread[c.id] || 0 };
+            });
+          });
+        });
+      });
+    },
+    /* Сообщения чата: без afterId последние 80, с afterId только новые. mine проставляется здесь. */
+    messages: function (chatId, afterId) {
+      return ready().then(function (u) {
+        var q = client.from('messages').select('*').eq('chat_id', chatId);
+        q = afterId ? q.gt('id', afterId).order('id').limit(200) : q.order('id', { ascending: false }).limit(80);
+        return rows(q).then(function (list) {
+          if (!afterId) { list.reverse(); }
+          return list.map(function (m) { return { id: m.id, text: m.text, at: m.created_at, mine: m.sender === u.id, read: !!m.read_at }; });
+        });
+      });
+    },
+    /* До какого своего сообщения собеседник дочитал. */
+    readUpTo: function (chatId) {
+      return ready().then(function (u) {
+        return one(client.from('messages').select('id').eq('chat_id', chatId).eq('sender', u.id).not('read_at', 'is', null).order('id', { ascending: false }).limit(1));
+      }).then(function (row) { return row ? row.id : 0; });
+    },
+    sendMessage: function (chatId, text) {
+      return ready().then(function () { return one(client.from('messages').insert({ chat_id: chatId, text: text }).select()); })
+        .then(function (m) { return { id: m.id, text: m.text, at: m.created_at, mine: true, read: false }; });
+    },
+    markRead: function (chatId) {
+      return ready().then(function (u) { return client.from('messages').update({ read_at: new Date().toISOString() }).eq('chat_id', chatId).neq('sender', u.id).is('read_at', null); })
+        .then(function (r) { if (r.error) { fail(r.error); } });
+    },
+    isBlocked: function (id) { return ready().then(function () { return one(client.from('blocks').select('blocked').eq('blocked', id)); }).then(function (r) { return !!r; }); },
+    block: function (id) { return ready().then(function () { return client.from('blocks').insert({ blocked: id }); }).then(function (r) { if (r.error && r.error.code !== '23505') { fail(r.error); } }); },
+    unblock: function (id) { return ready().then(function () { return client.from('blocks').delete().eq('blocked', id); }).then(function (r) { if (r.error) { fail(r.error); } }); },
+    report: function (id, reason) { return ready().then(function () { return client.from('reports').insert({ target: id, reason: reason }); }).then(function (r) { if (r.error) { fail(r.error); } }); },
+
     /* Журнал вопросов без ответа: без имени и без номера пользователя. */
     logMiss: function (text, kind, region) {
       return ready().then(function () { return client.from('misses').insert({ text: text, kind: kind, region: region }); })

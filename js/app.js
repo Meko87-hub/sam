@@ -334,7 +334,7 @@
   var dlg = null, viaVoice = false, afterSave = 0;
   /* Новый запрос всегда начинается с разговора: голосом или текстом, без формы. */
   function startRequest() {
-    if (window.APP_ME) { window.APP_ME.hide(); }
+    if (window.APP_ME) { window.APP_ME.hide(); } if (window.APP_CHAT) { window.APP_CHAT.hide(); }
     stopSpeaking(); panel.hidden = false; greet(null, false, true);
     viaVoice = !!Rec;
     dlg = { cat: '', text: '', when: '', time: '', wish: '', place: null, geo: null, step: 'what', tries: 0, full: false };
@@ -642,7 +642,7 @@
     if (name === 'сам' && !hello && !/^(ты меня слыш|найди|помоги|открой|покажи|скажи|повтори|новый запрос|мои дела)/.test(rest)) { return; }
     /* СЭМ отзывается из любого раздела. Не трогаем только форму: в ней человек может править текст. */
     if (panel.hidden && !$('request').hidden) { wakeSay('Закройте форму запроса, и я отвечу.', 5000); return; }
-    if (panel.hidden) { $('deals').hidden = true; $('flow').hidden = true; if (window.APP_ME) { window.APP_ME.hide(); } panel.hidden = false; greet(null, true, true); }
+    if (panel.hidden) { $('deals').hidden = true; $('flow').hidden = true; if (window.APP_ME) { window.APP_ME.hide(); } if (window.APP_CHAT) { window.APP_CHAT.hide(); } panel.hidden = false; greet(null, true, true); }
     if (!rest || /^(ты меня слышишь|ты здесь|ты тут|слышишь меня|ты слышишь)$/.test(rest)) {
       addUser(text); reply('Да, слушаю вас.', true);
       window.setTimeout(function waitThenListen() { if (speakingNow) { window.setTimeout(waitThenListen, 250); } else if (!listening) { listen(true); } }, 600);
@@ -680,7 +680,7 @@
 
   /* ---------- открыть и закрыть ---------- */
   function openPanel(firstQuestion, byVoice) {
-    if (window.APP_ME) { window.APP_ME.hide(); }
+    if (window.APP_ME) { window.APP_ME.hide(); } if (window.APP_CHAT) { window.APP_CHAT.hide(); }
     panel.hidden = false;
     /* Голос подбирается сам; поменять его можно кнопкой настроек. */
     greet(firstQuestion, byVoice);

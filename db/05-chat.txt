@@ -1,0 +1,142 @@
+-- СЭМ: люди и чат.
+-- people: открытая карточка человека (имя, @имя, фото). Её видят все вошедшие, меняет только владелец.
+-- chats, messages: личная переписка двух людей. Читают и пишут только эти двое.
+-- blocks, reports: «заблокировать» и «пожаловаться».
+
+create table if not exists public.people (
+  id uuid primary key default auth.uid() references auth.users (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  seen_at timestamptz not null default now(),
+  handle text not null unique check (handle ~ '^[a-z][a-z0-9_]{3,19}$'),
+  name text not null check (char_length(name) between 1 and 40),
+  about text not null default '' check (char_length(about) <= 140),
+  city text not null default '' check (char_length(city) <= 40),
+  photo text not null default '' check (char_length(photo) <= 70000),
+  tags text[] not null default '{}' check (cardinality(tags) <= 8)
+);
+alter table public.people enable row level security;
+revoke all on public.people from anon, authenticated;
+grant select on public.people to authenticated;
+grant insert (handle, name, about, city, photo, tags) on public.people to authenticated;
+grant update (handle, name, about, city, photo, tags, seen_at) on public.people to authenticated;
+drop policy if exists people_read on public.people;
+create policy people_read on public.people for select to authenticated using (true);
+drop policy if exists people_insert on public.people;
+create policy people_insert on public.people for insert to authenticated with check (id = auth.uid());
+drop policy if exists people_update on public.people;
+create policy people_update on public.people for update to authenticated using (id = auth.uid()) with check (id = auth.uid());
+
+create table if not exists public.blocks (
+  blocker uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  blocked uuid not null references auth.users (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (blocker, blocked)
+);
+alter table public.blocks enable row level security;
+revoke all on public.blocks from anon, authenticated;
+grant select, delete on public.blocks to authenticated;
+grant insert (blocked) on public.blocks to authenticated;
+drop policy if exists blocks_own on public.blocks;
+create policy blocks_own on public.blocks for all to authenticated using (blocker = auth.uid()) with check (blocker = auth.uid());
+
+create table if not exists public.chats (
+  id uuid primary key default gen_random_uuid(),
+  created_at timestamptz not null default now(),
+  a uuid not null references auth.users (id) on delete cascade,
+  b uuid not null references auth.users (id) on delete cascade,
+  last_at timestamptz not null default now(),
+  last_text text not null default '',
+  last_sender uuid,
+  check (a < b),
+  unique (a, b)
+);
+alter table public.chats enable row level security;
+revoke all on public.chats from anon, authenticated;
+grant select on public.chats to authenticated;
+drop policy if exists chats_read on public.chats;
+create policy chats_read on public.chats for select to authenticated using (auth.uid() in (a, b));
+
+create table if not exists public.messages (
+  id bigint generated always as identity primary key,
+  chat_id uuid not null references public.chats (id) on delete cascade,
+  sender uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  text text not null check (char_length(text) between 1 and 2000),
+  read_at timestamptz
+);
+create index if not exists messages_chat on public.messages (chat_id, id);
+alter table public.messages enable row level security;
+revoke all on public.messages from anon, authenticated;
+grant select on public.messages to authenticated;
+grant insert (chat_id, text) on public.messages to authenticated;
+grant update (read_at) on public.messages to authenticated;
+
+-- Собеседник в чате (или null, если чат чужой). Работает от имени владельца, чтобы правила не зацикливались.
+create or replace function public.chat_other(chat uuid) returns uuid
+language sql stable security definer set search_path = public as $$
+  select case when c.a = auth.uid() then c.b when c.b = auth.uid() then c.a end from public.chats c where c.id = chat
+$$;
+revoke all on function public.chat_other(uuid) from public, anon;
+grant execute on function public.chat_other(uuid) to authenticated;
+
+create or replace function public.is_blocked_by(other uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.blocks where blocker = other and blocked = auth.uid())
+$$;
+revoke all on function public.is_blocked_by(uuid) from public, anon;
+grant execute on function public.is_blocked_by(uuid) to authenticated;
+
+drop policy if exists messages_read on public.messages;
+create policy messages_read on public.messages for select to authenticated using (public.chat_other(chat_id) is not null);
+drop policy if exists messages_send on public.messages;
+create policy messages_send on public.messages for insert to authenticated
+  with check (sender = auth.uid() and public.chat_other(chat_id) is not null and not public.is_blocked_by(public.chat_other(chat_id)));
+-- отметить прочитанным можно только чужое сообщение в своём чате
+drop policy if exists messages_mark on public.messages;
+create policy messages_mark on public.messages for update to authenticated
+  using (sender <> auth.uid() and public.chat_other(chat_id) is not null) with check (sender <> auth.uid());
+
+-- Открыть чат с человеком: создаёт его, если ещё нет. Себе писать нельзя, заблокировавшему тоже.
+create or replace function public.open_chat(other uuid) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); x uuid; y uuid; cid uuid;
+begin
+  if me is null or other is null or other = me then raise exception 'нельзя открыть этот чат'; end if;
+  if not exists (select 1 from public.people where id = me) then raise exception 'сначала заполните свою страницу'; end if;
+  if not exists (select 1 from public.people where id = other) then raise exception 'человек не найден'; end if;
+  if exists (select 1 from public.blocks where blocker = other and blocked = me) then raise exception 'этот человек ограничил переписку'; end if;
+  if me < other then x := me; y := other; else x := other; y := me; end if;
+  insert into public.chats (a, b) values (x, y) on conflict (a, b) do nothing;
+  select id into cid from public.chats where a = x and b = y;
+  return cid;
+end $$;
+revoke all on function public.open_chat(uuid) from public, anon;
+grant execute on function public.open_chat(uuid) to authenticated;
+
+-- После каждого сообщения чат запоминает последнюю строку: список чатов читается одним запросом.
+create or replace function public.touch_chat() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  update public.chats set last_at = new.created_at, last_text = left(new.text, 120), last_sender = new.sender where id = new.chat_id;
+  return new;
+end $$;
+drop trigger if exists messages_touch on public.messages;
+create trigger messages_touch after insert on public.messages for each row execute function public.touch_chat();
+
+create table if not exists public.reports (
+  id bigint generated always as identity primary key,
+  created_at timestamptz not null default now(),
+  reporter uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  target uuid not null references auth.users (id) on delete cascade,
+  reason text not null check (reason in ('spam', 'insult', 'fraud', 'other'))
+);
+alter table public.reports enable row level security;
+revoke all on public.reports from anon, authenticated;
+grant insert (target, reason) on public.reports to authenticated;
+grant select on public.reports to authenticated;
+drop policy if exists reports_send on public.reports;
+create policy reports_send on public.reports for insert to authenticated with check (reporter = auth.uid() and target <> auth.uid());
+drop policy if exists reports_read on public.reports;
+create policy reports_read on public.reports for select to authenticated using (public.is_operator());
+
+notify pgrst, 'reload schema';

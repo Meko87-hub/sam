@@ -12,19 +12,46 @@
     Q.prototype.update = function (o) { this.op = 'update'; this.p = o; return this; };
     Q.prototype.delete = function () { this.op = 'delete'; return this; };
     Q.prototype.eq = function (k, v) { this.f.push(function (r) { return r[k] === v; }); return this; };
+    Q.prototype.neq = function (k, v) { this.f.push(function (r) { return r[k] !== v; }); return this; };
+    Q.prototype.gt = function (k, v) { this.f.push(function (r) { return r[k] > v; }); return this; };
+    Q.prototype.is = function (k, v) { this.f.push(function (r) { return (r[k] === undefined ? null : r[k]) === v; }); return this; };
+    Q.prototype.not = function (k, op, v) { this.f.push(function (r) { return (r[k] === undefined ? null : r[k]) !== v; }); return this; };
+    Q.prototype.ilike = function (k, v) { var re = new RegExp('^' + v.replace(/%/g, '.*') + '$', 'i'); this.f.push(function (r) { return re.test(r[k] || ''); }); return this; };
+    Q.prototype.or = function (expr) { var parts = expr.split(',').map(function (x) { var m = /^(\w+)\.ilike\.(.*)$/.exec(x); return [m[1], new RegExp('^' + m[2].replace(/%/g, '.*') + '$', 'i')]; }); this.f.push(function (r) { return parts.some(function (p) { return p[1].test(r[p[0]] || ''); }); }); return this; };
     Q.prototype.in = function (k, a) { this.f.push(function (r) { return a.indexOf(r[k]) >= 0; }); return this; };
     Q.prototype.order = function (k, o) { this.ord = [k, o && o.ascending === false ? -1 : 1]; return this; };
-    Q.prototype.limit = function () { return this; };
+    Q.prototype.limit = function (n) { this.lim = n; return this; };
     Q.prototype.run = function () {
       if (localStorage.getItem('fake.offline') === '1') { return { data: null, error: { message: 'Failed to fetch' } }; }
       var d = db(); d[this.t] = d[this.t] || []; var rows = d[this.t], u = me(), self = this, hit = function (r) { return self.f.every(function (f) { return f(r); }); };
       var op = u && u.id === 'op';
       if (this.op === 'insert') {
         if (this.t === 'offers' && !op) { return { data: null, error: { code: '42501', message: 'row-level security' } }; }
+        if (this.t === 'people') {
+          if (rows.some(function (r) { return r.handle === self.p.handle; })) { return { data: null, error: { code: '23505', message: 'duplicate key value violates unique constraint' } }; }
+          var card = Object.assign({ id: u.id, created_at: new Date().toISOString(), seen_at: new Date().toISOString() }, this.p); rows.push(card); put(d); return { data: [card], error: null };
+        }
+        if (this.t === 'messages') {
+          var chat = (d.chats || []).filter(function (c) { return c.id === self.p.chat_id && (c.a === u.id || c.b === u.id); })[0];
+          var other = chat && (chat.a === u.id ? chat.b : chat.a);
+          if (!chat || (d.blocks || []).some(function (b) { return b.blocker === other && b.blocked === u.id; })) { return { data: null, error: { code: '42501', message: 'new row violates row-level security policy' } }; }
+          var seq = Number(localStorage.getItem('fake.seq') || '0') + 1; localStorage.setItem('fake.seq', String(seq));
+          var msg = { id: seq, chat_id: chat.id, sender: u.id, created_at: new Date().toISOString(), text: this.p.text, read_at: null };
+          rows.push(msg); chat.last_at = msg.created_at; chat.last_text = msg.text; chat.last_sender = u.id; put(d); return { data: [msg], error: null };
+        }
+        if (this.t === 'blocks') { var bl = { blocker: u.id, blocked: this.p.blocked }; rows.push(bl); put(d); return { data: [bl], error: null }; }
+        if (this.t === 'reports') { rows.push({ reporter: u.id, target: this.p.target, reason: this.p.reason }); put(d); return { data: [], error: null }; }
         var row = Object.assign({ id: uid(), created_at: new Date().toISOString() }, this.t === 'requests' ? { user_id: u.id, status: 'new', chosen_offer: null, stars: null, tags: [], phone: null, photos: [] } : { jobs: 0, warranty_days: 0 }, this.p);
         rows.push(row); put(d); return { data: [row], error: null };
       }
       if (this.t === 'requests' && !op) { rows = rows.filter(function (r) { return r.user_id === u.id; }); }
+      if (this.t === 'chats') { rows = rows.filter(function (c) { return c.a === u.id || c.b === u.id; }); }
+      if (this.t === 'blocks') { rows = rows.filter(function (b) { return b.blocker === u.id; }); }
+      if (this.t === 'messages') { var mine = (d.chats || []).filter(function (c) { return c.a === u.id || c.b === u.id; }).map(function (c) { return c.id; }); rows = rows.filter(function (m) { return mine.indexOf(m.chat_id) >= 0; }); }
+      if (this.t === 'people' && this.op === 'update') {
+        rows = rows.filter(function (r) { return r.id === u.id; });
+        if (this.p.handle && d.people.some(function (r) { return r.handle === self.p.handle && r.id !== u.id; })) { return { data: null, error: { code: '23505', message: 'duplicate key value violates unique constraint' } }; }
+      }
       if (this.op === 'update') {
         if ('phone' in this.p && localStorage.getItem('fake.nophone') === '1') { return { data: null, error: { code: 'PGRST204', message: "Could not find the 'phone' column" } }; }
         var out = rows.filter(hit); out.forEach(function (r) { Object.assign(r, self.p); }); put(d); return { data: out, error: null };
@@ -32,11 +59,22 @@
       if (this.op === 'delete') { var gone = rows.filter(hit); d[this.t] = d[this.t].filter(function (r) { return gone.indexOf(r) < 0; }); if (this.t === 'requests') { d.offers = d.offers.filter(function (o) { return !gone.some(function (g) { return g.id === o.request_id; }); }); } put(d); return { data: gone, error: null }; }
       var res = rows.filter(hit);
       if (this.ord) { var k = this.ord[0], s = this.ord[1]; res.sort(function (a, b) { return a[k] < b[k] ? -s : (a[k] > b[k] ? s : 0); }); }
+      if (this.lim) { res = res.slice(0, this.lim); }
       return { data: res, error: null };
     };
     Q.prototype.then = function (a, b) { var self = this; return new Promise(function (ok) { setTimeout(function () { ok(self.run()); }, 20); }).then(a, b); };
     return {
       from: function (t) { return new Q(t); },
+      rpc: function (name, args) {
+        if (localStorage.getItem('fake.offline') === '1') { return Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }); }
+        var d = db(), u = me(); d.chats = d.chats || []; d.blocks = d.blocks || []; d.people = d.people || [];
+        if (!d.people.some(function (p) { return p.id === args.other; })) { return Promise.resolve({ data: null, error: { message: 'человек не найден' } }); }
+        if (d.blocks.some(function (b) { return b.blocker === args.other && b.blocked === u.id; })) { return Promise.resolve({ data: null, error: { message: 'этот человек ограничил переписку' } }); }
+        var a = u.id < args.other ? u.id : args.other, b = u.id < args.other ? args.other : u.id;
+        var c = d.chats.filter(function (x) { return x.a === a && x.b === b; })[0];
+        if (!c) { c = { id: uid(), a: a, b: b, created_at: new Date().toISOString(), last_at: new Date().toISOString(), last_text: '', last_sender: null }; d.chats.push(c); put(d); }
+        return Promise.resolve({ data: c.id, error: null });
+      },
       storage: { from: function (bucket) { return {
         upload: function (path, blob) {
           if (localStorage.getItem('fake.offline') === '1') { return Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }); }

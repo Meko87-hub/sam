@@ -18,7 +18,7 @@ with sync_playwright() as p:
         ok(name+' открылась настройка', pg.is_visible('#meEdit') and pg.is_hidden('#me') and pg.inner_text('#meFill')=='Заполнено на 0%')
         pg.screenshot(path=f'shots/me_{name}_empty.png')
         pg.set_input_files('#meFile','/tmp/face.jpg'); pg.wait_for_timeout(500)
-        pg.fill('#meName','Мерет'); pg.fill('#meAbout','Люблю футбол, дороги и хороший кофе'); pg.fill('#meCity','Ашхабад')
+        pg.fill('#meName','Мерет'); pg.fill('#meAbout','Люблю футбол, дороги и хороший кофе'); pg.fill('#meCity','Ашхабад'); pg.fill('#meHandle','meret')
         for t in ['Футбол','Путешествия','Автомобили']: pg.click(f'#meTags button >> text={t}')
         # сети: ошибка, потом верное
         pg.click('.me-net-main >> nth=0'); pg.fill('#meNetInput','!!'); pg.click('#meNetSave'); ok(name+' неверное имя отклонено', 'Не похоже' in pg.inner_text('#meNetNote'))
@@ -46,7 +46,7 @@ with sync_playwright() as p:
         ok(name+' страница показывает данные', pg.inner_text('#pfName')=='Мерет' and pg.inner_text('#pfSub')=='Ашхабад' and pg.locator('#pfTags .pf-chip').all_inner_texts()==['Футбол','Путешествия','Автомобили'] and pg.locator('#pfNets .pf-net').count()==3 and pg.locator('#pfPic img').count()==1 and pg.inner_text('.pf-main')=='Изменить страницу')
         pg.click('[data-tab=pins]'); pg.wait_for_timeout(200); ok(name+' витрина на странице без кнопок удаления', pg.locator('#pfPins .me-pin').count()==3 and pg.locator('#pfPins .me-pin-del').count()==0)
         pg.click('.pf-ghost'); pg.wait_for_timeout(300); ok(name+' пример страницы', pg.is_visible('#pfDemo') and pg.inner_text('.pf-main')=='Написать' and pg.locator('#pfGrid .pf-tile').count()==9)
-        pg.click('.pf-main'); pg.wait_for_timeout(200); ok(name+' «Написать» честно говорит, что чата ещё нет', 'Чат' in pg.inner_text('#toast'))
+        pg.click('.pf-main'); pg.wait_for_timeout(200); ok(name+' «Написать» на примере объясняет, что это пример', 'пример страницы' in pg.inner_text('#toast'))
         pg.click('#meClose'); pg.wait_for_timeout(200); ok(name+' из примера назад к своей', pg.is_visible('#me') and pg.inner_text('#pfName')=='Мерет')
         pg.click('#meClose'); pg.wait_for_timeout(200); ok(name+' закрылась', pg.is_hidden('#me'))
         pg.click('#dockPeople'); pg.wait_for_timeout(300); ok(name+' «Люди» открывают пример', pg.is_visible('#pfDemo')); pg.click('#meClose'); ok(name+' из «Людей» закрывается сразу', pg.is_hidden('#me'))

@@ -18,11 +18,50 @@
 
   function load() {
     var d = {}; try { d = JSON.parse(window.localStorage.getItem(KEY) || '{}') || {}; } catch (e) { d = {}; }
-    return { name: d.name || '', about: d.about || '', city: d.city || '', photo: d.photo || '', tags: d.tags || [], nets: d.nets || {}, pins: d.pins || [],
+    return { handle: d.handle || '', synced: d.synced || '', name: d.name || '', about: d.about || '', city: d.city || '', photo: d.photo || '', tags: d.tags || [], nets: d.nets || {}, pins: d.pins || [],
       vis: { tags: !d.vis || d.vis.tags !== false, nets: !d.vis || d.vis.nets !== false, pins: !d.vis || d.vis.pins !== false } };
   }
   var me = load();
-  function save() { try { window.localStorage.setItem(KEY, JSON.stringify(me)); return true; } catch (e) { note('meInfo', 'Не получилось сохранить: на устройстве нет места.', true); return false; } }
+  function save(silent) { try { window.localStorage.setItem(KEY, JSON.stringify(me)); if (!silent) { push(); } return true; } catch (e) { note('meInfo', 'Не получилось сохранить: на устройстве нет места.', true); return false; } }
+  /* ---------- сервер: карточка, по которой человека находят и пишут ему ---------- */
+  var SRV = window.APP_SERVER;
+  var ONLINE = !!(SRV && SRV.available && SRV.available()) && !/[?&]demo(?:[=&]|$)/.test(window.location.search);
+  var pushTimer = null, handleTimer = null, handleOk = true;
+  function card() { return JSON.stringify([me.handle, me.name, me.about, me.city, me.photo, me.tags]); }
+  function ready() { return !!(me.handle && me.name && me.synced); }
+  /* Карточка уходит на сервер через секунду после последней правки, если есть имя и свободное @имя. */
+  function push() {
+    window.clearTimeout(pushTimer);
+    if (!ONLINE || !me.name.trim() || !/^[a-z][a-z0-9_]{3,19}$/.test(me.handle) || !handleOk || me.synced === card()) { return; }
+    pushTimer = window.setTimeout(function () {
+      var sent = card();
+      SRV.saveCard({ handle: me.handle, name: me.name.trim(), about: me.about, city: me.city, photo: me.photo, tags: me.tags }).then(function () {
+        me.synced = sent; save(true); handleNote('Свободно. Вас можно найти как @' + me.handle + '.', 'ok');
+        $('meInfo').textContent = 'Страница сохранена. Её видят люди, которые найдут вас по имени.'; $('meInfo').classList.remove('warn');
+      }).catch(function (e) {
+        if (e.code === '23505') { handleOk = false; handleNote('Это имя уже занято. Попробуйте другое.', 'bad'); }
+        else { $('meInfo').textContent = 'Нет связи с сервером. Страница сохранена на устройстве и уйдёт позже.'; $('meInfo').classList.add('warn'); }
+      });
+    }, 1000);
+  }
+  function handleNote(text, kind) { var n = $('meHandleNote'); n.textContent = text; n.classList.toggle('warn', kind === 'bad'); n.classList.toggle('good', kind === 'ok'); }
+  function checkHandle() {
+    var h = me.handle;
+    window.clearTimeout(handleTimer); handleOk = false;
+    if (!h) { handleNote('По этому имени вас находят и пишут вам. Латинские буквы, цифры и знак _.'); return; }
+    if (!/^[a-z]/.test(h)) { handleNote('Имя начинается с латинской буквы.', 'bad'); return; }
+    if (h.length < 4) { handleNote('Нужно не меньше четырёх знаков.', 'bad'); return; }
+    if (!ONLINE) { handleOk = true; handleNote('В режиме показа имя не проверяется.'); return; }
+    handleNote('Проверяю…');
+    handleTimer = window.setTimeout(function () {
+      SRV.handleFree(h).then(function (free) {
+        if (me.handle !== h) { return; }
+        handleOk = free; handleNote(free ? 'Свободно. Вас можно будет найти как @' + h + '.' : 'Это имя уже занято. Попробуйте другое.', free ? 'ok' : 'bad');
+        if (free) { push(); }
+      }).catch(function () { if (me.handle === h) { handleNote('Нет связи: имя проверится, когда связь появится.', 'bad'); } });
+    }, 500);
+  }
+
   function el(tag, cls, text) { var n = document.createElement(tag); if (cls) { n.className = cls; } if (text !== undefined) { n.textContent = text; } return n; }
   function note(id, text, bad) { var n = $(id); n.textContent = text; n.classList.toggle('warn', !!bad); }
 
@@ -53,8 +92,8 @@
   }
 
   function fill() {
-    var done = [!!me.photo, !!me.name, !!me.about, !!me.city, me.tags.length > 0, Object.keys(me.nets).length > 0, me.pins.length > 0].filter(Boolean).length;
-    var pct = Math.round(done / 7 * 100);
+    var done = [!!me.photo, !!me.name, !!me.handle, !!me.about, !!me.city, me.tags.length > 0].filter(Boolean).length;
+    var pct = Math.round(done / 6 * 100);
     $('meRing').style.setProperty('--p', pct);
     $('meFill').textContent = pct >= 100 ? 'Страница заполнена' : 'Заполнено на ' + pct + '%';
     $('meSub').textContent = me.name ? 'Сохраняется само' : 'Начните с имени и фото';
@@ -137,7 +176,8 @@
     Array.prototype.forEach.call(page.querySelectorAll('[data-vis]'), function (b) { b.setAttribute('aria-checked', me.vis[b.getAttribute('data-vis')] ? 'true' : 'false'); });
   }
   function draw() {
-    $('meName').value = me.name; $('meAbout').value = me.about; $('meCity').value = me.city;
+    $('meName').value = me.name; $('meAbout').value = me.about; $('meCity').value = me.city; $('meHandle').value = me.handle;
+    if (me.handle && me.synced) { handleOk = true; handleNote('Вас можно найти как @' + me.handle + '.', 'ok'); } else if (me.handle) { checkHandle(); }
     drawPhoto(); drawTags(); drawNets(); drawPins(); drawVis(); fill();
   }
 
@@ -162,6 +202,11 @@
   [['meName', 'name'], ['meAbout', 'about'], ['meCity', 'city']].forEach(function (x) {
     $(x[0]).addEventListener('input', function () { me[x[1]] = this.value.replace(/\s+/g, ' ').replace(/^\s/, '').slice(0, this.maxLength); save(); fill(); if (x[1] === 'name') { drawPhoto(); } });
   });
+  $('meHandle').addEventListener('input', function () {
+    var v = this.value.toLowerCase().replace(/^@+/, '').replace(/[^a-z0-9_]/g, '').slice(0, 20);
+    if (v !== this.value) { this.value = v; }
+    me.handle = v; save(true); checkHandle();
+  });
   $('meAbout').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); this.blur(); } });
   $('meNetSave').addEventListener('click', saveNet);
   $('meNetInput').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); saveNet(); } });
@@ -184,14 +229,15 @@
   function soon(text) { return function () { if (window.APP_SAM && window.APP_SAM.toast) { window.APP_SAM.toast(text); } }; }
   function drawView(p) {
     shown = p;
-    var own = !p.demo, pic = $('pfPic');
+    var own = !p.demo && !p.remote, pic = $('pfPic');
+    if (p.remote) { p.online = p.seen_at && (Date.now() - new Date(p.seen_at).getTime()) < 180000; }
     $('pfDemo').hidden = own; $('pfOn').hidden = !p.online;
     pic.textContent = '';
     if (p.photo) { var im = el('img'); im.src = p.photo; im.alt = ''; pic.appendChild(im); } else { pic.textContent = (p.name || 'Я').trim().charAt(0).toUpperCase(); }
     pic.className = 'pf-pic' + (p.demo ? ' demo' : '');
     $('pfName').textContent = p.name || 'Ваше имя';
     $('pfName').classList.toggle('blank', !p.name);
-    $('pfSub').textContent = [p.city, p.online ? 'в сети' : ''].filter(Boolean).join(' · ');
+    $('pfSub').textContent = [p.handle ? '@' + p.handle : '', p.city, p.online ? 'в сети' : ''].filter(Boolean).join(' · ');
     $('pfSub').hidden = !$('pfSub').textContent;
     $('pfAbout').textContent = p.about || (own ? 'Расскажите о себе в двух словах: так вас легче запомнить.' : '');
     $('pfAbout').classList.toggle('blank', !p.about);
@@ -204,7 +250,7 @@
       act.appendChild(btn(p.name ? 'Изменить страницу' : 'Заполнить страницу', 'pf-main', openEdit));
       act.appendChild(btn('Пример страницы', 'pf-ghost', function () { tab = 'posts'; drawView(DEMO); $('pfBody').scrollTop = 0; }));
     } else {
-      act.appendChild(btn('Написать', 'pf-main', soon('Чат между людьми появится на следующем шаге.')));
+      act.appendChild(btn('Написать', 'pf-main', p.remote ? function () { window.APP_CHAT.openWith(p); } : soon('Это пример страницы. Настоящим людям можно написать: найдите их в разделе «Люди».')));
       act.appendChild(btn('Подписаться', 'pf-ghost', soon('Подписки появятся вместе с лентой.')));
     }
     var al = $('pfAlbums'); al.textContent = '';
@@ -240,11 +286,18 @@
   function hideOthers() {
     if (window.APP_SAM) { window.APP_SAM.stop(); }
     ['assistant', 'deals', 'request', 'flow'].forEach(function (id) { var n = $(id); if (n) { n.hidden = true; } });
+    if (window.APP_CHAT) { window.APP_CHAT.hide(); }
   }
   function open() { hideOthers(); page.hidden = true; tab = 'posts'; drawView(me); view.hidden = false; $('pfBody').scrollTop = 0; space.style.setProperty('--sy', '0px'); }
   function openDemo() { hideOthers(); page.hidden = true; tab = 'posts'; drawView(DEMO); view.hidden = false; $('pfBody').scrollTop = 0; }
-  function openEdit() { editing = ''; draw(); view.hidden = true; page.hidden = false; page.querySelector('.page-body').scrollTop = 0; }
-  function close() { if (shown && shown.demo && !fromPeople) { drawView(me); $('pfBody').scrollTop = 0; return; } fromPeople = false; view.hidden = true; page.hidden = true; }
+  function openEdit() { hideOthers(); editing = ''; draw(); view.hidden = true; page.hidden = false; page.querySelector('.page-body').scrollTop = 0; }
+  function close() {
+    if (shown && shown.remote) { view.hidden = true; if (window.APP_CHAT) { window.APP_CHAT.open(); } return; }
+    if (shown && shown.demo && !fromPeople) { drawView(me); $('pfBody').scrollTop = 0; return; }
+    fromPeople = false; view.hidden = true; page.hidden = true;
+  }
+  /* Страница настоящего человека из поиска или чата. */
+  function show(person) { hideOthers(); page.hidden = true; var p = { remote: true }; for (var k in person) { p[k] = person[k]; } tab = 'posts'; drawView(p); view.hidden = false; $('pfBody').scrollTop = 0; }
   var fromPeople = false;
   /* Земля уходит вверх медленнее текста: появляется глубина, как при взгляде из иллюминатора. */
   var space = view.querySelector('.pf-space');
@@ -252,8 +305,7 @@
   $('meBtn').addEventListener('click', open);
   $('meClose').addEventListener('click', close);
   $('meEditClose').addEventListener('click', open);
-  $('dockPeople').addEventListener('click', function () { fromPeople = true; openDemo(); });
   drawPhoto();
 
-  window.APP_ME = { hide: function () { view.hidden = true; page.hidden = true; fromPeople = false; }, open: open, close: close, demo: openDemo, edit: openEdit, readPost: readPost, nets: NETS };
+  window.APP_ME = { hide: function () { view.hidden = true; page.hidden = true; fromPeople = false; }, open: open, close: close, demo: function (viaPeople) { fromPeople = !!viaPeople; openDemo(); }, edit: openEdit, show: show, ready: ready, readPost: readPost, nets: NETS };
 })();
