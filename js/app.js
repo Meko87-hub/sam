@@ -778,6 +778,12 @@
   document.addEventListener('visibilitychange', wakeSync);
   document.addEventListener('pointerdown', function () { if (wakeBlocked) { wakeBlocked = false; wakeTried = true; window.setTimeout(wakeSync, 50); } }, true);
   $('dockDeals').addEventListener('click', function () { window.APP_DEALS.openList(); });
+  /* Страховка: экраны листаются только вниз. Если что-то всё же сдвинуло экран вбок, возвращаем его на место. */
+  document.addEventListener('scroll', function (ev) {
+    var t = ev.target;
+    if (t && t.scrollLeft && t.classList && (t.classList.contains('page-body') || t.classList.contains('ch-log') || t.classList.contains('log') || t.classList.contains('page'))) { t.scrollLeft = 0; }
+  }, true);
+
   window.APP_SAM = { speak: speak, stop: stopSpeaking, toast: showToast, notify: notify, newRequest: startRequest, busy: function (on) { wakeBusy = Math.max(0, wakeBusy + (on ? 1 : -1)); window.setTimeout(wakeSync, on ? 0 : 400); } };
   wakeSync();
   /* Экран не должен сдвигаться: фон шире окна, и фокус на кнопке мог прокрутить его. */
