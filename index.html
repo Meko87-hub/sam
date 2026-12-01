@@ -183,9 +183,21 @@
 
   <!-- Страница человека: так её видят другие -->
   <section class="page pf" id="me" hidden aria-label="Страница">
+    <div class="pf-sky" aria-hidden="true"><i></i><b></b></div>
+    <!-- Настоящая Земля с орбиты: те же снимки, что на главном экране -->
+    <div class="pf-space" aria-hidden="true">
+      <div class="pf-earth">
+        <div class="pf-map">
+          <div class="pf-l night"><i></i></div>
+          <div class="pf-l day"><i></i></div>
+          <div class="pf-l clouds"><i></i></div>
+        </div>
+        <div class="pf-limb"></div>
+      </div>
+    </div>
     <div class="page-body pf-body" id="pfBody">
       <div class="pf-hero">
-        <div class="pf-cover" aria-hidden="true"><div class="pf-stars"></div><div class="pf-planet"></div></div>
+        <div class="pf-flare" aria-hidden="true"></div>
         <span class="pf-demo" id="pfDemo" hidden>Пример страницы</span>
         <button type="button" class="icon-btn pf-close" id="meClose" aria-label="Закрыть"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
         <div class="pf-ava">

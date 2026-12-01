@@ -241,11 +241,14 @@
     if (window.APP_SAM) { window.APP_SAM.stop(); }
     ['assistant', 'deals', 'request', 'flow'].forEach(function (id) { var n = $(id); if (n) { n.hidden = true; } });
   }
-  function open() { hideOthers(); page.hidden = true; tab = 'posts'; drawView(me); view.hidden = false; $('pfBody').scrollTop = 0; }
+  function open() { hideOthers(); page.hidden = true; tab = 'posts'; drawView(me); view.hidden = false; $('pfBody').scrollTop = 0; space.style.setProperty('--sy', '0px'); }
   function openDemo() { hideOthers(); page.hidden = true; tab = 'posts'; drawView(DEMO); view.hidden = false; $('pfBody').scrollTop = 0; }
   function openEdit() { editing = ''; draw(); view.hidden = true; page.hidden = false; page.querySelector('.page-body').scrollTop = 0; }
   function close() { if (shown && shown.demo && !fromPeople) { drawView(me); $('pfBody').scrollTop = 0; return; } fromPeople = false; view.hidden = true; page.hidden = true; }
   var fromPeople = false;
+  /* Земля уходит вверх медленнее текста: появляется глубина, как при взгляде из иллюминатора. */
+  var space = view.querySelector('.pf-space');
+  $('pfBody').addEventListener('scroll', function () { space.style.setProperty('--sy', Math.round(this.scrollTop * 0.55) + 'px'); }, { passive: true });
   $('meBtn').addEventListener('click', open);
   $('meClose').addEventListener('click', close);
   $('meEditClose').addEventListener('click', open);

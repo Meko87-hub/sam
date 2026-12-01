@@ -365,18 +365,36 @@ h1 { margin: 0; font-size: clamp(28px, 9vw, 36px); line-height: 1.06; font-weigh
 }
 
 /* ---------- страница человека ---------- */
-.page.pf { padding-top: max(10px, env(safe-area-inset-top)); }
-.pf-body { padding-top: 0; gap: 14px; }
-.pf-hero { position: relative; display: flex; flex-direction: column; align-items: center; padding: 0 16px 18px; border-radius: 30px; border: 1px solid var(--line); background: linear-gradient(180deg, rgba(8,14,38,0.2), rgba(8,14,38,0.86) 46%); overflow: hidden; animation: rise 0.4s ease-out both; }
-.pf-cover { position: absolute; inset: 0; overflow: hidden; background: #02040F url(../assets/space.jpg) center top / 140% auto no-repeat; }
-.pf-cover::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(2,4,15,0) 120px, rgba(6,11,34,0.5) 300px, rgba(6,11,34,0.78)); }
-.pf-stars { position: absolute; inset: 0; background-image: radial-gradient(1.6px 1.6px at 12% 22%, #fff, transparent), radial-gradient(1.4px 1.4px at 78% 16%, #BAE6FD, transparent), radial-gradient(1.8px 1.8px at 58% 38%, #fff, transparent), radial-gradient(1.2px 1.2px at 30% 48%, #E0F2FE, transparent), radial-gradient(1.6px 1.6px at 90% 44%, #fff, transparent); animation: twinkle 4.5s ease-in-out infinite; }
-/* край планеты: дуга с тонкой светящейся атмосферой */
-.pf-planet { position: absolute; left: 50%; top: 118px; width: 190%; aspect-ratio: 1; transform: translateX(-50%); border-radius: 50%; background: radial-gradient(closest-side, #0A1F5C 0%, #071540 62%, #040B26 100%); box-shadow: 0 0 0 1px rgba(125,211,252,0.55), 0 -6px 34px 4px rgba(56,189,248,0.5), 0 -22px 90px 10px rgba(99,102,241,0.34), inset 0 26px 60px rgba(56,189,248,0.22); }
-.pf-close { position: absolute; top: 12px; right: 12px; z-index: 2; background: rgba(6,10,28,0.72); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
-.pf-demo { position: absolute; top: 18px; left: 14px; z-index: 2; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: rgba(6,10,28,0.72); font-size: 12px; color: var(--blue); }
-.pf-ava { position: relative; z-index: 1; width: 132px; height: 132px; margin-top: 96px; }
-.pf-pic { position: absolute; inset: 10px; display: flex; align-items: center; justify-content: center; border-radius: 50%; overflow: hidden; border: 3px solid #060B22; background: linear-gradient(135deg, #1B2A66, #0A1230); font-size: 46px; font-weight: 700; color: #E6ECFF; box-shadow: 0 10px 40px rgba(2,4,15,0.8); }
+/* Весь экран — космос: настоящее звёздное небо позади, настоящая Земля поднимается из-за края, человек над горизонтом. */
+.page.pf { padding-top: max(10px, env(safe-area-inset-top)); background: #01030C; overflow: hidden; }
+.pf-sky { position: absolute; inset: -6%; background: url(../assets/space.jpg) center top / cover no-repeat; filter: brightness(1.55) contrast(1.08); animation: skydrift 140s ease-in-out infinite alternate; pointer-events: none; }
+.pf-sky i { position: absolute; inset: 0; background-image: radial-gradient(1.8px 1.8px at 14% 12%, #fff, transparent), radial-gradient(1.5px 1.5px at 82% 9%, #BAE6FD, transparent), radial-gradient(2px 2px at 64% 58%, #fff, transparent), radial-gradient(1.4px 1.4px at 24% 72%, #E0F2FE, transparent), radial-gradient(1.8px 1.8px at 90% 80%, #fff, transparent), radial-gradient(1.5px 1.5px at 44% 90%, #BAE6FD, transparent); animation: twinkle 4.5s ease-in-out infinite; }
+.pf-sky b { position: absolute; top: 9%; right: 6%; width: 120px; height: 2px; border-radius: 2px; background: linear-gradient(90deg, #fff, rgba(125,211,252,0)); opacity: 0; animation: comet 11s ease-in 3s infinite; }
+.pf-body { position: relative; padding-top: 0; gap: 14px; }
+.pf-body > * { position: relative; }
+.pf-space { --g: clamp(680px, 178vw, 1560px); --top: 178px; --sy: 0px; position: absolute; top: 0; left: 0; right: 0; height: calc(var(--top) + 560px); transform: translateY(calc(var(--sy) * -1)); overflow: hidden; pointer-events: none; -webkit-mask-image: linear-gradient(180deg, #000 0, #000 62%, transparent 100%); mask-image: linear-gradient(180deg, #000 0, #000 62%, transparent 100%); }
+.pf-earth { position: absolute; top: var(--top); left: 50%; width: var(--g); height: var(--g); margin-left: calc(var(--g) / -2); border-radius: 50%; }
+.pf-map { position: absolute; inset: 0; border-radius: 50%; overflow: hidden; transform: rotate(-78deg); background: #020A22; }
+.pf-l { position: absolute; inset: 0; }
+/* полоса снимка вдвое шире круга и просто сдвигается: так движение считает видеочип, а не процессор */
+.pf-l i { position: absolute; top: 0; left: 0; width: 200%; height: 100%; background-size: 50% 100%; background-repeat: repeat-x; animation: pfdrift 260s linear infinite; will-change: transform; }
+.pf-l.night i { background-image: url(../assets/earth-night-gold.jpg); }
+.pf-l.day i { background-image: url(../assets/earth-day.jpg); filter: brightness(1.3) saturate(1.2); }
+.pf-l.clouds i { background-image: url(../assets/clouds.jpg); animation-duration: 200s; }
+.pf-l.clouds { mix-blend-mode: screen; opacity: 0.6; }
+/* день у самого края (солнце встаёт из-за горизонта), ниже ночь с огнями городов; маски повёрнуты обратно, чтобы свет шёл сверху */
+.pf-l.day { -webkit-mask-image: linear-gradient(-12deg, #000 0%, rgba(0,0,0,0.85) 7%, rgba(0,0,0,0) 20%); mask-image: linear-gradient(-12deg, #000 0%, rgba(0,0,0,0.85) 7%, rgba(0,0,0,0) 20%); }
+.pf-l.clouds { -webkit-mask-image: linear-gradient(-12deg, #000 0%, rgba(0,0,0,0.5) 14%, rgba(0,0,0,0.12) 40%); mask-image: linear-gradient(-12deg, #000 0%, rgba(0,0,0,0.5) 14%, rgba(0,0,0,0.12) 40%); }
+.pf-limb { position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(closest-side, rgba(1,4,14,0.62) 0%, rgba(1,4,14,0.5) 78%, rgba(1,4,14,0.1) 93%, rgba(125,211,252,0.28) 99%, rgba(186,230,253,0.75) 100%); box-shadow: 0 0 0 1px rgba(186,230,253,0.55), 0 -5px 26px 2px rgba(125,211,252,0.85), 0 -18px 70px 6px rgba(56,189,248,0.5), 0 -44px 150px 20px rgba(37,99,235,0.42), inset 0 14px 34px rgba(186,230,253,0.4), inset 0 60px 120px rgba(56,189,248,0.18); }
+@keyframes pfdrift { from { transform: translateX(-50%); } to { transform: translateX(0); } }
+.pf-hero { position: relative; display: flex; flex-direction: column; align-items: center; padding: 0 12px 6px; animation: rise 0.5s ease-out both; }
+/* восход за фотографией: свет из-за горизонта и тонкий луч вдоль края */
+.pf-flare { position: absolute; top: 60px; left: 50%; width: 520px; max-width: 150%; height: 240px; transform: translateX(-50%); background: radial-gradient(closest-side, rgba(224,242,254,0.5), rgba(125,211,252,0.2) 38%, rgba(56,189,248,0) 72%); filter: blur(4px); animation: glow 5s ease-in-out infinite; pointer-events: none; }
+.pf-flare::after { content: ""; position: absolute; top: 50%; left: -10%; right: -10%; height: 2px; margin-top: -8px; background: linear-gradient(90deg, rgba(186,230,253,0), rgba(255,255,255,0.9) 50%, rgba(186,230,253,0)); filter: blur(1px); }
+.pf-close { position: absolute; top: 6px; right: 0; z-index: 2; background: rgba(6,10,28,0.72); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.pf-demo { position: absolute; top: 12px; left: 0; z-index: 2; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: rgba(6,10,28,0.72); font-size: 12px; color: var(--blue); }
+.pf-ava { position: relative; z-index: 1; width: 136px; height: 136px; margin-top: 100px; }
+.pf-pic { position: absolute; inset: 10px; display: flex; align-items: center; justify-content: center; border-radius: 50%; overflow: hidden; border: 3px solid rgba(2,6,23,0.9); background: linear-gradient(135deg, #1B2A66, #0A1230); font-size: 46px; font-weight: 700; color: #E6ECFF; box-shadow: 0 0 0 1px rgba(186,230,253,0.5), 0 0 44px rgba(125,211,252,0.55), 0 14px 44px rgba(1,3,12,0.9); }
 .pf-pic.demo { background: linear-gradient(135deg, #38BDF8, #6366F1 55%, #C084FC); color: #fff; }
 .pf-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
 /* орбита вокруг фото: тот же образ, что у Земли на главном экране */
@@ -384,11 +402,11 @@ h1 { margin: 0; font-size: clamp(28px, 9vw, 36px); line-height: 1.06; font-weigh
 .pf-orbit i { position: absolute; top: -5px; left: 50%; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: #fff; box-shadow: 0 0 12px 3px #7DD3FC; }
 @keyframes pfspin { to { transform: rotate(360deg); } }
 .pf-on { position: absolute; right: 16px; bottom: 16px; width: 18px; height: 18px; border-radius: 50%; background: #34D399; border: 3px solid #060B22; box-shadow: 0 0 10px #34D399; }
-.pf-name { position: relative; margin: 10px 0 0; font-size: 28px; font-weight: 700; letter-spacing: -0.01em; text-align: center; overflow-wrap: anywhere; }
-.pf-name.blank, .pf-about.blank { color: #8C99B4; }
-.pf-sub { position: relative; margin: 4px 0 0; font-size: 14px; color: var(--blue); }
-.pf-about { position: relative; max-width: 460px; margin: 10px 0 0; font-size: 15px; line-height: 1.45; text-align: center; color: var(--muted); overflow-wrap: anywhere; }
-.pf-stats { position: relative; width: 100%; max-width: 460px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 16px; border-radius: 20px; border: 1px solid rgba(186,230,253,0.2); background: rgba(6,10,28,0.5); }
+.pf-name { position: relative; margin: 12px 0 0; font-size: 30px; font-weight: 700; letter-spacing: -0.01em; text-align: center; overflow-wrap: anywhere; text-shadow: 0 2px 18px rgba(1,3,12,0.95), 0 0 34px rgba(125,211,252,0.3); }
+.pf-name.blank, .pf-about.blank { color: #A9B6D3; }
+.pf-sub { position: relative; margin: 4px 0 0; font-size: 14px; color: var(--blue); text-shadow: 0 1px 10px rgba(1,3,12,0.95); }
+.pf-about { position: relative; max-width: 460px; margin: 10px 0 0; font-size: 15px; line-height: 1.45; text-align: center; color: #D5DEF5; overflow-wrap: anywhere; text-shadow: 0 1px 12px rgba(1,3,12,0.95); }
+.pf-stats { position: relative; width: 100%; max-width: 460px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 16px; border-radius: 22px; border: 1px solid rgba(186,230,253,0.28); background: rgba(4,9,28,0.46); backdrop-filter: blur(14px) saturate(1.3); -webkit-backdrop-filter: blur(14px) saturate(1.3); box-shadow: inset 0 1px 0 rgba(255,255,255,0.08), 0 12px 40px rgba(1,3,12,0.5); }
 .pf-stat { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 4px; min-width: 0; }
 .pf-stat + .pf-stat { border-left: 1px solid rgba(186,230,253,0.14); }
 .pf-stat strong { font-size: 20px; font-weight: 700; }
@@ -396,7 +414,7 @@ h1 { margin: 0; font-size: clamp(28px, 9vw, 36px); line-height: 1.06; font-weigh
 .pf-actions { position: relative; width: 100%; max-width: 460px; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 10px; margin-top: 14px; }
 .pf-main, .pf-ghost { min-height: 50px; border-radius: 16px; font-size: 15px; font-weight: 600; }
 .pf-main { border: 0; background: linear-gradient(135deg, #38BDF8, #6366F1); color: #fff; box-shadow: 0 8px 28px rgba(56,189,248,0.3); }
-.pf-ghost { border: 1px solid var(--line); background: rgba(24,34,70,0.6); }
+.pf-ghost { border: 1px solid rgba(186,230,253,0.34); background: rgba(8,14,38,0.5); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
 .pf-albums { display: flex; gap: 14px; padding: 2px 4px 4px; overflow-x: auto; scrollbar-width: none; }
 .pf-albums::-webkit-scrollbar { display: none; }
 .pf-albums:empty { display: none; }
@@ -416,7 +434,7 @@ h1 { margin: 0; font-size: clamp(28px, 9vw, 36px); line-height: 1.06; font-weigh
 .t9 { background: linear-gradient(120deg, #DDD6FE 0%, #A855F7 50%, #3B0764 100%); }
 .pf-row { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 4px; }
 .pf-row[hidden] { display: none; }
-.pf-chip { padding: 8px 13px; border-radius: 999px; border: 1px solid rgba(186,230,253,0.24); background: rgba(24,34,70,0.5); font-size: 13px; }
+.pf-chip { padding: 8px 13px; border-radius: 999px; border: 1px solid rgba(186,230,253,0.26); background: rgba(6,11,32,0.55); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); font-size: 13px; }
 .pf-net { display: flex; align-items: baseline; gap: 6px; padding: 8px 13px; border-radius: 999px; border: 1px solid rgba(125,211,252,0.5); background: linear-gradient(135deg, rgba(56,189,248,0.18), rgba(99,102,241,0.16)); font-size: 13px; color: var(--ink); text-decoration: none; }
 .pf-net span { color: var(--blue); }
 .pf-tabs { position: sticky; top: 0; z-index: 2; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding: 5px; border-radius: 18px; border: 1px solid var(--line); background: rgba(6,10,28,0.9); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
@@ -429,10 +447,14 @@ h1 { margin: 0; font-size: clamp(28px, 9vw, 36px); line-height: 1.06; font-weigh
 .pf-tile::before { content: ""; position: absolute; inset: 0; background: radial-gradient(80% 60% at 30% 20%, rgba(255,255,255,0.22), transparent 60%), linear-gradient(180deg, transparent 55%, rgba(2,4,15,0.45)); }
 .pf-tile.v::after { content: ""; position: absolute; top: 8px; right: 8px; width: 22px; height: 22px; border-radius: 50%; background: rgba(2,4,15,0.55) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23fff'%3E%3Cpath d='M9 7l9 5-9 5z'/%3E%3C/svg%3E") center / 14px no-repeat; }
 @media (min-width: 700px) {
-  .pf-planet { top: 160px; width: 150%; }
-  .pf-ava { width: 164px; height: 164px; margin-top: 130px; } .pf-pic { font-size: 58px; }
+  .pf-space { --top: 224px; } .pf-flare { top: 96px; width: 760px; height: 300px; }
+  .pf-ava { width: 168px; height: 168px; margin-top: 130px; } .pf-pic { font-size: 58px; }
   .pf-name { font-size: 36px; } .pf-about { font-size: 17px; }
   .pf-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
   .pf-album { width: 92px; } .pf-album-pic { width: 84px; height: 84px; } .pf-album-name { font-size: 13px; }
 }
-@media (prefers-reduced-motion: reduce) { .pf-orbit { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .pf-orbit, .pf-l i, .pf-sky, .pf-sky b { animation: none; } }
+/* космос и Земля занимают весь экран на любой ширине, текст остаётся в узкой колонке */
+.page.pf > .pf-sky { width: auto; max-width: none; }
+.page.pf > .pf-space { width: auto; max-width: none; }
+@media (min-width: 700px) and (max-height: 860px) { .pf-space { --g: clamp(900px, 128vw, 1700px); --top: 204px; } .pf-ava { margin-top: 110px; } }
