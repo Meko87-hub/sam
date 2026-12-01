@@ -334,6 +334,7 @@
   var dlg = null, viaVoice = false, afterSave = 0;
   /* Новый запрос всегда начинается с разговора: голосом или текстом, без формы. */
   function startRequest() {
+    if (window.APP_ME) { window.APP_ME.hide(); }
     stopSpeaking(); panel.hidden = false; greet(null, false, true);
     viaVoice = !!Rec;
     dlg = { cat: '', text: '', when: '', time: '', wish: '', place: null, geo: null, step: 'what', tries: 0, full: false };
@@ -641,7 +642,7 @@
     if (name === 'сам' && !hello && !/^(ты меня слыш|найди|помоги|открой|покажи|скажи|повтори|новый запрос|мои дела)/.test(rest)) { return; }
     /* СЭМ отзывается из любого раздела. Не трогаем только форму: в ней человек может править текст. */
     if (panel.hidden && !$('request').hidden) { wakeSay('Закройте форму запроса, и я отвечу.', 5000); return; }
-    if (panel.hidden) { $('deals').hidden = true; $('flow').hidden = true; panel.hidden = false; greet(null, true, true); }
+    if (panel.hidden) { $('deals').hidden = true; $('flow').hidden = true; if (window.APP_ME) { window.APP_ME.hide(); } panel.hidden = false; greet(null, true, true); }
     if (!rest || /^(ты меня слышишь|ты здесь|ты тут|слышишь меня|ты слышишь)$/.test(rest)) {
       addUser(text); reply('Да, слушаю вас.', true);
       window.setTimeout(function waitThenListen() { if (speakingNow) { window.setTimeout(waitThenListen, 250); } else if (!listening) { listen(true); } }, 600);
@@ -679,6 +680,7 @@
 
   /* ---------- открыть и закрыть ---------- */
   function openPanel(firstQuestion, byVoice) {
+    if (window.APP_ME) { window.APP_ME.hide(); }
     panel.hidden = false;
     /* Голос подбирается сам; поменять его можно кнопкой настроек. */
     greet(firstQuestion, byVoice);
@@ -776,7 +778,7 @@
   document.addEventListener('visibilitychange', wakeSync);
   document.addEventListener('pointerdown', function () { if (wakeBlocked) { wakeBlocked = false; wakeTried = true; window.setTimeout(wakeSync, 50); } }, true);
   $('dockDeals').addEventListener('click', function () { window.APP_DEALS.openList(); });
-  window.APP_SAM = { speak: speak, stop: stopSpeaking, notify: notify, newRequest: startRequest, busy: function (on) { wakeBusy = Math.max(0, wakeBusy + (on ? 1 : -1)); window.setTimeout(wakeSync, on ? 0 : 400); } };
+  window.APP_SAM = { speak: speak, stop: stopSpeaking, toast: showToast, notify: notify, newRequest: startRequest, busy: function (on) { wakeBusy = Math.max(0, wakeBusy + (on ? 1 : -1)); window.setTimeout(wakeSync, on ? 0 : 400); } };
   wakeSync();
   /* Экран не должен сдвигаться: фон шире окна, и фокус на кнопке мог прокрутить его. */
   var appBox = $('app');

@@ -61,7 +61,7 @@
       <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0M12 18v3"></path></svg>
     </button>
     <button type="button" id="dockDeals">Дела</button>
-    <button type="button" data-soon="Люди">Люди</button>
+    <button type="button" id="dockPeople">Люди</button>
   </nav>
 
   <section class="assistant" id="assistant" aria-label="Помощник СЭМ" hidden>
@@ -181,12 +181,45 @@
     </div>
   </section>
 
-  <!-- Личная страница -->
-  <section class="page" id="me" hidden aria-label="Моя страница">
+  <!-- Страница человека: так её видят другие -->
+  <section class="page pf" id="me" hidden aria-label="Страница">
+    <div class="page-body pf-body" id="pfBody">
+      <div class="pf-hero">
+        <div class="pf-cover" aria-hidden="true"><div class="pf-stars"></div><div class="pf-planet"></div></div>
+        <span class="pf-demo" id="pfDemo" hidden>Пример страницы</span>
+        <button type="button" class="icon-btn pf-close" id="meClose" aria-label="Закрыть"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+        <div class="pf-ava">
+          <span class="pf-orbit" aria-hidden="true"><i></i></span>
+          <span class="pf-pic" id="pfPic">Я</span>
+          <span class="pf-on" id="pfOn" hidden title="В сети"></span>
+        </div>
+        <h2 class="pf-name" id="pfName"></h2>
+        <p class="pf-sub" id="pfSub"></p>
+        <p class="pf-about" id="pfAbout"></p>
+        <div class="pf-stats" id="pfStats"></div>
+        <div class="pf-actions" id="pfActions"></div>
+      </div>
+
+      <div class="pf-albums" id="pfAlbums" aria-label="Альбомы"></div>
+      <div class="pf-row" id="pfTags"></div>
+      <div class="pf-row" id="pfNets"></div>
+
+      <div class="pf-tabs" role="tablist">
+        <button type="button" role="tab" data-tab="posts" aria-selected="true">Публикации</button>
+        <button type="button" role="tab" data-tab="pins" aria-selected="false">Витрина</button>
+      </div>
+      <div class="pf-grid" id="pfGrid"></div>
+      <div class="me-pins" id="pfPins" hidden></div>
+      <p class="d-empty" id="pfEmpty" hidden></p>
+    </div>
+  </section>
+
+  <!-- Настройка своей страницы -->
+  <section class="page" id="meEdit" hidden aria-label="Настройка страницы">
     <div class="a-head">
-      <div class="a-title"><strong>Моя страница</strong><span id="meSub">Так вас увидят другие</span></div>
-      <button type="button" class="icon-btn" id="meClose" aria-label="Закрыть">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+      <div class="a-title"><strong>Моя страница</strong><span id="meSub">Сохраняется само</span></div>
+      <button type="button" class="icon-btn" id="meEditClose" aria-label="Готово">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>
       </button>
     </div>
     <div class="page-body me-body">
@@ -210,7 +243,7 @@
       </div>
 
       <div class="me-block">
-        <div class="me-top"><h3>Мои сети</h3><span class="me-vis"><span>Видно всем</span><button type="button" class="switch" role="switch" data-vis="nets" aria-label="Сети видны всем"><i></i></button></span></div>
+        <div class="me-top"><h3>Мои сети в других приложениях</h3><span class="me-vis"><span>Видно всем</span><button type="button" class="switch" role="switch" data-vis="nets" aria-label="Сети видны всем"><i></i></button></span></div>
         <div class="me-nets" id="meNets"></div>
         <div class="me-add" id="meNetForm" hidden>
           <input type="text" id="meNetInput" maxlength="120" autocapitalize="off" autocomplete="off" spellcheck="false">
@@ -229,7 +262,7 @@
         <small id="mePinNote">Лучшие публикации из Telegram, Instagram и TikTok в одном месте. До шести штук.</small>
       </div>
 
-      <p class="info" id="meInfo">Сейчас страницу видите только вы: она хранится на этом устройстве. Показ другим людям появится на следующем шаге.</p>
+      <p class="info" id="meInfo">Сейчас страницу видите только вы: она хранится на этом устройстве.</p>
       <p class="me-work">Рабочий профиль мастера или продавца ведётся отдельно от личной страницы и появится позже.</p>
     </div>
   </section>

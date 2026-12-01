@@ -226,7 +226,7 @@
   }
   function head(title, sub) { $('fTitle').textContent = title; $('fSub').textContent = sub; }
   function mainBtn(text, fn) { var b = $('fMain'); b.hidden = !text; b.textContent = text || ''; b.onclick = fn || null; b.disabled = false; }
-  function openFlow() { flowRun += 1; window.clearTimeout(flowTimer); deals.hidden = true; req.hidden = true; flow.hidden = false; $('fBody').textContent = ''; $('fBody').scrollTop = 0; }
+  function openFlow() { if (window.APP_ME) { window.APP_ME.hide(); } flowRun += 1; window.clearTimeout(flowTimer); deals.hidden = true; req.hidden = true; flow.hidden = false; $('fBody').textContent = ''; $('fBody').scrollTop = 0; }
   function closeFlow() { flowRun += 1; window.clearTimeout(flowTimer); flow.hidden = true; openList(); }
   function fact(label, value) { var f = el('div', 'fact'); f.appendChild(el('b', '', label)); f.appendChild(document.createTextNode(value)); return f; }
   function speak(text) { if (window.APP_SAM && window.APP_SAM.speak) { window.APP_SAM.speak(text); } }
@@ -395,7 +395,7 @@
     $('fMain').disabled = true;
   }
 
-  function openList() { $('dockDeals').classList.remove('news'); closeRequest(true); flow.hidden = true; deals.hidden = false; drawList(); $('dNew').focus({ preventScroll: true }); }
+  function openList() { if (window.APP_ME) { window.APP_ME.hide(); } $('dockDeals').classList.remove('news'); closeRequest(true); flow.hidden = true; deals.hidden = false; drawList(); $('dNew').focus({ preventScroll: true }); }
   function closeList() { deals.hidden = true; }
 
   /* ---------- новый запрос ---------- */
