@@ -795,6 +795,46 @@
     if (t && t.scrollLeft && t.classList && (t.classList.contains('page-body') || t.classList.contains('ch-log') || t.classList.contains('log') || t.classList.contains('page'))) { t.scrollLeft = 0; }
   }, true);
 
+  /* Высота приложения всегда равна видимой части экрана. Когда открывается клавиатура или панель браузера,
+     приложение сжимается вместе с экраном: шапка остаётся наверху, поле ввода стоит над клавиатурой, ничего не уезжает. */
+  (function () {
+    var root = document.documentElement, vv = window.visualViewport;
+    function fit() {
+      root.style.setProperty('--vvh', Math.round(vv ? vv.height : window.innerHeight) + 'px');
+      root.style.setProperty('--vvt', Math.round(vv ? vv.offsetTop : 0) + 'px');
+      if (window.scrollY || window.scrollX) { window.scrollTo(0, 0); }
+    }
+    if (vv) { vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); }
+    window.addEventListener('resize', fit); window.addEventListener('orientationchange', fit);
+    window.addEventListener('scroll', function () { if (window.scrollY || window.scrollX) { window.scrollTo(0, 0); } }, { passive: true });
+    fit();
+  })();
+
+  /* Сведения об экране для поиска ошибок вёрстки: пять быстрых нажатий на номер версии. */
+  (function () {
+    var v = $('ver'), taps = 0, t0 = 0; if (!v) { return; }
+    function box(e) { if (!e) { return 'нет'; } var r = e.getBoundingClientRect(); return (e.hidden ? 'скрыт ' : '') + Math.round(r.top) + '..' + Math.round(r.bottom) + ' выс ' + Math.round(r.height) + ' прокр ' + Math.round(e.scrollTop) + '/' + Math.round(e.scrollHeight - e.clientHeight); }
+    function report() {
+      var vv = window.visualViewport, probe = document.createElement('div'); probe.style.cssText = 'position:fixed;top:0;height:100vh;width:0'; document.body.appendChild(probe);
+      var vh = probe.getBoundingClientRect().height; document.body.removeChild(probe);
+      var lines = [v.textContent, 'экран ' + window.innerWidth + 'x' + window.innerHeight + ' плотность ' + window.devicePixelRatio, 'видимая часть ' + (vv ? Math.round(vv.width) + 'x' + Math.round(vv.height) + ' сдвиг ' + Math.round(vv.offsetTop) + ' масштаб ' + vv.scale : 'нет данных'), '100vh=' + Math.round(vh) + ' прокрутка окна ' + Math.round(window.scrollY),
+        'режим ' + (window.matchMedia('(display-mode: standalone)').matches ? 'значок на рабочем столе' : 'браузер') + ', движение ' + (window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'выключено' : 'включено'),
+        'приложение ' + box(document.querySelector('.app')), 'чат ' + box($('chat')), 'шапка ' + box(document.querySelector('.ch-head')), 'переписка ' + box($('chLog')), 'смайлики ' + box($('chEmoji')), 'поле ' + box($('chForm')), navigator.userAgent];
+      return lines.join('\n');
+    }
+    window.APP_DIAG = report;
+    v.addEventListener('click', function () {
+      var now = Date.now(); if (now - t0 > 3000) { taps = 0; } t0 = now; taps += 1;
+      if (taps < 5) { return; } taps = 0;
+      var old = document.getElementById('diag'); if (old) { old.parentNode.removeChild(old); return; }
+      var d = document.createElement('div'); d.id = 'diag'; d.className = 'diag';
+      var ta = document.createElement('textarea'); ta.readOnly = true; ta.value = report(); d.appendChild(ta);
+      var b = document.createElement('button'); b.type = 'button'; b.textContent = 'Скопировать и закрыть';
+      b.addEventListener('click', function () { ta.value = report(); ta.select(); try { if (navigator.clipboard) { navigator.clipboard.writeText(ta.value); } else { document.execCommand('copy'); } } catch (e) { /* выделено, можно скопировать вручную */ } d.parentNode.removeChild(d); showToast('Сведения скопированы. Вставьте их в сообщение.'); });
+      d.appendChild(b); document.querySelector('.app').appendChild(d);
+    });
+  })();
+
   /* Если телефон сам выключил анимации (режим экономии энергии или настройка «Удалить анимацию»), пишем это рядом
      с номером версии: иначе неподвижный фон выглядит как ошибка приложения. */
   (function () {

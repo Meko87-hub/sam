@@ -624,12 +624,23 @@ html[data-cover] .sky, html[data-cover] .twinkle, html[data-cover] .comet, html[
 
 /* вторая россыпь мерцающих звёзд в чате: мигает в другом ритме, поэтому небо не пульсирует целиком */
 .page.chat > .pf-sky::before { content: ""; position: absolute; inset: 0; background-image: radial-gradient(2px 2px at 22% 30%, #fff, transparent), radial-gradient(1.6px 1.6px at 68% 22%, #BAE6FD, transparent), radial-gradient(2.2px 2.2px at 40% 55%, #fff, transparent), radial-gradient(1.6px 1.6px at 80% 48%, #E0F2FE, transparent), radial-gradient(2px 2px at 30% 78%, #fff, transparent), radial-gradient(1.8px 1.8px at 60% 70%, #C4B5FD, transparent), radial-gradient(1.6px 1.6px at 52% 38%, #fff, transparent); animation: twinkle 5.3s ease-in-out 1.2s infinite; }
-/* в панели смайликов: стереть и перейти к клавиатуре, справа внизу под большим пальцем */
-.ch-emoji { position: relative; }
-.ch-ekeys { position: absolute; right: 10px; bottom: 10px; display: flex; gap: 8px; padding: 6px; border-radius: 18px; border: 1px solid rgba(186,230,253,0.22); background: rgba(8,14,38,0.92); box-shadow: 0 8px 26px rgba(1,3,12,0.7); }
-html[data-hand="left"] .ch-ekeys { right: auto; left: 10px; }
-.ch-ekeys button { height: 46px; min-width: 50px; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0 10px; border: 0; border-radius: 12px; background: rgba(125,211,252,0.12); color: #E6ECFF; font-size: 13px; font-weight: 700; }
-.ch-ekeys button:active { background: rgba(125,211,252,0.3); }
-.ch-egrid { padding-bottom: 70px; }
+
 /* небо и Земля растягиваются на весь экран и на планшете (иначе общее правило для широких экранов сжимало их в полоску) */
 .page > .pf-sky, .page > .pf-space { align-self: stretch; justify-self: stretch; }
+
+/* ---------- высота по видимой части экрана ---------- */
+.app { height: var(--vvh, 100dvh); min-height: min(520px, var(--vvh, 520px)); top: var(--vvt, 0px); }
+html, body { overflow: hidden; overscroll-behavior: none; }
+.page.chat { overflow: hidden; overflow: clip; }
+/* кнопка «смайлики / клавиатура»: маленькая, стеклянная, с тонким светящимся кольцом; рисунок показывает, что откроется */
+.ch-ebtn { position: relative; flex: 0 0 40px !important; width: 40px !important; height: 40px !important; margin-bottom: 4px; border-radius: 50% !important; border: 1px solid rgba(125,211,252,0.45) !important; background: radial-gradient(120% 120% at 30% 20%, rgba(125,211,252,0.22), rgba(99,102,241,0.12) 60%, rgba(8,14,38,0.6)) !important; box-shadow: 0 0 14px rgba(125,211,252,0.25), inset 0 1px 0 rgba(255,255,255,0.14) !important; color: #BAE6FD !important; }
+.ch-ebtn svg { position: absolute; inset: 0; margin: auto; transition: opacity 0.2s, transform 0.25s; }
+.ch-ebtn .i-kbd { opacity: 0; transform: scale(0.5) rotate(-30deg); }
+.ch-ebtn[aria-expanded="true"] .i-smile { opacity: 0; transform: scale(0.5) rotate(30deg); }
+.ch-ebtn[aria-expanded="true"] .i-kbd { opacity: 1; transform: none; }
+.ch-ebtn[aria-expanded="true"] { color: #fff !important; border-color: #7DD3FC !important; box-shadow: 0 0 18px rgba(125,211,252,0.5), inset 0 1px 0 rgba(255,255,255,0.2) !important; }
+.ch-ebtn:active { transform: scale(0.9); }
+.ch-egrid { padding-bottom: 12px; }
+.diag { position: absolute; z-index: 60; inset: 10% 5% auto 5%; display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 18px; border: 1px solid var(--line); background: rgba(3,7,22,0.97); }
+.diag textarea { width: 100%; height: 300px; border-radius: 12px; border: 1px solid var(--line); background: #060B22; color: #D5DEF5; font: 12px/1.4 ui-monospace, Menlo, monospace; padding: 8px; }
+.diag button { min-height: 46px; border: 0; border-radius: 12px; background: linear-gradient(135deg, #38BDF8, #6366F1); color: #fff; font-weight: 600; }

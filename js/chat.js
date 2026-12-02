@@ -148,7 +148,7 @@
       var edge = $('chForm').getBoundingClientRect().top;
       if (!$('chEmoji').hidden) { edge = Math.min(edge, $('chEmoji').getBoundingClientRect().top); }
       var hiddenPart = Math.round(l.getBoundingClientRect().bottom - edge);
-      l.style.paddingBottom = hiddenPart > 0 ? (18 + hiddenPart) + 'px' : '';
+      l.style.paddingBottom = hiddenPart > 0 ? (18 + Math.min(hiddenPart, Math.round(l.clientHeight * 0.6))) + 'px' : '';
       l.scrollTop = l.scrollHeight;
     }
     go(); window.requestAnimationFrame(go);
@@ -294,20 +294,14 @@
       grid.appendChild(b);
     });
   }
-  function closeEmoji() { var was = !$('chEmoji').hidden; $('chEmoji').hidden = true; $('chEbtn').setAttribute('aria-expanded', 'false'); $('chLog').style.paddingBottom = ''; if (was && !chat.hidden) { toBottom(); } }
-  /* Переход к клавиатуре прямо из панели и стирание последнего знака (смайлик стирается целиком, а не половинкой). */
-  $('chEkbd').addEventListener('click', function () { closeEmoji(); $('chText').focus(); });
-  $('chEdel').addEventListener('pointerdown', function (ev) { ev.preventDefault(); });
-  $('chEdel').addEventListener('click', function () {
-    var t = $('chText'), parts;
-    if (window.Intl && Intl.Segmenter) { parts = Array.from(new Intl.Segmenter('ru', { granularity: 'grapheme' }).segment(t.value), function (x) { return x.segment; }); } else { parts = Array.from(t.value); }
-    parts.pop(); t.value = parts.join(''); grow(); $('chSend').disabled = !t.value.trim();
-  });
+  function closeEmoji() { var was = !$('chEmoji').hidden; $('chEmoji').hidden = true; $('chEbtn').setAttribute('aria-expanded', 'false'); $('chEbtn').setAttribute('aria-label', 'Смайлики'); $('chLog').style.paddingBottom = ''; if (was && !chat.hidden) { toBottom(); } }
+  /* Одна кнопка слева от поля переключает панель смайликов и клавиатуру: на ней нарисовано то, что откроется по нажатию. */
   $('chEbtn').addEventListener('click', function () {
-    var box = $('chEmoji'), open = box.hidden;
-    if (open) { $('chText').blur(); drawEmoji(); }
-    box.hidden = !open; this.setAttribute('aria-expanded', open ? 'true' : 'false');
-    if (open) { toBottom(); }
+    var box = $('chEmoji');
+    if (!box.hidden) { closeEmoji(); $('chText').focus(); return; }          // были смайлики: открываем клавиатуру
+    $('chText').blur(); drawEmoji(); box.hidden = false;
+    this.setAttribute('aria-expanded', 'true'); this.setAttribute('aria-label', 'Клавиатура');
+    toBottom();
   });
   $('chText').addEventListener('focus', closeEmoji);
   /* Когда место под переписку сжимается (панель смайликов, клавиатура), конец переписки остаётся на виду. */
