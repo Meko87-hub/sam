@@ -28,6 +28,7 @@
       if (this.op === 'insert') {
         if (this.t === 'offers' && !op) { return { data: null, error: { code: '42501', message: 'row-level security' } }; }
         if (this.t === 'people') {
+          if ((self.p.photo || '').length > 70000 || (self.p.about || '').length > 140 || (self.p.tags || []).length > 8) { return { data: null, error: { code: '23514', message: 'new row for relation "people" violates check constraint' } }; }
           if (rows.some(function (r) { return r.handle === self.p.handle; })) { return { data: null, error: { code: '23505', message: 'duplicate key value violates unique constraint' } }; }
           var card = Object.assign({ id: u.id, created_at: new Date().toISOString(), seen_at: new Date().toISOString() }, this.p); rows.push(card); put(d); return { data: [card], error: null };
         }
@@ -51,7 +52,8 @@
       if (this.t === 'blocks') { rows = rows.filter(function (b) { return b.blocker === u.id; }); }
       if (this.t === 'messages') { var mine = (d.chats || []).filter(function (c) { return c.a === u.id || c.b === u.id; }).map(function (c) { return c.id; }); rows = rows.filter(function (m) { return mine.indexOf(m.chat_id) >= 0; }); }
       if (this.t === 'people' && this.op === 'update') {
-        rows = rows.filter(function (r) { return r.id === u.id; });
+        if ((self.p.photo || '').length > 70000 || (self.p.about || '').length > 140 || (self.p.tags || []).length > 8) { return { data: null, error: { code: '23514', message: 'new row for relation "people" violates check constraint' } }; }
+rows = rows.filter(function (r) { return r.id === u.id; });
         if (this.p.handle && d.people.some(function (r) { return r.handle === self.p.handle && r.id !== u.id; })) { return { data: null, error: { code: '23505', message: 'duplicate key value violates unique constraint' } }; }
       }
       if (this.t === 'messages' && 'starred' in (this.p || {})) {

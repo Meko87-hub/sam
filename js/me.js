@@ -40,9 +40,32 @@
         $('meInfo').textContent = 'Страница сохранена. Её видят люди, которые найдут вас по имени.'; $('meInfo').classList.remove('warn');
       }).catch(function (e) {
         if (e.code === '23505') { handleOk = false; handleNote('Это имя уже занято. Попробуйте другое.', 'bad'); }
-        else { $('meInfo').textContent = 'Нет связи с сервером. Страница сохранена на устройстве и уйдёт позже.'; $('meInfo').classList.add('warn'); }
+        else if (e.code === '23514' || e.code === '22001') {
+          /* сервер отказал из-за размера: раньше это выдавалось за «нет связи», и страница не уходила никогда */
+          if (me.photo && me.photo.length > PHOTO_MAX) { refit(); return; }
+          $('meInfo').textContent = 'Сервер не принял страницу: что-то в ней длиннее допустимого. Сократите «О себе» или уберите лишние интересы.'; $('meInfo').classList.add('warn');
+        }
+        else {
+          var net = /fetch|network|load failed|timeout/i.test(String(e && e.message));
+          $('meInfo').textContent = net ? 'Нет связи с сервером. Страница сохранена на устройстве, повторю отправку сам.' : 'Страница пока не сохранилась на сервере, повторю сам. Причина: ' + String((e && (e.code || e.message)) || 'неизвестна').slice(0, 80) + '.';
+          $('meInfo').classList.add('warn');
+          window.clearTimeout(retryTimer); retryTimer = window.setTimeout(function () { if (!handleOk && me.handle) { checkHandle(); } else { push(); } }, 15000);
+        }
       });
     }, 1000);
+  }
+  var retryTimer = null;
+  /* Тяжёлое фото, сохранённое прежней версией, пережимаем и отправляем страницу заново. */
+  function refit() {
+    var img = new Image();
+    img.onload = function () {
+      var c = document.createElement('canvas'), q = [0.6, 0.45, 0.3], out = '', i; c.width = c.height = 240;
+      c.getContext('2d').drawImage(img, 0, 0, 240, 240);
+      for (i = 0; i < q.length; i += 1) { out = c.toDataURL('image/jpeg', q[i]); if (out.length <= PHOTO_MAX) { break; } }
+      me.photo = out.length <= PHOTO_MAX ? out : ''; save(); if (typeof drawPhoto === 'function') { drawPhoto(); }
+    };
+    img.onerror = function () { me.photo = ''; save(); };
+    img.src = me.photo;
   }
   function handleNote(text, kind) { var n = $('meHandleNote'); n.textContent = text; n.classList.toggle('warn', kind === 'bad'); n.classList.toggle('good', kind === 'ok'); }
   function checkHandle() {
@@ -177,17 +200,24 @@
   }
   function draw() {
     $('meName').value = me.name; $('meAbout').value = me.about; $('meCity').value = me.city; $('meHandle').value = me.handle;
+    if (me.photo && me.photo.length > PHOTO_MAX) { refit(); }
     if (me.handle && me.synced) { handleOk = true; handleNote('Вас можно найти как @' + me.handle + '.', 'ok'); } else if (me.handle) { checkHandle(); }
     drawPhoto(); drawTags(); drawNets(); drawPins(); drawVis(); fill();
   }
 
+  var PHOTO_MAX = 60000;
   /* Фото уменьшается до 320 точек: этого хватает для круга и не занимает память. */
   function shrink(file, done) {
     var url = URL.createObjectURL(file), img = new Image();
     img.onload = function () {
       var side = Math.min(img.width, img.height), c = document.createElement('canvas'); c.width = c.height = 320;
       c.getContext('2d').drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 320, 320);
-      URL.revokeObjectURL(url); done(c.toDataURL('image/jpeg', 0.82));
+      URL.revokeObjectURL(url);
+      /* сервер принимает фото до 70 000 знаков: подробный снимок сжимаем сильнее, пока не поместится */
+      var q = [0.82, 0.7, 0.6, 0.5, 0.4, 0.3], out = '', i;
+      for (i = 0; i < q.length; i += 1) { out = c.toDataURL('image/jpeg', q[i]); if (out.length <= PHOTO_MAX) { break; } }
+      if (out.length > PHOTO_MAX) { var s = document.createElement('canvas'); s.width = s.height = 200; s.getContext('2d').drawImage(c, 0, 0, 200, 200); out = s.toDataURL('image/jpeg', 0.6); }
+      done(out.length <= PHOTO_MAX ? out : '');
     };
     img.onerror = function () { URL.revokeObjectURL(url); done(''); };
     img.src = url;
@@ -370,5 +400,7 @@
   $('meEditClose').addEventListener('click', open);
   drawPhoto();
 
+  /* Страница, которая не дошла до сервера, уходит сама при следующем открытии приложения, без захода в настройки. */
+  window.setTimeout(function () { if (ONLINE && me.handle && me.name.trim() && me.synced !== card()) { if (me.photo && me.photo.length > PHOTO_MAX) { refit(); } checkHandle(); } }, 1500);
   window.APP_ME = { hide: function () { view.hidden = true; page.hidden = true; fromPeople = false; }, open: open, close: close, demo: function (viaPeople) { fromPeople = !!viaPeople; openDemo(); }, edit: openEdit, show: show, ready: ready, saved: saved, readPost: readPost, nets: NETS };
 })();
