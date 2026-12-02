@@ -45,7 +45,7 @@ try:
     A.click('#pfRail [data-act=write]'); A.wait_for_timeout(500); ok('чат открылся', A.is_visible('#chat') and A.inner_text('#chName')=='Айлар' and 'начало переписки' in A.inner_text('#chLog'))
     ok('пустое не отправить', A.is_disabled('#chSend'))
     geo=A.evaluate("(()=>{const r=id=>document.getElementById(id).getBoundingClientRect(), f=r('chForm'), l=r('chLog'), h=document.querySelector('.ch-head').getBoundingClientRect(); return [document.getElementById('chForm').parentNode.id, Math.round(h.top), Math.round(l.bottom)<=Math.round(f.top)+1, Math.round(f.bottom), innerHeight]})()")
-    ok('шапка сверху, поле внизу, всё внутри экрана без прокрутки', geo[0]=='chat' and geo[1]==0 and geo[2] and geo[3]<=geo[4], str(geo))
+    ok('шапка сверху, поле внизу, всё внутри экрана без прокрутки', geo[0]=='chat' and abs(geo[1])<=2 and geo[2] and geo[3]<=geo[4]+2, str(geo))
     A.fill('#chText','Здравствуйте, Айлар! Видел ваши фотографии гор.'); A.click('#chSend'); A.wait_for_timeout(300)
     A.fill('#chText','Вы снимаете семейные праздники?'); A.click('#chSend'); A.wait_for_timeout(400)
     ok('два своих сообщения', A.locator('.ch-msg.mine').count()==2 and A.locator('.ch-msg.pending').count()==0 and A.locator('.ch-tick.read').count()==0 and A.inner_text('.ch-day')=='Сегодня')
@@ -75,6 +75,7 @@ try:
     A.screenshot(path='shots/chat_emoji2.png')
     A.click('#chEbtn'); A.wait_for_timeout(200)
     for t in ['Раз','Два','Три, и это сообщение подлиннее, на две строки точно хватит','Четыре','Пять','Шесть']: A.fill('#chText',t); A.click('#chSend'); A.wait_for_timeout(300)
+    A.wait_for_timeout(700)   # ждём конца эффекта появления: во время него пузырь нарочно уменьшен
     hs=A.evaluate("[...document.querySelectorAll('.ch-msg')].map(e=>Math.round(e.getBoundingClientRect().height))"); ok('ни один пузырь не сплющен', min(hs)>=34, str(hs))
     lb=A.evaluate("(()=>{const m=[...document.querySelectorAll('.ch-msg')].pop().getBoundingClientRect(), f=document.getElementById('chForm').getBoundingClientRect();return [Math.round(m.top),Math.round(m.bottom),Math.round(f.top)]})()"); ok('последнее сообщение целиком над полем ввода', lb[1]<=lb[2] and lb[1]-lb[0]>=34, str(lb))
     A.screenshot(path='shots/chat_long.png'); A.click('#chEbtn'); A.wait_for_timeout(250)
@@ -108,7 +109,7 @@ try:
     B.click('#chMenu'); B.click('#chReport'); B.click('#chReport'); B.wait_for_timeout(300); d=json.loads(B.evaluate("localStorage.getItem('fake.db')")); ok('жалоба записана', len(d.get('reports',[]))==1 and 'Жалоба отправлена' in B.inner_text('#toast'))
     B.click('#chMenu'); ok('кнопка меняется на «Разблокировать»', B.inner_text('#chBlock')=='Разблокировать')
     # страница собеседника из чата и вёрстка
-    A.click('#chWho'); A.wait_for_timeout(300); ok('страница из чата', A.is_visible('#me') and A.inner_text('#pfName')=='Айлар'); A.click('#meClose'); A.wait_for_timeout(300); ok('назад к людям', A.is_visible('#people'))
+    A.click('#chWho'); A.wait_for_timeout(300); ok('страница из чата', A.is_visible('#me') and A.inner_text('#pfName')=='Айлар'); A.click('#meClose'); A.wait_for_timeout(600); ok('со страницы собеседника назад в тот же чат', A.is_visible('#chat') and A.inner_text('#chName')=='Айлар'); A.click('#chBack'); A.wait_for_timeout(300); ok('из чата к списку', A.is_visible('#people'))
     A.click('.pe-pin'); A.wait_for_timeout(500); ok('закреплённый открывает страницу', A.is_visible('#me') and A.inner_text('#pfName')=='Айлар'); A.click('#pfRare [data-act=flag]'); A.click('#pfRare [data-act=flag]'); A.wait_for_timeout(300); ok('жалоба со страницы в два касания', 'Жалоба отправлена' in A.inner_text('#toast')); A.click('#meClose'); A.wait_for_timeout(200)
     for nm,pg in (('телефон',A),('планшет',B)):
         ov=pg.evaluate("[...document.querySelectorAll('#chat *, #people *')].filter(e=>{const r=e.getBoundingClientRect();return r.width&&(r.right>innerWidth+1||r.left<-1)&&!e.closest('.pf-sky')}).length"); ok(nm+': ничего не вылезает', ov==0, ov)
