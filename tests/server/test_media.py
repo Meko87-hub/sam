@@ -63,6 +63,11 @@ try:
     B.click('.pe-row'); B.wait_for_timeout(1200)
     ok('Б видит фото и голосовое', B.locator('.ch-msg.pic.theirs .ch-photo.ready').count()==1 and B.locator('.ch-msg.voice.theirs').count()==1 and B.locator('.ch-photo.lost').count()==0)
     ok('у Б последнее на виду, вбок не ползёт', lastgap(B)<=0 and side(B)==0); B.screenshot(path='shots/m_recv.png')
+    n=B.evaluate("caches.open('sam-chat-files').then(c=>c.keys()).then(k=>k.length)"); ok('фото легло в память устройства', n==1, str(n))
+    B.click('.ch-v-play'); B.wait_for_timeout(700); n=B.evaluate("caches.open('sam-chat-files').then(c=>c.keys()).then(k=>k.length)"); ok('после прослушивания запись тоже в памяти', n==2, str(n)); B.wait_for_timeout(1500)
+    B.evaluate("localStorage.setItem('fake.files','{}')"); B.click('#chBack'); B.wait_for_timeout(300); B.reload(); B.wait_for_timeout(500); B.click('#dockPeople'); B.wait_for_timeout(500); B.click('.pe-row'); B.wait_for_timeout(1200)
+    ok('повторно фото берётся из памяти, сервер не нужен', B.locator('.ch-photo.ready').count()==1 and B.locator('.ch-photo.lost').count()==0)
+    sync(A,B)
     B.locator('.ch-photo').dblclick(); B.wait_for_timeout(1200); ok('двойное касание по фото дарит звезду, а не открывает', B.is_hidden('#chView') and B.inner_text('#chStars')=='✦ 1')
     B.locator('.ch-photo').click(); B.wait_for_timeout(600); ok('одно касание по чужому фото открывает его', B.is_visible('#chView')); B.click('#chViewClose')
     # ---- запись и уход из чата ----

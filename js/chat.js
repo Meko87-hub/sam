@@ -296,9 +296,24 @@
   var urls = {}, localUrl = {}, viewTimer = null, player = null, playing = null;
   function fileUrl(path) {
     if (localUrl[path]) { return Promise.resolve(localUrl[path]); }
-    var u = urls[path]; if (u && Date.now() - u[1] < 3000000) { return Promise.resolve(u[0]); }
-    return SRV.chatFileUrl(path).then(function (x) { urls[path] = [x, Date.now()]; return x; });
+    /* Файл скачиваем один раз и кладём в память устройства: повторный просмотр не тратит трафик и сервер,
+       а запись играет из готового файла и не заикается на слабой связи. */
+    function keep(blob) { var u = URL.createObjectURL(blob); localUrl[path] = u; return u; }
+    function fromServer() {
+      return SRV.chatFileUrl(path).then(function (x) {
+        return window.fetch(x).then(function (r) { if (!r.ok) { throw new Error('файл не скачался'); } return r.blob(); }).then(function (blob) {
+          if (store) { store.then(function (c) { return c.put(KEY + path, new window.Response(blob, { headers: { 'Content-Type': blob.type } })).then(function () { return trim(c); }); }).catch(function () { /* память занята: играем без неё */ }); }
+          return keep(blob);
+        }, function () { return x; });
+      });
+    }
+    if (!store) { return fromServer(); }
+    return store.then(function (c) { return c.match(KEY + path); }).then(function (hit) { return hit ? hit.blob().then(keep) : fromServer(); }, fromServer);
   }
+  var KEY = '/chat-file/', KEEP = 400, store = null;
+  try { if (window.caches && window.isSecureContext) { store = window.caches.open('sam-chat-files'); store.catch(function () { store = null; }); } } catch (e) { store = null; }
+  /* В памяти устройства держим последние файлы, самые старые убираем. */
+  function trim(c) { return c.keys().then(function (list) { return Promise.all(list.slice(0, Math.max(0, list.length - KEEP)).map(function (k) { return c.delete(k); })); }); }
   function mmss(s) { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
   function photoNode(m) {
     var box = el('span', 'ch-photo'), img = el('img'), size = /_(\d+)x(\d+)\./.exec(m.file || '') || [0, m.w || 4, m.h || 3];
@@ -319,7 +334,9 @@
     if (player) { try { player.pause(); } catch (e) { /* уже остановлен */ } }
     if (playing) { playing.classList.remove('on'); playing.querySelector('.ch-v-fill').style.width = '0'; playing.querySelector('.ch-v-time').textContent = playing.getAttribute('data-dur'); }
     playing = null;
+    if (playBusy) { playBusy = false; if (window.APP_SAM) { window.APP_SAM.busy(false); } }
   }
+  var playBusy = false;
   function voiceNode(m) {
     var box = el('span', 'ch-v'), btn = el('button', 'ch-v-play'), bars = el('span', 'ch-v-bars'), fill = el('span', 'ch-v-fill'), time = el('span', 'ch-v-time', mmss(m.dur || 0));
     btn.type = 'button'; btn.setAttribute('aria-label', 'Слушать голосовое сообщение, ' + mmss(m.dur || 0));
@@ -339,7 +356,8 @@
         player.addEventListener('error', function () { if (playing) { stopPlay(); toast('Не получилось проиграть запись на этом устройстве.'); } });
       }
       playing = box; box.classList.add('on');
-      if (window.APP_SAM) { window.APP_SAM.stop(); }
+      /* пока играет запись, фоновое «Привет, Сэм» молчит: на Android оно забирает звук и запись прерывается */
+      if (window.APP_SAM) { window.APP_SAM.stop(); if (!playBusy) { playBusy = true; window.APP_SAM.busy(true); } }
       (m.local ? Promise.resolve(m.local) : fileUrl(m.file)).then(function (u) { if (playing !== box) { return; } player.src = u; return player.play(); })
         .catch(function () { if (playing === box) { stopPlay(); toast('Запись не загрузилась: проверьте связь.'); } });
     });
@@ -437,13 +455,17 @@
     if (rec || !cur || cur.blocked) { return; }
     stopPlay(); if (window.APP_SAM) { window.APP_SAM.stop(); window.APP_SAM.busy(true); }
     var id = cur.id;
-    navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }).then(function (stream) {
+    /* если включено «Привет, Сэм», даём ему отпустить микрофон: иначе начало записи рвётся */
+    var wait = 0; try { wait = /true/.test(String(window.localStorage.getItem('sam.wake'))) ? 350 : 0; } catch (e) { wait = 0; }
+    new Promise(function (go) { window.setTimeout(go, wait); }).then(function () {
+      return navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: false, noiseSuppression: true, autoGainControl: true } });
+    }).then(function (stream) {
       if (!cur || cur.id !== id || chat.hidden || rec) { stream.getTracks().forEach(function (t) { t.stop(); }); if (window.APP_SAM) { window.APP_SAM.busy(false); } return; }
-      var mr = new window.MediaRecorder(stream, { mimeType: mime[0], audioBitsPerSecond: 24000 });
+      var mr = new window.MediaRecorder(stream, { mimeType: mime[0], audioBitsPerSecond: 32000 });
       rec = { mr: mr, stream: stream, chunks: [], mime: mime, sec: 0, startAt: Date.now(), endAt: 0, stopped: false };
       var mine = rec;
       mr.ondataavailable = function (e) { if (e.data && e.data.size) { mine.chunks.push(e.data); } };
-      mr.start(250);
+      mr.start();
       mine.timer = window.setInterval(function () {
         mine.sec = Math.round((Date.now() - mine.startAt) / 1000); $('chRecTime').textContent = mmss(mine.sec);
         /* предел: запись останавливается и ждёт решения человека, сама не уходит */
