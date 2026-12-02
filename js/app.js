@@ -790,8 +790,17 @@
   /* Страховка: экраны листаются только вниз. Если что-то всё же сдвинуло экран вбок, возвращаем его на место. */
   document.addEventListener('scroll', function (ev) {
     var t = ev.target;
+    /* сам экран (не его содержимое) не должен сдвигаться никуда: ни вбок, ни вверх */
+    if (t && t.scrollTop && t.classList && (t.classList.contains('page') || t.classList.contains('app'))) { t.scrollTop = 0; }
     if (t && t.scrollLeft && t.classList && (t.classList.contains('page-body') || t.classList.contains('ch-log') || t.classList.contains('log') || t.classList.contains('page'))) { t.scrollLeft = 0; }
   }, true);
+
+  /* Если телефон сам выключил анимации (режим экономии энергии или настройка «Удалить анимацию»), пишем это рядом
+     с номером версии: иначе неподвижный фон выглядит как ошибка приложения. */
+  (function () {
+    var v = $('ver'); if (!v || !window.matchMedia) { return; }
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { v.textContent += ' · движение выключено телефоном'; }
+  })();
 
   window.APP_SAM = { speak: speak, stop: stopSpeaking, toast: showToast, notify: notify, newRequest: startRequest, busy: function (on) { wakeBusy = Math.max(0, wakeBusy + (on ? 1 : -1)); window.setTimeout(wakeSync, on ? 0 : 400); } };
   wakeSync();

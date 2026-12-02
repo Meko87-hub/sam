@@ -572,12 +572,12 @@ html[data-hand="left"] .pf-rail.rare { left: auto; right: 4px; }
 html[data-cover] .sky, html[data-cover] .twinkle, html[data-cover] .comet, html[data-cover] .halo, html[data-cover] .orbit, html[data-cover] .orbit *, html[data-cover] .globe-map > div, html[data-cover] h1, html[data-cover] .mini-earth, html[data-cover] .dock-mic::after { animation-play-state: paused; }
 /* В чате галактика живая, но спокойная: один плавный поворот за пять минут, редкое мерцание и редкая комета.
    Движение медленное и неяркое, чтобы глаз его чувствовал, а не следил за ним; под сообщениями фон притемнён. */
-.page.chat > .pf-sky { inset: -16%; opacity: 0.9; animation: chatsky 300s steps(900) infinite alternate; }
-.page.chat > .pf-sky i { animation: twinkle 6s steps(12) infinite; }
-.page.chat > .pf-sky b { top: 18%; right: 12%; animation: comet 27s ease-in 8s infinite; }
-.page.chat > .pf-sky::after { content: ""; position: absolute; inset: 0; background: radial-gradient(38% 30% at 28% 34%, rgba(99,102,241,0.34), transparent 70%), radial-gradient(34% 28% at 74% 62%, rgba(56,189,248,0.24), transparent 70%), radial-gradient(30% 24% at 52% 84%, rgba(192,132,252,0.2), transparent 70%); animation: nebula 22s steps(44) infinite alternate; }
-@keyframes chatsky { from { transform: rotate(-3deg) scale(1); } to { transform: rotate(4deg) scale(1.1) translate(-2.5%, 1.5%); } }
-@keyframes nebula { from { opacity: 0.35; } to { opacity: 0.9; } }
+.page.chat > .pf-sky { inset: -22%; opacity: 0.95; animation: chatsky 70s ease-in-out infinite alternate; will-change: transform; }
+.page.chat > .pf-sky i { animation: twinkle 3.6s ease-in-out infinite; }
+.page.chat > .pf-sky b { top: 24%; right: 20%; width: 150px; animation: comet 13s ease-in 4s infinite; }
+.page.chat > .pf-sky::after { content: ""; position: absolute; inset: 0; background: radial-gradient(38% 30% at 28% 34%, rgba(99,102,241,0.34), transparent 70%), radial-gradient(34% 28% at 74% 62%, rgba(56,189,248,0.24), transparent 70%), radial-gradient(30% 24% at 52% 84%, rgba(192,132,252,0.2), transparent 70%); animation: nebula 9s ease-in-out infinite alternate; }
+@keyframes chatsky { from { transform: rotate(-7deg) scale(1) translate(2%, -1%); } to { transform: rotate(9deg) scale(1.22) translate(-5%, 4%); } }
+@keyframes nebula { from { opacity: 0.2; transform: scale(1); } to { opacity: 1; transform: scale(1.12); } }
 .ch-log { background: linear-gradient(180deg, rgba(1,3,12,0.18), rgba(1,3,12,0.42)); padding-bottom: 18px; }
 @media (prefers-reduced-motion: reduce) { .page.chat > .pf-sky, .page.chat > .pf-sky i, .page.chat > .pf-sky b, .page.chat > .pf-sky::after { animation: none; } }
 
@@ -621,3 +621,15 @@ html[data-cover] .sky, html[data-cover] .twinkle, html[data-cover] .comet, html[
 
 /* номер версии: по нему видно, обновилось ли приложение на устройстве */
 .ver { display: block; margin-top: 2px; font-size: 10px; font-weight: 500; letter-spacing: 0.02em; text-transform: none; color: rgba(201,211,230,0.55); }
+
+/* вторая россыпь мерцающих звёзд в чате: мигает в другом ритме, поэтому небо не пульсирует целиком */
+.page.chat > .pf-sky::before { content: ""; position: absolute; inset: 0; background-image: radial-gradient(2px 2px at 22% 30%, #fff, transparent), radial-gradient(1.6px 1.6px at 68% 22%, #BAE6FD, transparent), radial-gradient(2.2px 2.2px at 40% 55%, #fff, transparent), radial-gradient(1.6px 1.6px at 80% 48%, #E0F2FE, transparent), radial-gradient(2px 2px at 30% 78%, #fff, transparent), radial-gradient(1.8px 1.8px at 60% 70%, #C4B5FD, transparent), radial-gradient(1.6px 1.6px at 52% 38%, #fff, transparent); animation: twinkle 5.3s ease-in-out 1.2s infinite; }
+/* в панели смайликов: стереть и перейти к клавиатуре, справа внизу под большим пальцем */
+.ch-emoji { position: relative; }
+.ch-ekeys { position: absolute; right: 10px; bottom: 10px; display: flex; gap: 8px; padding: 6px; border-radius: 18px; border: 1px solid rgba(186,230,253,0.22); background: rgba(8,14,38,0.92); box-shadow: 0 8px 26px rgba(1,3,12,0.7); }
+html[data-hand="left"] .ch-ekeys { right: auto; left: 10px; }
+.ch-ekeys button { height: 46px; min-width: 50px; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0 10px; border: 0; border-radius: 12px; background: rgba(125,211,252,0.12); color: #E6ECFF; font-size: 13px; font-weight: 700; }
+.ch-ekeys button:active { background: rgba(125,211,252,0.3); }
+.ch-egrid { padding-bottom: 70px; }
+/* небо и Земля растягиваются на весь экран и на планшете (иначе общее правило для широких экранов сжимало их в полоску) */
+.page > .pf-sky, .page > .pf-space { align-self: stretch; justify-self: stretch; }

@@ -138,18 +138,22 @@
   /* Держим последнее сообщение на виду: сразу, на следующем кадре и после того, как закончится эффект появления.
      Одного раза мало: высота переписки меняется, когда открывается панель смайликов или клавиатура. */
   var pin = null;
+  /* Последнее сообщение должно быть целиком выше панели смайликов и поля ввода. Не полагаемся на то, что телефон
+     сам правильно посчитает высоту переписки: измеряем, где на экране оказался последний пузырь, и если он
+     зашёл под панель, поднимаем конец переписки ровно на эту величину. */
   function toBottom() {
     var l = $('chLog'), n = 0;
     function go() {
+      /* сколько низа переписки закрыто панелью смайликов или полем ввода: на исправном экране это ноль */
+      var edge = $('chForm').getBoundingClientRect().top;
+      if (!$('chEmoji').hidden) { edge = Math.min(edge, $('chEmoji').getBoundingClientRect().top); }
+      var hiddenPart = Math.round(l.getBoundingClientRect().bottom - edge);
+      l.style.paddingBottom = hiddenPart > 0 ? (18 + hiddenPart) + 'px' : '';
       l.scrollTop = l.scrollHeight;
-      /* запасной способ: просим телефон показать сам последний пузырь целиком */
-      var last = l.lastElementChild;
-      if (last && last.getBoundingClientRect().bottom > l.getBoundingClientRect().bottom + 1 && last.scrollIntoView) { last.scrollIntoView({ block: 'end' }); }
     }
     go(); window.requestAnimationFrame(go);
-    /* полторы секунды держим конец на виду: за это время заканчиваются эффект появления, открытие панели и клавиатуры */
     window.clearInterval(pin);
-    pin = window.setInterval(function () { go(); n += 1; if (n >= 15) { window.clearInterval(pin); } }, 100);
+    pin = window.setInterval(function () { go(); n += 1; if (n >= 16) { window.clearInterval(pin); } }, 100);
   }
   function atBottom() { var l = $('chLog'); return l.scrollHeight - l.scrollTop - l.clientHeight < 80; }
   function drawLog(stick) {
@@ -290,7 +294,15 @@
       grid.appendChild(b);
     });
   }
-  function closeEmoji() { $('chEmoji').hidden = true; $('chEbtn').setAttribute('aria-expanded', 'false'); }
+  function closeEmoji() { var was = !$('chEmoji').hidden; $('chEmoji').hidden = true; $('chEbtn').setAttribute('aria-expanded', 'false'); $('chLog').style.paddingBottom = ''; if (was && !chat.hidden) { toBottom(); } }
+  /* Переход к клавиатуре прямо из панели и стирание последнего знака (смайлик стирается целиком, а не половинкой). */
+  $('chEkbd').addEventListener('click', function () { closeEmoji(); $('chText').focus(); });
+  $('chEdel').addEventListener('pointerdown', function (ev) { ev.preventDefault(); });
+  $('chEdel').addEventListener('click', function () {
+    var t = $('chText'), parts;
+    if (window.Intl && Intl.Segmenter) { parts = Array.from(new Intl.Segmenter('ru', { granularity: 'grapheme' }).segment(t.value), function (x) { return x.segment; }); } else { parts = Array.from(t.value); }
+    parts.pop(); t.value = parts.join(''); grow(); $('chSend').disabled = !t.value.trim();
+  });
   $('chEbtn').addEventListener('click', function () {
     var box = $('chEmoji'), open = box.hidden;
     if (open) { $('chText').blur(); drawEmoji(); }
