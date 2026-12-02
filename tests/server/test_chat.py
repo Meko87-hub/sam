@@ -44,6 +44,8 @@ try:
     A.screenshot(path='shots/chat_person.png')
     A.click('#pfRail [data-act=write]'); A.wait_for_timeout(500); ok('чат открылся', A.is_visible('#chat') and A.inner_text('#chName')=='Айлар' and 'начало переписки' in A.inner_text('#chLog'))
     ok('пустое не отправить', A.is_disabled('#chSend'))
+    geo=A.evaluate("(()=>{const r=id=>document.getElementById(id).getBoundingClientRect(), f=r('chForm'), l=r('chLog'), h=document.querySelector('.ch-head').getBoundingClientRect(); return [document.getElementById('chForm').parentNode.id, Math.round(h.top), Math.round(l.bottom)<=Math.round(f.top)+1, Math.round(f.bottom), innerHeight]})()")
+    ok('шапка сверху, поле внизу, всё внутри экрана без прокрутки', geo[0]=='chat' and geo[1]==0 and geo[2] and geo[3]<=geo[4], str(geo))
     A.fill('#chText','Здравствуйте, Айлар! Видел ваши фотографии гор.'); A.click('#chSend'); A.wait_for_timeout(300)
     A.fill('#chText','Вы снимаете семейные праздники?'); A.click('#chSend'); A.wait_for_timeout(400)
     ok('два своих сообщения', A.locator('.ch-msg.mine').count()==2 and A.locator('.ch-msg.pending').count()==0 and A.locator('.ch-tick.read').count()==0 and A.inner_text('.ch-day')=='Сегодня')
