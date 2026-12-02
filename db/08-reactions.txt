@@ -1,0 +1,6 @@
+-- СЭМ: реакции на сообщения. Один тёплый знак на сообщение, ставит только получатель (правило messages_mark).
+alter table public.messages add column if not exists react text;
+alter table public.messages drop constraint if exists messages_react;
+alter table public.messages add constraint messages_react check (react is null or react in ('❤️', '😂', '👍', '🙏', '🔥', '😮'));
+grant update (react) on public.messages to authenticated;
+notify pgrst, 'reload schema';

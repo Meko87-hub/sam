@@ -79,6 +79,36 @@ try:
     A.locator('.ch-msg.theirs').first.dblclick(); A.wait_for_timeout(5200); ok('повторное касание забирает звезду', A.inner_text('#chStars')=='✦ 1' and A.locator('.ch-msg.theirs.star').count()==0)
     hid=A.evaluate("(()=>{const l=document.getElementById('chLog'),m=[...l.querySelectorAll('.ch-msg')].pop();return Math.round(m.getBoundingClientRect().bottom-document.getElementById('chForm').getBoundingClientRect().top)})()")
     ok('последнее сообщение на виду', hid<=0, str(hid)); ok('чат не ползёт вбок', side(A)==0)
+    # ---- реакции ----
+    def hold(pg,loc,ms=600):
+        bx=loc.bounding_box(); x=bx['x']+bx['width']/2; y=bx['y']+bx['height']/2
+        pg.mouse.move(x,y); pg.mouse.down(); pg.wait_for_timeout(ms); pg.mouse.up(); pg.wait_for_timeout(250)
+    th=A.locator('.ch-msg.theirs').first
+    hold(A,th,200); ok('короткое нажатие меню не открывает', A.is_hidden('#chReact'))
+    hold(A,th); ok('долгое нажатие открывает шесть реакций и «Копировать»', A.is_visible('#chReact') and A.locator('#chReactRow .rx').count()==7, str(A.locator('#chReactRow .rx').count())+' '+str(A.is_visible('#chReact')))
+    rb=A.evaluate("(()=>{const r=document.getElementById('chReactRow').getBoundingClientRect();return [Math.round(r.left),Math.round(innerWidth-r.right),Math.round(r.top)]})()")
+    A.wait_for_timeout(400)
+    cp=A.evaluate("Math.round(innerWidth-document.querySelector('#chReactRow .rx.copy').getBoundingClientRect().right)")
+    ok('меню целиком на экране', rb[0]>=8 and rb[1]>=8 and rb[2]>=60 and cp>=12, str(rb)+' '+str(cp)); A.screenshot(path='shots/r_menu.png')
+    A.click('#chReactRow .rx >> nth=0'); A.wait_for_timeout(1200)
+    ok('реакция на сообщении и в счётчике', A.is_hidden('#chReact') and A.inner_text('.ch-msg.theirs .ch-star')=='❤️' and A.locator('.ch-msg.theirs.star').count()==1 and A.inner_text('#chStars')=='✦ 2', A.inner_text('#chStars'))
+    db=json.loads(A.evaluate("localStorage.getItem('fake.db')")); mm=[m for m in db['messages'] if m.get('react')]; ok('реакция на сервере, звезда заменена', len(mm)==1 and mm[0]['react']=='❤️' and not mm[0].get('starred'))
+    A.wait_for_timeout(4500); ok('опрос реакцию не стирает', A.inner_text('.ch-msg.theirs .ch-star')=='❤️' and A.inner_text('#chStars')=='✦ 2')
+    A.click('#chStars'); A.wait_for_timeout(500); lg=A.inner_text('#chSkyLegend'); fills=A.evaluate("[...document.querySelectorAll('#chSkyMap circle')].map(c=>c.style.fill)")
+    ok('созвездие: звёзды разного цвета и подписи', '✦ 1' in lg and '❤️ 1' in lg and len(set(fills))==2, lg+' '+str(fills)); A.screenshot(path='shots/r_sky.png'); A.click('#chSkyClose')
+    hold(A,th); ok('выбранная реакция подсвечена', A.locator('#chReactRow .rx.on').count()==1); A.click('#chReactRow .rx >> nth=4'); A.wait_for_timeout(1200)
+    ok('реакцию можно сменить', A.inner_text('.ch-msg.theirs .ch-star')=='🔥' and A.inner_text('#chStars')=='✦ 2')
+    sync(A,B); B.wait_for_timeout(6500); ok('Б видит реакцию на своём сообщении', B.locator('.ch-msg.mine.star .ch-star').first.inner_text()=='🔥', B.inner_text('#chStars'))
+    hold(B,B.locator('.ch-msg.mine').first); ok('на своём сообщении меню не открывается', B.is_hidden('#chReact'))
+    hold(A,th); A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(200); ok('«назад» закрывает меню, чат остаётся', A.is_hidden('#chReact') and A.is_visible('#chat'))
+    hold(A,th); A.click('#chReactRow .rx >> nth=4'); A.wait_for_timeout(900); ok('тот же знак снимает реакцию', A.locator('.ch-msg.theirs.star').count()==0 and A.inner_text('#chStars')=='✦ 1')
+    th.dblclick(); A.wait_for_timeout(1200); ok('двойное касание по-прежнему дарит золотую звезду', A.inner_text('.ch-msg.theirs .ch-star')=='✦' and A.inner_text('#chStars')=='✦ 2')
+    th.dblclick(); A.wait_for_timeout(5200)
+    # база без реакций: остаются звёзды
+    A.evaluate("localStorage.setItem('fake.noreact','1')"); A.click('#chBack'); A.wait_for_timeout(300); A.click('.pe-row'); A.wait_for_timeout(900)
+    hold(A,A.locator('.ch-msg.theirs').first); ok('без колонки реакций меню нет', A.is_hidden('#chReact'))
+    A.locator('.ch-msg.theirs').first.dblclick(); A.wait_for_timeout(1200); ok('без колонки реакций звёзды работают', A.inner_text('#chStars')=='✦ 2')
+    A.locator('.ch-msg.theirs').first.dblclick(); A.wait_for_timeout(5200); A.evaluate("localStorage.removeItem('fake.noreact')")
     # база без звёзд: чат работает как раньше
     A.evaluate("localStorage.setItem('fake.nostar','1')"); A.click('#chBack'); A.wait_for_timeout(300); A.click('.pe-row'); A.wait_for_timeout(900)
     A.locator('.ch-msg.theirs').first.dblclick(); A.wait_for_timeout(700)

@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="СЭМ">
-<link rel="stylesheet" href="css/app.css?v=12021820">
+<link rel="stylesheet" href="css/app.css?v=12021849">
 </head>
 <body>
 <div class="app" id="app">
@@ -23,7 +23,7 @@
   <div class="comet c3" aria-hidden="true"></div>
 
   <header class="top">
-    <div class="brand">ВАШ ПОМОЩНИК<small class="ver" id="ver">версия 02.12 18:20</small></div>
+    <div class="brand">ВАШ ПОМОЩНИК<small class="ver" id="ver">версия 02.12 18:49</small></div>
     <button type="button" class="me-btn" id="meBtn" aria-label="Моя страница"><span id="meBtnPic">Я</span></button>
   </header>
 
@@ -338,11 +338,13 @@
       <div class="ch-sky-box" role="dialog" aria-label="Созвездие переписки">
         <svg id="chSkyMap" viewBox="0 0 300 170" aria-hidden="true"></svg>
         <strong id="chSkyN"></strong>
-        <p>Двойное касание по сообщению собеседника дарит звезду. Повторное касание забирает её. Звёзды видите только вы двое.</p>
+        <div class="sky-legend" id="chSkyLegend"></div>
+        <p>Двойное касание по сообщению собеседника дарит звезду. Долгое нажатие открывает реакции: каждая зажигает звезду своего цвета. Видите их только вы двое.</p>
         <button type="button" id="chSkyClose">Понятно</button>
       </div>
     </div>
     <div class="ch-view" id="chView" hidden><img id="chViewImg" alt="Фото из переписки"><button type="button" class="icon-btn" id="chViewClose" aria-label="Закрыть фото"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
+    <div class="ch-react" id="chReact" hidden><div class="ch-react-row" id="chReactRow" role="menu" aria-label="Реакции"></div></div>
     <div class="ch-log" id="chLog" aria-live="polite"></div>
     <p class="ch-note" id="chNote" hidden></p>
     <div class="ch-emoji" id="chEmoji" hidden>
@@ -373,17 +375,17 @@
 
   <div class="toast" id="toast" role="status" hidden></div>
 </div>
-<script src="js/faq.js?v=12021820"></script>
-<script src="js/matcher.js?v=12021820"></script>
-<script src="js/region.js?v=12021820"></script>
-<script src="js/catalog.js?v=12021820"></script>
-<script src="js/vendor/supabase.js?v=12021820"></script>
-<script src="js/config.js?v=12021820"></script>
-<script src="js/server.js?v=12021820"></script>
-<script src="js/app.js?v=12021820"></script>
-<script src="js/deals.js?v=12021820"></script>
-<script src="js/me.js?v=12021820"></script>
-<script src="js/chat.js?v=12021820"></script>
-<script src="js/home.js?v=12021820"></script>
+<script src="js/faq.js?v=12021849"></script>
+<script src="js/matcher.js?v=12021849"></script>
+<script src="js/region.js?v=12021849"></script>
+<script src="js/catalog.js?v=12021849"></script>
+<script src="js/vendor/supabase.js?v=12021849"></script>
+<script src="js/config.js?v=12021849"></script>
+<script src="js/server.js?v=12021849"></script>
+<script src="js/app.js?v=12021849"></script>
+<script src="js/deals.js?v=12021849"></script>
+<script src="js/me.js?v=12021849"></script>
+<script src="js/chat.js?v=12021849"></script>
+<script src="js/home.js?v=12021849"></script>
 </body>
 </html>

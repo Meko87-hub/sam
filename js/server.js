@@ -138,12 +138,23 @@
     },
     /* Звёзды переписки: номера отмеченных сообщений. Если база ещё без звёзд, возвращает null, и чат работает как раньше. */
     stars: function (chatId) {
-      return ready().then(function () { return client.from('messages').select('id').eq('chat_id', chatId).eq('starred', true).order('id').limit(500); })
-        .then(function (r) { return r.error ? null : (r.data || []).map(function (m) { return m.id; }); });
+      function pack(rows, react) { var marks = {}; (rows || []).forEach(function (m) { marks[m.id] = m.react || '✦'; }); return { marks: marks, react: react }; }
+      return ready().then(function () { return client.from('messages').select('id,react').eq('chat_id', chatId).or('starred.eq.true,react.not.is.null').order('id').limit(500); })
+        .then(function (r) {
+          if (!r.error) { return pack(r.data, true); }
+          /* база ещё без реакций: остаются одни звёзды */
+          return client.from('messages').select('id').eq('chat_id', chatId).eq('starred', true).order('id').limit(500).then(function (o) { return o.error ? null : pack(o.data, false); });
+        });
+    },
+    /* Реакция: один знак на сообщение, ставит только получатель. Пустой знак снимает её. */
+    react: function (id, sign) {
+      return ready().then(function () { return client.from('messages').update({ react: sign || null, starred: false }).eq('id', id).select(); })
+        .then(function (r) { if (r.error) { fail(r.error); } if (!r.data || !r.data.length) { throw new Error('реакция не сохранилась'); } });
     },
     /* Звезду дарит только получатель сообщения: так устроены правила базы. */
-    star: function (id, on) {
-      return ready().then(function () { return client.from('messages').update({ starred: !!on }).eq('id', id).select(); })
+    star: function (id, on, withReact) {
+      var row = { starred: !!on }; if (withReact) { row.react = null; }
+      return ready().then(function () { return client.from('messages').update(row).eq('id', id).select(); })
         .then(function (r) { if (r.error) { fail(r.error); } if (!r.data || !r.data.length) { throw new Error('звезда не сохранилась'); } });
     },
     isBlocked: function (id) { return ready().then(function () { return one(client.from('blocks').select('blocked').eq('blocked', id)); }).then(function (r) { return !!r; }); },

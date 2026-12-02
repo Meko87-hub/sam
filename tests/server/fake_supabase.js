@@ -17,7 +17,7 @@
     Q.prototype.is = function (k, v) { this.f.push(function (r) { return (r[k] === undefined ? null : r[k]) === v; }); return this; };
     Q.prototype.not = function (k, op, v) { this.f.push(function (r) { return (r[k] === undefined ? null : r[k]) !== v; }); return this; };
     Q.prototype.ilike = function (k, v) { var re = new RegExp('^' + v.replace(/%/g, '.*') + '$', 'i'); this.f.push(function (r) { return re.test(r[k] || ''); }); return this; };
-    Q.prototype.or = function (expr) { var parts = expr.split(',').map(function (x) { var m = /^(\w+)\.ilike\.(.*)$/.exec(x); return [m[1], new RegExp('^' + m[2].replace(/%/g, '.*') + '$', 'i')]; }); this.f.push(function (r) { return parts.some(function (p) { return p[1].test(r[p[0]] || ''); }); }); return this; };
+    Q.prototype.or = function (expr) { if (/react|starred/.test(expr)) { this.reactQ = true; this.f.push(function (r) { return r.starred === true || (r.react !== undefined && r.react !== null); }); return this; } var parts = expr.split(',').map(function (x) { var m = /^(\w+)\.ilike\.(.*)$/.exec(x); return [m[1], new RegExp('^' + m[2].replace(/%/g, '.*') + '$', 'i')]; }); this.f.push(function (r) { return parts.some(function (p) { return p[1].test(r[p[0]] || ''); }); }); return this; };
     Q.prototype.in = function (k, a) { this.f.push(function (r) { return a.indexOf(r[k]) >= 0; }); return this; };
     Q.prototype.order = function (k, o) { this.ord = [k, o && o.ascending === false ? -1 : 1]; return this; };
     Q.prototype.limit = function (n) { this.lim = n; return this; };
@@ -58,7 +58,9 @@
         if (localStorage.getItem('fake.nostar') === '1') { return { data: null, error: { code: 'PGRST204', message: "Could not find the 'starred' column" } }; }
         rows = rows.filter(function (m) { return m.sender !== u.id; });
       }
-      if (this.t === 'messages' && this.starQ && localStorage.getItem('fake.nostar') === '1') { return { data: null, error: { code: '42703', message: 'column messages.starred does not exist' } }; }
+      if (this.t === 'messages' && (this.reactQ || 'react' in (this.p || {})) && localStorage.getItem('fake.noreact') === '1') { return { data: null, error: { code: '42703', message: 'column messages.react does not exist' } }; }
+      if (this.t === 'messages' && 'react' in (this.p || {})) { rows = rows.filter(function (m) { return m.sender !== u.id; }); if (this.p.react !== null && ['❤️', '😂', '👍', '🙏', '🔥', '😮'].indexOf(this.p.react) < 0) { return { data: null, error: { code: '23514', message: 'check constraint' } }; } }
+      if (this.t === 'messages' && (this.starQ || this.reactQ) && localStorage.getItem('fake.nostar') === '1') { return { data: null, error: { code: '42703', message: 'column messages.starred does not exist' } }; }
       if (this.op === 'update') {
         if ('phone' in this.p && localStorage.getItem('fake.nophone') === '1') { return { data: null, error: { code: 'PGRST204', message: "Could not find the 'phone' column" } }; }
         var out = rows.filter(hit); out.forEach(function (r) { Object.assign(r, self.p); }); put(d); return { data: out, error: null };

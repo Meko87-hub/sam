@@ -138,4 +138,13 @@ ok('обычный текст идёт как раньше', !(await q(B,`insert
 await q(B,`insert into public.blocks (blocked) values ($1)`,[A]);
 ok('заблокированный файл не кладёт', !!(await q(A,`insert into storage.objects (bucket_id,name) values ('chat-files',$1)`,[cid+'/'+A+'/b.jpg'])).error);
 await q(B,`delete from public.blocks where blocked=$1`,[A]);
+// ---------- реакции ----------
+const reactSql = fs.readFileSync('08-reactions.txt','utf8').replace(/notify[^;]*;/,'');
+await db.exec(reactSql); await db.exec(reactSql);
+ok('Б ставит реакцию сообщению А', (await q(B,`update public.messages set react='❤️', starred=false where chat_id=$1 and sender=$2 returning id`,[cid,A])).rows.length >= 1);
+ok('себе реакцию не поставить', (await q(A,`update public.messages set react='🔥' where sender=$1 returning id`,[A])).rows.length === 0);
+ok('посторонний реакцию не ставит', (await q(C,`update public.messages set react='🔥' returning id`)).rows.length === 0);
+ok('чужой знак отклоняется', !!(await q(B,`update public.messages set react='👎' where chat_id=$1 and sender=$2`,[cid,A])).error);
+ok('оба видят реакцию', (await q(A,`select id from public.messages where react is not null`)).rows.length >= 1);
+ok('реакцию можно снять', !(await q(B,`update public.messages set react=null where chat_id=$1 and sender=$2`,[cid,A])).error);
 console.log('ошибок:', bad); process.exit(bad?1:0);

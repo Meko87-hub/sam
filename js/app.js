@@ -813,6 +813,7 @@
       if (shown('diag')) { $('diag').parentNode.removeChild($('diag')); return true; }
       if (shown('voiceSheet')) { tap('vsDone'); return true; }
       if (shown('chat')) {
+        if (shown('chReact')) { tap('chReact'); return true; }
         if (shown('chView')) { tap('chViewClose'); return true; }
         if (shown('chRec')) { tap('chRecCancel'); return true; }
         if (shown('chSky')) { tap('chSkyClose'); return true; }

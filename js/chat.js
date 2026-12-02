@@ -136,8 +136,9 @@
     var meta = el('span', 'ch-meta', hm(m.at));
     if (m.mine) { var t = el('i', 'ch-tick' + (m.read ? ' read' : '')); t.setAttribute('aria-label', m.failed ? 'не отправлено' : (m.pending ? 'отправляется' : (m.read ? 'прочитано' : 'доставлено'))); meta.appendChild(t); }
     b.appendChild(meta);
-    if (stars && stars.indexOf(m.id) >= 0) { b.classList.add('star'); }
-    b.appendChild(el('i', 'ch-star', '✦'));
+    if (marks[m.id]) { b.classList.add('star'); }
+    b.appendChild(el('i', 'ch-star' + (marks[m.id] && marks[m.id] !== '✦' ? ' emo' : ''), marks[m.id] || '✦'));
+    if (!m.mine && !m.pending) { pressable(b, m); }
     if (!m.mine && !m.pending) { b.addEventListener('click', function () { var now = Date.now(); if (now - tapAt < 380 && tapId === m.id) { tapAt = 0; window.clearTimeout(viewTimer); try { window.getSelection().removeAllRanges(); } catch (e) { /* выделения нет */ } giveStar(m, b); } else { tapAt = now; tapId = m.id; } }); }
     if (m.failed) { var again = el('button', 'ch-again', 'Не отправлено. Повторить'); again.type = 'button'; again.addEventListener('click', function () { msgs = msgs.filter(function (x) { return x !== m; }); drawLog(true); if (m.retry) { m.retry(); } else { post(m.text); } }); b.appendChild(again); }
     frag.appendChild(b);
@@ -164,27 +165,36 @@
     pin = window.setInterval(function () { go(); n += 1; if (n >= 16) { window.clearInterval(pin); } }, 100);
   }
   /* ---------- звёзды: тёплое сообщение отмечают двойным касанием, из звёзд складывается созвездие переписки ---------- */
-  var stars = null, tapAt = 0, tapId = 0, hinted = false;
+  var stars = null, marks = {}, canReact = false, tapAt = 0, tapId = 0, hinted = false;
+  var SIGNS = ['❤️', '😂', '👍', '🙏', '🔥', '😮'], TINT = { '✦': '#FDE68A', '❤️': '#FB7185', '😂': '#FDE047', '👍': '#7DD3FC', '🙏': '#C4B5FD', '🔥': '#FB923C', '😮': '#6EE7B7' };
   function drawStars() {
     var b = $('chStars'), n = stars ? stars.length : 0;
     b.hidden = !n; b.textContent = '✦ ' + n; b.setAttribute('aria-label', 'Созвездие переписки, звёзд: ' + n);
-    Array.prototype.slice.call($('chLog').querySelectorAll('.ch-msg')).forEach(function (x) { x.classList.toggle('star', !!stars && stars.indexOf(Number(x.getAttribute('data-id'))) >= 0); });
+    chat.classList.toggle('can-react', canReact);
+    Array.prototype.slice.call($('chLog').querySelectorAll('.ch-msg')).forEach(function (x) {
+      var s = stars ? marks[Number(x.getAttribute('data-id'))] : '', badge = x.querySelector('.ch-star');
+      x.classList.toggle('star', !!s); if (badge && s) { badge.textContent = s; badge.classList.toggle('emo', s !== '✦'); }
+    });
   }
   function loadStars(id) {
     return SRV.stars(id).then(function (list) {
       if (!cur || cur.id !== id) { return; }
       /* пока своя звезда летит на сервер, ответ опроса её не стирает */
       if (list && Date.now() - starAt < 4000) { return; }
-      stars = list; drawStars();
-      if (list && !hinted && !seenHint() && msgs.some(function (m) { return !m.mine; })) { hinted = true; try { window.localStorage.setItem('chat.starhint', '1'); } catch (e) { /* нет места */ } /* подсказка приходит позже подсказки о жестах, чтобы они не легли друг на друга */
-        window.setTimeout(function () { if (!cur || cur.id !== id || chat.hidden || $('chNote').textContent) { return; } note('Понравилось сообщение? Двойное касание дарит ему звезду.'); window.setTimeout(function () { if ($('chNote').textContent.indexOf('звезду') > 0) { note(''); } }, 6000); }, 7000); }
+      setMarks(list); drawStars();
+      if (list && !hinted && !seenHint(list.react) && msgs.some(function (m) { return !m.mine; })) { hinted = true; var hintText = list.react ? 'Двойное касание дарит сообщению звезду. Долгое нажатие открывает реакции.' : 'Понравилось сообщение? Двойное касание дарит ему звезду.'; try { window.localStorage.setItem(list.react ? 'chat.reacthint' : 'chat.starhint', '1'); } catch (e) { /* нет места */ } /* подсказка приходит позже подсказки о жестах, чтобы они не легли друг на друга */
+        window.setTimeout(function () { if (!cur || cur.id !== id || chat.hidden || $('chNote').textContent) { return; } note(hintText); window.setTimeout(function () { if ($('chNote').textContent.indexOf('звезду') > 0) { note(''); } }, 7000); }, 7000); }
     }).catch(function () {});
   }
   var starAt = 0;
-  function seenHint() { try { return window.localStorage.getItem('chat.starhint') === '1'; } catch (e) { return true; } }
+  function seenHint(react) { try { return window.localStorage.getItem(react ? 'chat.reacthint' : 'chat.starhint') === '1'; } catch (e) { return true; } }
+  function setMarks(list) {
+    if (!list) { stars = null; marks = {}; canReact = false; return; }
+    marks = list.marks; canReact = !!list.react; stars = Object.keys(marks).map(Number).sort(function (a, b) { return a - b; });
+  }
   function toast(t) { if (window.APP_SAM) { window.APP_SAM.toast(t); } }
-  function fly(from) {
-    var a = from.getBoundingClientRect(), s = el('i', 'ch-fly', '✦'); document.body.appendChild(s);
+  function fly(from, sign) {
+    var a = from.getBoundingClientRect(), s = el('i', 'ch-fly', sign || '✦'); document.body.appendChild(s);
     s.style.left = (a.left + a.width / 2 - 12) + 'px'; s.style.top = (a.top + a.height / 2 - 12) + 'px';
     window.requestAnimationFrame(function () {
       var t = $('chStars').hidden ? $('chMenu').getBoundingClientRect() : $('chStars').getBoundingClientRect();
@@ -192,32 +202,79 @@
     });
     window.setTimeout(function () { s.remove(); $('chStars').classList.add('pop'); window.setTimeout(function () { $('chStars').classList.remove('pop'); }, 500); }, 720);
   }
-  function giveStar(m, node) {
-    if (!stars) { return; }
-    var on = stars.indexOf(m.id) < 0, id = cur.id;
-    stars = on ? stars.concat([m.id]).sort(function (a, b) { return a - b; }) : stars.filter(function (x) { return x !== m.id; });
-    starAt = Date.now();
-    if (on) { fly(node); if (navigator.vibrate) { try { navigator.vibrate(12); } catch (e) { /* без вибрации */ } } }
-    window.setTimeout(drawStars, on ? 700 : 0); node.classList.toggle('star', on);
-    SRV.star(m.id, on).catch(function () {
+  /* Одна отметка на сообщение: золотая звезда или реакция. Пустой знак снимает отметку. */
+  function mark(m, node, sign) {
+    if (!stars || !cur) { return; }
+    var before = marks[m.id] || '', id = cur.id;
+    if (before === sign) { return; }
+    function put(v) { if (v) { marks[m.id] = v; } else { delete marks[m.id]; } stars = Object.keys(marks).map(Number).sort(function (a, b) { return a - b; }); }
+    put(sign); starAt = Date.now();
+    if (sign) { fly(node, sign); if (navigator.vibrate) { try { navigator.vibrate(12); } catch (e) { /* без вибрации */ } } }
+    window.setTimeout(drawStars, sign ? 700 : 0);
+    (sign && sign !== '✦' ? SRV.react(m.id, sign) : (before && before !== '✦' && !sign ? SRV.react(m.id, '') : SRV.star(m.id, sign === '✦', canReact))).catch(function () {
       if (!cur || cur.id !== id) { return; }
-      stars = on ? stars.filter(function (x) { return x !== m.id; }) : stars.concat([m.id]); starAt = 0; drawStars();
-      toast('Звезда не сохранилась: нет связи.');
+      put(before); starAt = 0; drawStars(); toast('Отметка не сохранилась: нет связи.');
     });
+  }
+  function giveStar(m, node) { mark(m, node, marks[m.id] ? '' : '✦'); }
+  /* Долгое нажатие по сообщению собеседника: дуга реакций под пальцем. */
+  var pressTimer = null, pressed = null;
+  function closeReact() { $('chReact').hidden = true; if (pressed) { pressed.node.classList.remove('held'); pressed.node.removeAttribute('data-held'); } pressed = null; }
+  function openReact(m, node, x, y) {
+    var row = $('chReactRow'), host = chat.getBoundingClientRect(); row.textContent = '';
+    SIGNS.forEach(function (sg, i) {
+      var b = el('button', 'rx' + (marks[m.id] === sg ? ' on' : ''), sg); b.type = 'button'; b.setAttribute('role', 'menuitem');
+      b.style.setProperty('--lift', Math.round(Math.pow(Math.abs(i - 2.5), 2) * 2.2) + 'px'); b.style.animationDelay = (i * 0.03) + 's';
+      b.addEventListener('click', function (ev) { ev.stopPropagation(); var same = marks[m.id] === sg; closeReact(); mark(m, node, same ? '' : sg); });
+      row.appendChild(b);
+    });
+    if (!m.kind || m.kind === 'text') {
+      var c = el('button', 'rx copy'); c.type = 'button'; c.setAttribute('role', 'menuitem'); c.setAttribute('aria-label', 'Копировать текст');
+      c.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="8.5" y="8.5" width="11" height="11" rx="2.5"></rect><path d="M15.5 5.5v-0a2 2 0 00-2-2h-7a2 2 0 00-2 2v7a2 2 0 002 2"></path></svg>';
+      c.addEventListener('click', function (ev) {
+        ev.stopPropagation(); closeReact();
+        if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(m.text).then(function () { toast('Текст скопирован.'); }, function () { toast('Не получилось скопировать.'); }); } else { toast('Этот браузер не даёт копировать.'); }
+      });
+      row.appendChild(c);
+    }
+    pressed = { node: node }; node.classList.add('held'); $('chReact').hidden = false;
+    var w = row.offsetWidth, h = row.offsetHeight, left = Math.max(8, Math.min(host.width - w - 8, x - host.left - w / 2)), top = y - host.top - h - 26;
+    if (top < 70) { top = y - host.top + 30; }
+    row.style.left = Math.round(left) + 'px'; row.style.top = Math.round(top) + 'px';
+    if (navigator.vibrate) { try { navigator.vibrate(8); } catch (e) { /* без вибрации */ } }
+  }
+  $('chReact').addEventListener('click', closeReact);
+  function pressable(b, m) {
+    var x0 = 0, y0 = 0;
+    function stop() { window.clearTimeout(pressTimer); pressTimer = null; }
+    b.addEventListener('pointerdown', function (e) {
+      if (!canReact || (e.pointerType === 'mouse' && e.button !== 0)) { return; }
+      x0 = e.clientX; y0 = e.clientY; stop();
+      pressTimer = window.setTimeout(function () { pressTimer = null; tapAt = 0; window.clearTimeout(viewTimer); b.setAttribute('data-held', '1'); openReact(m, b, x0, y0); }, 430);
+    });
+    b.addEventListener('pointermove', function (e) { if (pressTimer && (Math.abs(e.clientX - x0) > 9 || Math.abs(e.clientY - y0) > 9)) { stop(); } });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (n) { b.addEventListener(n, stop); });
+    b.addEventListener('pointerup', function () { window.setTimeout(function () { b.removeAttribute('data-held'); }, 350); });
+    b.addEventListener('contextmenu', function (e) { if (canReact) { e.preventDefault(); } });
+    /* отпускание после долгого нажатия не должно открыть фото или запустить запись */
+    b.addEventListener('click', function (e) { if (b.getAttribute('data-held')) { b.removeAttribute('data-held'); e.stopPropagation(); e.preventDefault(); } }, true);
   }
   /* Созвездие: у каждой звезды своё постоянное место, линии идут по порядку сообщений. */
   function drawSky() {
     var NS = 'http://www.w3.org/2000/svg', map = $('chSkyMap'), list = stars || [], pts = [], d = '';
     while (map.firstChild) { map.removeChild(map.firstChild); }
-    list.slice(-60).forEach(function (id, i) {
+    var shown = list.slice(-60);
+    shown.forEach(function (id, i) {
       var h = (id * 2654435761) % 4294967296, x = 18 + (h % 264), y = 16 + ((Math.floor(h / 264) + i * 37) % 138);
       pts.push([x, y]); d += (i ? ' L' : 'M') + x + ' ' + y;
     });
     if (pts.length > 1) { var p = document.createElementNS(NS, 'path'); p.setAttribute('d', d); p.setAttribute('class', 'sky-line'); map.appendChild(p); }
     pts.forEach(function (q, i) {
       var c = document.createElementNS(NS, 'circle'); c.setAttribute('cx', q[0]); c.setAttribute('cy', q[1]); c.setAttribute('r', i === pts.length - 1 ? 4 : 2.6);
-      c.setAttribute('class', 'sky-star'); c.style.animationDelay = (i % 7 * 0.4) + 's'; map.appendChild(c);
+      c.setAttribute('class', 'sky-star'); c.style.fill = TINT[marks[shown[i]]] || TINT['✦']; c.style.animationDelay = (i % 7 * 0.4) + 's'; map.appendChild(c);
     });
+    var lg = $('chSkyLegend'), count = {}; lg.textContent = ''; list.forEach(function (id) { count[marks[id]] = (count[marks[id]] || 0) + 1; });
+    ['✦'].concat(SIGNS).forEach(function (sg) { if (count[sg]) { var it = el('span', '', sg + ' ' + count[sg]); it.style.color = TINT[sg]; lg.appendChild(it); } });
     $('chSkyN').textContent = 'В вашем созвездии ' + plural(list.length, 'звезда', 'звезды', 'звёзд');
   }
   function plural(n, a, b, c) { var m = n % 100, k = n % 10; return n + ' ' + (m > 10 && m < 20 ? c : (k === 1 ? a : (k > 1 && k < 5 ? b : c))); }
@@ -267,7 +324,7 @@
   function stopPolling() { window.clearInterval(timer); timer = null; }
   function openChat(id, other) {
     hideOthers(); people.hidden = true; $('chMenuBox').hidden = true; $('chMenu').setAttribute('aria-expanded', 'false');
-    cur = { id: id, other: other, blocked: false }; msgs = []; lastId = 0; drawn = {}; closeEmoji(); stars = null; starAt = 0; closeSky(); drawStars(); recEnd(false); stopPlay(); closeView();
+    cur = { id: id, other: other, blocked: false }; msgs = []; lastId = 0; drawn = {}; closeEmoji(); setMarks(null); starAt = 0; closeSky(); closeReact(); drawStars(); recEnd(false); stopPlay(); closeView();
     avatar($('chAva'), other); $('chName').textContent = other.name || 'Человек'; $('chStatus').textContent = status(other);
     $('chText').value = ''; grow(); sendDraw(); note('');
     $('chLog').textContent = ''; $('chLog').appendChild(el('div', 'ch-first', 'Загружаю переписку…'));
