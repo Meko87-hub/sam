@@ -18,7 +18,7 @@ try:
   with sync_playwright() as p:
     b=p.chromium.launch(channel='chrome',args=['--no-sandbox'])
     def user(w,h):
-        ctx=b.new_context(viewport={'width':w,'height':h}); ctx.route('**/js/vendor/supabase.js',lambda r:r.fulfill(body=FAKE,content_type='application/javascript'))
+        ctx=b.new_context(viewport={'width':w,'height':h}); ctx.route('**/js/vendor/supabase.js*',lambda r:r.fulfill(body=FAKE,content_type='application/javascript'))
         pg=ctx.new_page(); pg.on('pageerror',lambda e:errs.append(str(e))); pg.add_init_script(MOCK); pg.add_init_script(REC); pg.goto(U); pg.wait_for_timeout(400); return pg
     A=user(390,844); B=user(756,1210)
     # без страницы чат закрыт

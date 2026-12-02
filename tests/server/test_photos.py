@@ -10,7 +10,7 @@ def ok(n,c,i=''):
 try:
   with sync_playwright() as p:
     b=p.chromium.launch(channel='chrome',args=['--no-sandbox'])
-    ctx=b.new_context(viewport={'width':390,'height':844}); ctx.route('**/js/vendor/supabase.js',lambda r:r.fulfill(body=FAKE,content_type='application/javascript'))
+    ctx=b.new_context(viewport={'width':390,'height':844}); ctx.route('**/js/vendor/supabase.js*',lambda r:r.fulfill(body=FAKE,content_type='application/javascript'))
     app=ctx.new_page(); op=ctx.new_page()
     for pg in (app,op): pg.on('pageerror',lambda e:errs.append(str(e))); pg.on('console',lambda m: m.type=='error' and errs.append(m.text))
     app.add_init_script(MOCK); app.add_init_script(REC); app.goto(U+'index.html'); app.wait_for_timeout(300)

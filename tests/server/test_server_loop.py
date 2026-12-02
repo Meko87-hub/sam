@@ -16,7 +16,7 @@ try:
     b=p.chromium.launch(channel='chrome',args=['--no-sandbox'])
     for name,w,h in [('phone',390,844),('tabletL',1210,756)]:
         ctx=b.new_context(viewport={'width':w,'height':h})
-        ctx.route('**/js/vendor/supabase.js',lambda r:r.fulfill(body=FAKE,content_type='application/javascript'))
+        ctx.route('**/js/vendor/supabase.js*',lambda r:r.fulfill(body=FAKE,content_type='application/javascript'))
         app=ctx.new_page(); op=ctx.new_page()
         for pg in (app,op):
             pg.on('pageerror',lambda e:errs.append(str(e))); pg.on('console',lambda m: m.type=='error' and errs.append(m.text))
@@ -95,7 +95,7 @@ try:
         op.click('#exit'); op.wait_for_timeout(200); ok(name+' выход', op.is_visible('#login') and op.is_hidden('#work'))
         ctx.close()
     # режим показа сервер не трогает
-    ctx=b.new_context(viewport={'width':390,'height':844}); ctx.route('**/js/vendor/supabase.js',lambda r:r.fulfill(body=FAKE,content_type='application/javascript'))
+    ctx=b.new_context(viewport={'width':390,'height':844}); ctx.route('**/js/vendor/supabase.js*',lambda r:r.fulfill(body=FAKE,content_type='application/javascript'))
     pg=ctx.new_page(); pg.add_init_script(MOCK); pg.add_init_script(REC); pg.goto(U+'index.html?demo'); pg.wait_for_timeout(300)
     pg.evaluate("window.APP_DEALS.create({cat:'Сантехник',text:'Течёт кран',when:'Завтра'})"); pg.wait_for_timeout(3000)
     ok('показ: примеры и пустой сервер', pg.locator('.offer').count()==3 and pg.locator('.demo-tag').count()==1 and pg.evaluate("localStorage.getItem('fake.db')") is None)

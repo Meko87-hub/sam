@@ -137,10 +137,19 @@
   }
   /* Держим последнее сообщение на виду: сразу, на следующем кадре и после того, как закончится эффект появления.
      Одного раза мало: высота переписки меняется, когда открывается панель смайликов или клавиатура. */
+  var pin = null;
   function toBottom() {
-    var l = $('chLog');
-    function go() { l.scrollTop = l.scrollHeight; }
-    go(); window.requestAnimationFrame(go); window.setTimeout(go, 120); window.setTimeout(go, 520);
+    var l = $('chLog'), n = 0;
+    function go() {
+      l.scrollTop = l.scrollHeight;
+      /* запасной способ: просим телефон показать сам последний пузырь целиком */
+      var last = l.lastElementChild;
+      if (last && last.getBoundingClientRect().bottom > l.getBoundingClientRect().bottom + 1 && last.scrollIntoView) { last.scrollIntoView({ block: 'end' }); }
+    }
+    go(); window.requestAnimationFrame(go);
+    /* полторы секунды держим конец на виду: за это время заканчиваются эффект появления, открытие панели и клавиатуры */
+    window.clearInterval(pin);
+    pin = window.setInterval(function () { go(); n += 1; if (n >= 15) { window.clearInterval(pin); } }, 100);
   }
   function atBottom() { var l = $('chLog'); return l.scrollHeight - l.scrollTop - l.clientHeight < 80; }
   function drawLog(stick) {
@@ -292,6 +301,7 @@
   /* Когда место под переписку сжимается (панель смайликов, клавиатура), конец переписки остаётся на виду. */
   var nearEnd = true;
   $('chLog').addEventListener('scroll', function () { nearEnd = atBottom(); }, { passive: true });
+  ['touchstart', 'wheel'].forEach(function (ev) { $('chLog').addEventListener(ev, function () { window.clearInterval(pin); }, { passive: true }); });
   if (window.ResizeObserver) { new ResizeObserver(function () { if (nearEnd && !chat.hidden) { toBottom(); } }).observe($('chLog')); }
   if (window.visualViewport) { window.visualViewport.addEventListener('resize', function () { if (nearEnd && !chat.hidden) { toBottom(); } }); }
 

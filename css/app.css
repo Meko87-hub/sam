@@ -618,3 +618,6 @@ html[data-cover] .sky, html[data-cover] .twinkle, html[data-cover] .comet, html[
 .ch-egrid button:active { background: rgba(125,211,252,0.18); transform: scale(1.25); }
 @media (min-width: 700px) { .page.chat > .ch-emoji { max-width: none; padding-left: max(0px, calc(50% - 400px)); padding-right: max(0px, calc(50% - 400px)); } }
 @media (prefers-reduced-motion: reduce) { .ch-msg.new, .ch-msg.new::after, .ch-tick.read { animation: none !important; } }
+
+/* номер версии: по нему видно, обновилось ли приложение на устройстве */
+.ver { display: block; margin-top: 2px; font-size: 10px; font-weight: 500; letter-spacing: 0.02em; text-transform: none; color: rgba(201,211,230,0.55); }
