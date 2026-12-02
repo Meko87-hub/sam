@@ -127,6 +127,8 @@
     var fresh = !drawn[m.id]; drawn[m.id] = true;
     var b = el('div', 'ch-msg ' + (m.mine ? 'mine' : 'theirs') + (m.pending ? ' pending' : '') + (m.failed ? ' failed' : '') + (fresh ? ' new' : '') + (ONLY_EMOJI.test(m.text) ? ' big' : ''));
     b.setAttribute('data-id', m.id);
+    /* после появления пузырь становится обычным: отметка «новый» нужна только на время эффекта */
+    if (fresh) { window.setTimeout(function () { b.classList.remove('new'); }, 1300); }
     b.appendChild(el('span', 'ch-text', m.text));
     var meta = el('span', 'ch-meta', hm(m.at));
     if (m.mine) { var t = el('i', 'ch-tick' + (m.read ? ' read' : '')); t.setAttribute('aria-label', m.failed ? 'не отправлено' : (m.pending ? 'отправляется' : (m.read ? 'прочитано' : 'доставлено'))); meta.appendChild(t); }
