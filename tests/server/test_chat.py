@@ -94,7 +94,7 @@ try:
     sz=B.evaluate("(()=>{const t=getComputedStyle(document.querySelector('.ch-msg.theirs.big')),m=getComputedStyle(document.querySelector('.ch-msg.theirs.big'));return [t.fontSize,t.backgroundColor,t.borderTopWidth]})()"); ok('у получателя смайлик того же размера и без рамки', sz==['54px','rgba(0, 0, 0, 0)','0px'], str(sz))
     sky=B.evaluate("(()=>{const r=document.querySelector('.cosmos > .pf-sky').getBoundingClientRect();return [Math.round(r.width),Math.round(r.height),getComputedStyle(document.querySelector('.cosmos > .pf-sky')).animationName]})()"); ok('небо в чате на весь экран и движется', sz and sky[0]>=B.viewport_size['width'] and sky[1]>=B.viewport_size['height'] and sky[2]=='chatsky', str(sky))
     # сообщение приходит, когда А не в чате
-    A.click('#chBack'); A.wait_for_timeout(300); A.click('#peClose'); sync(A,B)
+    A.click('#chBack'); A.wait_for_timeout(300); A.evaluate("window.APP_NAV.back()"); sync(A,B)
     B.fill('#chText','Напишите дату, я посмотрю календарь.'); B.click('#chSend'); B.wait_for_timeout(400); sync(B,A)
     A.evaluate("window.APP_CHAT.open()"); A.wait_for_timeout(500); ok('закреплённый вверху «Людей»', A.locator('.pe-pins .pe-pin').count()==1 and 'Айлар' in A.inner_text('.pe-pin')); ok('А: непрочитанное в списке', A.inner_text('.pe-badge')=='1' and A.evaluate("document.getElementById('dockPeople').classList.contains('news')"))
     A.click('.pe-row'); A.wait_for_timeout(600); sync(A,B); B.wait_for_timeout(3600); ok('Б: галочки «прочитано»', B.locator('.ch-tick.read').count()==2, B.locator('.ch-tick.read').count())

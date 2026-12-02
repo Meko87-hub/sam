@@ -844,3 +844,6 @@ html[data-voice="speak"] .a-wave i { background: #FDE68A; animation-duration: 0.
 .page.chat > .ch-sky, .page.chat > .ch-view, .page.chat > .ch-react { position: absolute; }
 .rx { width: 40px; height: 40px; font-size: 25px; line-height: 40px; }
 .rx.copy { width: 40px; height: 40px; margin: 0 0 0 4px; padding: 0; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: #BAE6FD; }
+/* «Люди» без шапки: поиск стоит первым. Закрытие: кнопка «назад» или жест вправо. */
+.a-head[hidden] { display: none; }
+#people > .page-body { padding-top: max(14px, env(safe-area-inset-top)); }
