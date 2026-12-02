@@ -367,7 +367,7 @@ h1 { margin: 0; font-size: clamp(28px, 9vw, 36px); line-height: 1.06; font-weigh
 /* ---------- страница человека ---------- */
 /* Весь экран — космос: настоящее звёздное небо позади, настоящая Земля поднимается из-за края, человек над горизонтом. */
 .page.pf { padding-top: max(10px, env(safe-area-inset-top)); background: #01030C; overflow: hidden; }
-.pf-sky { position: absolute; inset: -6%; background: url(../assets/space.jpg) center top / cover no-repeat; filter: brightness(1.55) contrast(1.08); animation: skydrift 140s ease-in-out infinite alternate; pointer-events: none; }
+.pf-sky { position: absolute; inset: -6%; background: url(../assets/space-bright.jpg) center top / cover no-repeat; animation: skydrift 140s steps(280) infinite alternate; pointer-events: none; }
 .pf-sky i { position: absolute; inset: 0; background-image: radial-gradient(1.8px 1.8px at 14% 12%, #fff, transparent), radial-gradient(1.5px 1.5px at 82% 9%, #BAE6FD, transparent), radial-gradient(2px 2px at 64% 58%, #fff, transparent), radial-gradient(1.4px 1.4px at 24% 72%, #E0F2FE, transparent), radial-gradient(1.8px 1.8px at 90% 80%, #fff, transparent), radial-gradient(1.5px 1.5px at 44% 90%, #BAE6FD, transparent); animation: twinkle 4.5s ease-in-out infinite; }
 .pf-sky b { position: absolute; top: 9%; right: 6%; width: 120px; height: 2px; border-radius: 2px; background: linear-gradient(90deg, #fff, rgba(125,211,252,0)); opacity: 0; animation: comet 11s ease-in 3s infinite; }
 .pf-body { position: relative; padding-top: 0; gap: 14px; }
@@ -506,7 +506,7 @@ h1 { margin: 0; font-size: clamp(28px, 9vw, 36px); line-height: 1.06; font-weigh
 .ch-log { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; padding: 14px 12px 10px; -webkit-overflow-scrolling: touch; }
 .ch-day, .ch-first { align-self: center; margin: 8px 0; padding: 5px 12px; border-radius: 999px; background: rgba(6,10,28,0.7); border: 1px solid rgba(186,230,253,0.14); font-size: 12px; color: var(--muted); text-align: center; }
 .ch-first { margin-top: auto; }
-.ch-msg { position: relative; max-width: min(82%, 520px); padding: 9px 12px 7px; border-radius: 20px; font-size: 16px; line-height: 1.38; overflow-wrap: anywhere; white-space: pre-wrap; animation: rise 0.22s ease-out both; }
+.ch-msg { position: relative; max-width: min(82%, 520px); padding: 9px 12px 7px; border-radius: 20px; font-size: 16px; line-height: 1.38; overflow-wrap: anywhere; white-space: pre-wrap; }
 .ch-msg.theirs { align-self: flex-start; border-bottom-left-radius: 6px; background: rgba(18,28,62,0.86); border: 1px solid rgba(186,230,253,0.16); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
 .ch-msg.mine { align-self: flex-end; border-bottom-right-radius: 6px; background: linear-gradient(135deg, #2F9BE8, #5B5FEA); box-shadow: 0 6px 22px rgba(56,189,248,0.22); }
 .ch-msg.pending { opacity: 0.72; } .ch-msg.failed { background: rgba(127,29,29,0.75); box-shadow: none; }
@@ -557,3 +557,57 @@ html[data-hand="left"] .pf-rail.rare { left: auto; right: 4px; }
 .page-body, .ch-log, .log { overflow-x: hidden; overflow-x: clip; overscroll-behavior-x: none; }
 .pf-hero { max-width: 100%; }
 .pf-flare { max-width: 100%; }
+
+/* ---------- экономия: меньше работы для телефона ---------- */
+/* Медленные движения (Земля, небо, мерцание) идут шагами 4–15 раз в секунду вместо 60. Глазу разницы не видно:
+   за один шаг картинка сдвигается меньше чем на точку, а телефон делает в несколько раз меньше работы. */
+.globe-map > div { animation-timing-function: steps(900); }
+.mini-earth { animation-timing-function: steps(264); }
+.sky { animation-timing-function: steps(240); }
+.twinkle, .pf-sky i { animation-timing-function: steps(10); }
+.halo, .pf-flare { animation-timing-function: steps(12); }
+.pf-l i { animation-timing-function: steps(1560); }
+.pf-l.clouds i { animation-timing-function: steps(1200); }
+/* главный экран закрыт другим экраном: его анимации стоят */
+html[data-cover] .sky, html[data-cover] .twinkle, html[data-cover] .comet, html[data-cover] .halo, html[data-cover] .orbit, html[data-cover] .orbit *, html[data-cover] .globe-map > div, html[data-cover] h1, html[data-cover] .mini-earth, html[data-cover] .dock-mic::after { animation-play-state: paused; }
+/* в чате небо неподвижно: там читают и пишут, движение только отвлекает и греет телефон */
+.page.chat > .pf-sky { inset: 0; animation: none; opacity: 0.8; }
+.page.chat > .pf-sky i, .page.chat > .pf-sky b { animation: none; display: none; }
+
+/* ---------- появление сообщений ---------- */
+/* Своё сообщение вылетает от кнопки отправки, чужое приплывает слева. По каждому один раз пробегает блик, как след кометы. */
+.ch-msg.new.mine { transform-origin: 100% 100%; animation: msgout 0.42s cubic-bezier(0.2, 0.9, 0.25, 1.15) both; }
+.ch-msg.new.theirs { transform-origin: 0 100%; animation: msgin 0.46s cubic-bezier(0.2, 0.9, 0.25, 1.12) both; }
+.ch-msg.new { overflow: hidden; }
+.ch-msg.new::after { content: ""; position: absolute; top: 0; bottom: 0; left: -60%; width: 50%; background: linear-gradient(100deg, rgba(255,255,255,0), rgba(255,255,255,0.38), rgba(255,255,255,0)); transform: skewX(-18deg); animation: msgshine 0.75s ease-out 0.18s both; pointer-events: none; }
+@keyframes msgout { 0% { opacity: 0; transform: translate(26px, 46px) scale(0.55); filter: blur(3px); } 60% { opacity: 1; filter: blur(0); } 100% { opacity: 1; transform: none; filter: none; } }
+@keyframes msgin { 0% { opacity: 0; transform: translate(-34px, 14px) scale(0.8); } 100% { opacity: 1; transform: none; } }
+@keyframes msgshine { from { left: -60%; } to { left: 130%; } }
+.ch-msg.theirs.new { box-shadow: 0 0 0 0 rgba(125,211,252,0.5); animation: msgin 0.46s cubic-bezier(0.2, 0.9, 0.25, 1.12) both, msgring 0.9s ease-out 0.1s both; }
+@keyframes msgring { 0% { box-shadow: 0 0 0 0 rgba(125,211,252,0.55); } 100% { box-shadow: 0 0 0 14px rgba(125,211,252,0); } }
+.ch-tick { transition: transform 0.25s; }
+.ch-tick.read { animation: tickpop 0.35s ease-out; }
+@keyframes tickpop { 0% { transform: scale(0.6); } 60% { transform: scale(1.35); } 100% { transform: scale(1); } }
+.ch-burst { position: absolute !important; z-index: 5; width: 0 !important; height: 0; pointer-events: none; }
+.ch-burst i { position: absolute; left: -3px; top: -3px; width: 6px; height: 6px; border-radius: 50%; background: #fff; box-shadow: 0 0 10px 2px #7DD3FC; opacity: 0; animation: spark 0.55s ease-out both; }
+@keyframes spark { 0% { opacity: 1; transform: rotate(var(--a)) translateX(8px) scale(1); } 100% { opacity: 0; transform: rotate(var(--a)) translateX(var(--d)) scale(0.2); } }
+/* одни смайлики без текста: крупно и без «пузыря» */
+.ch-msg.big { padding: 2px 4px 0; background: transparent !important; border: 0 !important; box-shadow: none !important; backdrop-filter: none; -webkit-backdrop-filter: none; font-size: 54px; line-height: 1.15; }
+.ch-msg.big .ch-meta { float: none; display: flex; justify-content: flex-end; margin: 0; padding: 2px 8px; border-radius: 999px; background: rgba(3,7,22,0.6); width: max-content; margin-left: auto; }
+.ch-msg.big.new::after { display: none; }
+.ch-msg.big.new { animation: emojipop 0.5s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+@keyframes emojipop { 0% { opacity: 0; transform: scale(0.2) rotate(-12deg); } 100% { opacity: 1; transform: none; } }
+
+/* ---------- смайлики ---------- */
+.ch-ebtn { flex: 0 0 44px !important; width: 44px !important; height: 48px !important; border-radius: 14px !important; background: transparent !important; box-shadow: none !important; color: var(--muted) !important; }
+.ch-ebtn[aria-expanded="true"] { color: var(--blue) !important; }
+.ch-emoji { display: flex; flex-direction: column; height: min(300px, 40vh); border-top: 1px solid rgba(186,230,253,0.14); background: rgba(3,7,22,0.94); animation: rise 0.2s ease-out both; }
+.ch-emoji[hidden] { display: none; }
+.ch-etabs { flex: 0 0 auto; display: flex; gap: 4px; padding: 6px 8px 4px; }
+.ch-etabs button { flex: 1 1 0; min-height: 40px; border: 0; border-radius: 12px; background: transparent; font-size: 22px; filter: grayscale(0.6); opacity: 0.6; }
+.ch-etabs button[aria-selected="true"] { background: rgba(125,211,252,0.16); filter: none; opacity: 1; }
+.ch-egrid { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); align-content: start; gap: 2px; padding: 2px 8px 10px; }
+.ch-egrid button { height: 48px; padding: 0; border: 0; border-radius: 12px; background: transparent; font-size: 30px; line-height: 1; font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
+.ch-egrid button:active { background: rgba(125,211,252,0.18); transform: scale(1.25); }
+@media (min-width: 700px) { .page.chat > .ch-emoji { max-width: none; padding-left: max(0px, calc(50% - 400px)); padding-right: max(0px, calc(50% - 400px)); } }
+@media (prefers-reduced-motion: reduce) { .ch-msg.new, .ch-msg.new::after, .ch-tick.read { animation: none !important; } }

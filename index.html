@@ -332,7 +332,14 @@
     </div>
     <div class="ch-log" id="chLog" aria-live="polite"></div>
     <p class="ch-note" id="chNote" hidden></p>
+    <div class="ch-emoji" id="chEmoji" hidden>
+      <div class="ch-etabs" id="chEtabs" role="tablist" aria-label="Разделы смайликов"></div>
+      <div class="ch-egrid" id="chEgrid"></div>
+    </div>
     <form class="ch-form" id="chForm" autocomplete="off">
+      <button type="button" class="ch-ebtn" id="chEbtn" aria-label="Смайлики" aria-expanded="false">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="9"></circle><path d="M8.5 14.2c.9 1.4 2.1 2.1 3.5 2.1s2.6-.7 3.5-2.1"></path><path d="M9 9.6v.6M15 9.6v.6"></path></svg>
+      </button>
       <textarea id="chText" rows="1" maxlength="2000" placeholder="Сообщение" aria-label="Сообщение"></textarea>
       <button type="submit" id="chSend" aria-label="Отправить" disabled>
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5.5 11.5L12 5l6.5 6.5"></path></svg>

@@ -9,6 +9,8 @@
   var ONLINE = !!(SRV && SRV.available && SRV.available()) && !/[?&]demo(?:[=&]|$)/.test(window.location.search);
   var people = $('people'), chat = $('chat');
   var chats = [], cur = null, msgs = [], lastId = 0, timer = null, listTimer = null, seenUnread = -1, sending = false;
+  var drawn = {};   // какие сообщения уже были на экране: появление показываем один раз
+  var ONLY_EMOJI = /^(?:\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic}|[\u{1F3FB}-\u{1F3FF}])*\s*){1,3}$/u;
 
   function el(tag, cls, text) { var n = document.createElement(tag); if (cls) { n.className = cls; } if (text !== undefined) { n.textContent = text; } return n; }
   function pad(n) { return (n < 10 ? '0' : '') + n; }
@@ -122,7 +124,8 @@
   function bubble(m, prev) {
     var frag = document.createDocumentFragment();
     if (!prev || dayKey(prev.at) !== dayKey(m.at)) { frag.appendChild(el('div', 'ch-day', dayName(m.at))); }
-    var b = el('div', 'ch-msg ' + (m.mine ? 'mine' : 'theirs') + (m.pending ? ' pending' : '') + (m.failed ? ' failed' : ''));
+    var fresh = !drawn[m.id]; drawn[m.id] = true;
+    var b = el('div', 'ch-msg ' + (m.mine ? 'mine' : 'theirs') + (m.pending ? ' pending' : '') + (m.failed ? ' failed' : '') + (fresh ? ' new' : '') + (ONLY_EMOJI.test(m.text) ? ' big' : ''));
     b.setAttribute('data-id', m.id);
     b.appendChild(el('span', 'ch-text', m.text));
     var meta = el('span', 'ch-meta', hm(m.at));
@@ -146,14 +149,26 @@
     var id = cur.id;
     Promise.all([SRV.messages(id, lastId), SRV.readUpTo(id)]).then(function (res) {
       if (!cur || cur.id !== id) { return; }
-      var fresh = res[0].filter(function (m) { return !msgs.some(function (x) { return x.id === m.id; }); }), upTo = res[1], changed = false;
+      var fresh = res[0].filter(function (m) { return !msgs.some(function (x) { return x.id === m.id; }); }), upTo = res[1], changed = false, log = $('chLog'), stick = atBottom();
+      /* только чужие новые сообщения: дописываем их в конец, не трогая остальное, чтобы эффекты не обрывались */
+      if (fresh.length && msgs.length && fresh.every(function (m) { return !m.mine; })) {
+        fresh.forEach(function (m) { log.appendChild(bubble(m, msgs[msgs.length - 1])); msgs.push(m); lastId = Math.max(lastId, m.id); });
+        if (stick) { log.scrollTop = log.scrollHeight; }
+        SRV.markRead(id).catch(function () {});
+        fresh = [];
+      }
       if (fresh.length) {
         /* своё сообщение, пришедшее с сервера, заменяет временную копию */
-        fresh.forEach(function (m) { if (m.mine) { msgs = msgs.filter(function (x) { return !(x.pending && x.text === m.text); }); } msgs.push(m); lastId = Math.max(lastId, m.id); });
+        fresh.forEach(function (m) { if (m.mine) { drawn[m.id] = true; msgs = msgs.filter(function (x) { return !(x.pending && x.text === m.text); }); } msgs.push(m); lastId = Math.max(lastId, m.id); });
         changed = true;
         if (fresh.some(function (m) { return !m.mine; })) { SRV.markRead(id).catch(function () {}); }
       }
-      msgs.forEach(function (m) { if (m.mine && !m.read && !m.pending && m.id <= upTo) { m.read = true; changed = true; } });
+      /* «прочитано»: меняем только галочку у нужного пузыря */
+      msgs.forEach(function (m) {
+        if (!(m.mine && !m.read && !m.pending && m.id <= upTo)) { return; }
+        m.read = true;
+        var tk = log.querySelector('[data-id="' + m.id + '"] .ch-tick'); if (tk) { tk.classList.add('read'); tk.setAttribute('aria-label', 'прочитано'); }
+      });
       if (changed) { drawLog(false); }
       note('');
     }).catch(function () { note('Нет связи. Сообщения появятся, когда связь вернётся.'); });
@@ -161,14 +176,17 @@
   function stopPolling() { window.clearInterval(timer); timer = null; }
   function openChat(id, other) {
     hideOthers(); people.hidden = true; $('chMenuBox').hidden = true; $('chMenu').setAttribute('aria-expanded', 'false');
-    cur = { id: id, other: other, blocked: false }; msgs = []; lastId = 0;
+    cur = { id: id, other: other, blocked: false }; msgs = []; lastId = 0; drawn = {}; closeEmoji();
     avatar($('chAva'), other); $('chName').textContent = other.name || 'Человек'; $('chStatus').textContent = status(other);
     $('chText').value = ''; grow(); $('chSend').disabled = true; note('');
     $('chLog').textContent = ''; $('chLog').appendChild(el('div', 'ch-first', 'Загружаю переписку…'));
     chat.hidden = false;
     SRV.messages(id, 0).then(function (list) {
       if (!cur || cur.id !== id) { return; }
-      msgs = list; lastId = list.length ? list[list.length - 1].id : 0; drawLog(true);
+      msgs = list; lastId = list.length ? list[list.length - 1].id : 0;
+      /* старая переписка появляется сразу, без эффектов: они только для новых сообщений */
+      list.forEach(function (m) { drawn[m.id] = true; });
+      drawLog(true);
       if (list.some(function (m) { return !m.mine && !m.read; })) { SRV.markRead(id).then(function () { loadChats(true); }).catch(function () {}); }
     }).catch(function () { $('chLog').textContent = ''; note('Не получилось загрузить переписку: нет связи.'); });
     SRV.isBlocked(other.id).then(function (b) { if (cur && cur.id === id) { cur.blocked = b; drawBlock(); } }).catch(function () {});
@@ -185,17 +203,86 @@
   function post(text) {
     if (!cur) { return; }
     var id = cur.id, tmp = { id: 'tmp' + Date.now(), text: text, at: new Date().toISOString(), mine: true, read: false, pending: true };
-    msgs.push(tmp); drawLog(true);
+    msgs.push(tmp); drawLog(true); burst();
     SRV.sendMessage(id, text).then(function (m) {
       if (!cur || cur.id !== id) { return; }
       var i = msgs.indexOf(tmp);
+      drawn[m.id] = true;   // это то же сообщение, что уже вылетело: второй раз не показываем
+      lastId = Math.max(lastId, m.id);
+      var node = $('chLog').querySelector('[data-id="' + tmp.id + '"]');
+      if (i >= 0 && node && !msgs.some(function (x) { return x.id === m.id; })) {
+        /* пузырь уже летит: не перерисовываем переписку, а только снимаем с него пометку «отправляется» */
+        msgs[i] = m; node.setAttribute('data-id', m.id); node.classList.remove('pending');
+        var tk = node.querySelector('.ch-tick'); if (tk) { tk.setAttribute('aria-label', 'доставлено'); }
+        return;
+      }
       if (msgs.some(function (x) { return x.id === m.id; })) { if (i >= 0) { msgs.splice(i, 1); } } else if (i >= 0) { msgs[i] = m; } else { msgs.push(m); }
-      lastId = Math.max(lastId, m.id); drawLog(true);
+      drawLog(true);
     }).catch(function (e) {
       tmp.pending = false; tmp.failed = true;
       if (cur && cur.id === id) { drawLog(true); if (/row-level|policy|42501/i.test(e.message + ' ' + e.code)) { note('Сообщение не отправлено: этот человек ограничил переписку.'); } }
     });
   }
+  /* Отправка: от кнопки разлетаются искры, как от стартующей ракеты. Живут полсекунды и исчезают. */
+  function burst() {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { return; }
+    var from = $('chSend').getBoundingClientRect(), host = chat.getBoundingClientRect(), box = el('div', 'ch-burst');
+    box.style.left = (from.left - host.left + from.width / 2) + 'px'; box.style.top = (from.top - host.top + from.height / 2) + 'px';
+    for (var i = 0; i < 9; i++) { var s = el('i'); s.style.setProperty('--a', (200 + i * 17 + Math.random() * 10) + 'deg'); s.style.setProperty('--d', (46 + Math.random() * 54) + 'px'); s.style.animationDelay = (i * 12) + 'ms'; box.appendChild(s); }
+    chat.appendChild(box); window.setTimeout(function () { if (box.parentNode) { box.parentNode.removeChild(box); } }, 800);
+  }
+
+  /* ---------- смайлики ---------- */
+  /* Обычные смайлики, которые есть на каждом телефоне: рисует их сам телефон, поэтому у всех они выглядят привычно. */
+  var EMOJI = [
+    ['Недавние', '🕘', []],
+    ['Лица', '😀', '😀 😃 😄 😁 😆 😅 😂 🤣 😊 🙂 😉 😍 🥰 😘 😗 😋 😜 🤪 😎 🤩 🥳 😏 😌 🤔 🤨 😐 😶 🙄 😬 😴 😢 😭 😤 😡 🤯 😱 😳 🥺 😇 🤗 🤭 🤫 😷 🤒 🥶 🥵 🤝 🙏'.split(' ')],
+    ['Жесты', '👍', '👍 👎 👌 ✌️ 🤞 🤟 🤙 👋 🖐️ ✋ 👏 🙌 🤲 💪 👊 ✊ 🤛 🤜 👉 👈 👆 👇 ☝️ ✍️ 🫶 🫡 🤷 🤦 🙋 🙆 🙅 💃 🕺 🏃 🚶 🧑‍💻 👨‍👩‍👧 👶 🧓 👀'.split(' ')],
+    ['Сердца', '❤️', '❤️ 🧡 💛 💚 💙 💜 🖤 🤍 🤎 💔 ❣️ 💕 💞 💓 💗 💖 💘 💝 💋 🌹 🌷 💐 🌸 🌺 🎁 🎉 🎊 🎂 🍰 🥂 🍾 ⭐ 🌟 ✨ 💫 🔥 💯 ✅ ❌ ❓ ❗'.split(' ')],
+    ['Жизнь', '🏠', '🏠 🚗 🚕 🚌 ✈️ 🚀 🌍 🌙 ☀️ ⛅ 🌧️ ❄️ ☕ 🍵 🍕 🍔 🍎 🍉 ⚽ 🏀 🥊 🎾 🎵 🎬 📷 📱 💻 💰 💳 🛒 🔧 🔨 💡 🔑 📍 ⏰ 📅 📞 ✉️ 🐶 🐱'.split(' ')]
+  ];
+  var etab = 1;
+  function recent() { try { return JSON.parse(window.localStorage.getItem('chat.emoji') || '[]') || []; } catch (e) { return []; } }
+  function insert(ch) {
+    var t = $('chText'), a = t.selectionStart, b = t.selectionEnd;
+    if (typeof a !== 'number') { a = b = t.value.length; }
+    if (t.value.length + ch.length > t.maxLength) { return; }
+    t.value = t.value.slice(0, a) + ch + t.value.slice(b);
+    try { t.setSelectionRange(a + ch.length, a + ch.length); } catch (e) { /* поле не в фокусе */ }
+    grow(); $('chSend').disabled = !t.value.trim();
+    var r = recent().filter(function (x) { return x !== ch; }); r.unshift(ch);
+    try { window.localStorage.setItem('chat.emoji', JSON.stringify(r.slice(0, 24))); } catch (e) { /* нет места */ }
+    if (etab !== 0) { drawEmoji(true); }   // вкладка «Недавние» появляется после первого смайлика; сетка под пальцем не прыгает
+  }
+  function drawEmoji(tabsOnly) {
+    var tabs = $('chEtabs'), grid = $('chEgrid'); tabs.textContent = '';
+    EMOJI[0][2] = recent();
+    if (etab === 0 && !EMOJI[0][2].length) { etab = 1; }
+    EMOJI.forEach(function (cat, i) {
+      if (i === 0 && !cat[2].length) { return; }
+      var b = el('button', '', cat[1]); b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('aria-label', cat[0]); b.setAttribute('aria-selected', i === etab ? 'true' : 'false');
+      b.addEventListener('click', function () { etab = i; drawEmoji(); });
+      tabs.appendChild(b);
+    });
+    if (tabsOnly) { return; }
+    grid.textContent = '';
+    EMOJI[etab][2].forEach(function (ch) {
+      var b = el('button', '', ch); b.type = 'button'; b.setAttribute('aria-label', 'Смайлик ' + ch);
+      /* клавиатура не должна выскакивать от нажатия на смайлик */
+      b.addEventListener('pointerdown', function (ev) { ev.preventDefault(); });
+      b.addEventListener('click', function () { insert(ch); });
+      grid.appendChild(b);
+    });
+  }
+  function closeEmoji() { $('chEmoji').hidden = true; $('chEbtn').setAttribute('aria-expanded', 'false'); }
+  $('chEbtn').addEventListener('click', function () {
+    var box = $('chEmoji'), open = box.hidden;
+    if (open) { $('chText').blur(); drawEmoji(); }
+    box.hidden = !open; this.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (open) { var l = $('chLog'); l.scrollTop = l.scrollHeight; }
+  });
+  $('chText').addEventListener('focus', closeEmoji);
+
   function grow() { var t = $('chText'); t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 132) + 'px'; }
   $('chText').addEventListener('input', function () { grow(); $('chSend').disabled = !this.value.trim(); });
   $('chText').addEventListener('keydown', function (ev) { if (ev.key === 'Enter' && !ev.shiftKey && window.matchMedia('(pointer: fine)').matches) { ev.preventDefault(); $('chForm').requestSubmit(); } });
@@ -203,7 +290,8 @@
     ev.preventDefault();
     var text = $('chText').value.replace(/\s+$/, '').replace(/^\s+/, '');
     if (!text || sending) { return; }
-    $('chText').value = ''; grow(); $('chSend').disabled = true; $('chText').focus();
+    var keep = !$('chEmoji').hidden;
+    $('chText').value = ''; grow(); $('chSend').disabled = true; if (!keep) { $('chText').focus(); }
     post(text);
   });
   function drawBlock() { $('chBlock').textContent = cur && cur.blocked ? 'Разблокировать' : 'Заблокировать'; note(cur && cur.blocked ? 'Вы заблокировали этого человека. Он не может вам писать.' : ''); }

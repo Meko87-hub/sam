@@ -778,6 +778,15 @@
   document.addEventListener('visibilitychange', wakeSync);
   document.addEventListener('pointerdown', function () { if (wakeBlocked) { wakeBlocked = false; wakeTried = true; window.setTimeout(wakeSync, 50); } }, true);
   $('dockDeals').addEventListener('click', function () { window.APP_DEALS.openList(); });
+  /* Экономия батареи: пока поверх главного экрана открыт другой, его анимации (Земля, звёзды, кометы) стоят на паузе.
+     Их всё равно не видно, а телефон тратил на них силы и грелся. */
+  (function () {
+    var layers = Array.prototype.slice.call(document.querySelectorAll('.page, .assistant'));
+    function sync() { var covered = layers.some(function (n) { return !n.hidden; }); if (covered) { document.documentElement.setAttribute('data-cover', '1'); } else { document.documentElement.removeAttribute('data-cover'); } }
+    if (window.MutationObserver) { var mo = new MutationObserver(sync); layers.forEach(function (n) { mo.observe(n, { attributes: true, attributeFilter: ['hidden'] }); }); }
+    sync();
+  })();
+
   /* Страховка: экраны листаются только вниз. Если что-то всё же сдвинуло экран вбок, возвращаем его на место. */
   document.addEventListener('scroll', function (ev) {
     var t = ev.target;
