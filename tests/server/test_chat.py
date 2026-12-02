@@ -92,7 +92,7 @@ try:
     sync(A,B); B.wait_for_timeout(3400); ok('Б: новые сообщения с эффектом, крупный смайлик', B.locator('.ch-msg.theirs.big').count()==6 and B.locator('.ch-msg.theirs').count()==15, str(B.locator('.ch-msg.theirs').count()))
     B.screenshot(path='shots/chat_emoji_tablet.png')
     sz=B.evaluate("(()=>{const t=getComputedStyle(document.querySelector('.ch-msg.theirs.big')),m=getComputedStyle(document.querySelector('.ch-msg.theirs.big'));return [t.fontSize,t.backgroundColor,t.borderTopWidth]})()"); ok('у получателя смайлик того же размера и без рамки', sz==['54px','rgba(0, 0, 0, 0)','0px'], str(sz))
-    sky=B.evaluate("(()=>{const r=document.querySelector('#chat > .pf-sky').getBoundingClientRect();return [Math.round(r.width),Math.round(r.height),getComputedStyle(document.querySelector('#chat > .pf-sky')).animationName]})()"); ok('небо в чате на весь экран и движется', sz and sky[0]>=B.viewport_size['width'] and sky[1]>=B.viewport_size['height'] and sky[2]=='chatsky', str(sky))
+    sky=B.evaluate("(()=>{const r=document.querySelector('.cosmos > .pf-sky').getBoundingClientRect();return [Math.round(r.width),Math.round(r.height),getComputedStyle(document.querySelector('.cosmos > .pf-sky')).animationName]})()"); ok('небо в чате на весь экран и движется', sz and sky[0]>=B.viewport_size['width'] and sky[1]>=B.viewport_size['height'] and sky[2]=='chatsky', str(sky))
     # сообщение приходит, когда А не в чате
     A.click('#chBack'); A.wait_for_timeout(300); A.click('#peClose'); sync(A,B)
     B.fill('#chText','Напишите дату, я посмотрю календарь.'); B.click('#chSend'); B.wait_for_timeout(400); sync(B,A)

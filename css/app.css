@@ -492,7 +492,7 @@ h1 { margin: 0; font-size: clamp(28px, 9vw, 36px); line-height: 1.06; font-weigh
 /* ---------- чат ---------- */
 .page.chat { padding: 0; background: #01030C; overflow: hidden; }
 .page.chat > * { position: relative; }
-.page.chat > .pf-sky { position: absolute; width: auto; max-width: none; opacity: 0.75; }
+.cosmos > .pf-sky { position: absolute; width: auto; max-width: none; opacity: 0.75; }
 .ch-head { display: flex; align-items: center; gap: 8px; padding: max(10px, env(safe-area-inset-top)) 12px 10px; border-bottom: 1px solid rgba(186,230,253,0.14); background: rgba(3,7,22,0.82); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
 .ch-who { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 2px 4px; border: 0; background: transparent; text-align: left; }
 .ch-head .ch-ava { width: 42px; height: 42px; font-size: 17px; }
@@ -572,14 +572,14 @@ html[data-hand="left"] .pf-rail.rare { left: auto; right: 4px; }
 html[data-cover] .sky, html[data-cover] .twinkle, html[data-cover] .comet, html[data-cover] .halo, html[data-cover] .orbit, html[data-cover] .orbit *, html[data-cover] .globe-map > div, html[data-cover] h1, html[data-cover] .mini-earth, html[data-cover] .dock-mic::after { animation-play-state: paused; }
 /* В чате галактика живая, но спокойная: один плавный поворот за пять минут, редкое мерцание и редкая комета.
    Движение медленное и неяркое, чтобы глаз его чувствовал, а не следил за ним; под сообщениями фон притемнён. */
-.page.chat > .pf-sky { inset: -22%; opacity: 0.95; animation: chatsky 70s ease-in-out infinite alternate; will-change: transform; }
-.page.chat > .pf-sky i { animation: twinkle 3.6s ease-in-out infinite; }
-.page.chat > .pf-sky b { top: 24%; right: 20%; width: 150px; animation: comet 13s ease-in 4s infinite; }
-.page.chat > .pf-sky::after { content: ""; position: absolute; inset: 0; background: radial-gradient(38% 30% at 28% 34%, rgba(99,102,241,0.34), transparent 70%), radial-gradient(34% 28% at 74% 62%, rgba(56,189,248,0.24), transparent 70%), radial-gradient(30% 24% at 52% 84%, rgba(192,132,252,0.2), transparent 70%); animation: nebula 9s ease-in-out infinite alternate; }
+.cosmos > .pf-sky { inset: -22%; opacity: 0.95; animation: chatsky 70s ease-in-out infinite alternate; will-change: transform; }
+.cosmos > .pf-sky i { animation: twinkle 3.6s ease-in-out infinite; }
+.cosmos > .pf-sky b { top: 24%; right: 20%; width: 150px; animation: comet 13s ease-in 4s infinite; }
+.cosmos > .pf-sky::after { content: ""; position: absolute; inset: 0; background: radial-gradient(38% 30% at 28% 34%, rgba(99,102,241,0.34), transparent 70%), radial-gradient(34% 28% at 74% 62%, rgba(56,189,248,0.24), transparent 70%), radial-gradient(30% 24% at 52% 84%, rgba(192,132,252,0.2), transparent 70%); animation: nebula 9s ease-in-out infinite alternate; }
 @keyframes chatsky { from { transform: rotate(-7deg) scale(1) translate(2%, -1%); } to { transform: rotate(9deg) scale(1.22) translate(-5%, 4%); } }
 @keyframes nebula { from { opacity: 0.2; transform: scale(1); } to { opacity: 1; transform: scale(1.12); } }
 .ch-log { background: linear-gradient(180deg, rgba(1,3,12,0.18), rgba(1,3,12,0.42)); padding-bottom: 18px; }
-@media (prefers-reduced-motion: reduce) { .page.chat > .pf-sky, .page.chat > .pf-sky i, .page.chat > .pf-sky b, .page.chat > .pf-sky::after { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .cosmos > .pf-sky, .cosmos > .pf-sky i, .cosmos > .pf-sky b, .cosmos > .pf-sky::after { animation: none; } }
 
 /* ---------- появление сообщений ---------- */
 /* Своё сообщение вылетает от кнопки отправки, чужое приплывает слева. По каждому один раз пробегает блик, как след кометы. */
@@ -623,7 +623,7 @@ html[data-cover] .sky, html[data-cover] .twinkle, html[data-cover] .comet, html[
 .ver { display: block; margin-top: 2px; font-size: 10px; font-weight: 500; letter-spacing: 0.02em; text-transform: none; color: rgba(201,211,230,0.55); }
 
 /* вторая россыпь мерцающих звёзд в чате: мигает в другом ритме, поэтому небо не пульсирует целиком */
-.page.chat > .pf-sky::before { content: ""; position: absolute; inset: 0; background-image: radial-gradient(2px 2px at 22% 30%, #fff, transparent), radial-gradient(1.6px 1.6px at 68% 22%, #BAE6FD, transparent), radial-gradient(2.2px 2.2px at 40% 55%, #fff, transparent), radial-gradient(1.6px 1.6px at 80% 48%, #E0F2FE, transparent), radial-gradient(2px 2px at 30% 78%, #fff, transparent), radial-gradient(1.8px 1.8px at 60% 70%, #C4B5FD, transparent), radial-gradient(1.6px 1.6px at 52% 38%, #fff, transparent); animation: twinkle 5.3s ease-in-out 1.2s infinite; }
+.cosmos > .pf-sky::before { content: ""; position: absolute; inset: 0; background-image: radial-gradient(2px 2px at 22% 30%, #fff, transparent), radial-gradient(1.6px 1.6px at 68% 22%, #BAE6FD, transparent), radial-gradient(2.2px 2.2px at 40% 55%, #fff, transparent), radial-gradient(1.6px 1.6px at 80% 48%, #E0F2FE, transparent), radial-gradient(2px 2px at 30% 78%, #fff, transparent), radial-gradient(1.8px 1.8px at 60% 70%, #C4B5FD, transparent), radial-gradient(1.6px 1.6px at 52% 38%, #fff, transparent); animation: twinkle 5.3s ease-in-out 1.2s infinite; }
 
 /* небо и Земля растягиваются на весь экран и на планшете (иначе общее правило для широких экранов сжимало их в полоску) */
 .page > .pf-sky, .page > .pf-space { align-self: stretch; justify-self: stretch; }
@@ -668,3 +668,51 @@ html, body { overflow: hidden; overscroll-behavior: none; }
 .swipe-hint.show { opacity: calc(0.35 + var(--k) * 0.65); }
 .swipe-hint.fwd { left: auto; right: 0; transform: translateX(calc(46px - var(--k) * 62px)) scale(calc(0.6 + var(--k) * 0.4)) rotate(180deg); }
 .swipe-hint.go { border-color: #7DD3FC; background: linear-gradient(135deg, rgba(56,189,248,0.95), rgba(99,102,241,0.95)); box-shadow: 0 0 22px rgba(125,211,252,0.7); }
+
+/* ================= ЕДИНЫЙ ФОН И СТЕКЛО =================
+   Один живой фон на всё приложение: галактика медленно поворачивается, звёзды мерцают, изредка пролетает комета.
+   Он лежит под всеми экранами, а сами экраны прозрачные. Новому экрану достаточно класса .page — фон у него уже есть.
+   Переход между экранами идёт над одним и тем же небом, поэтому приложение ощущается одним пространством. */
+.cosmos { position: absolute; inset: 0; z-index: 4; overflow: hidden; background: #01030C; opacity: 0; visibility: hidden; transition: opacity 0.3s, visibility 0.3s; pointer-events: none; }
+html[data-cover] .cosmos { opacity: 1; visibility: visible; }
+html:not([data-cover]) .cosmos * { animation-play-state: paused !important; }
+.cosmos > .pf-sky { position: absolute; width: auto; max-width: none; }
+.page, .assistant { background: linear-gradient(180deg, rgba(1,3,12,0.34), rgba(1,3,12,0.56)); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.page.pf, .page.chat { background: transparent; }
+:root { --glass: rgba(8, 14, 40, 0.5); }
+/* карточки и блоки на всех экранах: тёмное стекло со светлой кромкой сверху */
+.d-card, .me-block, .pe-gate, .offer, .terms, .pe-find, .me-card { box-shadow: inset 0 1px 0 rgba(255,255,255,0.08), 0 10px 30px rgba(1,3,12,0.35); }
+.a-head { border-bottom-color: rgba(186,230,253,0.22); }
+.info { background: rgba(8,14,40,0.55); }
+
+/* ---------- «Дела»: путь заказа ---------- */
+/* У каждого запроса видна его дорога: запрос → предложения → мастер → готово. Пройденная часть светится,
+   текущая точка пульсирует, а пока идёт поиск, по линии бежит огонёк. Статус читается с одного взгляда. */
+.d-track { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 4px 0 2px; }
+.d-step { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 11px; color: #7E8AA8; text-align: center; }
+.d-step::before { content: ""; position: relative; z-index: 1; width: 12px; height: 12px; border-radius: 50%; border: 2px solid rgba(186,230,253,0.3); background: #060B22; }
+.d-step::after { content: ""; position: absolute; top: 5px; left: -50%; width: 100%; height: 2px; background: rgba(186,230,253,0.16); }
+.d-step:first-child::after { display: none; }
+.d-step.done { color: #BAE6FD; }
+.d-step.done::before { border-color: #7DD3FC; background: #7DD3FC; box-shadow: 0 0 10px rgba(125,211,252,0.8); }
+.d-step.done::after { background: linear-gradient(90deg, #6366F1, #7DD3FC); }
+.d-step.now { color: #fff; font-weight: 600; }
+.d-step.now::before { animation: stepnow 1.8s ease-out infinite; }
+@keyframes stepnow { 0% { box-shadow: 0 0 0 0 rgba(125,211,252,0.7), 0 0 10px rgba(125,211,252,0.8); } 100% { box-shadow: 0 0 0 10px rgba(125,211,252,0), 0 0 10px rgba(125,211,252,0.8); } }
+/* поиск идёт: огонёк бежит к следующей точке */
+.d-track.seek .d-step:nth-child(2)::after { background: linear-gradient(90deg, rgba(125,211,252,0), #fff 50%, rgba(125,211,252,0)) 0 0 / 40% 100% no-repeat, rgba(186,230,253,0.16); animation: seekrun 1.6s linear infinite; }
+@keyframes seekrun { from { background-position: -40% 0, 0 0; } to { background-position: 140% 0, 0 0; } }
+.d-list .d-card { animation: rise 0.35s ease-out both; }
+.d-list .d-card:nth-child(2) { animation-delay: 0.05s; } .d-list .d-card:nth-child(3) { animation-delay: 0.1s; } .d-list .d-card:nth-child(4) { animation-delay: 0.15s; } .d-list .d-card:nth-child(n+5) { animation-delay: 0.2s; }
+
+/* ---------- «Люди»: кто сейчас рядом ---------- */
+/* Зелёная точка у тех, кто в сети; светящееся кольцо у тех, от кого есть непрочитанное. Строки появляются по очереди. */
+.pe-row .ch-ava, .pe-pin .ch-ava { position: relative; overflow: visible; }
+.pe-row .ch-ava img, .pe-pin .ch-ava img { border-radius: 50%; }
+.pe-row.on .ch-ava::after { content: ""; position: absolute; right: -1px; bottom: -1px; width: 14px; height: 14px; border-radius: 50%; background: #34D399; border: 2.5px solid #060B22; box-shadow: 0 0 8px #34D399; }
+.pe-row.unread .ch-ava { box-shadow: 0 0 0 2px #060B22, 0 0 0 4px #7DD3FC, 0 0 18px rgba(125,211,252,0.7); animation: ringglow 2.4s ease-in-out infinite; }
+@keyframes ringglow { 50% { box-shadow: 0 0 0 2px #060B22, 0 0 0 4px #A5B4FC, 0 0 26px rgba(165,180,252,0.9); } }
+.pe-row.unread .pe-mid span { color: #E6ECFF; font-weight: 600; }
+.pe-list .pe-row { animation: rise 0.3s ease-out both; }
+.pe-list .pe-row:nth-child(2) { animation-delay: 0.04s; } .pe-list .pe-row:nth-child(3) { animation-delay: 0.08s; } .pe-list .pe-row:nth-child(4) { animation-delay: 0.12s; } .pe-list .pe-row:nth-child(n+5) { animation-delay: 0.16s; }
+@media (prefers-reduced-motion: reduce) { .d-step.now::before, .d-track.seek .d-step::after, .pe-row.unread .ch-ava { animation: none !important; } }

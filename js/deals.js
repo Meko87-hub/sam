@@ -175,6 +175,12 @@
       top.appendChild(el('strong', '', r.cat));
       top.appendChild(el('span', 'd-status ' + st[1], st[0]));
       card.appendChild(top);
+      /* путь заказа: запрос → предложения → мастер → готово */
+      var at = { new: 0, offers: 1, chosen: 2, done: 3, rated: 4 }[r.status || 'offers'];
+      var track = el('div', 'd-track' + (at === 0 ? ' seek' : ''));
+      ['Запрос', 'Предложения', 'Мастер', 'Готово'].forEach(function (name, n) { track.appendChild(el('span', 'd-step' + (n < at || at === 4 ? ' done' : '') + (n === at ? ' done now' : ''), name)); });
+      track.setAttribute('role', 'img'); track.setAttribute('aria-label', 'Этап: ' + st[0]);
+      card.appendChild(track);
       card.appendChild(el('p', '', r.text));
       if (r.photos && r.photos.length) {
         var ph = el('div', 'd-photos');
@@ -395,7 +401,7 @@
     $('fMain').disabled = true;
   }
 
-  function openList() { if (window.APP_ME) { window.APP_ME.hide(); } if (window.APP_CHAT) { window.APP_CHAT.hide(); } $('dockDeals').classList.remove('news'); closeRequest(true); flow.hidden = true; deals.hidden = false; drawList(); $('dNew').focus({ preventScroll: true }); }
+  function openList() { if (window.APP_ME) { window.APP_ME.hide(); } if (window.APP_CHAT) { window.APP_CHAT.hide(); } $('dockDeals').classList.remove('news'); closeRequest(true); flow.hidden = true; deals.hidden = false; if (!ONLINE && !infoAuto && !$('dInfo').textContent) { $('dInfo').textContent = 'Режим показа: запросы хранятся на этом устройстве, а мастера и цены показаны для примера.'; } drawList(); $('dNew').focus({ preventScroll: true }); }
   function closeList() { deals.hidden = true; }
 
   /* ---------- новый запрос ---------- */

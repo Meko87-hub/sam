@@ -46,7 +46,8 @@
 
   /* ---------- список чатов и поиск ---------- */
   function row(p, sub, time, unread, onTap) {
-    var b = el('button', 'pe-row'); b.type = 'button';
+    var live = p && p.seen_at && (Date.now() - new Date(p.seen_at).getTime()) < 180000;
+    var b = el('button', 'pe-row' + (live ? ' on' : '') + (unread ? ' unread' : '')); b.type = 'button';
     var a = el('span', 'ch-ava'); avatar(a, p); b.appendChild(a);
     var mid = el('span', 'pe-mid'); mid.appendChild(el('strong', '', p.name || 'Человек')); mid.appendChild(el('span', '', sub)); b.appendChild(mid);
     var right = el('span', 'pe-right'); if (time) { right.appendChild(el('span', 'pe-time', time)); } if (unread) { right.appendChild(el('span', 'pe-badge', unread > 99 ? '99+' : String(unread))); }

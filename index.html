@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="СЭМ">
-<link rel="stylesheet" href="css/app.css?v=12021243">
+<link rel="stylesheet" href="css/app.css?v=12021305">
 </head>
 <body>
 <div class="app" id="app">
@@ -23,7 +23,7 @@
   <div class="comet c3" aria-hidden="true"></div>
 
   <header class="top">
-    <div class="brand">ВАШ ПОМОЩНИК<small class="ver" id="ver">версия 02.12 12:43</small></div>
+    <div class="brand">ВАШ ПОМОЩНИК<small class="ver" id="ver">версия 02.12 13:05</small></div>
     <button type="button" class="me-btn" id="meBtn" aria-label="Моя страница"><span id="meBtnPic">Я</span></button>
   </header>
 
@@ -63,6 +63,9 @@
     <button type="button" id="dockDeals">Дела</button>
     <button type="button" id="dockPeople">Люди</button>
   </nav>
+
+  <!-- Общий живой фон всех экранов: один на всё приложение. Любой новый экран получает его сам. -->
+  <div class="cosmos" aria-hidden="true"><div class="pf-sky"><i></i><b></b></div></div>
 
   <section class="assistant" id="assistant" aria-label="Помощник СЭМ" hidden>
     <header class="a-head">
@@ -105,7 +108,7 @@
       </button>
     </header>
     <div class="page-body">
-      <p class="info" id="dInfo">Пробный режим: запросы хранятся на этом устройстве, а мастера и цены показаны для примера.</p>
+      <p class="info" id="dInfo"></p>
       <p class="d-empty" id="dEmpty">Запросов пока нет. Опишите, что нужно починить или сделать, и добавьте фото.</p>
       <div id="dList"></div>
     </div>
@@ -183,7 +186,6 @@
 
   <!-- Страница человека: так её видят другие -->
   <section class="page pf" id="me" hidden aria-label="Страница">
-    <div class="pf-sky" aria-hidden="true"><i></i><b></b></div>
     <!-- Настоящая Земля с орбиты: те же снимки, что на главном экране -->
     <div class="pf-space" aria-hidden="true">
       <div class="pf-earth">
@@ -313,7 +315,6 @@
 
   <!-- Переписка -->
   <section class="page chat" id="chat" hidden aria-label="Чат">
-    <div class="pf-sky" aria-hidden="true"><i></i></div>
     <div class="ch-head">
       <button type="button" class="icon-btn" id="chBack" aria-label="Назад к чатам">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5.5L8 12l6.5 6.5"></path></svg>
@@ -350,16 +351,16 @@
 
   <div class="toast" id="toast" role="status" hidden></div>
 </div>
-<script src="js/faq.js?v=12021243"></script>
-<script src="js/matcher.js?v=12021243"></script>
-<script src="js/region.js?v=12021243"></script>
-<script src="js/catalog.js?v=12021243"></script>
-<script src="js/vendor/supabase.js?v=12021243"></script>
-<script src="js/config.js?v=12021243"></script>
-<script src="js/server.js?v=12021243"></script>
-<script src="js/app.js?v=12021243"></script>
-<script src="js/deals.js?v=12021243"></script>
-<script src="js/me.js?v=12021243"></script>
-<script src="js/chat.js?v=12021243"></script>
+<script src="js/faq.js?v=12021305"></script>
+<script src="js/matcher.js?v=12021305"></script>
+<script src="js/region.js?v=12021305"></script>
+<script src="js/catalog.js?v=12021305"></script>
+<script src="js/vendor/supabase.js?v=12021305"></script>
+<script src="js/config.js?v=12021305"></script>
+<script src="js/server.js?v=12021305"></script>
+<script src="js/app.js?v=12021305"></script>
+<script src="js/deals.js?v=12021305"></script>
+<script src="js/me.js?v=12021305"></script>
+<script src="js/chat.js?v=12021305"></script>
 </body>
 </html>
