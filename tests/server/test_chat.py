@@ -66,12 +66,17 @@ try:
     A.locator('#chEgrid button').nth(0).click(); A.locator('#chEgrid button').nth(11).click(); ok('смайлики попали в поле', A.input_value('#chText')=='😀😍', A.input_value('#chText'))
     A.click('#chSend'); A.wait_for_timeout(120); ok('искры при отправке', A.locator('.ch-burst i').count()==9)
     last=A.locator('.ch-msg').last; ok('одни смайлики крупно', 'big' in last.get_attribute('class') and 'new' in last.get_attribute('class'), last.get_attribute('class'))
+    for k in range(5): A.locator('#chEgrid button').nth(20+k).click(); A.click('#chSend'); A.wait_for_timeout(250)
+    A.wait_for_timeout(700)
+    vis=A.evaluate("(()=>{const l=document.getElementById('chLog').getBoundingClientRect(), m=[...document.querySelectorAll('.ch-msg')].pop().getBoundingClientRect(), p=document.getElementById('chEmoji').getBoundingClientRect(); return [Math.round(m.bottom), Math.round(l.bottom), Math.round(p.top)]})()")
+    ok('последний смайлик не закрыт панелью', vis[0]<=vis[1] and vis[0]<=vis[2], str(vis))
+    A.screenshot(path='shots/chat_emoji2.png')
     A.wait_for_timeout(900); ok('искры убраны', A.locator('.ch-burst').count()==0)
     A.screenshot(path='shots/chat_emoji.png')
-    A.locator('#chEtabs button').nth(0).click(); A.wait_for_timeout(150); ok('недавние смайлики', A.locator('#chEtabs button').count()==5 and A.locator('#chEgrid button').all_inner_texts()[:2]==['😍','😀'], str(A.locator('#chEgrid button').all_inner_texts()[:3]))
+    A.locator('#chEtabs button').nth(0).click(); A.wait_for_timeout(150); ok('недавние смайлики', A.locator('#chEtabs button').count()==5 and A.locator('#chEgrid button').all_inner_texts()[5:7]==['😍','😀'], str(A.locator('#chEgrid button').all_inner_texts()[:3]))
     A.click('#chEbtn'); A.fill('#chText','Спасибо 🙏 жду'); A.click('#chSend'); A.wait_for_timeout(300); ok('текст со смайликом обычным пузырём', 'big' not in A.locator('.ch-msg').last.get_attribute('class'))
     A.wait_for_timeout(3300); ok('после обновления эффект не повторяется', A.locator('.ch-msg.new').count()==0 or A.evaluate("[...document.querySelectorAll('.ch-msg.new')].every(e=>e.getAnimations().every(a=>a.playState==='finished'))"))
-    sync(A,B); B.wait_for_timeout(3400); ok('Б: новые сообщения с эффектом, крупный смайлик', B.locator('.ch-msg.theirs.big').count()==1 and B.locator('.ch-msg.theirs').count()==4)
+    sync(A,B); B.wait_for_timeout(3400); ok('Б: новые сообщения с эффектом, крупный смайлик', B.locator('.ch-msg.theirs.big').count()==6 and B.locator('.ch-msg.theirs').count()==9, str(B.locator('.ch-msg.theirs').count()))
     B.screenshot(path='shots/chat_emoji_tablet.png')
     # сообщение приходит, когда А не в чате
     A.click('#chBack'); A.wait_for_timeout(300); A.click('#peClose'); sync(A,B)
@@ -81,7 +86,7 @@ try:
     # нет связи
     A.evaluate("localStorage.setItem('fake.offline','1')"); A.fill('#chText','12 декабря'); A.click('#chSend'); A.wait_for_timeout(500)
     ok('без связи: не отправлено и можно повторить', A.locator('.ch-msg.failed').count()==1 and A.locator('.ch-again').count()==1)
-    A.evaluate("localStorage.removeItem('fake.offline')"); A.click('.ch-again'); A.wait_for_timeout(500); ok('повтор отправил', A.locator('.ch-msg.failed').count()==0 and A.locator('.ch-msg.mine').count()==5, A.locator('.ch-msg.mine').count())
+    A.evaluate("localStorage.removeItem('fake.offline')"); A.click('.ch-again'); A.wait_for_timeout(500); ok('повтор отправил', A.locator('.ch-msg.failed').count()==0 and A.locator('.ch-msg.mine').count()==10, A.locator('.ch-msg.mine').count())
     sync(A,B)
     # блокировка и жалоба
     B.wait_for_timeout(3400); B.click('#chMenu'); B.click('#chBlock'); B.wait_for_timeout(300); ok('Б заблокировал', 'заблокировали' in B.inner_text('#chNote')); sync(B,A)

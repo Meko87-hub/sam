@@ -570,9 +570,16 @@ html[data-hand="left"] .pf-rail.rare { left: auto; right: 4px; }
 .pf-l.clouds i { animation-timing-function: steps(1200); }
 /* главный экран закрыт другим экраном: его анимации стоят */
 html[data-cover] .sky, html[data-cover] .twinkle, html[data-cover] .comet, html[data-cover] .halo, html[data-cover] .orbit, html[data-cover] .orbit *, html[data-cover] .globe-map > div, html[data-cover] h1, html[data-cover] .mini-earth, html[data-cover] .dock-mic::after { animation-play-state: paused; }
-/* в чате небо неподвижно: там читают и пишут, движение только отвлекает и греет телефон */
-.page.chat > .pf-sky { inset: 0; animation: none; opacity: 0.8; }
-.page.chat > .pf-sky i, .page.chat > .pf-sky b { animation: none; display: none; }
+/* В чате галактика живая, но спокойная: один плавный поворот за пять минут, редкое мерцание и редкая комета.
+   Движение медленное и неяркое, чтобы глаз его чувствовал, а не следил за ним; под сообщениями фон притемнён. */
+.page.chat > .pf-sky { inset: -16%; opacity: 0.9; animation: chatsky 300s steps(900) infinite alternate; }
+.page.chat > .pf-sky i { animation: twinkle 6s steps(12) infinite; }
+.page.chat > .pf-sky b { top: 18%; right: 12%; animation: comet 27s ease-in 8s infinite; }
+.page.chat > .pf-sky::after { content: ""; position: absolute; inset: 0; background: radial-gradient(38% 30% at 28% 34%, rgba(99,102,241,0.34), transparent 70%), radial-gradient(34% 28% at 74% 62%, rgba(56,189,248,0.24), transparent 70%), radial-gradient(30% 24% at 52% 84%, rgba(192,132,252,0.2), transparent 70%); animation: nebula 22s steps(44) infinite alternate; }
+@keyframes chatsky { from { transform: rotate(-3deg) scale(1); } to { transform: rotate(4deg) scale(1.1) translate(-2.5%, 1.5%); } }
+@keyframes nebula { from { opacity: 0.35; } to { opacity: 0.9; } }
+.ch-log { background: linear-gradient(180deg, rgba(1,3,12,0.18), rgba(1,3,12,0.42)); padding-bottom: 18px; }
+@media (prefers-reduced-motion: reduce) { .page.chat > .pf-sky, .page.chat > .pf-sky i, .page.chat > .pf-sky b, .page.chat > .pf-sky::after { animation: none; } }
 
 /* ---------- появление сообщений ---------- */
 /* Своё сообщение вылетает от кнопки отправки, чужое приплывает слева. По каждому один раз пробегает блик, как след кометы. */

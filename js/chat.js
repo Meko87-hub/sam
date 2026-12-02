@@ -135,13 +135,20 @@
     frag.appendChild(b);
     return frag;
   }
+  /* Держим последнее сообщение на виду: сразу, на следующем кадре и после того, как закончится эффект появления.
+     Одного раза мало: высота переписки меняется, когда открывается панель смайликов или клавиатура. */
+  function toBottom() {
+    var l = $('chLog');
+    function go() { l.scrollTop = l.scrollHeight; }
+    go(); window.requestAnimationFrame(go); window.setTimeout(go, 120); window.setTimeout(go, 520);
+  }
   function atBottom() { var l = $('chLog'); return l.scrollHeight - l.scrollTop - l.clientHeight < 80; }
   function drawLog(stick) {
     var log = $('chLog'), was = atBottom();
     log.textContent = '';
     if (!msgs.length) { log.appendChild(el('div', 'ch-first', 'Это начало переписки. Поздоровайтесь.')); }
     msgs.forEach(function (m, i) { log.appendChild(bubble(m, msgs[i - 1])); });
-    if (stick || was) { log.scrollTop = log.scrollHeight; }
+    if (stick || was) { toBottom(); }
   }
   function note(text) { $('chNote').textContent = text || ''; $('chNote').hidden = !text; }
   function poll() {
@@ -153,7 +160,7 @@
       /* только чужие новые сообщения: дописываем их в конец, не трогая остальное, чтобы эффекты не обрывались */
       if (fresh.length && msgs.length && fresh.every(function (m) { return !m.mine; })) {
         fresh.forEach(function (m) { log.appendChild(bubble(m, msgs[msgs.length - 1])); msgs.push(m); lastId = Math.max(lastId, m.id); });
-        if (stick) { log.scrollTop = log.scrollHeight; }
+        if (stick) { toBottom(); }
         SRV.markRead(id).catch(function () {});
         fresh = [];
       }
@@ -279,9 +286,14 @@
     var box = $('chEmoji'), open = box.hidden;
     if (open) { $('chText').blur(); drawEmoji(); }
     box.hidden = !open; this.setAttribute('aria-expanded', open ? 'true' : 'false');
-    if (open) { var l = $('chLog'); l.scrollTop = l.scrollHeight; }
+    if (open) { toBottom(); }
   });
   $('chText').addEventListener('focus', closeEmoji);
+  /* Когда место под переписку сжимается (панель смайликов, клавиатура), конец переписки остаётся на виду. */
+  var nearEnd = true;
+  $('chLog').addEventListener('scroll', function () { nearEnd = atBottom(); }, { passive: true });
+  if (window.ResizeObserver) { new ResizeObserver(function () { if (nearEnd && !chat.hidden) { toBottom(); } }).observe($('chLog')); }
+  if (window.visualViewport) { window.visualViewport.addEventListener('resize', function () { if (nearEnd && !chat.hidden) { toBottom(); } }); }
 
   function grow() { var t = $('chText'); t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 132) + 'px'; }
   $('chText').addEventListener('input', function () { grow(); $('chSend').disabled = !this.value.trim(); });
