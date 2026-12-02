@@ -219,6 +219,7 @@
   function openWith(person) {
     if (!ONLINE) { if (window.APP_SAM) { window.APP_SAM.toast('В режиме показа чат выключен.'); } return; }
     if (!hasPage()) { if (window.APP_SAM) { window.APP_SAM.toast('Сначала заполните свою страницу: имя и @имя.'); } window.APP_ME.edit(); return; }
+    returnTo = null;
     SRV.openChat(person.id).then(function (id) { openChat(id, person); })
       .catch(function (e) { if (window.APP_SAM) { window.APP_SAM.toast(/ограничил/.test(e.message) ? 'Этот человек ограничил переписку.' : 'Чат не открылся: нет связи с сервером.'); } });
   }
@@ -339,7 +340,10 @@
     SRV.report(cur.other.id, 'other').then(function () { $('chMenuBox').hidden = true; if (window.APP_SAM) { window.APP_SAM.toast('Жалоба отправлена. Мы её рассмотрим.'); } })
       .catch(function () { note('Жалоба не отправилась: нет связи с сервером.'); });
   });
-  $('chWho').addEventListener('click', function () { if (cur) { stopPolling(); chat.hidden = true; window.APP_ME.show(cur.other); } });
+  /* Со страницы собеседника «назад» ведёт обратно в этот же чат, а не в общий список. */
+  var returnTo = null;
+  $('chWho').addEventListener('click', function () { if (cur) { returnTo = { id: cur.id, other: cur.other }; stopPolling(); chat.hidden = true; window.APP_ME.show(cur.other); } });
+  function back() { var r = returnTo; returnTo = null; if (r && ONLINE) { openChat(r.id, r.other); } else { openPeople(); } }
   $('chBack').addEventListener('click', function () { stopPolling(); cur = null; openPeople(); });
   $('peClose').addEventListener('click', function () { people.hidden = true; });
   $('peQ').addEventListener('input', find);
@@ -352,5 +356,5 @@
     window.setTimeout(function () { if (hasPage()) { SRV.seen().catch(function () {}); loadChats(true); } }, 2500);
   }
 
-  window.APP_CHAT = { open: openPeople, openWith: openWith, hide: function () { people.hidden = true; chat.hidden = true; stopPolling(); }, online: ONLINE };
+  window.APP_CHAT = { open: openPeople, back: back, openWith: openWith, hide: function () { people.hidden = true; chat.hidden = true; stopPolling(); }, online: ONLINE };
 })();

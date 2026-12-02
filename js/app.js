@@ -795,6 +795,105 @@
     if (t && t.scrollLeft && t.classList && (t.classList.contains('page-body') || t.classList.contains('ch-log') || t.classList.contains('log') || t.classList.contains('page'))) { t.scrollLeft = 0; }
   }, true);
 
+  /* ---------- «назад»: кнопка телефона и жесты ---------- */
+  /* Правило одно для всего приложения: «назад» возвращает на один шаг, а не выбрасывает из приложения.
+     Чат → список чатов → главный экран. С главного экрана «назад» закрывает приложение, как принято на телефоне. */
+  (function () {
+    var layers = Array.prototype.slice.call(document.querySelectorAll('.page, .assistant, .sheet'));
+    function covered() { return layers.some(function (n) { return !n.hidden; }); }
+    function shown(id) { var n = $(id); return n && !n.hidden; }
+    function tap(id) { var n = $(id); if (n) { n.click(); } }
+    /* Закрывает то, что сейчас сверху. Возвращает false, если закрывать нечего (мы на главном экране). */
+    function back() {
+      if (shown('diag')) { $('diag').parentNode.removeChild($('diag')); return true; }
+      if (shown('voiceSheet')) { tap('vsDone'); return true; }
+      if (shown('chat')) {
+        if (shown('chMenuBox')) { tap('chMenu'); return true; }
+        if (shown('chEmoji')) { tap('chEbtn'); if (document.activeElement && document.activeElement.blur) { document.activeElement.blur(); } return true; }
+        tap('chBack'); return true;
+      }
+      if (shown('meEdit')) { tap('meEditClose'); return true; }
+      if (shown('me')) { tap('meClose'); return true; }
+      if (shown('people')) { tap('peClose'); return true; }
+      if (shown('flow')) { tap('fClose'); return true; }
+      if (shown('request')) { tap('rClose'); return true; }
+      if (shown('deals')) { tap('dClose'); return true; }
+      if (shown('assistant')) { tap('closeAssistant'); return true; }
+      return false;
+    }
+    /* Кнопка «назад» телефона. Пока открыт любой экран поверх главного, в истории браузера лежит одна наша запись:
+       кнопка снимает её, а мы закрываем верхний экран и, если под ним остался ещё один, кладём запись снова. */
+    var held = false, skip = false;
+    function hold() {
+      var c = covered();
+      if (c && !held) { try { window.history.pushState({ sam: 1 }, ''); held = true; } catch (e) { /* история недоступна */ } }
+      else if (!c && held) { held = false; skip = true; window.history.back(); }
+    }
+    window.addEventListener('popstate', function () {
+      if (skip) { skip = false; return; }
+      held = false;
+      back();
+      window.setTimeout(hold, 0);
+    });
+    if (window.MutationObserver) { var mo = new MutationObserver(function () { window.setTimeout(hold, 0); }); layers.forEach(function (n) { mo.observe(n, { attributes: true, attributeFilter: ['hidden'] }); }); }
+    hold();
+
+    /* Жесты. Вправо — назад, где бы ни был палец. Влево в чате — страница собеседника.
+       Жест не срабатывает на рядах, которые сами листаются вбок, в полях ввода и при выделении текста. */
+    var hint = document.createElement('div'); hint.className = 'swipe-hint'; hint.setAttribute('aria-hidden', 'true');
+    hint.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5.5L8 12l6.5 6.5"></path></svg>';
+    document.querySelector('.app').appendChild(hint);
+    var g = null, NEED = 72;
+    function blocked(t) {
+      for (var n = t; n && n !== document.body; n = n.parentNode) {
+        if (!n.tagName) { continue; }
+        if (/^(INPUT|TEXTAREA|SELECT)$/.test(n.tagName) || n.isContentEditable) { return true; }
+        if (n.classList && (n.classList.contains('pf-albums') || n.classList.contains('pe-pins') || n.classList.contains('r-chips') || n.classList.contains('me-pins') || n.classList.contains('chips'))) { return n.scrollWidth > n.clientWidth + 4; }
+      }
+      return false;
+    }
+    function leftOk() { return shown('chat') && !shown('chEmoji'); }
+    function draw(dx) {
+      var dir = dx > 0 ? 1 : -1, a = Math.abs(dx), on = (dir > 0 && covered()) || (dir < 0 && leftOk());
+      if (!on || a < 14) { hint.className = 'swipe-hint'; return; }
+      var k = Math.min(a / NEED, 1);
+      hint.className = 'swipe-hint show' + (dir < 0 ? ' fwd' : '') + (k >= 1 ? ' go' : '');
+      hint.style.top = Math.max(70, Math.min(g.y, window.innerHeight - 90)) + 'px';
+      hint.style.setProperty('--k', k.toFixed(2));
+    }
+    document.addEventListener('touchstart', function (ev) {
+      g = null; if (ev.touches.length !== 1 || blocked(ev.target)) { return; }
+      g = { x: ev.touches[0].clientX, y: ev.touches[0].clientY, t: Date.now(), dx: 0, side: false };
+    }, { passive: true });
+    document.addEventListener('touchmove', function (ev) {
+      if (!g || ev.touches.length !== 1) { return; }
+      var dx = ev.touches[0].clientX - g.x, dy = ev.touches[0].clientY - g.y;
+      /* палец пошёл вверх или вниз: это прокрутка, жест отменяется до конца касания */
+      if (!g.side && Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { g = null; hint.className = 'swipe-hint'; return; }
+      if (Math.abs(dx) > 14 && Math.abs(dx) > Math.abs(dy) * 1.6) { g.side = true; }
+      g.dx = dx; if (g.side) { draw(dx); }
+    }, { passive: true });
+    function end() {
+      var s = g; g = null; hint.className = 'swipe-hint';
+      if (!s || !s.side || Date.now() - s.t > 900 || (window.getSelection && String(window.getSelection()).length)) { return; }
+      if (s.dx >= NEED && covered()) { back(); }
+      else if (s.dx <= -NEED && leftOk()) { tap('chWho'); }
+    }
+    document.addEventListener('touchend', end, { passive: true });
+    document.addEventListener('touchcancel', function () { g = null; hint.className = 'swipe-hint'; }, { passive: true });
+
+    /* Один раз подсказываем, что так можно: жест невидим, пока о нём не скажешь. */
+    if (window.MutationObserver && !load('nav.told', false)) {
+      var once = new MutationObserver(function () {
+        if (!shown('chat')) { return; }
+        once.disconnect(); save('nav.told', true);
+        window.setTimeout(function () { showToast('Проведите пальцем вправо, чтобы вернуться назад. Влево — страница собеседника.'); }, 900);
+      });
+      once.observe($('chat'), { attributes: true, attributeFilter: ['hidden'] });
+    }
+    window.APP_NAV = { back: back };
+  })();
+
   /* Высота приложения всегда равна видимой части экрана. Когда открывается клавиатура или панель браузера,
      приложение сжимается вместе с экраном: шапка остаётся наверху, поле ввода стоит над клавиатурой, ничего не уезжает. */
   (function () {
