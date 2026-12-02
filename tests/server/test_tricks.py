@@ -56,7 +56,8 @@ try:
     ok('строка не давит на нижнюю панель', gap>=6, str(gap)); B.screenshot(path='shots/t_home.png')
     B.evaluate("localStorage.removeItem('deals.requests')")
     B.click('#homeLine .hl.msg'); B.wait_for_timeout(400); ok('касание строки открывает «Люди»', B.is_visible('#people'))
-    B.click('.pe-row'); B.wait_for_timeout(900)
+    B.click('.pe-row'); B.wait_for_timeout(900); ok('подсказка о звезде не ложится на подсказку о жестах', B.inner_text('#chNote')=='')
+    B.wait_for_timeout(7000)
     ok('подсказка о звезде показана один раз', 'звезду' in B.inner_text('#chNote'), B.inner_text('#chNote'))
     ok('счётчик звёзд спрятан, пока звёзд нет', B.is_hidden('#chStars'))
     first=B.locator('.ch-msg.theirs').first

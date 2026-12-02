@@ -126,18 +126,20 @@
     var frag = document.createDocumentFragment();
     if (!prev || dayKey(prev.at) !== dayKey(m.at)) { frag.appendChild(el('div', 'ch-day', dayName(m.at))); }
     var fresh = !drawn[m.id]; drawn[m.id] = true;
-    var b = el('div', 'ch-msg ' + (m.mine ? 'mine' : 'theirs') + (m.pending ? ' pending' : '') + (m.failed ? ' failed' : '') + (fresh ? ' new' : '') + (ONLY_EMOJI.test(m.text) ? ' big' : ''));
+    var b = el('div', 'ch-msg ' + (m.mine ? 'mine' : 'theirs') + (m.pending ? ' pending' : '') + (m.failed ? ' failed' : '') + (fresh ? ' new' : '') + ((!m.kind || m.kind === 'text') && ONLY_EMOJI.test(m.text) ? ' big' : ''));
     b.setAttribute('data-id', m.id);
     /* после появления пузырь становится обычным: отметка «новый» нужна только на время эффекта */
     if (fresh) { window.setTimeout(function () { b.classList.remove('new'); }, 1300); }
-    b.appendChild(el('span', 'ch-text', m.text));
+    if (m.kind === 'photo') { b.classList.add('pic'); b.appendChild(photoNode(m)); }
+    else if (m.kind === 'voice') { b.classList.add('voice'); b.appendChild(voiceNode(m)); }
+    else { b.appendChild(el('span', 'ch-text', m.text)); }
     var meta = el('span', 'ch-meta', hm(m.at));
     if (m.mine) { var t = el('i', 'ch-tick' + (m.read ? ' read' : '')); t.setAttribute('aria-label', m.failed ? 'не отправлено' : (m.pending ? 'отправляется' : (m.read ? 'прочитано' : 'доставлено'))); meta.appendChild(t); }
     b.appendChild(meta);
     if (stars && stars.indexOf(m.id) >= 0) { b.classList.add('star'); }
     b.appendChild(el('i', 'ch-star', '✦'));
-    if (!m.mine && !m.pending) { b.addEventListener('click', function () { var now = Date.now(); if (now - tapAt < 380 && tapId === m.id) { tapAt = 0; try { window.getSelection().removeAllRanges(); } catch (e) { /* выделения нет */ } giveStar(m, b); } else { tapAt = now; tapId = m.id; } }); }
-    if (m.failed) { var again = el('button', 'ch-again', 'Не отправлено. Повторить'); again.type = 'button'; again.addEventListener('click', function () { msgs = msgs.filter(function (x) { return x !== m; }); drawLog(true); post(m.text); }); b.appendChild(again); }
+    if (!m.mine && !m.pending) { b.addEventListener('click', function () { var now = Date.now(); if (now - tapAt < 380 && tapId === m.id) { tapAt = 0; window.clearTimeout(viewTimer); try { window.getSelection().removeAllRanges(); } catch (e) { /* выделения нет */ } giveStar(m, b); } else { tapAt = now; tapId = m.id; } }); }
+    if (m.failed) { var again = el('button', 'ch-again', 'Не отправлено. Повторить'); again.type = 'button'; again.addEventListener('click', function () { msgs = msgs.filter(function (x) { return x !== m; }); drawLog(true); if (m.retry) { m.retry(); } else { post(m.text); } }); b.appendChild(again); }
     frag.appendChild(b);
     return frag;
   }
@@ -174,7 +176,8 @@
       /* пока своя звезда летит на сервер, ответ опроса её не стирает */
       if (list && Date.now() - starAt < 4000) { return; }
       stars = list; drawStars();
-      if (list && !hinted && !seenHint() && msgs.some(function (m) { return !m.mine; })) { hinted = true; try { window.localStorage.setItem('chat.starhint', '1'); } catch (e) { /* нет места */ } note('Понравилось сообщение? Двойное касание дарит ему звезду.'); window.setTimeout(function () { if ($('chNote').textContent.indexOf('звезду') > 0) { note(''); } }, 6000); }
+      if (list && !hinted && !seenHint() && msgs.some(function (m) { return !m.mine; })) { hinted = true; try { window.localStorage.setItem('chat.starhint', '1'); } catch (e) { /* нет места */ } /* подсказка приходит позже подсказки о жестах, чтобы они не легли друг на друга */
+        window.setTimeout(function () { if (!cur || cur.id !== id || chat.hidden || $('chNote').textContent) { return; } note('Понравилось сообщение? Двойное касание дарит ему звезду.'); window.setTimeout(function () { if ($('chNote').textContent.indexOf('звезду') > 0) { note(''); } }, 6000); }, 7000); }
     }).catch(function () {});
   }
   var starAt = 0;
@@ -264,9 +267,9 @@
   function stopPolling() { window.clearInterval(timer); timer = null; }
   function openChat(id, other) {
     hideOthers(); people.hidden = true; $('chMenuBox').hidden = true; $('chMenu').setAttribute('aria-expanded', 'false');
-    cur = { id: id, other: other, blocked: false }; msgs = []; lastId = 0; drawn = {}; closeEmoji(); stars = null; starAt = 0; closeSky(); drawStars();
+    cur = { id: id, other: other, blocked: false }; msgs = []; lastId = 0; drawn = {}; closeEmoji(); stars = null; starAt = 0; closeSky(); drawStars(); recEnd(false); stopPlay(); closeView();
     avatar($('chAva'), other); $('chName').textContent = other.name || 'Человек'; $('chStatus').textContent = status(other);
-    $('chText').value = ''; grow(); $('chSend').disabled = true; note('');
+    $('chText').value = ''; grow(); sendDraw(); note('');
     $('chLog').textContent = ''; $('chLog').appendChild(el('div', 'ch-first', 'Загружаю переписку…'));
     chat.hidden = false;
     SRV.messages(id, 0).then(function (list) {
@@ -289,6 +292,170 @@
     SRV.openChat(person.id).then(function (id) { openChat(id, person); })
       .catch(function (e) { if (window.APP_SAM) { window.APP_SAM.toast(/ограничил/.test(e.message) ? 'Этот человек ограничил переписку.' : 'Чат не открылся: нет связи с сервером.'); } });
   }
+  /* ---------- фото и голосовые ---------- */
+  var urls = {}, localUrl = {}, viewTimer = null, player = null, playing = null;
+  function fileUrl(path) {
+    if (localUrl[path]) { return Promise.resolve(localUrl[path]); }
+    var u = urls[path]; if (u && Date.now() - u[1] < 3000000) { return Promise.resolve(u[0]); }
+    return SRV.chatFileUrl(path).then(function (x) { urls[path] = [x, Date.now()]; return x; });
+  }
+  function mmss(s) { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
+  function photoNode(m) {
+    var box = el('span', 'ch-photo'), img = el('img'), size = /_(\d+)x(\d+)\./.exec(m.file || '') || [0, m.w || 4, m.h || 3];
+    box.style.aspectRatio = size[1] + ' / ' + size[2]; box.style.width = Math.round(Math.min(260, 260 * size[1] / size[2])) + 'px';
+    img.alt = 'Фото'; img.decoding = 'async';
+    img.addEventListener('load', function () { box.classList.add('ready'); });
+    if (m.local) { img.src = m.local; } else { fileUrl(m.file).then(function (u) { img.src = u; }).catch(function () { box.classList.add('lost'); box.setAttribute('data-note', 'Фото не загрузилось'); }); }
+    box.appendChild(img);
+    box.addEventListener('click', function () {
+      if (!img.src) { return; }
+      window.clearTimeout(viewTimer);
+      /* чужое фото открываем с короткой задержкой: двойное касание по нему дарит звезду */
+      viewTimer = window.setTimeout(function () { $('chViewImg').src = img.src; $('chView').hidden = false; }, m.mine || !stars ? 0 : 300);
+    });
+    return box;
+  }
+  function stopPlay() {
+    if (player) { try { player.pause(); } catch (e) { /* уже остановлен */ } }
+    if (playing) { playing.classList.remove('on'); playing.querySelector('.ch-v-fill').style.width = '0'; playing.querySelector('.ch-v-time').textContent = playing.getAttribute('data-dur'); }
+    playing = null;
+  }
+  function voiceNode(m) {
+    var box = el('span', 'ch-v'), btn = el('button', 'ch-v-play'), bars = el('span', 'ch-v-bars'), fill = el('span', 'ch-v-fill'), time = el('span', 'ch-v-time', mmss(m.dur || 0));
+    btn.type = 'button'; btn.setAttribute('aria-label', 'Слушать голосовое сообщение, ' + mmss(m.dur || 0));
+    box.setAttribute('data-dur', mmss(m.dur || 0));
+    /* рисунок волны у каждого сообщения свой и постоянный */
+    var seed = String(m.file || m.id).split('').reduce(function (a, c) { return (a * 31 + c.charCodeAt(0)) % 9973; }, 7);
+    for (var i = 0; i < 26; i += 1) { seed = (seed * 73 + 41) % 9973; var bar = el('i'); bar.style.height = (22 + seed % 78) + '%'; bars.appendChild(bar); }
+    bars.appendChild(fill);
+    btn.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      if (playing === box) { stopPlay(); return; }
+      stopPlay();
+      if (!player) {
+        player = new window.Audio();
+        player.addEventListener('timeupdate', function () { if (!playing) { return; } var d = player.duration && isFinite(player.duration) ? player.duration : Number(playing.getAttribute('data-sec')) || 1; playing.querySelector('.ch-v-fill').style.width = Math.min(100, player.currentTime / d * 100) + '%'; playing.querySelector('.ch-v-time').textContent = mmss(player.currentTime); });
+        player.addEventListener('ended', stopPlay);
+        player.addEventListener('error', function () { if (playing) { stopPlay(); toast('Не получилось проиграть запись на этом устройстве.'); } });
+      }
+      playing = box; box.classList.add('on');
+      if (window.APP_SAM) { window.APP_SAM.stop(); }
+      (m.local ? Promise.resolve(m.local) : fileUrl(m.file)).then(function (u) { if (playing !== box) { return; } player.src = u; return player.play(); })
+        .catch(function () { if (playing === box) { stopPlay(); toast('Запись не загрузилась: проверьте связь.'); } });
+    });
+    box.setAttribute('data-sec', m.dur || 0);
+    box.appendChild(btn); box.appendChild(bars); box.appendChild(time);
+    return box;
+  }
+  function closeView() { $('chView').hidden = true; $('chViewImg').removeAttribute('src'); }
+  $('chViewClose').addEventListener('click', closeView);
+  $('chView').addEventListener('click', function (e) { if (e.target === $('chView')) { closeView(); } });
+  function fileName(ext, w, h) { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8) + (w ? '_' + w + 'x' + h : '') + '.' + ext; }
+  /* Общая отправка файла: пузырь появляется сразу, файл уходит на сервер, потом уходит само сообщение. */
+  function postMedia(kind, blob, mime, name, text, extra) {
+    if (!cur) { return; }
+    var id = cur.id, tmp = { id: 'tmp' + Date.now(), text: text, at: new Date().toISOString(), mine: true, read: false, pending: true, kind: kind, file: '', dur: extra.dur || 0, local: extra.local, w: extra.w, h: extra.h };
+    tmp.retry = function () { postMedia(kind, blob, mime, name, text, extra); };
+    msgs.push(tmp); drawLog(true); burst();
+    SRV.uploadChatFile(id, blob, name, mime).then(function (path) {
+      localUrl[path] = extra.local;
+      return SRV.sendMessage(id, text, { kind: kind, file: path, dur: extra.dur || 0 });
+    }).then(function (m) {
+      if (!cur || cur.id !== id) { return; }
+      var i = msgs.indexOf(tmp), node = $('chLog').querySelector('[data-id="' + tmp.id + '"]');
+      drawn[m.id] = true; lastId = Math.max(lastId, m.id); m.local = extra.local;
+      if (msgs.some(function (x) { return x.id === m.id; })) { if (i >= 0) { msgs.splice(i, 1); } drawLog(true); return; }
+      if (i >= 0) { msgs[i] = m; }
+      if (node) { node.setAttribute('data-id', m.id); node.classList.remove('pending'); var tk = node.querySelector('.ch-tick'); if (tk) { tk.setAttribute('aria-label', 'доставлено'); } } else { drawLog(true); }
+    }).catch(function (e) {
+      var why = String((e && e.message) || '') + ' ' + String((e && e.code) || '');
+      if (!cur || cur.id !== id) { return; }
+      /* база ещё без хранилища для чата: не оставляем «вечно не отправленное», а объясняем */
+      if (/bucket|not found|PGRST204|column|schema cache/i.test(why)) { msgs = msgs.filter(function (x) { return x !== tmp; }); drawLog(true); note('Фото и голосовые включатся после обновления базы.'); return; }
+      tmp.pending = false; tmp.failed = true; drawLog(true);
+      if (/row-level|policy|42501/i.test(why)) { note('Сообщение не отправлено: этот человек ограничил переписку.'); }
+    });
+  }
+  function shrink(file, done) {
+    var url = URL.createObjectURL(file), img = new Image();
+    img.onload = function () {
+      var k = Math.min(1, 1280 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      c.toBlob(function (b) { done(b, c.width, c.height); }, 'image/jpeg', 0.78);
+    };
+    img.onerror = function () { URL.revokeObjectURL(url); done(null); };
+    img.src = url;
+  }
+  $('chPic').addEventListener('click', function () { if (cur && !cur.blocked) { $('chFile').click(); } });
+  $('chFile').addEventListener('change', function () {
+    var f = this.files && this.files[0]; this.value = '';
+    if (!f || !cur) { return; }
+    if (!/^image\//.test(f.type)) { toast('Это не фото. Выберите снимок из галереи.'); return; }
+    shrink(f, function (blob, w, h) {
+      if (!blob) { toast('Не получилось открыть это фото.'); return; }
+      postMedia('photo', blob, 'image/jpeg', fileName('jpg', w, h), '📷 Фото', { local: URL.createObjectURL(blob), w: w, h: h });
+    });
+  });
+  /* Голосовое: касание по микрофону начинает запись, стрелка отправляет, «Отмена» стирает. Дольше двух минут не пишем. */
+  var rec = null, REC_MAX = 120;
+  function recMime() {
+    var M = window.MediaRecorder; if (!M || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { return null; }
+    var list = [['audio/webm;codecs=opus', 'audio/webm', 'webm'], ['audio/webm', 'audio/webm', 'webm'], ['audio/mp4', 'audio/mp4', 'm4a'], ['audio/ogg;codecs=opus', 'audio/ogg', 'ogg']];
+    for (var i = 0; i < list.length; i += 1) { if (!M.isTypeSupported || M.isTypeSupported(list[i][0])) { return list[i]; } }
+    return null;
+  }
+  function recDraw() {
+    var on = !!rec;
+    $('chRec').hidden = !on; $('chText').hidden = on; $('chEbtn').hidden = on; $('chPic').hidden = on;
+    if (on) { $('chRecTime').textContent = mmss(rec.sec); $('chRec').classList.toggle('done', !!rec.stopped); }
+    sendDraw();
+  }
+  function sendDraw() {
+    var b = $('chSend'), mic = !rec && !$('chText').value.trim();
+    b.classList.toggle('mic', mic); b.disabled = false;
+    b.setAttribute('aria-label', rec ? 'Отправить голосовое сообщение' : (mic ? 'Записать голосовое сообщение' : 'Отправить'));
+  }
+  function recEnd(send) {
+    var r = rec; if (!r) { return; }
+    rec = null; window.clearInterval(r.timer); recDraw();
+    function done() {
+      r.stream.getTracks().forEach(function (t) { t.stop(); });
+      if (window.APP_SAM) { window.APP_SAM.busy(false); }
+      if (!send) { return; }
+      var sec = Math.round((r.endAt - r.startAt) / 1000), blob = new Blob(r.chunks, { type: r.mime[1] });
+      if (sec < 1 || blob.size < 200) { toast('Запись слишком короткая.'); return; }
+      postMedia('voice', blob, r.mime[1], fileName(r.mime[2]), '🎤 Голосовое сообщение', { local: URL.createObjectURL(blob), dur: Math.min(sec, REC_MAX) });
+    }
+    if (r.stopped) { done(); return; }
+    r.endAt = Date.now(); r.mr.onstop = done;
+    try { r.mr.stop(); } catch (e) { done(); }
+  }
+  function recStart() {
+    var mime = recMime();
+    if (!mime) { toast('Этот браузер не умеет записывать голос. Напишите текстом.'); return; }
+    if (rec || !cur || cur.blocked) { return; }
+    stopPlay(); if (window.APP_SAM) { window.APP_SAM.stop(); window.APP_SAM.busy(true); }
+    var id = cur.id;
+    navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }).then(function (stream) {
+      if (!cur || cur.id !== id || chat.hidden || rec) { stream.getTracks().forEach(function (t) { t.stop(); }); if (window.APP_SAM) { window.APP_SAM.busy(false); } return; }
+      var mr = new window.MediaRecorder(stream, { mimeType: mime[0], audioBitsPerSecond: 24000 });
+      rec = { mr: mr, stream: stream, chunks: [], mime: mime, sec: 0, startAt: Date.now(), endAt: 0, stopped: false };
+      var mine = rec;
+      mr.ondataavailable = function (e) { if (e.data && e.data.size) { mine.chunks.push(e.data); } };
+      mr.start(250);
+      mine.timer = window.setInterval(function () {
+        mine.sec = Math.round((Date.now() - mine.startAt) / 1000); $('chRecTime').textContent = mmss(mine.sec);
+        /* предел: запись останавливается и ждёт решения человека, сама не уходит */
+        if (mine.sec >= REC_MAX && !mine.stopped) { mine.stopped = true; mine.endAt = Date.now(); window.clearInterval(mine.timer); mr.onstop = function () { recDraw(); }; try { mr.stop(); } catch (e) { /* уже остановлена */ } note('Две минуты записаны. Отправьте или отмените.'); }
+      }, 250);
+      closeEmoji(); recDraw();
+    }).catch(function () {
+      if (window.APP_SAM) { window.APP_SAM.busy(false); }
+      note('Нет доступа к микрофону. Разрешите его в настройках браузера для этого сайта.');
+    });
+  }
+  $('chRecCancel').addEventListener('click', function () { recEnd(false); note(''); });
   function post(text) {
     if (!cur) { return; }
     var id = cur.id, tmp = { id: 'tmp' + Date.now(), text: text, at: new Date().toISOString(), mine: true, read: false, pending: true };
@@ -338,7 +505,7 @@
     if (t.value.length + ch.length > t.maxLength) { return; }
     t.value = t.value.slice(0, a) + ch + t.value.slice(b);
     try { t.setSelectionRange(a + ch.length, a + ch.length); } catch (e) { /* поле не в фокусе */ }
-    grow(); $('chSend').disabled = !t.value.trim();
+    grow(); sendDraw();
     var r = recent().filter(function (x) { return x !== ch; }); r.unshift(ch);
     try { window.localStorage.setItem('chat.emoji', JSON.stringify(r.slice(0, 24))); } catch (e) { /* нет места */ }
     if (etab !== 0) { drawEmoji(true); }   // вкладка «Недавние» появляется после первого смайлика; сетка под пальцем не прыгает
@@ -381,14 +548,16 @@
   if (window.visualViewport) { window.visualViewport.addEventListener('resize', function () { if (nearEnd && !chat.hidden) { toBottom(); } }); }
 
   function grow() { var t = $('chText'); t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 132) + 'px'; }
-  $('chText').addEventListener('input', function () { grow(); $('chSend').disabled = !this.value.trim(); });
+  $('chText').addEventListener('input', function () { grow(); sendDraw(); });
   $('chText').addEventListener('keydown', function (ev) { if (ev.key === 'Enter' && !ev.shiftKey && window.matchMedia('(pointer: fine)').matches) { ev.preventDefault(); $('chForm').requestSubmit(); } });
   $('chForm').addEventListener('submit', function (ev) {
     ev.preventDefault();
+    if (rec) { recEnd(true); note(''); return; }
     var text = $('chText').value.replace(/\s+$/, '').replace(/^\s+/, '');
-    if (!text || sending) { return; }
+    if (!text) { recStart(); return; }
+    if (sending) { return; }
     var keep = !$('chEmoji').hidden;
-    $('chText').value = ''; grow(); $('chSend').disabled = true; if (!keep) { $('chText').focus(); }
+    $('chText').value = ''; grow(); sendDraw(); if (!keep) { $('chText').focus(); }
     post(text);
   });
   function drawBlock() { $('chBlock').textContent = cur && cur.blocked ? 'Разблокировать' : 'Заблокировать'; note(cur && cur.blocked ? 'Вы заблокировали этого человека. Он не может вам писать.' : ''); }
@@ -410,7 +579,7 @@
   var returnTo = null;
   $('chWho').addEventListener('click', function () { if (cur) { returnTo = { id: cur.id, other: cur.other }; stopPolling(); chat.hidden = true; window.APP_ME.show(cur.other); } });
   function back() { var r = returnTo; returnTo = null; if (r && ONLINE) { openChat(r.id, r.other); } else { openPeople(); } }
-  $('chBack').addEventListener('click', function () { stopPolling(); cur = null; openPeople(); });
+  $('chBack').addEventListener('click', function () { recEnd(false); stopPlay(); closeView(); stopPolling(); cur = null; openPeople(); });
   $('peClose').addEventListener('click', function () { people.hidden = true; });
   $('peQ').addEventListener('input', find);
   $('peGateBtn').addEventListener('click', function () { people.hidden = true; window.APP_ME.edit(); });
@@ -422,6 +591,6 @@
     window.setTimeout(function () { if (hasPage()) { SRV.seen().catch(function () {}); loadChats(true); } }, 2500);
   }
 
-  window.APP_CHAT = { open: openPeople, back: back, openWith: openWith, hide: function () { people.hidden = true; chat.hidden = true; stopPolling(); }, online: ONLINE,
+  window.APP_CHAT = { open: openPeople, back: back, openWith: openWith, hide: function () { recEnd(false); stopPlay(); people.hidden = true; chat.hidden = true; stopPolling(); }, online: ONLINE,
     unread: function () { return chats.reduce(function (s, c) { return s + c.unread; }, 0); } };
 })();

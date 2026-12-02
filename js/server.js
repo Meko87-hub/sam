@@ -103,7 +103,7 @@
         q = afterId ? q.gt('id', afterId).order('id').limit(200) : q.order('id', { ascending: false }).limit(80);
         return rows(q).then(function (list) {
           if (!afterId) { list.reverse(); }
-          return list.map(function (m) { return { id: m.id, text: m.text, at: m.created_at, mine: m.sender === u.id, read: !!m.read_at, star: !!m.starred }; });
+          return list.map(function (m) { return { id: m.id, text: m.text, at: m.created_at, mine: m.sender === u.id, read: !!m.read_at, star: !!m.starred, kind: m.kind || 'text', file: m.file || '', dur: m.dur || 0 }; });
         });
       });
     },
@@ -113,9 +113,24 @@
         return one(client.from('messages').select('id').eq('chat_id', chatId).eq('sender', u.id).not('read_at', 'is', null).order('id', { ascending: false }).limit(1));
       }).then(function (row) { return row ? row.id : 0; });
     },
-    sendMessage: function (chatId, text) {
-      return ready().then(function () { return one(client.from('messages').insert({ chat_id: chatId, text: text }).select()); })
-        .then(function (m) { return { id: m.id, text: m.text, at: m.created_at, mine: true, read: false }; });
+    sendMessage: function (chatId, text, media) {
+      var row = { chat_id: chatId, text: text };
+      if (media) { row.kind = media.kind; row.file = media.file; if (media.dur) { row.dur = media.dur; } }
+      return ready().then(function () { return one(client.from('messages').insert(row).select()); })
+        .then(function (m) { return { id: m.id, text: m.text, at: m.created_at, mine: true, read: false, kind: m.kind || 'text', file: m.file || '', dur: m.dur || 0 }; });
+    },
+    /* Файл чата: лежит в закрытом хранилище в папке «чат/отправитель». Открыть его могут только двое собеседников. */
+    uploadChatFile: function (chatId, blob, name, mime) {
+      return ready().then(function (u) {
+        var path = chatId + '/' + u.id + '/' + name;
+        return client.storage.from('chat-files').upload(path, new Blob([blob], { type: mime }), { contentType: mime, upsert: false })
+          .then(function (r) { if (r.error) { fail(r.error); } return path; });
+      });
+    },
+    /* Временная ссылка на файл чата: живёт час. */
+    chatFileUrl: function (path) {
+      return ready().then(function () { return client.storage.from('chat-files').createSignedUrl(path, 3600); })
+        .then(function (r) { if (r.error || !r.data) { fail(r.error || { message: 'нет ссылки' }); } return r.data.signedUrl; });
     },
     markRead: function (chatId) {
       return ready().then(function (u) { return client.from('messages').update({ read_at: new Date().toISOString() }).eq('chat_id', chatId).neq('sender', u.id).is('read_at', null); })

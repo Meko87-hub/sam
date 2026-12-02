@@ -43,7 +43,7 @@ try:
     A.click('#pfRail [data-act=save]'); A.wait_for_timeout(200); ok('закрепил человека', A.inner_text('#pfRail [data-act=save] .pf-rl')=='Закреплено' and json.loads(A.evaluate("localStorage.getItem('me.saved')"))[0]['handle']=='aylar_photo')
     A.screenshot(path='shots/chat_person.png')
     A.click('#pfRail [data-act=write]'); A.wait_for_timeout(500); ok('чат открылся', A.is_visible('#chat') and A.inner_text('#chName')=='Айлар' and 'начало переписки' in A.inner_text('#chLog'))
-    ok('пустое не отправить', A.is_disabled('#chSend'))
+    ok('пустое поле: вместо отправки микрофон', 'mic' in A.get_attribute('#chSend','class'))
     geo=A.evaluate("(()=>{const r=id=>document.getElementById(id).getBoundingClientRect(), f=r('chForm'), l=r('chLog'), h=document.querySelector('.ch-head').getBoundingClientRect(); return [document.getElementById('chForm').parentNode.id, Math.round(h.top), Math.round(l.bottom)<=Math.round(f.top)+1, Math.round(f.bottom), innerHeight]})()")
     ok('шапка сверху, поле внизу, всё внутри экрана без прокрутки', geo[0]=='chat' and abs(geo[1])<=2 and geo[2] and geo[3]<=geo[4]+2, str(geo))
     A.fill('#chText','Здравствуйте, Айлар! Видел ваши фотографии гор.'); A.click('#chSend'); A.wait_for_timeout(300)

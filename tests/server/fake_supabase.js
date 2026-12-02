@@ -36,7 +36,9 @@
           var other = chat && (chat.a === u.id ? chat.b : chat.a);
           if (!chat || (d.blocks || []).some(function (b) { return b.blocker === other && b.blocked === u.id; })) { return { data: null, error: { code: '42501', message: 'new row violates row-level security policy' } }; }
           var seq = Number(localStorage.getItem('fake.seq') || '0') + 1; localStorage.setItem('fake.seq', String(seq));
-          var msg = { id: seq, chat_id: chat.id, sender: u.id, created_at: new Date().toISOString(), text: this.p.text, read_at: null };
+          var msg = { id: seq, chat_id: chat.id, sender: u.id, created_at: new Date().toISOString(), text: this.p.text, read_at: null, kind: this.p.kind || 'text', file: this.p.file || null, dur: this.p.dur || null };
+          if (this.p.kind && localStorage.getItem('fake.nomedia') === '1') { return { data: null, error: { code: 'PGRST204', message: "Could not find the 'kind' column of 'messages' in the schema cache" } }; }
+          if (msg.file && msg.file.indexOf(chat.id + '/' + u.id + '/') !== 0) { return { data: null, error: { code: '42501', message: 'new row violates row-level security policy' } }; }
           rows.push(msg); chat.last_at = msg.created_at; chat.last_text = msg.text; chat.last_sender = u.id; put(d); return { data: [msg], error: null };
         }
         if (this.t === 'blocks') { var bl = { blocker: u.id, blocked: this.p.blocked }; rows.push(bl); put(d); return { data: [bl], error: null }; }
@@ -83,11 +85,19 @@
       storage: { from: function (bucket) { return {
         upload: function (path, blob) {
           if (localStorage.getItem('fake.offline') === '1') { return Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }); }
+          if (bucket === 'chat-files') {
+            if (localStorage.getItem('fake.nomedia') === '1') { return Promise.resolve({ data: null, error: { message: 'Bucket not found' } }); }
+            var dd = db(), uu = me(), pp = path.split('/'), cc = (dd.chats || []).filter(function (c) { return c.id === pp[0] && (c.a === uu.id || c.b === uu.id); })[0];
+            if (!cc || pp[1] !== uu.id) { return Promise.resolve({ data: null, error: { message: 'new row violates row-level security policy' } }); }
+            var ff = JSON.parse(localStorage.getItem('fake.files') || '{}'); ff[bucket + ':' + path] = [blob.size, blob.type]; localStorage.setItem('fake.files', JSON.stringify(ff));
+            return Promise.resolve({ data: { path: path }, error: null });
+          }
           if (path.split('/')[0] !== me().id) { return Promise.resolve({ data: null, error: { message: 'row-level security' } }); }
           var f = JSON.parse(localStorage.getItem('fake.files') || '{}'); f[bucket + ':' + path] = [blob.size, blob.type]; localStorage.setItem('fake.files', JSON.stringify(f));
           return Promise.resolve({ data: { path: path }, error: null });
         },
         remove: function (paths) { var f = JSON.parse(localStorage.getItem('fake.files') || '{}'); paths.forEach(function (x) { delete f[bucket + ':' + x]; }); localStorage.setItem('fake.files', JSON.stringify(f)); return Promise.resolve({ data: [], error: null }); },
+        createSignedUrl: function (path) { var f = JSON.parse(localStorage.getItem('fake.files') || '{}'); if (!f[bucket + ':' + path]) { return Promise.resolve({ data: null, error: { message: 'Object not found' } }); } return Promise.resolve({ data: { signedUrl: /\.jpg$/.test(path) ? 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7' : 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=' }, error: null }); },
         createSignedUrls: function (paths) { return Promise.resolve({ data: paths.map(function (x) { return { path: x, signedUrl: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7#' + x }; }), error: null }); }
       }; } },
       auth: {

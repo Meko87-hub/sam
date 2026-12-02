@@ -119,4 +119,23 @@ ok('себе звезду не поставить', (await q(A,`update public.me
 ok('посторонний звезду не ставит', (await q(C,`update public.messages set starred=true returning id`)).rows.length === 0);
 ok('оба видят звезду', (await q(A,`select id from public.messages where starred`)).rows.length >= 1 && (await q(B,`select id from public.messages where starred`)).rows.length >= 1);
 ok('текст по-прежнему не изменить', !!(await q(B,`update public.messages set text='правка', starred=true where chat_id=$1`,[cid])).error);
+// ---------- фото и голосовые в чате ----------
+const mediaSql = fs.readFileSync('07-chat-media.txt','utf8').replace(/notify[^;]*;/,'');
+await db.exec(mediaSql); await db.exec(mediaSql);
+const f1 = cid+'/'+A+'/a_800x600.jpg';
+ok('А кладёт файл в свой чат', !(await q(A,`insert into storage.objects (bucket_id,name) values ('chat-files',$1)`,[f1])).error);
+ok('в чужую папку чата файл не положить', !!(await q(A,`insert into storage.objects (bucket_id,name) values ('chat-files',$1)`,[cid+'/'+B+'/a.jpg'])).error);
+ok('посторонний файл в чат не кладёт', !!(await q(C,`insert into storage.objects (bucket_id,name) values ('chat-files',$1)`,[cid+'/'+C+'/a.jpg'])).error);
+ok('кривой путь отклоняется', !!(await q(A,`insert into storage.objects (bucket_id,name) values ('chat-files',$1)`,['abc/'+A+'/a.jpg'])).error);
+ok('оба собеседника видят файл', (await q(A,`select * from storage.objects where bucket_id='chat-files'`)).rows.length === 1 && (await q(B,`select * from storage.objects where bucket_id='chat-files'`)).rows.length === 1);
+ok('посторонний и оператор файл не видят', (await q(C,`select * from storage.objects where bucket_id='chat-files'`)).rows.length === 0 && (await q(OP,`select * from storage.objects where bucket_id='chat-files'`)).rows.length === 0);
+ok('А отправляет фото', !(await q(A,`insert into public.messages (chat_id,text,kind,file) values ($1,'Фото','photo',$2)`,[cid,f1])).error);
+ok('А отправляет голосовое', !(await q(A,`insert into public.messages (chat_id,text,kind,file,dur) values ($1,'Голосовое','voice',$2,12)`,[cid,cid+'/'+A+'/v.webm'])).error);
+ok('нельзя сослаться на файл из чужой папки', !!(await q(A,`insert into public.messages (chat_id,text,kind,file) values ($1,'Фото','photo',$2)`,[cid,cid+'/'+B+'/x.jpg'])).error);
+ok('фото без файла отклоняется', !!(await q(A,`insert into public.messages (chat_id,text,kind) values ($1,'Фото','photo')`,[cid])).error);
+ok('голосовое длиннее пяти минут отклоняется', !!(await q(A,`insert into public.messages (chat_id,text,kind,file,dur) values ($1,'Г','voice',$2,900)`,[cid,cid+'/'+A+'/v2.webm'])).error);
+ok('обычный текст идёт как раньше', !(await q(B,`insert into public.messages (chat_id,text) values ($1,'Получила, спасибо')`,[cid])).error);
+await q(B,`insert into public.blocks (blocked) values ($1)`,[A]);
+ok('заблокированный файл не кладёт', !!(await q(A,`insert into storage.objects (bucket_id,name) values ('chat-files',$1)`,[cid+'/'+A+'/b.jpg'])).error);
+await q(B,`delete from public.blocks where blocked=$1`,[A]);
 console.log('ошибок:', bad); process.exit(bad?1:0);

@@ -1,0 +1,40 @@
+-- СЭМ: фото и голосовые сообщения в чате.
+-- Файлы лежат в закрытом хранилище, в папке чата. Видят их только двое собеседников. Оператор не видит.
+alter table public.messages add column if not exists kind text not null default 'text';
+alter table public.messages add column if not exists file text;
+alter table public.messages add column if not exists dur integer;
+alter table public.messages drop constraint if exists messages_media;
+alter table public.messages add constraint messages_media check (
+  (kind = 'text' and file is null and dur is null)
+  or (kind = 'photo' and file is not null and dur is null)
+  or (kind = 'voice' and file is not null and dur between 1 and 300));
+grant insert (chat_id, text, kind, file, dur) on public.messages to authenticated;
+
+-- Номер чата из пути файла: «чат/отправитель/имя». Чужой или кривой путь даёт пусто.
+create or replace function public.chat_of_file(name text) returns uuid
+language sql immutable as $$
+  select case when split_part(name, '/', 1) ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then split_part(name, '/', 1)::uuid end
+$$;
+revoke all on function public.chat_of_file(text) from public, anon;
+grant execute on function public.chat_of_file(text) to authenticated;
+
+-- Сообщение может ссылаться только на файл из своего чата и своей папки.
+drop policy if exists messages_send on public.messages;
+create policy messages_send on public.messages for insert to authenticated
+  with check (sender = auth.uid() and public.chat_other(chat_id) is not null and not public.is_blocked_by(public.chat_other(chat_id))
+    and (file is null or file like chat_id::text || '/' || auth.uid()::text || '/%'));
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('chat-files', 'chat-files', false, 2097152, array['image/jpeg', 'audio/webm', 'audio/mp4', 'audio/ogg'])
+on conflict (id) do update set public = false, file_size_limit = 2097152, allowed_mime_types = array['image/jpeg', 'audio/webm', 'audio/mp4', 'audio/ogg'];
+
+drop policy if exists chat_files_insert on storage.objects;
+create policy chat_files_insert on storage.objects for insert to authenticated
+  with check (bucket_id = 'chat-files' and public.chat_other(public.chat_of_file(name)) is not null
+    and split_part(name, '/', 2) = auth.uid()::text
+    and not public.is_blocked_by(public.chat_other(public.chat_of_file(name))));
+drop policy if exists chat_files_read on storage.objects;
+create policy chat_files_read on storage.objects for select to authenticated
+  using (bucket_id = 'chat-files' and public.chat_other(public.chat_of_file(name)) is not null);
+
+notify pgrst, 'reload schema';
