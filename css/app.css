@@ -716,3 +716,71 @@ html:not([data-cover]) .cosmos * { animation-play-state: paused !important; }
 .pe-list .pe-row { animation: rise 0.3s ease-out both; }
 .pe-list .pe-row:nth-child(2) { animation-delay: 0.04s; } .pe-list .pe-row:nth-child(3) { animation-delay: 0.08s; } .pe-list .pe-row:nth-child(4) { animation-delay: 0.12s; } .pe-list .pe-row:nth-child(n+5) { animation-delay: 0.16s; }
 @media (prefers-reduced-motion: reduce) { .d-step.now::before, .d-track.seek .d-step::after, .pe-row.unread .ch-ava { animation: none !important; } }
+
+
+/* ================= фишки окон ================= */
+/* Помощник: живая волна голоса. Голубая, пока СЭМ слушает; золотая, пока говорит. */
+.a-wave { flex: 0 0 auto; display: flex; align-items: center; gap: 3px; height: 30px; margin-right: 4px; opacity: 0; transition: opacity 0.25s; }
+.a-wave i { display: block; width: 3px; height: 5px; border-radius: 2px; background: #7DD3FC; }
+html[data-voice] .a-wave { opacity: 1; }
+html[data-voice] .a-wave i { animation: wave 0.8s ease-in-out infinite; }
+html[data-voice="speak"] .a-wave i { background: #FDE68A; animation-duration: 0.62s; }
+.a-wave i:nth-child(1) { animation-delay: -0.1s; } .a-wave i:nth-child(2) { animation-delay: -0.45s; } .a-wave i:nth-child(3) { animation-delay: -0.25s; } .a-wave i:nth-child(4) { animation-delay: -0.6s; }
+.a-wave i:nth-child(5) { animation-delay: -0.3s; } .a-wave i:nth-child(6) { animation-delay: -0.5s; } .a-wave i:nth-child(7) { animation-delay: -0.15s; }
+@keyframes wave { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(5.2); } }
+
+/* Главный экран: спутники запросов и сообщений на орбите, строка-переход под заголовком. */
+.sat-arm { position: absolute; inset: 0; }
+.sat.req, .sat.msg { top: -5px; left: calc(50% - 5px); width: 10px; height: 10px; }
+.sat.req { background: #7DD3FC; box-shadow: 0 0 14px 5px rgba(56,189,248,0.9); }
+.sat.msg { background: #FDE68A; box-shadow: 0 0 14px 5px rgba(253,230,138,0.9); }
+.home-line { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 10px; }
+.home-line[hidden] { display: none; }
+.hl { min-height: 40px; padding: 6px 14px 6px 12px; border-radius: 999px; border: 1px solid rgba(125,211,252,0.5); background: rgba(8,14,40,0.5); color: #E0F2FE; font-size: 13.5px; font-weight: 600; display: inline-flex; align-items: center; gap: 8px; }
+.hl::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #7DD3FC; box-shadow: 0 0 10px 3px rgba(56,189,248,0.8); }
+.hl.msg { border-color: rgba(253,230,138,0.55); color: #FEF3C7; }
+.hl.msg::before { background: #FDE68A; box-shadow: 0 0 10px 3px rgba(253,230,138,0.8); }
+
+/* Предложения мастеров: карточки подлетают по дуге с двух сторон, лучший мастер приходит по центру со светящимся ободом. */
+.offer.fly-l { animation: flyl 0.62s cubic-bezier(0.2, 0.85, 0.25, 1.08) both; }
+.offer.fly-r { animation: flyr 0.62s cubic-bezier(0.2, 0.85, 0.25, 1.08) both; }
+.offer.fly-mid { animation: flymid 0.6s cubic-bezier(0.2, 0.85, 0.25, 1.1) both; }
+@keyframes flyl { from { opacity: 0; transform: translate(-70px, 46px) rotate(-7deg) scale(0.86); } 60% { opacity: 1; } to { opacity: 1; transform: none; } }
+@keyframes flyr { from { opacity: 0; transform: translate(70px, 46px) rotate(7deg) scale(0.86); } 60% { opacity: 1; } to { opacity: 1; transform: none; } }
+@keyframes flymid { from { opacity: 0; transform: translateY(-26px) scale(0.8); } to { opacity: 1; transform: none; } }
+.offer.best { overflow: hidden; border-color: transparent; box-shadow: 0 0 30px rgba(56,189,248,0.32); }
+.offer.best::before { content: ""; position: absolute; left: 50%; top: 50%; width: 220%; aspect-ratio: 1; margin: -110% 0 0 -110%; background: conic-gradient(from 0deg, rgba(56,189,248,0) 0deg, #38BDF8 60deg, #FDE68A 110deg, rgba(99,102,241,0.2) 170deg, rgba(56,189,248,0) 360deg); animation: spin 7s linear infinite; }
+.offer.best::after { content: ""; position: absolute; inset: 1.5px; border-radius: 18.5px; background: rgba(7,12,36,0.94); }
+.offer.best > * { position: relative; z-index: 1; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Страница человека: общие с вами интересы светятся. */
+.pf-same-n { flex: 1 0 100%; font-size: 13px; color: #FDE68A; }
+.pf-chip { animation: rise 0.4s ease-out both; }
+.pf-chip.same { border-color: rgba(253,230,138,0.75); background: rgba(253,230,138,0.14); color: #FEF3C7; box-shadow: 0 0 16px rgba(253,230,138,0.35); }
+.pf-chip.same::before { content: "✦ "; color: #FDE68A; }
+
+/* Чат: звезда за тёплое сообщение и созвездие переписки. */
+.ch-star { display: none; position: absolute; top: -9px; right: -7px; width: 22px; height: 22px; border-radius: 50%; background: rgba(8,14,40,0.92); border: 1px solid rgba(253,230,138,0.7); color: #FDE68A; font-style: normal; font-size: 12px; line-height: 20px; text-align: center; box-shadow: 0 0 12px rgba(253,230,138,0.6); }
+.ch-msg.mine .ch-star { right: auto; left: -7px; }
+.ch-msg.star { overflow: visible; }
+.ch-msg.star .ch-star { display: block; animation: starin 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.5) both; }
+@keyframes starin { from { transform: scale(0) rotate(-120deg); } to { transform: none; } }
+.ch-fly { position: fixed; z-index: 90; width: 24px; height: 24px; font-style: normal; font-size: 22px; line-height: 24px; text-align: center; color: #FDE68A; text-shadow: 0 0 14px rgba(253,230,138,0.95); pointer-events: none; transition: transform 0.7s cubic-bezier(0.3, -0.3, 0.3, 1), opacity 0.7s ease-in; }
+.ch-stars { flex: 0 0 auto; min-height: 36px; padding: 4px 12px; border-radius: 999px; border: 1px solid rgba(253,230,138,0.55); background: rgba(253,230,138,0.1); color: #FDE68A; font-size: 14px; font-weight: 700; }
+.ch-stars.pop { animation: starpop 0.5s ease-out; }
+@keyframes starpop { 40% { transform: scale(1.3); box-shadow: 0 0 22px rgba(253,230,138,0.8); } }
+.ch-sky { position: absolute; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(2,5,18,0.6); }
+.ch-sky[hidden] { display: none; }
+.ch-sky-box { width: min(100%, 380px); padding: 18px; border-radius: 24px; border: 1px solid rgba(253,230,138,0.35); background: rgba(6,11,32,0.92); display: flex; flex-direction: column; gap: 10px; text-align: center; animation: rise 0.3s ease-out both; }
+.ch-sky-box svg { width: 100%; height: auto; border-radius: 16px; background: radial-gradient(ellipse at 30% 20%, rgba(99,102,241,0.25), rgba(3,7,22,0.2) 70%); }
+.sky-line { fill: none; stroke: rgba(253,230,138,0.45); stroke-width: 1; stroke-linejoin: round; stroke-dasharray: 600; stroke-dashoffset: 600; animation: skydraw 1.6s ease-out forwards; }
+.sky-star { fill: #FEF3C7; filter: drop-shadow(0 0 4px rgba(253,230,138,0.9)); animation: twk 2.8s steps(6) infinite; }
+@keyframes skydraw { to { stroke-dashoffset: 0; } }
+@keyframes twk { 50% { opacity: 0.45; } }
+.ch-sky-box strong { font-size: 17px; color: #FEF3C7; }
+.ch-sky-box p { font-size: 13.5px; line-height: 1.45; color: var(--muted); }
+.ch-sky-box button { min-height: 46px; border-radius: 14px; border: 0; background: linear-gradient(135deg, #38BDF8, #6366F1); color: #fff; font-size: 15px; font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .offer.best::before, html[data-voice] .a-wave i, .sky-star { animation: none; } .offer.fly-l, .offer.fly-r, .offer.fly-mid { animation: rise 0.2s both; } }
+/* Окна стали прозрачными, поэтому помощник под открытым окном прячем: иначе его переписка просвечивает. */
+.app:has(> .page:not([hidden])) > .assistant, body:has(.page:not([hidden])) .assistant { visibility: hidden; }

@@ -103,7 +103,7 @@
         q = afterId ? q.gt('id', afterId).order('id').limit(200) : q.order('id', { ascending: false }).limit(80);
         return rows(q).then(function (list) {
           if (!afterId) { list.reverse(); }
-          return list.map(function (m) { return { id: m.id, text: m.text, at: m.created_at, mine: m.sender === u.id, read: !!m.read_at }; });
+          return list.map(function (m) { return { id: m.id, text: m.text, at: m.created_at, mine: m.sender === u.id, read: !!m.read_at, star: !!m.starred }; });
         });
       });
     },
@@ -120,6 +120,16 @@
     markRead: function (chatId) {
       return ready().then(function (u) { return client.from('messages').update({ read_at: new Date().toISOString() }).eq('chat_id', chatId).neq('sender', u.id).is('read_at', null); })
         .then(function (r) { if (r.error) { fail(r.error); } });
+    },
+    /* Звёзды переписки: номера отмеченных сообщений. Если база ещё без звёзд, возвращает null, и чат работает как раньше. */
+    stars: function (chatId) {
+      return ready().then(function () { return client.from('messages').select('id').eq('chat_id', chatId).eq('starred', true).order('id').limit(500); })
+        .then(function (r) { return r.error ? null : (r.data || []).map(function (m) { return m.id; }); });
+    },
+    /* Звезду дарит только получатель сообщения: так устроены правила базы. */
+    star: function (id, on) {
+      return ready().then(function () { return client.from('messages').update({ starred: !!on }).eq('id', id).select(); })
+        .then(function (r) { if (r.error) { fail(r.error); } if (!r.data || !r.data.length) { throw new Error('звезда не сохранилась'); } });
     },
     isBlocked: function (id) { return ready().then(function () { return one(client.from('blocks').select('blocked').eq('blocked', id)); }).then(function (r) { return !!r; }); },
     block: function (id) { return ready().then(function () { return client.from('blocks').insert({ blocked: id }); }).then(function (r) { if (r.error && r.error.code !== '23505') { fail(r.error); } }); },

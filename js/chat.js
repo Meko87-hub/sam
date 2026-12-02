@@ -134,6 +134,9 @@
     var meta = el('span', 'ch-meta', hm(m.at));
     if (m.mine) { var t = el('i', 'ch-tick' + (m.read ? ' read' : '')); t.setAttribute('aria-label', m.failed ? 'не отправлено' : (m.pending ? 'отправляется' : (m.read ? 'прочитано' : 'доставлено'))); meta.appendChild(t); }
     b.appendChild(meta);
+    if (stars && stars.indexOf(m.id) >= 0) { b.classList.add('star'); }
+    b.appendChild(el('i', 'ch-star', '✦'));
+    if (!m.mine && !m.pending) { b.addEventListener('click', function () { var now = Date.now(); if (now - tapAt < 380 && tapId === m.id) { tapAt = 0; try { window.getSelection().removeAllRanges(); } catch (e) { /* выделения нет */ } giveStar(m, b); } else { tapAt = now; tapId = m.id; } }); }
     if (m.failed) { var again = el('button', 'ch-again', 'Не отправлено. Повторить'); again.type = 'button'; again.addEventListener('click', function () { msgs = msgs.filter(function (x) { return x !== m; }); drawLog(true); post(m.text); }); b.appendChild(again); }
     frag.appendChild(b);
     return frag;
@@ -158,6 +161,67 @@
     window.clearInterval(pin);
     pin = window.setInterval(function () { go(); n += 1; if (n >= 16) { window.clearInterval(pin); } }, 100);
   }
+  /* ---------- звёзды: тёплое сообщение отмечают двойным касанием, из звёзд складывается созвездие переписки ---------- */
+  var stars = null, tapAt = 0, tapId = 0, hinted = false;
+  function drawStars() {
+    var b = $('chStars'), n = stars ? stars.length : 0;
+    b.hidden = !n; b.textContent = '✦ ' + n; b.setAttribute('aria-label', 'Созвездие переписки, звёзд: ' + n);
+    Array.prototype.slice.call($('chLog').querySelectorAll('.ch-msg')).forEach(function (x) { x.classList.toggle('star', !!stars && stars.indexOf(Number(x.getAttribute('data-id'))) >= 0); });
+  }
+  function loadStars(id) {
+    return SRV.stars(id).then(function (list) {
+      if (!cur || cur.id !== id) { return; }
+      /* пока своя звезда летит на сервер, ответ опроса её не стирает */
+      if (list && Date.now() - starAt < 4000) { return; }
+      stars = list; drawStars();
+      if (list && !hinted && !seenHint() && msgs.some(function (m) { return !m.mine; })) { hinted = true; try { window.localStorage.setItem('chat.starhint', '1'); } catch (e) { /* нет места */ } note('Понравилось сообщение? Двойное касание дарит ему звезду.'); window.setTimeout(function () { if ($('chNote').textContent.indexOf('звезду') > 0) { note(''); } }, 6000); }
+    }).catch(function () {});
+  }
+  var starAt = 0;
+  function seenHint() { try { return window.localStorage.getItem('chat.starhint') === '1'; } catch (e) { return true; } }
+  function toast(t) { if (window.APP_SAM) { window.APP_SAM.toast(t); } }
+  function fly(from) {
+    var a = from.getBoundingClientRect(), s = el('i', 'ch-fly', '✦'); document.body.appendChild(s);
+    s.style.left = (a.left + a.width / 2 - 12) + 'px'; s.style.top = (a.top + a.height / 2 - 12) + 'px';
+    window.requestAnimationFrame(function () {
+      var t = $('chStars').hidden ? $('chMenu').getBoundingClientRect() : $('chStars').getBoundingClientRect();
+      s.style.transform = 'translate(' + Math.round(t.left + t.width / 2 - a.left - a.width / 2) + 'px,' + Math.round(t.top + t.height / 2 - a.top - a.height / 2) + 'px) scale(0.5) rotate(200deg)'; s.style.opacity = '0.2';
+    });
+    window.setTimeout(function () { s.remove(); $('chStars').classList.add('pop'); window.setTimeout(function () { $('chStars').classList.remove('pop'); }, 500); }, 720);
+  }
+  function giveStar(m, node) {
+    if (!stars) { return; }
+    var on = stars.indexOf(m.id) < 0, id = cur.id;
+    stars = on ? stars.concat([m.id]).sort(function (a, b) { return a - b; }) : stars.filter(function (x) { return x !== m.id; });
+    starAt = Date.now();
+    if (on) { fly(node); if (navigator.vibrate) { try { navigator.vibrate(12); } catch (e) { /* без вибрации */ } } }
+    window.setTimeout(drawStars, on ? 700 : 0); node.classList.toggle('star', on);
+    SRV.star(m.id, on).catch(function () {
+      if (!cur || cur.id !== id) { return; }
+      stars = on ? stars.filter(function (x) { return x !== m.id; }) : stars.concat([m.id]); starAt = 0; drawStars();
+      toast('Звезда не сохранилась: нет связи.');
+    });
+  }
+  /* Созвездие: у каждой звезды своё постоянное место, линии идут по порядку сообщений. */
+  function drawSky() {
+    var NS = 'http://www.w3.org/2000/svg', map = $('chSkyMap'), list = stars || [], pts = [], d = '';
+    while (map.firstChild) { map.removeChild(map.firstChild); }
+    list.slice(-60).forEach(function (id, i) {
+      var h = (id * 2654435761) % 4294967296, x = 18 + (h % 264), y = 16 + ((Math.floor(h / 264) + i * 37) % 138);
+      pts.push([x, y]); d += (i ? ' L' : 'M') + x + ' ' + y;
+    });
+    if (pts.length > 1) { var p = document.createElementNS(NS, 'path'); p.setAttribute('d', d); p.setAttribute('class', 'sky-line'); map.appendChild(p); }
+    pts.forEach(function (q, i) {
+      var c = document.createElementNS(NS, 'circle'); c.setAttribute('cx', q[0]); c.setAttribute('cy', q[1]); c.setAttribute('r', i === pts.length - 1 ? 4 : 2.6);
+      c.setAttribute('class', 'sky-star'); c.style.animationDelay = (i % 7 * 0.4) + 's'; map.appendChild(c);
+    });
+    $('chSkyN').textContent = 'В вашем созвездии ' + plural(list.length, 'звезда', 'звезды', 'звёзд');
+  }
+  function plural(n, a, b, c) { var m = n % 100, k = n % 10; return n + ' ' + (m > 10 && m < 20 ? c : (k === 1 ? a : (k > 1 && k < 5 ? b : c))); }
+  function closeSky() { $('chSky').hidden = true; }
+  $('chStars').addEventListener('click', function () { drawSky(); $('chSky').hidden = false; });
+  $('chSkyClose').addEventListener('click', closeSky);
+  $('chSky').addEventListener('click', function (e) { if (e.target === $('chSky')) { closeSky(); } });
   function atBottom() { var l = $('chLog'); return l.scrollHeight - l.scrollTop - l.clientHeight < 80; }
   function drawLog(stick) {
     var log = $('chLog'), was = atBottom();
@@ -170,6 +234,7 @@
   function poll() {
     if (!cur || chat.hidden || document.hidden) { return; }
     var id = cur.id;
+    if (stars) { loadStars(id); }
     Promise.all([SRV.messages(id, lastId), SRV.readUpTo(id)]).then(function (res) {
       if (!cur || cur.id !== id) { return; }
       var fresh = res[0].filter(function (m) { return !msgs.some(function (x) { return x.id === m.id; }); }), upTo = res[1], changed = false, log = $('chLog'), stick = atBottom();
@@ -199,7 +264,7 @@
   function stopPolling() { window.clearInterval(timer); timer = null; }
   function openChat(id, other) {
     hideOthers(); people.hidden = true; $('chMenuBox').hidden = true; $('chMenu').setAttribute('aria-expanded', 'false');
-    cur = { id: id, other: other, blocked: false }; msgs = []; lastId = 0; drawn = {}; closeEmoji();
+    cur = { id: id, other: other, blocked: false }; msgs = []; lastId = 0; drawn = {}; closeEmoji(); stars = null; starAt = 0; closeSky(); drawStars();
     avatar($('chAva'), other); $('chName').textContent = other.name || 'Человек'; $('chStatus').textContent = status(other);
     $('chText').value = ''; grow(); $('chSend').disabled = true; note('');
     $('chLog').textContent = ''; $('chLog').appendChild(el('div', 'ch-first', 'Загружаю переписку…'));
@@ -209,7 +274,7 @@
       msgs = list; lastId = list.length ? list[list.length - 1].id : 0;
       /* старая переписка появляется сразу, без эффектов: они только для новых сообщений */
       list.forEach(function (m) { drawn[m.id] = true; });
-      drawLog(true);
+      drawLog(true); loadStars(id);
       if (list.some(function (m) { return !m.mine && !m.read; })) { SRV.markRead(id).then(function () { loadChats(true); }).catch(function () {}); }
     }).catch(function () { $('chLog').textContent = ''; note('Не получилось загрузить переписку: нет связи.'); });
     SRV.isBlocked(other.id).then(function (b) { if (cur && cur.id === id) { cur.blocked = b; drawBlock(); } }).catch(function () {});
@@ -357,5 +422,6 @@
     window.setTimeout(function () { if (hasPage()) { SRV.seen().catch(function () {}); loadChats(true); } }, 2500);
   }
 
-  window.APP_CHAT = { open: openPeople, back: back, openWith: openWith, hide: function () { people.hidden = true; chat.hidden = true; stopPolling(); }, online: ONLINE };
+  window.APP_CHAT = { open: openPeople, back: back, openWith: openWith, hide: function () { people.hidden = true; chat.hidden = true; stopPolling(); }, online: ONLINE,
+    unread: function () { return chats.reduce(function (s, c) { return s + c.unread; }, 0); } };
 })();

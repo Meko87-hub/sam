@@ -1,0 +1,5 @@
+-- Звёзды в переписке: получатель отмечает тёплое сообщение.
+-- Кто может ставить, уже решает правило messages_mark: только тот, кому сообщение написано.
+alter table public.messages add column if not exists starred boolean not null default false;
+grant update (starred) on public.messages to authenticated;
+notify pgrst, 'reload schema';

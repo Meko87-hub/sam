@@ -62,8 +62,13 @@
   function currentVoice() {
     return (prefs.uri && byUri(prefs.uri)) || (prefs.kind && bestOf(prefs.kind)) || voices[0] || null;
   }
+  /* Волна в шапке помощника: голубая, пока СЭМ слушает, золотая, пока говорит. */
+  function voiceMark() {
+    var v = speakingNow ? 'speak' : (listening ? 'listen' : '');
+    if (v) { document.documentElement.setAttribute('data-voice', v); } else { document.documentElement.removeAttribute('data-voice'); }
+  }
   function talking(on) {
-    speakingNow = on; if (typeof wakeSync === 'function') { wakeSync(); }
+    speakingNow = on; if (typeof wakeSync === 'function') { wakeSync(); } voiceMark();
     miniEarth.classList.toggle('talk', on);
     if (eq) { eq.classList.toggle('live', on); }
     status.textContent = on ? 'Говорю…' : (listening ? 'Слушаю вас…' : 'Отвечаю на ваши вопросы');
@@ -565,7 +570,7 @@
   };
   function micDraw() {
     var b = $('micBtn');
-    b.classList.toggle('listening', listening);
+    b.classList.toggle('listening', listening); voiceMark();
     b.setAttribute('aria-pressed', listening ? 'true' : 'false');
     b.setAttribute('aria-label', listening ? 'Идёт запись. Нажмите, чтобы закончить' : 'Сказать вопрос голосом');
     status.textContent = listening ? 'Слушаю вас…' : 'Отвечаю на ваши вопросы';
@@ -808,6 +813,7 @@
       if (shown('diag')) { $('diag').parentNode.removeChild($('diag')); return true; }
       if (shown('voiceSheet')) { tap('vsDone'); return true; }
       if (shown('chat')) {
+        if (shown('chSky')) { tap('chSkyClose'); return true; }
         if (shown('chMenuBox')) { tap('chMenu'); return true; }
         if (shown('chEmoji')) { tap('chEbtn'); if (document.activeElement && document.activeElement.blur) { document.activeElement.blur(); } return true; }
         tap('chBack'); return true;

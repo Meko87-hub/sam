@@ -111,4 +111,12 @@ ok('А не видит, кто его заблокировал', (await q(A,`sel
 ok('Б снимает блокировку, А снова пишет', !(await q(B,`delete from public.blocks where blocked=$1`,[A])).error && !(await q(A,`insert into public.messages (chat_id,text) values ($1,'спасибо')`,[cid])).error);
 ok('жалоба уходит', !(await q(A,`insert into public.reports (target,reason) values ($1,'spam')`,[C])).error);
 ok('жалобы читает только оператор', (await q(A,`select * from public.reports`)).rows.length === 0 && (await q(OP,`select * from public.reports`)).rows.length === 1);
+// ---------- звёзды переписки ----------
+const starSql = fs.readFileSync('06-stars.txt','utf8').replace(/notify[^;]*;/,'');
+await db.exec(starSql); await db.exec(starSql);
+ok('Б дарит звезду сообщению А', (await q(B,`update public.messages set starred=true where chat_id=$1 and sender=$2 returning id`,[cid,A])).rows.length >= 1);
+ok('себе звезду не поставить', (await q(A,`update public.messages set starred=true where sender=$1 and starred=false returning id`,[A])).rows.length === 0);
+ok('посторонний звезду не ставит', (await q(C,`update public.messages set starred=true returning id`)).rows.length === 0);
+ok('оба видят звезду', (await q(A,`select id from public.messages where starred`)).rows.length >= 1 && (await q(B,`select id from public.messages where starred`)).rows.length >= 1);
+ok('текст по-прежнему не изменить', !!(await q(B,`update public.messages set text='правка', starred=true where chat_id=$1`,[cid])).error);
 console.log('ошибок:', bad); process.exit(bad?1:0);

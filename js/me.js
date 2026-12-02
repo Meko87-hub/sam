@@ -231,7 +231,7 @@
     shown = p;
     var own = !p.demo && !p.remote, pic = $('pfPic');
     if (p.remote) { p.online = p.seen_at && (Date.now() - new Date(p.seen_at).getTime()) < 180000; }
-    $('pfDemo').hidden = own; $('pfOn').hidden = !p.online;
+    $('pfDemo').hidden = !p.demo; $('pfOn').hidden = !p.online;
     pic.textContent = '';
     if (p.photo) { var im = el('img'); im.src = p.photo; im.alt = ''; pic.appendChild(im); } else { pic.textContent = (p.name || 'Я').trim().charAt(0).toUpperCase(); }
     pic.className = 'pf-pic' + (p.demo ? ' demo' : '');
@@ -261,7 +261,13 @@
     });
     if (own) { var add = btn('', 'pf-album add', soon('Альбомы появятся вместе с публикациями.')); add.appendChild(el('span', 'pf-album-pic', '+')); add.appendChild(el('span', 'pf-album-name', 'Альбом')); al.appendChild(add); }
     var tg = $('pfTags'); tg.textContent = '';
-    if (own ? true : true) { (p.tags || []).forEach(function (t) { tg.appendChild(el('span', 'pf-chip', t)); }); }
+    /* Созвездие интересов: общие с вами стоят первыми и светятся. */
+    var mineTags = own ? [] : (me.tags || []).map(function (t) { return String(t).toLowerCase(); });
+    var same = (p.tags || []).filter(function (t) { return mineTags.indexOf(String(t).toLowerCase()) >= 0; });
+    if (same.length) { tg.appendChild(el('span', 'pf-same-n', 'Общих интересов: ' + same.length)); }
+    same.concat((p.tags || []).filter(function (t) { return same.indexOf(t) < 0; })).forEach(function (t, i) {
+      var c = el('span', 'pf-chip' + (same.indexOf(t) >= 0 ? ' same' : ''), t); c.style.animationDelay = (i * 0.09) + 's'; tg.appendChild(c);
+    });
     tg.hidden = !(p.tags && p.tags.length);
     var nt = $('pfNets'); nt.textContent = '';
     NETS.forEach(function (n) { var has = p.nets && p.nets[n.id]; if (!has) { return; } var a = el('a', 'pf-net'); a.href = n.url(has); a.target = '_blank'; a.rel = 'noopener noreferrer'; a.appendChild(el('strong', '', n.name)); a.appendChild(el('span', '', '@' + has)); nt.appendChild(a); });

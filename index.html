@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="СЭМ">
-<link rel="stylesheet" href="css/app.css?v=12021305">
+<link rel="stylesheet" href="css/app.css?v=12021400">
 </head>
 <body>
 <div class="app" id="app">
@@ -23,13 +23,13 @@
   <div class="comet c3" aria-hidden="true"></div>
 
   <header class="top">
-    <div class="brand">ВАШ ПОМОЩНИК<small class="ver" id="ver">версия 02.12 13:05</small></div>
+    <div class="brand">ВАШ ПОМОЩНИК<small class="ver" id="ver">версия 02.12 14:00</small></div>
     <button type="button" class="me-btn" id="meBtn" aria-label="Моя страница"><span id="meBtnPic">Я</span></button>
   </header>
 
   <div class="globe-wrap" aria-hidden="true">
     <div class="halo"></div>
-    <div class="orbit"><span class="sat"></span></div>
+    <div class="orbit" id="orbit"><span class="sat"></span></div>
     <div class="globe">
       <div class="globe-map">
         <div class="earth-night"></div>
@@ -50,6 +50,7 @@
       <span class="ask-go" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></span>
     </button>
 
+    <div class="home-line" id="homeLine" hidden></div>
     <div class="quick" id="quick"></div>
   </main>
 
@@ -74,6 +75,7 @@
         <strong>СЭМ</strong>
         <span id="aStatus">Отвечаю на ваши вопросы</span>
       </div>
+      <span class="a-wave" id="aWave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
       <button type="button" class="icon-btn" id="voiceBtn" aria-label="Настройки голоса СЭМа">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"></path><circle cx="16" cy="7" r="2"></circle><circle cx="8" cy="17" r="2"></circle></svg>
       </button>
@@ -323,6 +325,7 @@
         <span class="ch-ava" id="chAva"></span>
         <span class="ch-names"><strong id="chName"></strong><span id="chStatus"></span></span>
       </button>
+      <button type="button" class="ch-stars" id="chStars" hidden></button>
       <button type="button" class="icon-btn" id="chMenu" aria-label="Действия" aria-expanded="false">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.9"></circle><circle cx="12" cy="12" r="1.9"></circle><circle cx="12" cy="19" r="1.9"></circle></svg>
       </button>
@@ -330,6 +333,14 @@
     <div class="ch-menu" id="chMenuBox" hidden>
       <button type="button" id="chBlock">Заблокировать</button>
       <button type="button" id="chReport">Пожаловаться</button>
+    </div>
+    <div class="ch-sky" id="chSky" hidden>
+      <div class="ch-sky-box" role="dialog" aria-label="Созвездие переписки">
+        <svg id="chSkyMap" viewBox="0 0 300 170" aria-hidden="true"></svg>
+        <strong id="chSkyN"></strong>
+        <p>Двойное касание по сообщению собеседника дарит звезду. Повторное касание забирает её. Звёзды видите только вы двое.</p>
+        <button type="button" id="chSkyClose">Понятно</button>
+      </div>
     </div>
     <div class="ch-log" id="chLog" aria-live="polite"></div>
     <p class="ch-note" id="chNote" hidden></p>
@@ -351,16 +362,17 @@
 
   <div class="toast" id="toast" role="status" hidden></div>
 </div>
-<script src="js/faq.js?v=12021305"></script>
-<script src="js/matcher.js?v=12021305"></script>
-<script src="js/region.js?v=12021305"></script>
-<script src="js/catalog.js?v=12021305"></script>
-<script src="js/vendor/supabase.js?v=12021305"></script>
-<script src="js/config.js?v=12021305"></script>
-<script src="js/server.js?v=12021305"></script>
-<script src="js/app.js?v=12021305"></script>
-<script src="js/deals.js?v=12021305"></script>
-<script src="js/me.js?v=12021305"></script>
-<script src="js/chat.js?v=12021305"></script>
+<script src="js/faq.js?v=12021400"></script>
+<script src="js/matcher.js?v=12021400"></script>
+<script src="js/region.js?v=12021400"></script>
+<script src="js/catalog.js?v=12021400"></script>
+<script src="js/vendor/supabase.js?v=12021400"></script>
+<script src="js/config.js?v=12021400"></script>
+<script src="js/server.js?v=12021400"></script>
+<script src="js/app.js?v=12021400"></script>
+<script src="js/deals.js?v=12021400"></script>
+<script src="js/me.js?v=12021400"></script>
+<script src="js/chat.js?v=12021400"></script>
+<script src="js/home.js?v=12021400"></script>
 </body>
 </html>

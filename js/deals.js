@@ -245,7 +245,8 @@
     if (demo) { body.appendChild(el('span', 'demo-tag', 'Пример: мастера и цены ненастоящие')); }
     r.offers.forEach(function (o, i) {
       var c = el('article', 'offer' + (i === 0 && r.offers.length > 1 ? ' best' : ''));
-      c.style.animationDelay = (i * 0.12) + 's';
+      c.style.animationDelay = (i * 0.14) + 's';
+      c.classList.add(i === 0 ? 'fly-mid' : (i % 2 ? 'fly-l' : 'fly-r'));
       if (i === 0 && r.offers.length > 1) { c.appendChild(el('span', 'offer-best', r.wish ? WISH[r.wish][1] : (demo ? 'СЭМ советует: лучший рейтинг и опыт' : 'СЭМ советует: лучший рейтинг'))); }
       var top = el('div', 'offer-top');
       top.appendChild(el('div', 'ava', o.name.charAt(0)));
@@ -592,5 +593,6 @@
   function waiting() { return load().some(function (r) { return r.srv && (r.status === 'new' || !r.sid || r.unsent || (r.photos && r.photos.length && !r.photosSent)); }); }
   window.setInterval(function () { if (ONLINE && !document.hidden && (!deals.hidden || (flow.hidden && waiting()))) { sync(); } }, 15000);
 
-  window.APP_DEALS = { openList: openList, openRequest: openRequest, guess: guess, create: create, count: function () { return load().length; } };
+  window.APP_DEALS = { openList: openList, openRequest: openRequest, guess: guess, create: create, count: function () { return load().length; },
+    active: function () { return load().filter(function (r) { return !r.status || r.status === 'new' || r.status === 'offers' || r.status === 'chosen'; }).length; } };
 })();

@@ -11,7 +11,7 @@
     Q.prototype.insert = function (o) { this.op = 'insert'; this.p = o; return this; };
     Q.prototype.update = function (o) { this.op = 'update'; this.p = o; return this; };
     Q.prototype.delete = function () { this.op = 'delete'; return this; };
-    Q.prototype.eq = function (k, v) { this.f.push(function (r) { return r[k] === v; }); return this; };
+    Q.prototype.eq = function (k, v) { if (k === 'starred') { this.starQ = true; } this.f.push(function (r) { return r[k] === v; }); return this; };
     Q.prototype.neq = function (k, v) { this.f.push(function (r) { return r[k] !== v; }); return this; };
     Q.prototype.gt = function (k, v) { this.f.push(function (r) { return r[k] > v; }); return this; };
     Q.prototype.is = function (k, v) { this.f.push(function (r) { return (r[k] === undefined ? null : r[k]) === v; }); return this; };
@@ -52,6 +52,11 @@
         rows = rows.filter(function (r) { return r.id === u.id; });
         if (this.p.handle && d.people.some(function (r) { return r.handle === self.p.handle && r.id !== u.id; })) { return { data: null, error: { code: '23505', message: 'duplicate key value violates unique constraint' } }; }
       }
+      if (this.t === 'messages' && 'starred' in (this.p || {})) {
+        if (localStorage.getItem('fake.nostar') === '1') { return { data: null, error: { code: 'PGRST204', message: "Could not find the 'starred' column" } }; }
+        rows = rows.filter(function (m) { return m.sender !== u.id; });
+      }
+      if (this.t === 'messages' && this.starQ && localStorage.getItem('fake.nostar') === '1') { return { data: null, error: { code: '42703', message: 'column messages.starred does not exist' } }; }
       if (this.op === 'update') {
         if ('phone' in this.p && localStorage.getItem('fake.nophone') === '1') { return { data: null, error: { code: 'PGRST204', message: "Could not find the 'phone' column" } }; }
         var out = rows.filter(hit); out.forEach(function (r) { Object.assign(r, self.p); }); put(d); return { data: out, error: null };
