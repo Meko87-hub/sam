@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="СЭМ">
-<link rel="stylesheet" href="css/app.css?v=12061846">
+<link rel="stylesheet" href="css/app.css?v=12061912">
 </head>
 <body>
 <div class="app" id="app">
@@ -68,7 +68,7 @@
   <!-- Лента «Рядом»: главный экран приложения -->
   <section class="feed" id="feed" aria-label="Лента">
     <div class="fd-top">
-      <small class="ver" id="ver">версия 06.12 18:46</small>
+      <small class="ver" id="ver">версия 06.12 19:12</small>
       <div class="fd-tabs" role="tablist">
         <button type="button" role="tab" aria-selected="true" class="on">Рядом</button>
         <button type="button" role="tab" aria-selected="false" id="fdDeals">Мои запросы</button>
@@ -347,6 +347,7 @@
         <p class="bz-hint">Город и район нужны, чтобы вас находили те, кто рядом.</p>
         <input type="text" class="bz-in" id="bizCity" maxlength="40" placeholder="Город" aria-label="Город" autocomplete="address-level2">
         <input type="text" class="bz-in" id="bizArea" maxlength="60" placeholder="Район или ориентир, например: Мир 2" aria-label="Район">
+        <div class="bz-sug" id="bizSug" hidden></div>
         <div class="bz-mode" id="bizMode" role="radiogroup" aria-label="Как вы работаете">
           <button type="button" role="radio" data-mode="place">Принимаю у себя</button>
           <button type="button" role="radio" data-mode="visit">Выезжаю к клиенту</button>
@@ -492,20 +493,21 @@
 
   <div class="toast" id="toast" role="status" hidden></div>
 </div>
-<script src="js/faq.js?v=12061846"></script>
-<script src="js/matcher.js?v=12061846"></script>
-<script src="js/region.js?v=12061846"></script>
-<script src="js/catalog.js?v=12061846"></script>
-<script src="js/vendor/supabase.js?v=12061846"></script>
-<script src="js/config.js?v=12061846"></script>
-<script src="js/server.js?v=12061846"></script>
-<script src="js/app.js?v=12061846"></script>
-<script src="js/deals.js?v=12061846"></script>
-<script src="js/me.js?v=12061846"></script>
-<script src="js/biz.js?v=12061846"></script>
-<script src="js/comm.js?v=12061846"></script>
-<script src="js/feed.js?v=12061846"></script>
-<script src="js/chat.js?v=12061846"></script>
-<script src="js/home.js?v=12061846"></script>
+<script src="js/faq.js?v=12061912"></script>
+<script src="js/matcher.js?v=12061912"></script>
+<script src="js/region.js?v=12061912"></script>
+<script src="js/places.js?v=12061912"></script>
+<script src="js/catalog.js?v=12061912"></script>
+<script src="js/vendor/supabase.js?v=12061912"></script>
+<script src="js/config.js?v=12061912"></script>
+<script src="js/server.js?v=12061912"></script>
+<script src="js/app.js?v=12061912"></script>
+<script src="js/deals.js?v=12061912"></script>
+<script src="js/me.js?v=12061912"></script>
+<script src="js/biz.js?v=12061912"></script>
+<script src="js/comm.js?v=12061912"></script>
+<script src="js/feed.js?v=12061912"></script>
+<script src="js/chat.js?v=12061912"></script>
+<script src="js/home.js?v=12061912"></script>
 </body>
 </html>

@@ -172,7 +172,14 @@
   $('bizPrice').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); addItem(); } });
   $('bizPrice').addEventListener('input', function () { var v = this.value.replace(/[^0-9]/g, '').slice(0, 7); if (v !== this.value) { this.value = v; } });
   $('bizCity').addEventListener('input', function () { draft.city = this.value; $('bizNext').disabled = !valid(); });
-  $('bizArea').addEventListener('input', function () { draft.area = this.value; });
+  /* подсказки района: человек набирает пару букв и выбирает готовое название, а не пишет как придётся */
+  function sug() {
+    var box = $('bizSug'), q = $('bizArea').value.trim(), list = window.APP_PLACES && q ? window.APP_PLACES.suggest(q, 6).filter(function (n) { return n !== q; }) : [];
+    box.textContent = ''; box.hidden = !list.length;
+    list.forEach(function (n) { var b = el('button', '', n); b.type = 'button'; b.addEventListener('click', function () { $('bizArea').value = n; draft.area = n; box.hidden = true; }); box.appendChild(b); });
+  }
+  $('bizArea').addEventListener('input', function () { draft.area = this.value; sug(); });
+  $('bizArea').addEventListener('blur', function () { var k = window.APP_PLACES && window.APP_PLACES.find(this.value); if (k && this.value.trim().length <= k.name.length + 6) { this.value = k.name; draft.area = k.name; } window.setTimeout(function () { $('bizSug').hidden = true; }, 200); });
   $('bizName').addEventListener('input', function () { draft.name = this.value; $('bizNext').disabled = !valid(); });
   $('bizAbout').addEventListener('input', function () { draft.about = this.value; });
   $('bizHours').addEventListener('input', function () { draft.hours = this.value; });
