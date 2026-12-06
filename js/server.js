@@ -25,7 +25,7 @@
   function one(q) { return rows(q).then(function (list) { return list[0] || null; }); }
 
   /* Страницы для работы читаем с адресом. Если база ещё без адреса, читаем по-старому: приложение работает в обоих случаях. */
-  var SHOP = 'id, created_at, name, kind, items, city, area, mode, about, hours, photo', ADDR = ', street, mark, lat, lng', addrOk = true;
+  var SHOP = 'id, created_at, name, kind, items, city, area, mode, about, hours, photo', ADDR = ', street, mark, lat, lng', addrOk = true, adsOk = true;
   function noCol(e) { return /PGRST204|42703|column|schema cache/i.test(String((e && e.code) || '') + ' ' + String((e && e.message) || '')); }
   function shopSel() {
     var make = function (cols) { return client.from('shops').select(cols); }, q = make(SHOP + (addrOk ? ADDR : '')), steps = [];
@@ -164,28 +164,37 @@
     },
     /* ---------- публикации ---------- */
     /* null означает, что база ещё без публикаций: лента работает по-старому, кнопка «+» не показывается. */
-    posts: function () {
-      return ready().then(function () { return client.from('posts').select('id, created_at, person, shop, topic, body, photo, city').order('created_at', { ascending: false }).limit(60); })
+    /* null означает, что база ещё без публикаций: лента работает по-старому, кнопка «+» не показывается.
+       topic задан — это полки одной группы сообществ: только объявления этой темы. */
+    posts: function (topic) {
+      var base = 'id, created_at, person, shop, topic, body, photo, city', ad = ', sub, title, facts, price, cur';
+      function ask(cols) { var q = client.from('posts').select(cols); if (topic) { q = q.eq('topic', topic); } return q.order('created_at', { ascending: false }).limit(topic ? 200 : 60); }
+      return ready().then(function () { return adsOk ? ask(base + ad) : ask(base); })
+        .then(function (r) { if (r.error && adsOk && noCol(r.error) && !/PGRST205|42P01/.test(String(r.error.code))) { adsOk = false; return ask(base); } return r; })
         .then(function (r) {
           if (r.error) { if (/PGRST20[25]|42P01|does not exist|schema cache/i.test(String(r.error.code) + ' ' + String(r.error.message))) { return null; } fail(r.error); }
-          var list = r.data || [], ids = []; list.forEach(function (p) { if (p.person && ids.indexOf(p.person) < 0) { ids.push(p.person); } p.url = client.storage.from('posts').getPublicUrl(p.photo).data.publicUrl; });
+          var list = r.data || [], ids = []; list.forEach(function (p) { if (p.person && ids.indexOf(p.person) < 0) { ids.push(p.person); } p.url = p.photo ? client.storage.from('posts').getPublicUrl(p.photo).data.publicUrl : ''; });
+          if (topic) { list = list.filter(function (p) { return !!p.sub; }); }
           var who = ids.length ? client.from('people').select('id, handle, name, city, about, photo, tags, seen_at').in('id', ids).then(function (x) { return x.error ? [] : (x.data || []); }) : Promise.resolve([]);
           var mine = client.rpc('my_posts').then(function (x) { return x.error ? [] : (x.data || []).map(function (v) { return typeof v === 'string' ? v : (v.my_posts || v.id); }); });
-          return Promise.all([who, mine]).then(function (x) { return { list: list, people: x[0], mine: x[1] }; });
+          return Promise.all([who, mine]).then(function (x) { return { list: list, people: x[0], mine: x[1], ads: adsOk }; });
         });
     },
+    hasAds: function () { return adsOk; },
     createPost: function (d) {
       return ready().then(function (u) {
-        return client.storage.from('posts').upload(d.file, d.blob, { contentType: 'image/jpeg', upsert: false }).then(function (r) {
+        var up = d.blob ? client.storage.from('posts').upload(d.file, d.blob, { contentType: 'image/jpeg', upsert: false }) : Promise.resolve({});
+        return up.then(function (r) {
           if (r.error) { fail(r.error); }
-          var row = { topic: d.topic, body: d.body || '', photo: d.file, city: d.city || '' }; if (d.shop) { row.shop = d.shop; } else { row.person = u.id; }
-          return one(client.from('posts').insert(row).select('id')).catch(function (e) { client.storage.from('posts').remove([d.file]); throw e; });
+          var row = { topic: d.topic, body: d.body || '', city: d.city || '' }; if (d.blob) { row.photo = d.file; } if (d.shop) { row.shop = d.shop; } else { row.person = u.id; }
+          if (d.sub) { row.sub = d.sub; row.title = d.title || ''; row.facts = d.facts || []; row.cur = d.cur || ''; if (typeof d.price === 'number') { row.price = d.price; } }
+          return one(client.from('posts').insert(row).select('id')).catch(function (e) { if (d.blob) { client.storage.from('posts').remove([d.file]); } if (d.sub && noCol(e)) { adsOk = false; } throw e; });
         });
       }).then(function (r) { if (!r) { throw new Error('публикация не сохранилась'); } return r.id; });
     },
     removePost: function (p) {
       return ready().then(function () { return rows(client.from('posts').delete().eq('id', p.id).select('id')); })
-        .then(function (r) { if (!r.length) { throw new Error('публикация не удалена'); } client.storage.from('posts').remove([p.photo]); });
+        .then(function (r) { if (!r.length) { throw new Error('публикация не удалена'); } if (p.photo) { client.storage.from('posts').remove([p.photo]); } });
     },
     reportPost: function (id, reason) {
       return ready().then(function () { return client.from('post_reports').insert({ post: id, reason: reason || '' }); })

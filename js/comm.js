@@ -178,15 +178,35 @@
     }
     if (G0 && G0.here()) { found = found.slice().sort(function (a, b) { var x = G0.km(a), y = G0.km(b); return (x === null ? 1e9 : x) - (y === null ? 1e9 : y); }); }
     found.forEach(function (p) { list.appendChild(shopRow(p)); });
-    var box = el('div', 'cm-empty');
-    if (!found.length) {
-      box.appendChild(el('strong', '', 'Здесь пока никого нет'));
-      box.appendChild(el('p', '', com.p && !kinds.length ? 'Объявления от людей в этом сообществе откроются на следующем шаге. Место для них уже готово.' : 'Станьте первым в разделе «' + (sb ? sb.n : com.n) + '»: первую страницу видят все, кто сюда заходит.'));
-    } else { box.appendChild(el('p', '', 'Ваше дело тоже отсюда? Добавьте страницу, и она встанет на эту полку.')); }
+    /* объявления людей на этой полке */
+    var shelf = com.n + ' › ', mineAds = (ads[grp.id] || { list: [] }).list.filter(function (p) { return sb ? p.sub === shelf + sb.n : String(p.sub).indexOf(shelf) === 0; });
+    mineAds.forEach(function (p) { list.appendChild(adRow(p)); });
+    loadAds(grp.id);
+    var box = el('div', 'cm-empty'), none = !found.length && !mineAds.length;
+    if (none) { box.appendChild(el('strong', '', 'Здесь пока пусто')); box.appendChild(el('p', '', 'Станьте первым в разделе «' + (sb ? sb.n : com.n) + '»: первое объявление видят все, кто сюда заходит.')); }
+    else { box.appendChild(el('p', '', 'Есть что предложить или нужно что-то найти? Объявление встанет на эту полку.')); }
     var bs = el('div', 'cm-btns');
-    if (ONLINE && kinds.length) { bs.appendChild(btn('Добавить своё дело', function () { away = true; $('comm').hidden = true; window.APP_BIZ.start(); }, !found.length)); }
+    if (ONLINE) { bs.appendChild(btn('Подать объявление', function () { window.APP_ADS.open({ topic: grp.id, comm: com.n, sub: sb ? sb.n : '' }); }, true)); }
+    if (ONLINE && kinds.length) { bs.appendChild(btn('Добавить своё дело', function () { away = true; $('comm').hidden = true; window.APP_BIZ.start(); }, false)); }
     bs.appendChild(btn('Сказать СЭМу, что нужно', function () { $('dockMic').click(); }, false));
     box.appendChild(bs); list.appendChild(box);
+  }
+  var ads = {};
+  function loadAds(topic, force) {
+    var a = ads[topic]; if (!ONLINE || (a && !force && Date.now() - a.at < 45000)) { return; }
+    ads[topic] = { at: Date.now(), list: a ? a.list : [], data: a ? a.data : {} };
+    SRV.posts(topic).then(function (d) { if (!d) { return; } ads[topic] = { at: Date.now(), list: d.list, data: d }; if (!$('comm').hidden && lvl === 2 && grp && grp.id === topic) { draw(); } }).catch(function () { delete ads[topic]; });
+  }
+  function adRow(p) {
+    var b = el('button', 'cm-shop cm-ad'); b.type = 'button';
+    var pic = el('span', 'cm-pic'); if (p.url) { var im = el('img'); im.src = p.url; im.alt = ''; im.loading = 'lazy'; pic.appendChild(im); } else { pic.innerHTML = grp.i; pic.classList.add('ic'); pic.style.setProperty('--c', grp.c); } b.appendChild(pic);
+    var t = el('span', 'cm-shop-t'); t.appendChild(el('strong', '', p.title || 'Объявление'));
+    var pr = window.APP_FEED.price(p); if (pr) { t.appendChild(el('span', 'cm-price', pr)); }
+    var f = (p.facts || []).filter(function (x) { return x && x[0] && x[0].charAt(0) !== '_' && x[1]; }).slice(0, 3).map(function (x) { return x[1]; }).join(' · '); if (f) { t.appendChild(el('span', '', f)); }
+    t.appendChild(el('span', '', [String(p.sub).split(' › ').pop(), p.city, window.APP_FEED.ago(p.created_at)].filter(Boolean).join(' · ')));
+    b.appendChild(t);
+    b.addEventListener('click', function () { var d = ads[grp.id].data || {}; window.APP_FEED.view(p, { people: d.people, mine: d.mine, shops: shops }); });
+    return b;
   }
   function refresh() {
     if (!ONLINE || Date.now() - at < 60000) { return; }
@@ -201,6 +221,8 @@
     /* страница дела, открытая с полки, при закрытии возвращает на ту же полку */
     claim: function () { if (!away) { return false; } away = false; at = 0; $('comm').hidden = false; refresh(); draw(); return true; },
     groups: function () { return G; },
+    /* после нового объявления полка обновляется и открывается */
+    shelf: function (topic, commName, subName) { var g = G.filter(function (x) { return x.id === topic; })[0]; if (!g) { return false; } var c = g.s.filter(function (x) { return x.n === commName; })[0]; if (!c) { return false; } grp = g; com = c; sb = c.u.filter(function (x) { return x.n === subName; })[0] || null; lvl = 2; away = false; loadAds(topic, true); draw(); $('comm').hidden = false; return true; },
     /* темы публикаций — те же группы, что и полки сообществ */
     topics: function () { return G.map(function (g) { return { id: g.id, name: g.n, color: g.c }; }).concat([{ id: 'life', name: 'Жизнь города', color: '#CBD5E1' }]); }
   };

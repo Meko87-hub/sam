@@ -214,4 +214,15 @@ ok('свой файл можно удалить', (await q(A,`delete from storag
 for (let i = 0; i < 19; i++) { await q(B,`insert into public.posts (shop,topic,photo) values ($1,'beauty',$2)`,[bShop,PH]); }
 ok('двадцать первая публикация за сутки отклоняется', !!(await q(B,`insert into public.posts (shop,topic,photo) values ($1,'beauty',$2)`,[bShop,PH])).error);
 ok('свою публикацию можно удалить', (await q(A,`delete from public.posts where id=$1 returning id`,[pid])).rows.length === 1);
+// ---------- объявления по полкам ----------
+const adSql = fs.readFileSync('12-ads.txt','utf8').replace(/notify[^;]*;/,'');
+await db.exec(adSql); await db.exec(adSql);
+const ad = await q(A,`insert into public.posts (person,topic,sub,title,facts,price,cur) values ($1,'auto','Продажа автомобилей › Легковые','Toyota Camry, 2018','[["Марка","Toyota"],["Год","2018"]]'::jsonb,15000,'USD') returning id`,[A]);
+ok('объявление без фото принимается', !ad.error && ad.rows.length === 1);
+ok('простая публикация без фото по-прежнему отклоняется', !!(await q(A,`insert into public.posts (person,topic,body) values ($1,'life','текст')`,[A])).error);
+ok('объявление видят все, с ценой и ответами', (await q(C,`select title,facts,price,cur,sub from public.posts where sub <> ''`)).rows[0].cur === 'USD');
+ok('плохая валюта отклоняется', !!(await q(A,`insert into public.posts (person,topic,sub,cur) values ($1,'auto','x','usd!')`,[A])).error);
+ok('отрицательная цена отклоняется', !!(await q(A,`insert into public.posts (person,topic,sub,price) values ($1,'auto','x',-5)`,[A])).error);
+ok('ответы не списком отклоняются', !!(await q(A,`insert into public.posts (person,topic,sub,facts) values ($1,'auto','x','{"a":1}'::jsonb)`,[A])).error);
+ok('автор по-прежнему скрыт', !!(await q(C,`select author from public.posts`)).error);
 console.log('ошибок:', bad); process.exit(bad?1:0);

@@ -32,7 +32,7 @@
   function hideAll() {
     if (window.APP_ME) { window.APP_ME.hide(); }
     if (window.APP_CHAT) { window.APP_CHAT.hide(); }
-    ['deals', 'request', 'flow', 'comm', 'biz', 'bizView', 'assistant', 'post'].forEach(function (id) { var n = $(id); if (n) { n.hidden = true; } });
+    ['deals', 'request', 'flow', 'comm', 'biz', 'bizView', 'assistant', 'post', 'adView'].forEach(function (id) { var n = $(id); if (n) { n.hidden = true; } });
   }
   function go(where) {
     close(); cur = where; fromFeed = false; hideAll();
@@ -44,7 +44,7 @@
   planets.forEach(function (p) { p.addEventListener('click', function () { go(p.getAttribute('data-go')); }); });
 
   /* Сфера прячется там, где внизу своё поле или своя кнопка: чат, формы, разговор со СЭМом. */
-  var HIDE = ['chat', 'meEdit', 'biz', 'request', 'flow', 'voiceSheet', 'assistant', 'post'];
+  var HIDE = ['chat', 'meEdit', 'biz', 'request', 'flow', 'voiceSheet', 'assistant', 'post', 'adView'];
   function sync() {
     var hide = HIDE.some(function (id) { var n = $(id); return n && !n.hidden; });
     orb.hidden = hide; if (hide) { close(); }
@@ -87,6 +87,8 @@
     var who = el('div', 'fd-who'); who.appendChild(el('span', '', o.title)); if (o.tag) { who.appendChild(el('span', 'fd-tag' + (o.gold ? ' gold' : ''), o.tag)); } t.appendChild(who);
     if (o.sub) { t.appendChild(el('div', 'fd-sub', o.sub)); }
     if (o.body) { t.appendChild(el('p', 'fd-body', o.body)); }
+    if (o.price) { t.appendChild(el('div', 'fd-price', o.price)); }
+    if (o.facts && o.facts.length) { var fl = el('div', 'fd-facts'); o.facts.forEach(function (x) { var r = el('span', 'fd-fact'); r.appendChild(el('i', '', x[0])); r.appendChild(document.createTextNode(' ' + x[1])); fl.appendChild(r); }); t.appendChild(fl); }
     if (o.lines && o.lines.length) { var ul = el('div', 'fd-lines'); o.lines.forEach(function (x) { var r = el('div', 'fd-line'); r.appendChild(el('span', '', x.t)); if (x.p) { r.appendChild(el('strong', '', 'от ' + x.p + ' ман.')); } ul.appendChild(r); }); t.appendChild(ul); }
     if (o.buttons && o.buttons.length) { var bs = el('div', 'fd-btns'); o.buttons.forEach(function (b) { bs.appendChild(b); }); t.appendChild(bs); }
     c.appendChild(t);
@@ -124,10 +126,14 @@
   function twice(b, ask, run) { if (b.getAttribute('data-sure')) { b.removeAttribute('data-sure'); b.classList.remove('sure'); run(); return; } b.setAttribute('data-sure', '1'); b.classList.add('sure'); if (window.APP_SAM) { window.APP_SAM.toast(ask); } window.setTimeout(function () { b.removeAttribute('data-sure'); b.classList.remove('sure'); }, 4000); }
   function postCard(p) {
     var shop = p.shop ? shopsById[p.shop] : null, man = p.person ? peopleById[p.person] : null; if (!shop && !man) { return null; }
-    var size = /_(\d+)x(\d+)\./.exec(p.photo) || [0, 3, 4], tp = topic(p.topic), btns = [];
+    var size = /_(\d+)x(\d+)\./.exec(p.photo || '') || [0, 3, 4], tp = topic(p.topic), btns = [], isAd = !!p.sub, name = shop ? shop.name : man.name;
+    var facts = (p.facts || []).filter(function (x) { return x && x[0] && x[0].charAt(0) !== '_' && x[1]; }), unit = ((p.facts || []).filter(function (x) { return x && x[0] === '_unit'; })[0] || [])[1] || '';
+    var price = typeof p.price === 'number' ? ((unit === 'от' ? 'от ' : '') + String(p.price).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' ' + (p.cur || '') + (unit && unit !== 'от' ? ' ' + unit : '')) : '';
     if (shop) { btns.push(action('Открыть страницу', function () { fromFeed = true; window.APP_BIZ.view(shop); }, true)); }
     else if (mine.indexOf(p.id) < 0) { btns.push(action('Написать', function () { fromFeed = true; window.APP_CHAT.openWith(man); }, true)); btns.push(action('Страница', function () { fromFeed = true; window.APP_ME.show(man); })); }
-    var c = card({ key: p.id, photo: p.url, title: shop ? shop.name : man.name, tag: shop ? 'Дело' : '', gold: !!shop, sub: [tp.name, p.city, ago(p.created_at)].filter(Boolean).join(' · '), body: p.body, buttons: btns });
+    var c = card({ key: p.id, photo: p.url, title: isAd ? (p.title || tp.name) : name, tag: shop ? 'Дело' : '', gold: !!shop,
+      sub: [isAd ? name : '', isAd ? String(p.sub).split(' › ').pop() : tp.name, p.city, ago(p.created_at)].filter(Boolean).join(' · '), price: price, facts: isAd ? facts.slice(0, 8) : null, body: p.body, buttons: btns });
+    if (isAd) { c.classList.add('fd-ad'); }
     c.classList.add('fd-post'); if (+size[1] > +size[2] * 1.15) { c.classList.add('wide'); }
     var side = c.querySelector('.fd-side');
     if (mine.indexOf(p.id) >= 0) {
@@ -173,52 +179,8 @@
   refresh();
   window.setInterval(function () { if (document.visibilityState === 'visible' && cur === 'feed' && Date.now() - loadedAt > 120000) { refresh(); } }, 30000);
 
-  /* ---------- новая публикация ---------- */
-  var po = null, sending = false;
-  function poInfo(t, warn) { var n = $('poInfo'); n.textContent = t || ''; n.hidden = !t; n.classList.toggle('warn', !!warn); }
-  function poDraw() {
-    var tp = $('poTopics'), who = $('poWho'); tp.textContent = ''; who.textContent = '';
-    window.APP_COMM.topics().forEach(function (t) { var b = el('button', 'po-chip' + (po.topic === t.id ? ' on' : ''), t.name); b.type = 'button'; b.style.setProperty('--c', t.color); b.addEventListener('click', function () { po.topic = t.id; poDraw(); }); tp.appendChild(b); });
-    po.from.forEach(function (f) { var b = el('button', 'po-chip' + (po.who === f.id ? ' on' : ''), f.name); b.type = 'button'; b.style.setProperty('--c', f.id ? '#E9D9A6' : '#7DD3FC'); b.addEventListener('click', function () { po.who = f.id; poDraw(); }); who.appendChild(b); });
-    $('poWhoH').hidden = who.hidden = po.from.length < 2;
-    $('poSend').disabled = !(po.blob && po.topic) || sending; $('poSend').textContent = sending ? 'Публикую…' : (!po.blob ? 'Сначала выберите фото' : (!po.topic ? 'Выберите тему' : 'Опубликовать'));
-  }
-  function poOpen() {
-    var hasPage = !!(window.APP_ME && window.APP_ME.ready && window.APP_ME.ready()), shops = window.APP_BIZ ? window.APP_BIZ.pages() : [];
-    if (!hasPage && !shops.length) { if (window.APP_SAM) { window.APP_SAM.toast('Сначала заполните свою страницу: имя и @имя. Так люди увидят, кто автор.'); } window.APP_ME.edit(); return; }
-    var from = []; if (hasPage) { from.push({ id: '', name: 'От себя' }); } shops.forEach(function (x) { from.push({ id: x.id, name: x.name }); });
-    po = { blob: null, w: 0, h: 0, topic: '', who: from[0].id, from: from }; sending = false;
-    $('poText').value = ''; $('poPhotoIn').textContent = 'Выбрать фото'; $('poPhoto').classList.remove('has'); poInfo(''); close(); hideAll(); poDraw(); $('post').hidden = false; $('poBody').scrollTop = 0;
-  }
-  $('fdNew').addEventListener('click', poOpen);
-  $('poBack').addEventListener('click', function () { $('post').hidden = true; });
-  $('poPhoto').addEventListener('click', function () { $('poFile').click(); });
-  $('poFile').addEventListener('change', function () {
-    var f = this.files && this.files[0]; this.value = ''; if (!f || !po) { return; }
-    if (!/^image\//.test(f.type)) { poInfo('Это не фото. Видео появится позже.', true); return; }
-    var url = URL.createObjectURL(f), img = new Image();
-    img.onload = function () {
-      var k = Math.min(1, 1280 / Math.max(img.width, img.height)), c = document.createElement('canvas'), q = [0.8, 0.7, 0.6, 0.5], i = 0;
-      c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k)); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
-      (function next() { c.toBlob(function (b) { if (b && b.size > 1000000 && i < q.length - 1) { i += 1; next(); return; } if (!b || b.size > 1000000) { poInfo('Это фото слишком тяжёлое. Попробуйте другое.', true); return; }
-        po.blob = b; po.w = c.width; po.h = c.height; var n = $('poPhotoIn'); n.textContent = ''; var im = el('img'); im.src = URL.createObjectURL(b); im.alt = 'Выбранное фото'; n.appendChild(im); $('poPhoto').classList.add('has'); poInfo(''); poDraw(); }, 'image/jpeg', q[i]); }());
-    };
-    img.onerror = function () { URL.revokeObjectURL(url); poInfo('Это фото не открылось. Попробуйте другое.', true); };
-    img.src = url;
-  });
-  $('poSend').addEventListener('click', function () {
-    if (!po || !po.blob || !po.topic || sending) { return; }
-    sending = true; poDraw(); poInfo('');
-    var hex = ''; for (var i = 0; i < 32; i += 1) { hex += Math.floor(Math.random() * 16).toString(16); }
-    var city = ''; try { city = (JSON.parse(window.localStorage.getItem('me.profile') || '{}') || {}).city || ''; } catch (e) { city = ''; }
-    var shop = po.who ? window.APP_BIZ.pages().filter(function (x) { return x.id === po.who; })[0] : null;
-    SRV.createPost({ file: hex + '_' + po.w + 'x' + po.h + '.jpg', blob: po.blob, topic: po.topic, body: $('poText').value.trim(), shop: po.who || null, city: shop ? shop.city : city }).then(function () {
-      sending = false; $('post').hidden = true; cur = 'feed'; loadedAt = 0; refresh(); list.scrollTop = 0; if (window.APP_SAM) { window.APP_SAM.toast('Опубликовано.'); }
-    }).catch(function (e) {
-      sending = false; poDraw(); var why = String((e && e.message) || '') + ' ' + String((e && e.code) || '');
-      poInfo(/posts_limit|P0001/.test(why) ? 'Сегодня вы уже опубликовали 20 раз. Продолжите завтра.' : (/row-level|42501|23514/.test(why) ? 'Сервер не принял публикацию. Проверьте, что ваша страница заполнена.' : 'Нет связи с сервером. Фото и подпись на месте: нажмите «Опубликовать» ещё раз.'), true);
-    });
-  });
+  $('fdNew').addEventListener('click', function () { close(); window.APP_ADS.open(); });
+  $('adClose').addEventListener('click', function () { $('adView').hidden = true; $('adBody').textContent = ''; });
 
   /* Первое знакомство: сфера один раз сама раскрывает разделы. */
   /* в автоматических проверках знакомство не мешает нажатиям, если проверка не просит его явно */
@@ -227,6 +189,12 @@
   }
 
   window.APP_FEED = { refresh: refresh, go: go, open: open, close: close,
+    /* после публикации: лента сверху и свежая */
+    fresh: function () { hideAll(); cur = 'feed'; loadedAt = 0; refresh(); list.scrollTop = 0; },
+    /* объявление, открытое с полки сообщества */
+    view: function (p, data) { (data.people || []).forEach(function (x) { peopleById[x.id] = x; }); (data.shops || []).forEach(function (x) { shopsById[x.id] = x; }); if (data.me) { peopleById[data.me.id] = data.me; } mine = data.mine || mine; var c = postCard(p); if (!c) { return; } var b = $('adBody'); b.textContent = ''; b.appendChild(c); $('adView').hidden = false; },
+    price: function (p) { var u = ((p.facts || []).filter(function (x) { return x && x[0] === '_unit'; })[0] || [])[1] || ''; return typeof p.price === 'number' ? ((u === 'от' ? 'от ' : '') + String(p.price).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' ' + (p.cur || '') + (u && u !== 'от' ? ' ' + u : '')) : ''; },
+    ago: ago,
     /* экран, открытый из ленты, при закрытии возвращает в ленту */
     claim: function () { var f = fromFeed; fromFeed = false; return f; } };
 }());

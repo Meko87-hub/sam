@@ -1,0 +1,19 @@
+-- СЭМ: объявления по полкам. Публикация получает полку (сообщество и подраздел), ответы на вопросы, цену и валюту.
+-- Фото у объявления по желанию; у простой публикации без полки фото по-прежнему обязательно.
+alter table public.posts alter column photo drop not null;
+alter table public.posts add column if not exists sub text not null default '';
+alter table public.posts add column if not exists title text not null default '';
+alter table public.posts add column if not exists facts jsonb not null default '[]'::jsonb;
+alter table public.posts add column if not exists price numeric;
+alter table public.posts add column if not exists cur text not null default '';
+alter table public.posts drop constraint if exists posts_ad;
+alter table public.posts add constraint posts_ad check (
+  char_length(sub) <= 120 and char_length(title) <= 120
+  and jsonb_typeof(facts) = 'array' and char_length(facts::text) <= 2000
+  and (price is null or (price >= 0 and price < 1000000000000))
+  and cur ~ '^[A-Z]{0,3}$'
+  and (photo is not null or sub <> ''));
+create index if not exists posts_shelf on public.posts (topic, created_at desc);
+grant select (sub, title, facts, price, cur) on public.posts to authenticated;
+grant insert (sub, title, facts, price, cur) on public.posts to authenticated;
+notify pgrst, 'reload schema';

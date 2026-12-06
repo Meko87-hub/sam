@@ -37,11 +37,11 @@ try:
     A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(300); ok('«назад» с плиток закрывает раздел', A.is_hidden('#comm'))
     A.click('#orbSphere',force=True); A.wait_for_timeout(500); A.click('.orb-pl[data-go=comm]'); A.wait_for_timeout(400)
     A.click('.cm-tile >> text="Недвижимость"'); A.click('.cm-row >> nth=0'); A.wait_for_timeout(300)
-    ok('объявления от людей: честно «на следующем шаге», кнопки дела нет', 'на следующем шаге' in A.inner_text('.cm-empty') and A.locator('.cm-btns button').count()==1)
+    ok('полка объявлений от людей: «Подать объявление», кнопки дела нет', 'Станьте первым' in A.inner_text('.cm-empty') and A.locator('.cm-btns button').all_inner_texts()==['Подать объявление','Сказать СЭМу, что нужно'])
     A.click('#cmBack'); A.click('#cmBack'); A.click('.cm-tile >> text="Мастера для дома"'); A.click('.cm-row >> nth=0'); A.wait_for_timeout(300)
     ok('мастер стоит на своей полке', 'Сантехник Довлет' in A.inner_text('#cmList')); A.click('.cm-chip >> text="Электрики"'); A.wait_for_timeout(200); ok('и не стоит на чужой', A.locator('.cm-shop').count()==0)
     A.fill('#cmFind','') if False else None
-    A.click('.cm-btns .pf-main'); A.wait_for_timeout(400); ok('«Добавить своё дело» открывает мастер', A.is_visible('#biz')); A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(400); ok('отмена возвращает на полку', A.is_visible('#comm') and A.is_hidden('#biz'))
+    A.click('.cm-btns button >> text="Добавить своё дело"'); A.wait_for_timeout(400); ok('«Добавить своё дело» открывает мастер', A.is_visible('#biz')); A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(400); ok('отмена возвращает на полку', A.is_visible('#comm') and A.is_hidden('#biz'))
     sp=A.evaluate("Math.round(document.getElementById('orbSphere').getBoundingClientRect().top)"); bt=A.evaluate("(()=>{const b=document.getElementById('cmBody');b.scrollTop=1e6;return Math.round(document.querySelector('.cm-btns').getBoundingClientRect().bottom)})()")
     ok('кнопки не под сферой', bt<=sp, f'{bt} {sp}')
     T=user(800,1280); ok('планшет: плитки в несколько столбцов, вбок не ползёт', side(T)==0 and T.evaluate("new Set([...document.querySelectorAll('.cm-tile')].map(t=>Math.round(t.getBoundingClientRect().left))).size")>=3); T.screenshot(path='shots/c_tab.png')
