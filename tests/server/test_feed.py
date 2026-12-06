@@ -34,7 +34,7 @@ try:
     A.click('#orbVeil'); A.wait_for_timeout(400); ok('касание мимо закрывает', A.evaluate("!document.getElementById('orb').classList.contains('open')"))
     sph(A); sph(A); ok('второе касание включает СЭМа', A.is_visible('#assistant') and A.is_hidden('#orb'))
     A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(400); ok('«назад» из СЭМа возвращает в ленту, сфера на месте', A.is_hidden('#assistant') and A.is_visible('#orbSphere'))
-    sph(A); A.click('.orb-pl[data-go=comm]'); A.wait_for_timeout(400); ok('сообщества открываются каталогом', A.is_visible('#comm') and A.locator('.cm-tile').count()==18 and A.is_visible('#orbSphere'))
+    sph(A); A.click('.orb-pl[data-go=comm]'); A.wait_for_timeout(400); ok('сообщества открываются каталогом', A.is_visible('#comm') and A.locator('.cm-tile').count()==22 and A.is_visible('#orbSphere'))
     sph(A); ok('отмечен текущий раздел', A.locator('.orb-pl.cur[data-go=comm]').count()==1); A.click('.orb-pl[data-go=chats]'); A.wait_for_timeout(500)
     ok('чаты открыты, сообщества закрыты', A.is_visible('#people') and A.is_hidden('#comm'))
     sph(A); A.click('.orb-pl[data-go=me]'); A.wait_for_timeout(500); ok('«Я» открывает свою страницу', A.is_visible('#me') and A.is_hidden('#people'))

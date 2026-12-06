@@ -11,67 +11,91 @@
   /* Подсообщество: 'Название' или 'Название|виды деятельности через запятую'. p: 1 — объявления от людей, а не от дел. */
   var G = [
     { n: 'Еда и рестораны', c: '#F6B26B', i: I('<path d="M7 3v8M4.5 3v4.5a2.5 2.5 0 005 0V3M7 11v10M17 3c-2 1.5-3 4-3 7h3zM17 10v11"/>'), s: [
-      { n: 'Кафе и рестораны', k: 'cafe', u: ['Национальная кухня|cafe', 'Европейская кухня|cafe', 'Шашлык и мангал|cafe', 'Семейные кафе|cafe', 'Банкетные залы и той|banket'] },
-      { n: 'Быстрая еда и доставка', k: 'fastfood,dostavka_edy,kurier', u: ['Фастфуд и шаурма|fastfood', 'Пицца и бургеры|fastfood', 'Доставка еды|dostavka_edy', 'Домашняя еда на заказ|povar'] },
-      { n: 'Кофейни и чайханы', k: 'kofe', u: ['Кофейни|kofe', 'Чайханы|kofe', 'Кондитерские|konditer,vypechka'] },
-      { n: 'Торты и выпечка на заказ', k: 'vypechka,konditer', u: ['Торты|konditer,vypechka', 'Выпечка и хлеб|vypechka', 'Сладости к празднику|konditer'] } ] },
-    { n: 'Здоровье', c: '#7FD6A8', i: I('<path d="M12 20s-7-4.4-7-10a4 4 0 017-2.5A4 4 0 0119 10c0 5.600-7 10-7 10z"/><path d="M9.500 11h5M12 8.500v5"/>'), s: [
-      { n: 'Врачи и клиники', k: 'vrach,stomat,pediatr,medsestra,sidelka,psiholog,logoped', u: ['Врачи|vrach', 'Стоматология|stomat', 'Детские врачи|pediatr', 'Медсестра и сиделка на дом|medsestra,sidelka', 'Психологи и логопеды|psiholog,logoped', 'Анализы и диагностика'] },
-      { n: 'Аптеки', k: 'apteka', u: ['Аптеки рядом|apteka', 'Детское и мамам|apteka', 'Оптика', 'Медтехника'] } ] },
+      { n: 'Кафе и рестораны', k: 'cafe', u: ['Национальная кухня|cafe', 'Европейская кухня|cafe', 'Шашлык и мангал|shashlyk,cafe', 'Семейные кафе|cafe', 'Столовые и домашняя кухня|stolovaya', 'Банкетные залы и той|banket'] },
+      { n: 'Быстрая еда и доставка', k: 'fastfood,dostavka_edy,kurier', u: ['Фастфуд и шаурма|fastfood', 'Пицца и бургеры|pizza,fastfood', 'Доставка еды|dostavka_edy', 'Домашняя еда на заказ|povar,stolovaya'] },
+      { n: 'Кофейни и чайханы', k: 'kofe', u: ['Кофейни|kofe', 'Чайханы|kofe', 'Кондитерские|sladosti,konditer,vypechka'] },
+      { n: 'Торты и выпечка на заказ', k: 'vypechka,konditer', u: ['Торты|konditer,vypechka', 'Выпечка и хлеб|vypechka,hleb', 'Сладости к празднику|konditer,sladosti'] } ] },
+    { n: 'Продукты и базары', c: '#B8E0A8', i: I('<path d="M4 6h2l2 10h9l2-7H7.500"/><circle cx="9.500" cy="19" r="1.200"/><circle cx="16" cy="19" r="1.200"/>'), s: [
+      { n: 'Маркеты и супермаркеты', k: 'supermarket,produkty', u: ['Супермаркеты|supermarket', 'Магазины у дома|produkty', 'Круглосуточные|supermarket,produkty'] },
+      { n: 'Базары и рынки', k: 'bazar', u: ['Продуктовые базары|bazar', 'Вещевые базары|bazar', 'Оптовые базары|bazar'] },
+      { n: 'Свежие продукты', k: 'myaso,moloko,hleb,ovoshi,ryba', u: ['Мясо и птица|myaso', 'Молочные продукты|moloko', 'Хлеб и лепёшки|hleb', 'Овощи и фрукты|ovoshi', 'Рыба|ryba', 'Полуфабрикаты|zamorozka'] },
+      { n: 'Сладости, сухофрукты, чай', k: 'suhofrukty,sladosti,chay', u: ['Сухофрукты и орехи|suhofrukty', 'Сладости и конфеты|sladosti', 'Восточные сладости|sladosti', 'Чай, кофе, специи|chay', 'Мёд и варенье|suhofrukty,sladosti'] },
+      { n: 'Вода и напитки', k: 'voda', u: ['Доставка воды|voda', 'Соки и напитки|voda'] } ] },
+    { n: 'Торговые центры', c: '#E8C08A', i: I('<path d="M4 20V9l8-5 8 5v11M4 20h16M9 20v-6h6v6M8 11h.01M12 11h.01M16 11h.01"/>'), s: [
+      { n: 'Торговые центры города', k: 'tc', u: ['Торговые центры|tc', 'Что внутри: магазины по этажам|tc', 'Акции и скидки|tc'] },
+      { n: 'Базары', k: 'bazar', u: ['Все базары|bazar'] } ] },
+    { n: 'Одежда и обувь', c: '#F7A8A8', i: I('<path d="M9 4l3 2 3-2 5 3-2 3.500-2-1V20H8V9.500l-2 1L4 7z"/>'), s: [
+      { n: 'Женская одежда', k: 'zhenskaya,odezhda', u: ['Платья|zhenskaya', 'Национальная одежда|nacodezhda', 'Повседневная|zhenskaya', 'Верхняя одежда|zhenskaya', 'Бельё и домашняя одежда|belye', 'Свадебные салоны|svadebnyy'] },
+      { n: 'Мужская одежда', k: 'muzhskaya,odezhda', u: ['Костюмы и рубашки|muzhskaya', 'Повседневная|muzhskaya', 'Верхняя одежда|muzhskaya', 'Национальная одежда|nacodezhda'] },
+      { n: 'Детская одежда', k: 'detskaya,odezhda', u: ['Малышам|detskaya,detskoe', 'Девочкам|detskaya', 'Мальчикам|detskaya', 'Школьная форма|shkolnaya'] },
+      { n: 'Обувь и сумки', k: 'obuv_shop,sumki', u: ['Женская обувь|obuv_shop', 'Мужская обувь|obuv_shop', 'Детская обувь|obuv_shop', 'Сумки и аксессуары|sumki'] },
+      { n: 'Спортивная одежда', k: 'sportodezhda', u: ['Одежда|sportodezhda', 'Кроссовки|sportodezhda'] },
+      { n: 'Ткани, пошив и ремонт', k: 'tkani,shveya,obuv', u: ['Ткани и фурнитура|tkani', 'Ателье|shveya', 'Ремонт обуви|obuv', 'Химчистка одежды|himchistka_od'] } ] },
     { n: 'Красота', c: '#F2A6C8', i: I('<circle cx="7" cy="7" r="2.500"/><circle cx="7" cy="17" r="2.500"/><path d="M9 8.500L20 17M9 15.500L20 7"/>'), s: [
-      { n: 'Салоны и мастера', k: 'parik,manik,kosmet,vizazh,brovi,massazh,epil,tatu', u: ['Парикмахерские|parik', 'Мужские стрижки|parik', 'Маникюр и педикюр|manik', 'Косметология|kosmet', 'Брови и ресницы|brovi', 'Визаж|vizazh', 'Массаж и спа|massazh', 'Эпиляция|epil'] },
-      { n: 'Косметика и парфюмерия', k: 'kosmetika', u: ['Уход|kosmetika', 'Парфюмерия|kosmetika', 'Декоративная косметика|kosmetika'] } ] },
-    { n: 'Спорт', c: '#8EC5FF', i: I('<circle cx="12" cy="12" r="8.500"/><path d="M12 3.500v17M3.500 12h17M6 6c2 2 2 10 0 12M18 6c-2 2-2 10 0 12"/>'), s: [
-      { n: 'Залы и секции', k: 'sportzal,trener,sport_deti', u: ['Тренажёрные залы|sportzal', 'Личные тренеры|trener', 'Детские секции|sport_deti', 'Единоборства|sportzal', 'Плавание|sportzal', 'Теннис|sportzal', 'Йога и фитнес|sportzal,trener'] },
-      { n: 'Игры и команды', p: 1, u: ['Футбол', 'Волейбол и баскетбол', 'Бег и велосипед', 'Ищу команду или партнёра'] },
-      { n: 'Спортивные товары', u: ['Одежда и обувь', 'Тренажёры и инвентарь', 'Велосипеды и самокаты|velo'] } ] },
-    { n: 'Развлечения', c: '#C9A6FF', i: I('<path d="M4 8a2 2 0 012-2h12a2 2 0 012 2v2a2 2 0 000 4v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2a2 2 0 000-4z"/><path d="M14 6v12" stroke-dasharray="2 2.500"/>'), s: [
-      { n: 'Куда пойти', u: ['Кино и театр', 'Боулинг и бильярд', 'Караоке и клубы', 'Парки и аттракционы', 'Детские развлечения|animator'] },
-      { n: 'Праздники и той', k: 'foto,video,tamada,muz,animator,florist,banket,povar', u: ['Залы для той|banket', 'Фотографы|foto', 'Видеосъёмка|video', 'Ведущие|tamada', 'Музыканты|muz', 'Оформление и цветы|florist,cvety', 'Аниматоры|animator'] },
-      { n: 'Афиша города', p: 1, u: ['Концерты', 'Выставки', 'Встречи по интересам'] } ] },
-    { n: 'Недвижимость', c: '#FFD98A', i: I('<path d="M4 11l8-6.500 8 6.500M6 9.500V19h12V9.500M10 19v-5h4v5"/>'), s: [
-      { n: 'Продажа от хозяев', p: 1, u: ['Квартиры', 'Дома и коттеджи', 'Участки', 'Коммерческая недвижимость'] },
-      { n: 'Аренда от хозяев', p: 1, k: 'arenda', u: ['Квартиры надолго|arenda', 'Посуточно|arenda', 'Дома|arenda', 'Комнаты', 'Офисы и магазины'] },
-      { n: 'Ищу жильё', p: 1, u: ['Куплю', 'Сниму'] },
-      { n: 'Документы и оценка', k: 'ocenka,notarius,yurist', u: ['Оценка|ocenka', 'Нотариусы|notarius', 'Юристы по недвижимости|yurist'] } ] },
-    { n: 'Авто и транспорт', c: '#9FD3E8', i: I('<path d="M4 15l1.500-5a2 2 0 012-1.500h9a2 2 0 012 1.500L20 15v3h-2.500v-1.500h-11V18H4z"/><circle cx="7.500" cy="14" r="1"/><circle cx="16.500" cy="14" r="1"/>'), s: [
-      { n: 'Такси', k: 'taxi,voditel', u: ['По городу|taxi', 'Межгород|taxi', 'В аэропорт и на вокзал|taxi', 'Водитель на день|voditel'] },
-      { n: 'Попутчики', p: 1, u: ['Ашхабад ⇄ Мары', 'Ашхабад ⇄ Туркменабат', 'Ашхабад ⇄ Дашогуз', 'Ашхабад ⇄ Балканабат и Туркменбаши', 'Ашхабад ⇄ Аваза', 'Другие направления'] },
-      { n: 'Грузоперевозки', k: 'gruz,spectech,kurier,logist,evak', u: ['По городу|gruz', 'Межгород|gruz,logist', 'Грузчики и переезды|gruz', 'Спецтехника|spectech', 'Курьеры|kurier', 'Эвакуатор|evak'] },
-      { n: 'Автосервис', k: 'avtomeh,avtoel,shiny,kuzov,moyka,avtosteklo,podbor', u: ['Ремонт|avtomeh', 'Автоэлектрика|avtoel', 'Шиномонтаж|shiny', 'Кузов и покраска|kuzov', 'Мойка и химчистка|moyka', 'Стёкла и тонировка|avtosteklo', 'Проверка перед покупкой|podbor'] },
-      { n: 'Запчасти', k: 'avtozap', u: ['Запчасти|avtozap', 'Шины и диски|avtozap', 'Масла и химия|avtozap', 'Аксессуары|avtozap'] },
-      { n: 'Продажа автомобилей', p: 1, u: ['Легковые', 'Внедорожники', 'Грузовые и автобусы', 'Мото и вело'] },
-      { n: 'Автошколы', k: 'instruktor', u: ['Инструкторы|instruktor'] } ] },
+      { n: 'Салоны и мастера', k: 'salon,barber,parik,manik,kosmet,vizazh,brovi,massazh,epil,tatu', u: ['Салоны красоты|salon', 'Парикмахеры|parik,salon', 'Барбершопы и мужские стрижки|barber,parik', 'Маникюр и педикюр|manik', 'Косметология|kosmet', 'Брови и ресницы|brovi', 'Визаж|vizazh', 'Эпиляция|epil', 'Невестам: причёска и макияж|vizazh,parik,salon'] },
+      { n: 'Спа, бани, массаж', k: 'spa,massazh', u: ['Бани и сауны|spa', 'Спа|spa', 'Массаж|massazh'] },
+      { n: 'Парфюмерия', k: 'parfum', u: ['Женская парфюмерия|parfum', 'Мужская парфюмерия|parfum', 'Арабские духи и масла|parfum', 'Подарочные наборы|parfum'] },
+      { n: 'Косметика', k: 'kosmetika', u: ['Уход за лицом и телом|kosmetika', 'Декоративная косметика|kosmetika', 'Уход за волосами|kosmetika', 'Корейская косметика|kosmetika'] } ] },
+    { n: 'Здоровье', c: '#7FD6A8', i: I('<path d="M12 20s-7-4.4-7-10a4 4 0 017-2.5A4 4 0 0119 10c0 5.600-7 10-7 10z"/><path d="M9.500 11h5M12 8.500v5"/>'), s: [
+      { n: 'Врачи и клиники', k: 'klinika,laboratoriya,vrach,stomat,pediatr,medsestra,sidelka,psiholog,logoped', u: ['Клиники и медцентры|klinika', 'Врачи|vrach,klinika', 'Стоматология|stomat', 'Детские врачи|pediatr', 'Анализы и диагностика|laboratoriya', 'Медсестра и сиделка на дом|medsestra,sidelka', 'Психологи и логопеды|psiholog,logoped'] },
+      { n: 'Аптеки и оптика', k: 'apteka,optika,medtehnika', u: ['Аптеки рядом|apteka', 'Круглосуточные аптеки|apteka', 'Детское и мамам|apteka', 'Оптика|optika', 'Медтехника и ортопедия|medtehnika'] } ] },
+    { n: 'Товары для дома', c: '#9FD9C0', i: I('<path d="M5 9h14l-1.500 11h-11zM9 9V7a3 3 0 016 0v2"/>'), s: [
+      { n: 'Посуда и кухня', k: 'posuda', u: ['Посуда|posuda', 'Казаны и национальная посуда|posuda', 'Сервизы и подарочная посуда|posuda', 'Кухонные мелочи|posuda'] },
+      { n: 'Бытовая химия и хозтовары', k: 'himiya,hoz', u: ['Стирка и уборка|himiya', 'Гигиена|himiya', 'Хозтовары|hoz', 'Газовые баллоны|gaz_ballon'] },
+      { n: 'Мебель', k: 'mebel_shop', u: ['Мягкая мебель|mebel_shop', 'Спальни и шкафы|mebel_shop', 'Кухни|mebel_shop', 'Детская мебель|mebel_shop', 'Мебель на заказ|mebel_shop,plotnik'] },
+      { n: 'Текстиль, ковры, шторы', k: 'tekstil,kovry,shtory', u: ['Постельное бельё и одеяла|tekstil', 'Ковры|kovry', 'Шторы и карнизы|shtory', 'Свет и люстры|svet'] },
+      { n: 'Сад и растения', k: 'sad,cvety', u: ['Семена и саженцы|sad', 'Комнатные растения|sad,cvety', 'Садовый инвентарь|sad'] } ] },
+    { n: 'Техника и гаджеты', c: '#A8C7FF', i: I('<rect x="7" y="3" width="10" height="18" rx="2.500"/><path d="M10.500 18h3"/>'), s: [
+      { n: 'Смартфоны и гаджеты', k: 'mobilnye,aksessuary,elektronika,phone', u: ['Смартфоны|mobilnye', 'Планшеты|mobilnye', 'Наушники и умные часы|mobilnye,aksessuary', 'Чехлы и зарядки|aksessuary', 'Ремонт телефонов|phone'] },
+      { n: 'Бытовая техника', k: 'bytteh,elektronika', u: ['Холодильники и плиты|bytteh', 'Стиральные машины|bytteh', 'Мелкая техника для кухни|bytteh', 'Пылесосы и утюги|bytteh', 'Кондиционеры и обогреватели|klimat'] },
+      { n: 'Телевизоры и аудио', k: 'tvaudio,elektronika', u: ['Телевизоры|tvaudio', 'Колонки и аудио|tvaudio', 'Фото- и видеотехника|foto_shop'] },
+      { n: 'Компьютеры', k: 'kompyutery,elektronika,comp', u: ['Ноутбуки и компьютеры|kompyutery', 'Комплектующие|kompyutery', 'Принтеры и расходники|kompyutery', 'Настройка и ремонт|comp'] } ] },
+    { n: 'Стройматериалы', c: '#D8C09A', i: I('<path d="M3.500 8h17v4h-17zM3.500 12h8v4h-8zM11.500 12h9v4h-9zM7.500 16h9v4h-9zM9 4h9v4H9z"/>'), s: [
+      { n: 'Строительные магазины', k: 'stroymat', u: ['Всё для стройки|stroymat', 'Цемент и сухие смеси|smesi', 'Кирпич, блоки, камень|kirpich', 'Дерево и пиломатериалы|pilomat', 'Металл и арматура|metall', 'Кровля и утепление|krovlya_shop', 'Крепёж и метизы|krepezh'] },
+      { n: 'Отделка', k: 'stroymat', u: ['Краски и лаки|kraski', 'Плитка и керамогранит|plitka_shop', 'Обои и декор|oboi', 'Ламинат, линолеум, паркет|poly_shop', 'Двери и окна|dveri_shop', 'Свет и люстры|svet'] },
+      { n: 'Сантехника, отопление, электрика', k: 'stroymat', u: ['Сантехника и трубы|santeh_shop', 'Отопление и котлы|otoplenie', 'Кабель, розетки, автоматы|elektro_shop'] },
+      { n: 'Инструмент', u: ['Электроинструмент|instrument', 'Ручной инструмент|instrument', 'Аренда инструмента|prokat'] } ] },
     { n: 'Мастера для дома', c: '#FFB58A', i: I('<path d="M14.500 5.500a4 4 0 00-5 5L4 16l4 4 5.500-5.500a4 4 0 005-5L16 12l-3-1-1-3z"/>'), s: [
       { n: 'Мастера по дому', k: 'santeh,elektrik,muzh,mebel,dveri,okna,kondic,gaz,boiler,kamery,pech,skvazh,sadovnik', u: ['Сантехники|santeh', 'Электрики|elektrik', 'Мастер на час|muzh', 'Сборка мебели|mebel', 'Двери и замки|dveri,kluch', 'Окна|okna', 'Кондиционеры|kondic', 'Котлы и водонагреватели|gaz,boiler', 'Камеры и домофоны|kamery', 'Сад и двор|sadovnik,skvazh,pech'] },
       { n: 'Ремонт и отделка', k: 'plitka,malyar,stroitel,krovlya,svarka,potolki,poly,gipso,plotnik,steklo,interyer,arhitekt', u: ['Бригады под ключ|stroitel', 'Плитка|plitka', 'Малярка и штукатурка|malyar', 'Полы|poly', 'Потолки|potolki', 'Гипсокартон|gipso', 'Кровля|krovlya', 'Сварка|svarka', 'Столяры|plotnik', 'Дизайн и проект|interyer,arhitekt'] },
       { n: 'Ремонт техники', k: 'stiral,holod,tv,plita,phone,comp,melkaya', u: ['Стиральные машины|stiral', 'Холодильники|holod', 'Телевизоры|tv', 'Плиты и духовки|plita', 'Телефоны и планшеты|phone', 'Компьютеры|comp', 'Мелкая техника|melkaya'] },
       { n: 'Уборка и быт', k: 'klining,himchistka,dezinsek,prach,shveya,obuv,chasy,yuvelir', u: ['Уборка|klining', 'Химчистка мебели и ковров|himchistka', 'Стирка и глажка|prach', 'От насекомых|dezinsek', 'Ателье|shveya', 'Ремонт обуви|obuv', 'Часы и украшения|chasy,yuvelir'] } ] },
-    { n: 'Стройматериалы', c: '#D8C09A', i: I('<path d="M3.500 8h17v4h-17zM3.500 12h8v4h-8zM11.500 12h9v4h-9zM7.500 16h9v4h-9zM9 4h9v4H9z"/>'), s: [
-      { n: 'Строительные магазины', k: 'stroymat', u: ['Цемент и сухие смеси|stroymat', 'Кирпич, блоки, камень|stroymat', 'Дерево и фанера|stroymat', 'Металл и арматура|stroymat', 'Кровля и утепление|stroymat', 'Гипсокартон и профиль|stroymat'] },
-      { n: 'Отделка', k: 'stroymat', u: ['Краски и лаки|stroymat', 'Плитка и керамогранит|stroymat', 'Обои и декор|stroymat', 'Полы: ламинат, линолеум|stroymat', 'Двери и окна|stroymat'] },
-      { n: 'Сантехника и электрика', k: 'stroymat', u: ['Сантехника и трубы|stroymat', 'Отопление и котлы|stroymat', 'Кабель, розетки, свет|stroymat'] },
-      { n: 'Инструмент', k: 'stroymat', u: ['Электроинструмент|stroymat', 'Ручной инструмент|stroymat', 'Аренда инструмента'] } ] },
-    { n: 'Одежда и обувь', c: '#F7A8A8', i: I('<path d="M9 4l3 2 3-2 5 3-2 3.500-2-1V20H8V9.500l-2 1L4 7z"/>'), s: [
-      { n: 'Женская одежда', k: 'odezhda', u: ['Платья и национальная одежда|odezhda', 'Повседневная|odezhda', 'Верхняя одежда|odezhda', 'Обувь и сумки|odezhda', 'Украшения|yuvelir'] },
-      { n: 'Мужская одежда', k: 'odezhda', u: ['Костюмы и рубашки|odezhda', 'Повседневная|odezhda', 'Верхняя одежда|odezhda', 'Обувь|odezhda'] },
-      { n: 'Детская одежда', k: 'odezhda,detskoe', u: ['Малышам|detskoe,odezhda', 'Школьная форма|odezhda', 'Обувь|odezhda', 'Игрушки и коляски|detskoe'] },
-      { n: 'Пошив и ремонт', k: 'shveya,obuv', u: ['Ателье|shveya', 'Ремонт обуви|obuv'] } ] },
-    { n: 'Техника и гаджеты', c: '#A8C7FF', i: I('<rect x="7" y="3" width="10" height="18" rx="2.500"/><path d="M10.500 18h3"/>'), s: [
-      { n: 'Смартфоны и гаджеты', k: 'elektronika,phone', u: ['Смартфоны|elektronika', 'Планшеты и ноутбуки|elektronika', 'Наушники и часы|elektronika', 'Чехлы и зарядки|elektronika', 'Ремонт телефонов|phone'] },
-      { n: 'Бытовая техника', k: 'elektronika', u: ['Холодильники и плиты|elektronika', 'Стиральные машины|elektronika', 'Кондиционеры|elektronika', 'Телевизоры|elektronika', 'Мелкая техника для кухни|elektronika'] },
-      { n: 'Компьютеры', k: 'elektronika,comp', u: ['Компьютеры и комплектующие|elektronika', 'Принтеры и расходники|elektronika', 'Настройка и ремонт|comp'] } ] },
-    { n: 'Товары для дома', c: '#B8E0A8', i: I('<path d="M5 9h14l-1.500 11h-11zM9 9V7a3 3 0 016 0v2"/>'), s: [
-      { n: 'Продукты', k: 'produkty', u: ['Магазины у дома|produkty', 'Мясо и молоко|produkty', 'Овощи и фрукты|produkty', 'Сладости и чай|produkty'] },
-      { n: 'Бытовая химия и хозтовары', k: 'hoz', u: ['Стирка и уборка|hoz', 'Гигиена|hoz', 'Посуда и кухня|hoz', 'Хозтовары|hoz'] },
-      { n: 'Мебель и уют', k: 'mebel_shop', u: ['Мебель|mebel_shop', 'Мебель на заказ|mebel_shop,plotnik', 'Ковры и текстиль|mebel_shop', 'Свет и декор|mebel_shop'] },
-      { n: 'Цветы и подарки', k: 'cvety,podarki,florist', u: ['Цветы|cvety,florist', 'Подарки и сувениры|podarki'] } ] },
+    { n: 'Авто и транспорт', c: '#9FD3E8', i: I('<path d="M4 15l1.500-5a2 2 0 012-1.500h9a2 2 0 012 1.500L20 15v3h-2.500v-1.500h-11V18H4z"/><circle cx="7.500" cy="14" r="1"/><circle cx="16.500" cy="14" r="1"/>'), s: [
+      { n: 'Такси', k: 'taxi,voditel', u: ['По городу|taxi', 'Межгород|taxi', 'В аэропорт и на вокзал|taxi', 'Водитель на день|voditel'] },
+      { n: 'Попутчики', p: 1, u: ['Ашхабад ⇄ Мары', 'Ашхабад ⇄ Туркменабат', 'Ашхабад ⇄ Дашогуз', 'Ашхабад ⇄ Балканабат и Туркменбаши', 'Ашхабад ⇄ Аваза', 'Другие направления'] },
+      { n: 'Грузоперевозки', k: 'gruz,spectech,kurier,logist,evak', u: ['По городу|gruz', 'Межгород|gruz,logist', 'Грузчики и переезды|gruz', 'Спецтехника|spectech', 'Курьеры|kurier', 'Эвакуатор|evak'] },
+      { n: 'Автосервис', k: 'avtomeh,avtoel,shiny,kuzov,moyka,avtosteklo,podbor', u: ['Ремонт|avtomeh', 'Автоэлектрика|avtoel', 'Шиномонтаж|shiny', 'Кузов и покраска|kuzov', 'Мойка и химчистка|moyka', 'Стёкла и тонировка|avtosteklo', 'Проверка перед покупкой|podbor'] },
+      { n: 'Запчасти и шины', k: 'avtozap,shiny_shop,masla', u: ['Запчасти|avtozap', 'Шины и диски|shiny_shop', 'Масла и автохимия|masla', 'Аксессуары|avtozap'] },
+      { n: 'Автосалоны, аренда, заправки', k: 'avtosalon,arenda_avto,azs', u: ['Автосалоны|avtosalon', 'Аренда автомобилей|arenda_avto', 'Заправки и газ|azs'] },
+      { n: 'Продажа автомобилей', p: 1, u: ['Легковые', 'Внедорожники', 'Грузовые и автобусы', 'Мото и вело'] },
+      { n: 'Автошколы', k: 'avtoshkola,instruktor', u: ['Автошколы|avtoshkola', 'Инструкторы|instruktor'] } ] },
+    { n: 'Недвижимость', c: '#FFD98A', i: I('<path d="M4 11l8-6.500 8 6.500M6 9.500V19h12V9.500M10 19v-5h4v5"/>'), s: [
+      { n: 'Продажа от хозяев', p: 1, u: ['Квартиры', 'Дома и коттеджи', 'Участки', 'Коммерческая недвижимость'] },
+      { n: 'Аренда от хозяев', p: 1, k: 'arenda', u: ['Квартиры надолго|arenda', 'Посуточно|arenda', 'Дома|arenda', 'Комнаты', 'Офисы и магазины'] },
+      { n: 'Ищу жильё', p: 1, u: ['Куплю', 'Сниму'] },
+      { n: 'Документы и оценка', k: 'ocenka,notarius,yurist', u: ['Оценка|ocenka', 'Нотариусы|notarius', 'Юристы по недвижимости|yurist'] } ] },
+    { n: 'Подарки и украшения', c: '#F0C674', i: I('<rect x="4" y="9" width="16" height="11" rx="1.500"/><path d="M3 9h18M12 9v11M12 9c-2.500 0-4-1-4-2.500S9.500 4 12 9zM12 9c2.500 0 4-1 4-2.500S14.500 4 12 9z"/>'), s: [
+      { n: 'Цветы и подарки', k: 'cvety,podarki,florist', u: ['Цветы и букеты|cvety,florist', 'Подарки и сувениры|podarki', 'Национальные сувениры|podarki', 'Подарочные наборы|podarki,parfum,sladosti'] },
+      { n: 'Украшения и часы', k: 'yuvelirka,chasy_shop,yuvelir,chasy', u: ['Золото и серебро|yuvelirka', 'Национальные украшения|yuvelirka', 'Часы|chasy_shop', 'Ремонт украшений и часов|yuvelir,chasy'] },
+      { n: 'Детям и школе', k: 'igrushki,kanc,knigi,detskoe', u: ['Игрушки|igrushki', 'Канцтовары и школа|kanc', 'Книги|knigi', 'Коляски и детские товары|detskoe'] } ] },
+    { n: 'Услуги рядом', c: '#B5C4E8', i: I('<circle cx="12" cy="12" r="8.500"/><path d="M12 7v5l3.500 2"/>'), s: [
+      { n: 'Бытовые услуги', k: 'himchistka_od,fotostudio,pechat,prokat,kluch', u: ['Химчистка и прачечная|himchistka_od,prach', 'Фото на документы и фотостудии|fotostudio', 'Печать и копии|pechat', 'Изготовление ключей|kluch', 'Прокат и аренда вещей|prokat'] },
+      { n: 'Связь и интернет', k: 'svyaz', u: ['Связь и интернет|svyaz', 'Настройка телефона и интернета|svyaz,comp'] },
+      { n: 'Ритуальные услуги', k: 'ritual', u: ['Ритуальные услуги|ritual'] } ] },
+    { n: 'Спорт', c: '#8EC5FF', i: I('<circle cx="12" cy="12" r="8.500"/><path d="M12 3.500v17M3.500 12h17M6 6c2 2 2 10 0 12M18 6c-2 2-2 10 0 12"/>'), s: [
+      { n: 'Залы и секции', k: 'sportzal,trener,sport_deti', u: ['Тренажёрные залы|sportzal', 'Личные тренеры|trener', 'Детские секции|sport_deti', 'Единоборства|sportzal', 'Плавание и бассейны|bassejn,sportzal', 'Теннис|sportzal', 'Йога и фитнес|sportzal,trener'] },
+      { n: 'Игры и команды', p: 1, u: ['Футбол', 'Волейбол и баскетбол', 'Бег и велосипед', 'Ищу команду или партнёра'] },
+      { n: 'Спортивные товары', k: 'sporttovary,sportodezhda', u: ['Одежда и обувь|sportodezhda', 'Тренажёры и инвентарь|sporttovary', 'Велосипеды и самокаты|sporttovary,velo'] } ] },
+    { n: 'Развлечения', c: '#C9A6FF', i: I('<path d="M4 8a2 2 0 012-2h12a2 2 0 012 2v2a2 2 0 000 4v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2a2 2 0 000-4z"/><path d="M14 6v12" stroke-dasharray="2 2.500"/>'), s: [
+      { n: 'Куда пойти', k: 'kino,razvlek,detcentr,bouling,karaoke,park,bassejn', u: ['Кино и театр|kino', 'Развлекательные центры|razvlek', 'Детские центры и игровые|detcentr,animator', 'Боулинг и бильярд|bouling', 'Караоке и клубы|karaoke', 'Парки и аттракционы|park', 'Бассейны и аквапарки|bassejn'] },
+      { n: 'Праздники и той', k: 'foto,video,tamada,muz,animator,florist,banket,povar', u: ['Залы для той|banket', 'Фотографы|foto', 'Видеосъёмка|video', 'Ведущие|tamada', 'Музыканты|muz', 'Оформление и цветы|florist,cvety', 'Аниматоры|animator'] },
+      { n: 'Афиша города', p: 1, u: ['Концерты', 'Выставки', 'Встречи по интересам'] } ] },
+    { n: 'Учёба и дети', c: '#A6E3E0', i: I('<path d="M3 9l9-4 9 4-9 4zM7 11v4.500c1.500 1.500 3 2 5 2s3.500-.500 5-2V11M21 9v5"/>'), s: [
+      { n: 'Репетиторы и курсы', k: 'rep,rep_math,rep_eng,rep_rus,rep_lang,rep_school,rep_sci,music', u: ['Английский|rep_eng', 'Другие языки|rep_lang', 'Математика|rep_math', 'Русский язык|rep_rus', 'Физика, химия, биология|rep_sci', 'Подготовка к школе|rep_school', 'Музыка|music', 'Учебные центры и курсы|kursy', 'Компьютерные курсы|kursy,program'] },
+      { n: 'Детям', k: 'nyanya,sport_deti,animator,detskoe,logoped', u: ['Детские сады и развивающие центры|detsad', 'Няни|nyanya', 'Кружки и секции|sport_deti', 'Логопеды|logoped', 'Детские товары и игрушки|detskoe,igrushki', 'Праздники|animator'] } ] },
     { n: 'Работа', c: '#FFE08A', i: I('<rect x="4" y="8" width="16" height="11" rx="2"/><path d="M9 8V6.500A1.500 1.500 0 0110.500 5h3A1.500 1.500 0 0115 6.500V8M4 13h16"/>'), s: [
       { n: 'Ищу работу', p: 1, u: ['Торговля и продажи', 'Стройка и ремонт', 'Водители', 'Кафе и рестораны', 'Офис и бухгалтерия', 'IT и дизайн', 'Красота', 'Без опыта и подработка'] },
       { n: 'Ищу сотрудников', p: 1, k: 'hr', u: ['Торговля и продажи', 'Стройка и ремонт', 'Водители', 'Кафе и рестораны', 'Офис и бухгалтерия', 'IT и дизайн', 'Красота', 'Разовая работа'] } ] },
-    { n: 'Учёба и дети', c: '#A6E3E0', i: I('<path d="M3 9l9-4 9 4-9 4zM7 11v4.500c1.500 1.500 3 2 5 2s3.500-.500 5-2V11M21 9v5"/>'), s: [
-      { n: 'Репетиторы и курсы', k: 'rep,rep_math,rep_eng,rep_rus,rep_lang,rep_school,rep_sci,music', u: ['Английский|rep_eng', 'Другие языки|rep_lang', 'Математика|rep_math', 'Русский язык|rep_rus', 'Физика, химия, биология|rep_sci', 'Подготовка к школе|rep_school', 'Музыка|music', 'Компьютерные курсы|program'] },
-      { n: 'Детям', k: 'nyanya,sport_deti,animator,detskoe,logoped', u: ['Няни|nyanya', 'Кружки и секции|sport_deti', 'Логопеды|logoped', 'Детские товары|detskoe', 'Праздники|animator'] } ] },
     { n: 'Путешествия', c: '#8ED1C6', i: I('<path d="M3 13.500l18-7-5 13-3.500-5.500zM12.500 14L21 6.500"/>'), s: [
       { n: 'Турагентства и туры', k: 'turizm,tur,gid,visa', u: ['Туры за границу|turizm,tur', 'Отдых в Авазе|turizm,tur', 'Экскурсии по стране|gid', 'Визы и документы|visa'] },
       { n: 'Гостиницы', k: 'gostinica', u: ['Гостиницы|gostinica', 'Гостевые дома|gostinica'] } ] },
@@ -79,7 +103,7 @@
       { n: 'Право и финансы', k: 'yurist,advokat,notarius,buh,strah,bizkons', u: ['Юристы и адвокаты|yurist,advokat', 'Нотариусы|notarius', 'Бухгалтеры|buh', 'Страхование|strah', 'Консультации|bizkons'] },
       { n: 'Реклама, IT и переводы', k: 'market,kopir,program,dizain,montazh,nabor,perevod', u: ['Реклама и соцсети|market,kopir', 'Сайты и программы|program', 'Дизайн|dizain', 'Видео|montazh', 'Переводы|perevod', 'Набор и оформление|nabor'] } ] },
     { n: 'Животные', c: '#E6C3A0', i: I('<circle cx="7" cy="9" r="1.800"/><circle cx="12" cy="6.500" r="1.800"/><circle cx="17" cy="9" r="1.800"/><path d="M8 17c0-2.500 2-4.500 4-4.500s4 2 4 4.500c0 2-2 2.500-4 2.500s-4-.500-4-2.500z"/>'), s: [
-      { n: 'Забота о питомцах', k: 'veter,grumer,kinolog', u: ['Ветеринары|veter', 'Груминг|grumer', 'Дрессировка и передержка|kinolog', 'Отдам и возьму в добрые руки'] } ] },
+      { n: 'Забота о питомцах', k: 'veter,grumer,kinolog,zoo', u: ['Ветеринары|veter', 'Зоотовары и корма|zoo', 'Груминг|grumer', 'Дрессировка и передержка|kinolog', 'Отдам и возьму в добрые руки'] } ] },
     { n: 'Соседи и свои', c: '#9FB4D9', i: I('<circle cx="12" cy="8.500" r="3"/><path d="M6.500 19c.600-3 2.800-4.800 5.500-4.800s4.900 1.800 5.500 4.800"/><circle cx="5.500" cy="11" r="2"/><circle cx="18.500" cy="11" r="2"/>'), s: [
       { n: 'Свои сообщества', p: 1, u: ['Мой дом и двор', 'Родители класса', 'Клуб по интересам', 'Коллеги'] },
       { n: 'Отдам даром и помощь', p: 1, u: ['Отдам даром', 'Нужна помощь', 'Потеряно и найдено'] } ] }
