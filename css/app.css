@@ -1122,3 +1122,6 @@ html[data-orb] .page:not(.chat) { padding-bottom: calc(max(24px, env(safe-area-i
 #adView { padding: 0; background: #04061A; -webkit-backdrop-filter: none; backdrop-filter: none; }
 .ad-close { position: absolute; top: max(12px, env(safe-area-inset-top)); right: 12px; z-index: 3; }
 html[data-orb] #adView.page { padding-bottom: 0; }
+
+/* мастер объявлений всегда непрозрачный: под ним ничего не должно читаться */
+#post { background: radial-gradient(120% 70% at 50% 0%, #0B1136 0%, #04061A 62%); -webkit-backdrop-filter: none; backdrop-filter: none; }
