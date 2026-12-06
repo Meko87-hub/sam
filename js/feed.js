@@ -97,9 +97,18 @@
     return card({ key: p.kind + p.name, photo: p.photo, title: p.name, tag: 'Дело', gold: true, sub: [kind, p.city, p.area].filter(Boolean).join(' · '), body: p.about, lines: (p.items || []).slice(0, 3),
       buttons: [action('Открыть', function () { fromFeed = true; window.APP_BIZ.view(p); }, true)] });
   }
-  function personCard(p) {
-    return card({ key: p.handle, photo: p.photo, title: p.name, sub: ['@' + p.handle, p.city].filter(Boolean).join(' · '), body: p.about || (p.tags && p.tags.length ? 'Интересы: ' + p.tags.slice(0, 4).join(', ') : ''),
-      buttons: [action('Написать', function () { fromFeed = true; window.APP_CHAT.openWith(p); }, true), action('Страница', function () { fromFeed = true; window.APP_ME.show(p); })] });
+  /* Люди в ленте не занимают весь экран своим фото: личное фото — не публикация. Новые люди стоят одной скромной карточкой. */
+  function peopleCard(list) {
+    var c = el('article', 'fd-card fd-people'); c.style.background = tint('люди');
+    var t = el('div', 'fd-text'); t.appendChild(el('div', 'fd-who', 'Новые люди в городе')); t.appendChild(el('div', 'fd-sub', 'Коснитесь, чтобы открыть страницу или написать'));
+    var row = el('div', 'fd-faces');
+    list.slice(0, 8).forEach(function (p) {
+      var b = el('button', 'fd-face'); b.type = 'button';
+      var pic = el('span', 'fd-face-pic'); if (p.photo) { var im = el('img'); im.src = p.photo; im.alt = ''; im.decoding = 'async'; pic.appendChild(im); } else { pic.textContent = (p.name || 'Я').charAt(0).toUpperCase(); }
+      b.appendChild(pic); b.appendChild(el('span', '', p.name)); if (p.city) { b.appendChild(el('i', '', p.city)); }
+      b.addEventListener('click', function () { fromFeed = true; window.APP_ME.show(p); }); row.appendChild(b);
+    });
+    t.appendChild(row); c.appendChild(t); return c;
   }
   function emptyCard() {
     return card({ key: 'empty', title: 'Здесь будет лента вашего города', sub: 'Дела, люди и новости рядом с вами',
@@ -110,7 +119,8 @@
   function mix(a, b) { var out = [], i = 0; while (i < a.length || i < b.length) { if (i < a.length) { out.push(a[i]); } if (i < b.length) { out.push(b[i]); } i += 1; } return out; }
   function draw(data) {
     list.textContent = '';
-    var cards = mix(data.shops.map(shopCard), data.people.map(personCard));
+    var cards = data.shops.map(shopCard);
+    if (data.people.length) { cards.splice(Math.min(2, cards.length), 0, peopleCard(data.people)); }
     if (!cards.length) { cards = [emptyCard()]; }
     cards.forEach(function (c) { list.appendChild(c); });
     if (cards.length > 1) { list.appendChild(el('p', 'fd-end', 'Вы посмотрели всё рядом. Загляните позже.')); }
