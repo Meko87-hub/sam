@@ -162,6 +162,35 @@
         });
       });
     },
+    /* ---------- публикации ---------- */
+    /* null означает, что база ещё без публикаций: лента работает по-старому, кнопка «+» не показывается. */
+    posts: function () {
+      return ready().then(function () { return client.from('posts').select('id, created_at, person, shop, topic, body, photo, city').order('created_at', { ascending: false }).limit(60); })
+        .then(function (r) {
+          if (r.error) { if (/PGRST20[25]|42P01|does not exist|schema cache/i.test(String(r.error.code) + ' ' + String(r.error.message))) { return null; } fail(r.error); }
+          var list = r.data || [], ids = []; list.forEach(function (p) { if (p.person && ids.indexOf(p.person) < 0) { ids.push(p.person); } p.url = client.storage.from('posts').getPublicUrl(p.photo).data.publicUrl; });
+          var who = ids.length ? client.from('people').select('id, handle, name, city, about, photo, tags, seen_at').in('id', ids).then(function (x) { return x.error ? [] : (x.data || []); }) : Promise.resolve([]);
+          var mine = client.rpc('my_posts').then(function (x) { return x.error ? [] : (x.data || []).map(function (v) { return typeof v === 'string' ? v : (v.my_posts || v.id); }); });
+          return Promise.all([who, mine]).then(function (x) { return { list: list, people: x[0], mine: x[1] }; });
+        });
+    },
+    createPost: function (d) {
+      return ready().then(function (u) {
+        return client.storage.from('posts').upload(d.file, d.blob, { contentType: 'image/jpeg', upsert: false }).then(function (r) {
+          if (r.error) { fail(r.error); }
+          var row = { topic: d.topic, body: d.body || '', photo: d.file, city: d.city || '' }; if (d.shop) { row.shop = d.shop; } else { row.person = u.id; }
+          return one(client.from('posts').insert(row).select('id')).catch(function (e) { client.storage.from('posts').remove([d.file]); throw e; });
+        });
+      }).then(function (r) { if (!r) { throw new Error('публикация не сохранилась'); } return r.id; });
+    },
+    removePost: function (p) {
+      return ready().then(function () { return rows(client.from('posts').delete().eq('id', p.id).select('id')); })
+        .then(function (r) { if (!r.length) { throw new Error('публикация не удалена'); } client.storage.from('posts').remove([p.photo]); });
+    },
+    reportPost: function (id, reason) {
+      return ready().then(function () { return client.from('post_reports').insert({ post: id, reason: reason || '' }); })
+        .then(function (r) { if (r.error && r.error.code !== '23505') { fail(r.error); } });
+    },
     /* Все страницы для работы: сообщества раскладывают их по своим полкам. */
     shops: function () {
       return ready().then(function () { return shopSel().order('created_at', { ascending: false }).limit(500); })

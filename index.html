@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="СЭМ">
-<link rel="stylesheet" href="css/app.css?v=12061953">
+<link rel="stylesheet" href="css/app.css?v=12062007">
 </head>
 <body>
 <div class="app" id="app">
@@ -68,11 +68,12 @@
   <!-- Лента «Рядом»: главный экран приложения -->
   <section class="feed" id="feed" aria-label="Лента">
     <div class="fd-top">
-      <small class="ver" id="ver">версия 06.12 19:53</small>
+      <small class="ver" id="ver">версия 06.12 20:07</small>
       <div class="fd-tabs" role="tablist">
         <button type="button" role="tab" aria-selected="true" class="on">Рядом</button>
         <button type="button" role="tab" aria-selected="false" id="fdDeals">Мои запросы</button>
       </div>
+      <button type="button" class="fd-new" id="fdNew" aria-label="Новая публикация" hidden><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
     </div>
     <div class="fd-list" id="fdList" aria-live="polite"></div>
   </section>
@@ -405,6 +406,25 @@
     </div>
   </section>
 
+  <!-- Новая публикация -->
+  <section class="page" id="post" hidden aria-label="Новая публикация">
+    <div class="a-head">
+      <button type="button" class="icon-btn" id="poBack" aria-label="Назад"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"></path></svg></button>
+      <div class="a-title"><strong>Новая публикация</strong><span>Её увидят все в ленте</span></div>
+    </div>
+    <div class="page-body po-body" id="poBody">
+      <button type="button" class="po-photo" id="poPhoto" aria-label="Выбрать фото"><span id="poPhotoIn">Выбрать фото</span></button>
+      <input type="file" id="poFile" accept="image/*" hidden>
+      <textarea class="bz-in" id="poText" maxlength="500" rows="3" placeholder="Подпись: что на фото, что нового" aria-label="Подпись"></textarea>
+      <h3 class="po-h">О чём публикация?</h3>
+      <div class="po-chips" id="poTopics"></div>
+      <h3 class="po-h" id="poWhoH">От кого?</h3>
+      <div class="po-chips" id="poWho"></div>
+      <p class="info" id="poInfo" hidden></p>
+    </div>
+    <button type="button" class="bz-next" id="poSend" disabled>Опубликовать</button>
+  </section>
+
   <!-- Сообщества: скоро -->
   <section class="page" id="comm" hidden aria-label="Сообщества">
     <div class="page-body cm-body" id="cmBody">
@@ -500,21 +520,21 @@
 
   <div class="toast" id="toast" role="status" hidden></div>
 </div>
-<script src="js/faq.js?v=12061953"></script>
-<script src="js/matcher.js?v=12061953"></script>
-<script src="js/region.js?v=12061953"></script>
-<script src="js/places.js?v=12061953"></script>
-<script src="js/catalog.js?v=12061953"></script>
-<script src="js/vendor/supabase.js?v=12061953"></script>
-<script src="js/config.js?v=12061953"></script>
-<script src="js/server.js?v=12061953"></script>
-<script src="js/app.js?v=12061953"></script>
-<script src="js/deals.js?v=12061953"></script>
-<script src="js/me.js?v=12061953"></script>
-<script src="js/biz.js?v=12061953"></script>
-<script src="js/comm.js?v=12061953"></script>
-<script src="js/feed.js?v=12061953"></script>
-<script src="js/chat.js?v=12061953"></script>
-<script src="js/home.js?v=12061953"></script>
+<script src="js/faq.js?v=12062007"></script>
+<script src="js/matcher.js?v=12062007"></script>
+<script src="js/region.js?v=12062007"></script>
+<script src="js/places.js?v=12062007"></script>
+<script src="js/catalog.js?v=12062007"></script>
+<script src="js/vendor/supabase.js?v=12062007"></script>
+<script src="js/config.js?v=12062007"></script>
+<script src="js/server.js?v=12062007"></script>
+<script src="js/app.js?v=12062007"></script>
+<script src="js/deals.js?v=12062007"></script>
+<script src="js/me.js?v=12062007"></script>
+<script src="js/biz.js?v=12062007"></script>
+<script src="js/comm.js?v=12062007"></script>
+<script src="js/feed.js?v=12062007"></script>
+<script src="js/chat.js?v=12062007"></script>
+<script src="js/home.js?v=12062007"></script>
 </body>
 </html>

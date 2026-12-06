@@ -25,6 +25,18 @@
       if (localStorage.getItem('fake.offline') === '1') { return { data: null, error: { message: 'Failed to fetch' } }; }
       var d = db(); d[this.t] = d[this.t] || []; var rows = d[this.t], u = me(), self = this, hit = function (r) { return self.f.every(function (f) { return f(r); }); };
       var op = u && u.id === 'op';
+      if (this.t === 'posts' || this.t === 'post_reports') {
+        if (localStorage.getItem('fake.noposts') === '1') { return { data: null, error: { code: 'PGRST205', message: "Could not find the table 'public.posts' in the schema cache" } }; }
+        if (this.t === 'post_reports') { if (rows.some(function (r) { return r.post === self.p.post && r.reporter === u.id; })) { return { data: null, error: { code: '23505', message: 'duplicate' } }; } rows.push({ post: self.p.post, reporter: u.id, reason: self.p.reason }); if (rows.filter(function (r) { return r.post === self.p.post; }).length >= 3) { (d.posts || []).forEach(function (x) { if (x.id === self.p.post) { x.hidden = true; } }); } put(d); return { data: null, error: null }; }
+        if (this.op === 'insert') {
+          if (!/^[0-9a-f]{32}_\d{1,4}x\d{1,4}\.jpg$/.test(this.p.photo || '') || !this.p.topic || ((this.p.person ? 1 : 0) + (this.p.shop ? 1 : 0)) !== 1) { return { data: null, error: { code: '23514', message: 'check constraint' } }; }
+          if (this.p.person && this.p.person !== u.id) { return { data: null, error: { code: '42501', message: 'row-level security' } }; }
+          if (this.p.shop && !(d.shops || []).some(function (x) { return x.id === self.p.shop && x.owner === u.id; })) { return { data: null, error: { code: '42501', message: 'row-level security' } }; }
+          var post = Object.assign({ id: 'p' + Date.now() + Math.floor(Math.random() * 1000), author: u.id, created_at: new Date().toISOString(), hidden: false, person: null, shop: null }, this.p); rows.push(post); put(d); return { data: [{ id: post.id }], error: null };
+        }
+        if (this.op === 'delete') { rows = rows.filter(function (r) { return r.author === u.id; }); }
+        if (this.op === 'select') { rows = rows.filter(function (r) { return !r.hidden || r.author === u.id; }); }
+      }
       if (this.t === 'shops') {
         if (localStorage.getItem('fake.noaddr') === '1' && (/\blat\b/.test(this.cols || '') || (this.p && 'lat' in this.p))) { return { data: null, error: { code: '42703', message: 'column shops.lat does not exist' } }; }
         if (localStorage.getItem('fake.noshops') === '1') { return { data: null, error: { code: 'PGRST205', message: "Could not find the table 'public.shops' in the schema cache" } }; }
@@ -83,6 +95,7 @@ rows = rows.filter(function (r) { return r.id === u.id; });
     return {
       from: function (t) { return new Q(t); },
       rpc: function (name, args) {
+        if (name === 'my_posts') { if (localStorage.getItem('fake.noposts') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'no function' } }); } var pd = db(), pu = me(); return Promise.resolve({ data: (pd.posts || []).filter(function (r) { return r.author === pu.id; }).map(function (r) { return r.id; }), error: null }); }
         if (name === 'my_shops') { if (localStorage.getItem('fake.noshops') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.my_shops' } }); } var sd = db(), su = me(); return Promise.resolve({ data: (sd.shops || []).filter(function (r) { return r.owner === su.id; }).map(function (r) { return r.id; }), error: null }); }
         if (localStorage.getItem('fake.offline') === '1') { return Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }); }
         var d = db(), u = me(); d.chats = d.chats || []; d.blocks = d.blocks || []; d.people = d.people || [];
@@ -96,6 +109,7 @@ rows = rows.filter(function (r) { return r.id === u.id; });
       storage: { from: function (bucket) { return {
         upload: function (path, blob) {
           if (localStorage.getItem('fake.offline') === '1') { return Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }); }
+          if (bucket === 'posts') { if (!/^[0-9a-f]{32}_\d{1,4}x\d{1,4}\.jpg$/.test(path)) { return Promise.resolve({ data: null, error: { message: 'row-level security' } }); } var pf = JSON.parse(localStorage.getItem('fake.files') || '{}'); pf[bucket + ':' + path] = [blob.size, blob.type]; localStorage.setItem('fake.files', JSON.stringify(pf)); return Promise.resolve({ data: { path: path }, error: null }); }
           if (bucket === 'chat-files') {
             if (localStorage.getItem('fake.nomedia') === '1') { return Promise.resolve({ data: null, error: { message: 'Bucket not found' } }); }
             var dd = db(), uu = me(), pp = path.split('/'), cc = (dd.chats || []).filter(function (c) { return c.id === pp[0] && (c.a === uu.id || c.b === uu.id); })[0];
@@ -108,6 +122,7 @@ rows = rows.filter(function (r) { return r.id === u.id; });
           return Promise.resolve({ data: { path: path }, error: null });
         },
         remove: function (paths) { var f = JSON.parse(localStorage.getItem('fake.files') || '{}'); paths.forEach(function (x) { delete f[bucket + ':' + x]; }); localStorage.setItem('fake.files', JSON.stringify(f)); return Promise.resolve({ data: [], error: null }); },
+        getPublicUrl: function (path) { return { data: { publicUrl: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7#' + path } }; },
         createSignedUrl: function (path) { var f = JSON.parse(localStorage.getItem('fake.files') || '{}'); if (!f[bucket + ':' + path]) { return Promise.resolve({ data: null, error: { message: 'Object not found' } }); } return Promise.resolve({ data: { signedUrl: /\.jpg$/.test(path) ? 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7' : 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=' }, error: null }); },
         createSignedUrls: function (paths) { return Promise.resolve({ data: paths.map(function (x) { return { path: x, signedUrl: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7#' + x }; }), error: null }); }
       }; } },

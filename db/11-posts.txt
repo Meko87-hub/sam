@@ -1,0 +1,94 @@
+-- СЭМ: публикации в ленте. Фото с подписью и темой, от человека или от его страницы для работы.
+-- Кто стоит за страницей для работы, не видно: колонка author закрыта от чтения, свои публикации человек получает через my_posts().
+create table if not exists public.posts (
+  id uuid primary key default gen_random_uuid(),
+  author uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  person uuid references public.people (id) on delete cascade,
+  shop uuid references public.shops (id) on delete cascade,
+  topic text not null check (topic ~ '^[a-z0-9_]{2,24}$'),
+  body text not null default '' check (char_length(body) <= 500),
+  photo text not null check (photo ~ '^[0-9a-f]{32}_[0-9]{1,4}x[0-9]{1,4}\.jpg$'),
+  city text not null default '' check (char_length(city) <= 40),
+  hidden boolean not null default false,
+  check ((person is null) <> (shop is null))
+);
+create index if not exists posts_new on public.posts (created_at desc);
+alter table public.posts enable row level security;
+revoke all on public.posts from anon, authenticated;
+grant select (id, created_at, person, shop, topic, body, photo, city) on public.posts to authenticated;
+grant insert (person, shop, topic, body, photo, city) on public.posts to authenticated;
+grant delete on public.posts to authenticated;
+
+drop policy if exists posts_read on public.posts;
+create policy posts_read on public.posts for select to authenticated using (not hidden or author = auth.uid());
+-- От своего имени или от имени своей страницы для работы, и никак иначе.
+drop policy if exists posts_insert on public.posts;
+create policy posts_insert on public.posts for insert to authenticated with check (
+  author = auth.uid()
+  and ((person = auth.uid() and shop is null) or (person is null and shop in (select public.my_shops()))));
+drop policy if exists posts_delete on public.posts;
+create policy posts_delete on public.posts for delete to authenticated using (author = auth.uid());
+
+create or replace function public.my_posts() returns setof uuid
+language sql stable security definer set search_path = public as $$
+  select id from public.posts where author = auth.uid() order by created_at desc
+$$;
+revoke all on function public.my_posts() from public, anon;
+grant execute on function public.my_posts() to authenticated;
+
+-- Не больше 20 публикаций в сутки от одного человека: защита от потока мусора.
+create or replace function public.posts_limit() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if (select count(*) from public.posts where author = new.author and created_at > now() - interval '1 day') >= 20 then
+    raise exception 'posts_limit' using errcode = 'P0001';
+  end if;
+  return new;
+end $$;
+drop trigger if exists posts_limit on public.posts;
+create trigger posts_limit before insert on public.posts for each row execute function public.posts_limit();
+
+-- Жалобы на публикации. После трёх жалоб от разных людей публикация скрывается до решения оператора.
+create table if not exists public.post_reports (
+  post uuid not null references public.posts (id) on delete cascade,
+  reporter uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  reason text not null default '' check (char_length(reason) <= 200),
+  primary key (post, reporter)
+);
+alter table public.post_reports enable row level security;
+revoke all on public.post_reports from anon, authenticated;
+grant insert (post, reason) on public.post_reports to authenticated;
+grant select on public.post_reports to authenticated;
+drop policy if exists post_reports_send on public.post_reports;
+create policy post_reports_send on public.post_reports for insert to authenticated with check (reporter = auth.uid());
+drop policy if exists post_reports_read on public.post_reports;
+create policy post_reports_read on public.post_reports for select to authenticated using (reporter = auth.uid() or public.is_operator());
+
+create or replace function public.post_reported() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if (select count(*) from public.post_reports where post = new.post) >= 3 then
+    update public.posts set hidden = true where id = new.post;
+  end if;
+  return new;
+end $$;
+drop trigger if exists post_reported on public.post_reports;
+create trigger post_reported after insert on public.post_reports for each row execute function public.post_reported();
+
+-- Фото публикаций: открытое хранилище (публикации видят все), имя файла случайное и не выдаёт автора.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('posts', 'posts', true, 1048576, array['image/jpeg'])
+on conflict (id) do update set public = true, file_size_limit = 1048576, allowed_mime_types = array['image/jpeg'];
+drop policy if exists posts_files_insert on storage.objects;
+create policy posts_files_insert on storage.objects for insert to authenticated
+  with check (bucket_id = 'posts' and name ~ '^[0-9a-f]{32}_[0-9]{1,4}x[0-9]{1,4}\.jpg$');
+drop policy if exists posts_files_own on storage.objects;
+create policy posts_files_own on storage.objects for select to authenticated
+  using (bucket_id = 'posts' and owner_id = auth.uid()::text);
+drop policy if exists posts_files_delete on storage.objects;
+create policy posts_files_delete on storage.objects for delete to authenticated
+  using (bucket_id = 'posts' and owner_id = auth.uid()::text);
+
+notify pgrst, 'reload schema';

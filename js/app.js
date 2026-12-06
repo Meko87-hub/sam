@@ -824,6 +824,7 @@
         if (shown('chEmoji')) { tap('chEbtn'); if (document.activeElement && document.activeElement.blur) { document.activeElement.blur(); } return true; }
         tap('chBack'); return true;
       }
+      if (shown('post')) { tap('poBack'); return true; }
       if (shown('biz')) { tap('bizBack'); return true; }
       if (shown('bizView')) { tap('bizViewClose'); return true; }
       if (shown('meEdit')) { tap('meEditClose'); return true; }
