@@ -1119,6 +1119,6 @@ html[data-orb] .page:not(.chat) { padding-bottom: calc(max(24px, env(safe-area-i
 .cm-pic.ic { background: color-mix(in srgb, var(--c) 16%, rgba(8,14,40,0.6)); color: var(--c); }
 .ad-one { position: absolute; inset: 0; }
 .ad-one .fd-card { height: 100%; }
-#adView { padding: 0; }
+#adView { padding: 0; background: #04061A; -webkit-backdrop-filter: none; backdrop-filter: none; }
 .ad-close { position: absolute; top: max(12px, env(safe-area-inset-top)); right: 12px; z-index: 3; }
 html[data-orb] #adView.page { padding-bottom: 0; }

@@ -158,7 +158,7 @@
     if (ad) { d.sub = st.comm.n + ' › ' + st.sub.n; d.title = title(); d.facts = facts(); d.cur = typeof st.price === 'number' ? st.cur : ''; if (typeof st.price === 'number') { d.price = st.price; } }
     var keep = { topic: st.topic.id, comm: ad ? st.comm.n : '', sub: ad ? st.sub.n : '' };
     SRV.createPost(d).then(function () {
-      sending = false; $('post').hidden = true; st = null;
+      sending = false; shut(true);
       window.APP_FEED.fresh();
       if (ad && window.APP_COMM.shelf(keep.topic, keep.comm, keep.sub)) { toast('Объявление стоит на полке «' + keep.sub + '» и в ленте.'); } else { toast('Опубликовано.'); }
     }).catch(function (e) {
@@ -167,23 +167,25 @@
     });
   });
   $('poBack').addEventListener('click', function () {
-    if (!st) { $('post').hidden = true; return; }
+    if (!st) { shut(); return; }
     if (st.ph === 'final') { if (st.plain) { go(st.topic.id === 'life' ? 'topic' : 'comm'); } else { go('q', qs().length - 1); } return; }
-    if (st.ph === 'q') { if (st.qi > 0) { go('q', st.qi - 1); } else if (st.pre) { $('post').hidden = true; st = null; } else { go('sub'); } return; }
-    if (st.ph === 'sub') { if (st.pre) { $('post').hidden = true; st = null; } else { go('comm'); } return; }
+    if (st.ph === 'q') { if (st.qi > 0) { go('q', st.qi - 1); } else if (st.pre) { shut(); } else { go('sub'); } return; }
+    if (st.ph === 'sub') { if (st.pre) { shut(); } else { go('comm'); } return; }
     if (st.ph === 'comm') { go('topic'); return; }
-    $('post').hidden = true; st = null;
+    shut();
   });
+  var under = false;
+  function shut(keep) { $('post').hidden = true; st = null; if (under && !keep) { $('comm').hidden = false; } under = false; }
   function open(pre) {
     var hasPage = !!(window.APP_ME && window.APP_ME.ready && window.APP_ME.ready()), shops = window.APP_BIZ ? window.APP_BIZ.pages() : [];
-    if (!hasPage && !shops.length) { toast('Сначала заполните свою страницу: имя и @имя. Так люди увидят, кто автор.'); window.APP_ME.edit(); return; }
+    if (!hasPage && !shops.length) { toast('Сначала заполните свою страницу: имя и @имя. Так люди увидят, кто автор.'); $('comm').hidden = true; window.APP_ME.edit(); return; }
     var from = []; if (hasPage) { from.push({ id: '', name: 'От себя' }); } shops.forEach(function (x) { from.push({ id: x.id, name: x.name }); });
     st = { ph: 'topic', qi: 0, topic: null, comm: null, sub: null, form: null, plain: false, ans: {}, price: null, deal: false, cur: load('ads.cur', 'TMT'), unit: '', blob: null, w: 0, h: 0, preview: '', text: '', who: from[0].id, from: from, pre: false, read: null }; sending = false;
     if (pre && pre.topic) {
       var g = groups().filter(function (x) { return x.id === pre.topic; })[0], c = g ? g.s.filter(function (x) { return x.n === pre.comm; })[0] : null, u = c ? c.u.filter(function (x) { return x.n === pre.sub; })[0] : null;
       if (c) { st.topic = g; st.comm = c; st.pre = true; if (u) { st.sub = u; st.form = F.pick(g.id, c.n, u.n); st.ph = 'q'; } else { st.ph = 'sub'; } }
     }
-    info(''); draw(); $('post').hidden = false; $('poBody').scrollTop = 0;
+    info(''); draw(); under = !$('comm').hidden; if (under) { $('comm').hidden = true; } $('post').hidden = false; $('poBody').scrollTop = 0;
   }
   window.APP_ADS = { open: open };
 }());
