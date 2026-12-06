@@ -967,7 +967,7 @@ html[data-cover] .wake-line { display: none; }
 .orb[hidden] { display: none; }
 .orb-veil { position: fixed; inset: 0; background: rgba(3,5,14,0.8); opacity: 0; pointer-events: none; transition: opacity 0.3s; }
 .orb.open .orb-veil { opacity: 1; pointer-events: auto; }
-.orb-sphere { position: absolute; left: 50%; bottom: max(24px, calc(env(safe-area-inset-bottom) + 12px)); width: 62px; height: 62px; margin-left: -31px; padding: 0; border: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #EAF4FF; background: radial-gradient(circle at 35% 30%, #CFEBFF 0%, #4AA3E8 30%, #1A4796 62%, #081430 100%); box-shadow: 0 6px 24px rgba(0,0,0,0.45); animation: orbBreath 4.5s ease-in-out infinite; }
+.orb-sphere { position: absolute; left: 50%; bottom: max(24px, calc(env(safe-area-inset-bottom) + 12px)); width: 62px; height: 62px; margin-left: -31px; padding: 0; border: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #F4FBFF; background: radial-gradient(circle at 32% 26%, rgba(255,255,255,0.95) 0%, rgba(255,255,255,0) 22%), radial-gradient(circle at 50% 58%, #BFF3FF 0%, #6FD3F2 34%, #2F8FCB 66%, #0D3A73 100%); box-shadow: 0 6px 24px rgba(0,0,0,0.45), 0 0 26px rgba(125,211,252,0.45), inset 0 -8px 14px rgba(8,30,80,0.55), inset 0 2px 6px rgba(255,255,255,0.55); animation: orbBreath 4.5s ease-in-out infinite; }
 .orb-sphere::after { content: ""; position: absolute; inset: -6px; border-radius: 50%; border: 1px solid rgba(170,210,255,0.38); }
 .orb-sphere svg { opacity: 0; transform: scale(0.5); transition: opacity 0.25s, transform 0.3s; }
 .orb.open .orb-sphere svg { opacity: 1; transform: none; }
@@ -977,14 +977,14 @@ html[data-cover] .wake-line { display: none; }
 @keyframes orbBreath { 50% { transform: scale(1.05); } }
 .orb-say { position: absolute; left: 50%; bottom: max(4px, env(safe-area-inset-bottom)); width: 80px; margin-left: -40px; text-align: center; font-size: 12px; color: #E2E8F0; opacity: 0; transition: opacity 0.3s; pointer-events: none; }
 .orb.open .orb-say { opacity: 1; }
-.orb-pl { position: absolute; left: 50%; bottom: max(22px, calc(env(safe-area-inset-bottom) + 10px)); width: 76px; margin-left: -38px; padding: 0; border: 0; background: none; display: flex; flex-direction: column; align-items: center; gap: 6px; color: #E2E8F0; font-size: 12px; font-weight: 600; opacity: 0; transform: translate(0, 0) scale(0.3); transition: transform 0.45s cubic-bezier(0.3, 1.4, 0.5, 1), opacity 0.3s; pointer-events: none; }
+.orb-pl { position: absolute; left: 50%; bottom: calc(max(24px, env(safe-area-inset-bottom) + 12px) - 18px); width: 78px; height: 76px; margin-left: -39px; padding: 0; border: 0; background: none; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 5px; color: #E2E8F0; font-size: 11.5px; font-weight: 600; white-space: nowrap; opacity: 0; transform: translate(0, 0) scale(0.3); transform-origin: 50% 27px; transition: transform 0.45s cubic-bezier(0.3, 1.4, 0.5, 1), opacity 0.3s; pointer-events: none; }
 .orb.open .orb-pl { opacity: 1; pointer-events: auto; }
-.orb-pl .b { position: relative; width: 54px; height: 54px; border-radius: 50%; display: flex; align-items: center; justify-content: center; border: 1px solid #2A3A60; background: #0C1530; overflow: hidden; }
-.orb-pl.cur .b { border-color: #E9D9A6; color: #E9D9A6; }
+.orb-pl .b { position: relative; flex: 0 0 54px; width: 54px; height: 54px; border-radius: 50%; display: flex; align-items: center; justify-content: center; border: 1.5px solid rgba(186,230,253,0.75); background: rgba(8,18,44,0.82); color: #EAF6FF; box-shadow: 0 0 14px rgba(125,211,252,0.35), inset 0 0 10px rgba(125,211,252,0.12); overflow: hidden; }
+.orb-pl.cur .b { border-color: #E9D9A6; color: #E9D9A6; box-shadow: 0 0 16px rgba(233,217,166,0.45); }
 .orb-pl.news .b::after { content: ""; position: absolute; top: 6px; right: 6px; width: 9px; height: 9px; border-radius: 50%; background: #7DD3FC; }
 .orb-me { font-size: 18px; font-weight: 700; color: #DCE7FA; background: #1E2F55 !important; }
 .orb-me img { width: 100%; height: 100%; object-fit: cover; }
-.orb-hint { position: absolute; left: 24px; right: 24px; bottom: 214px; margin: 0; text-align: center; font-size: 13px; line-height: 1.4; color: #CBD5E1; pointer-events: none; }
+.orb-hint { position: absolute; left: 24px; right: 24px; bottom: 292px; margin: 0; text-align: center; font-size: 13px; line-height: 1.4; color: #CBD5E1; pointer-events: none; }
 .orb-hint[hidden] { display: none; }
 /* под сферой ничего не прячется: нижние кнопки окон (например, «Новый запрос») стоят над ней */
 html[data-orb] .page:not(.chat) { padding-bottom: calc(max(24px, env(safe-area-inset-bottom) + 12px) + 84px); }
@@ -1133,3 +1133,10 @@ html[data-orb] #adView.page { padding-bottom: 0; }
 .po-where-t i { font-style: normal; font-size: 12.5px; color: #94A3B8; }
 .po-where-t strong { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
 .po-where em { flex: 0 0 auto; font-style: normal; font-size: 13.5px; font-weight: 600; color: #BAE6FD; }
+
+/* лучи от сферы к разделам и дуга, на которой они стоят */
+.orb-lines { position: absolute; left: 50%; bottom: calc(max(24px, env(safe-area-inset-bottom) + 12px) + 31px); width: 1px; height: 1px; overflow: visible; pointer-events: none; opacity: 0; transition: opacity 0.3s; }
+.orb.open .orb-lines { opacity: 1; }
+.orb-lines line { stroke: rgba(207,236,255,0.7); stroke-width: 1.2; stroke-linecap: round; filter: drop-shadow(0 0 3px rgba(125,211,252,0.9)); transition: stroke-dashoffset 0.5s ease-out; }
+.orb-lines .orb-arc { fill: none; stroke: rgba(186,230,253,0.22); stroke-width: 1; stroke-dasharray: 2 5; }
+@media (prefers-reduced-motion: reduce) { .orb-lines line { transition: none; } }

@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="СЭМ">
-<link rel="stylesheet" href="css/app.css?v=12062158">
+<link rel="stylesheet" href="css/app.css?v=12062209">
 </head>
 <body>
 <div class="app" id="app">
@@ -68,7 +68,7 @@
   <!-- Лента «Рядом»: главный экран приложения -->
   <section class="feed" id="feed" aria-label="Лента">
     <div class="fd-top">
-      <small class="ver" id="ver">версия 06.12 21:58</small>
+      <small class="ver" id="ver">версия 06.12 22:09</small>
       <div class="fd-tabs" role="tablist">
         <button type="button" role="tab" aria-selected="true" class="on">Рядом</button>
         <button type="button" role="tab" aria-selected="false" id="fdDeals">Мои запросы</button>
@@ -81,10 +81,13 @@
   <!-- Сфера СЭМа и разделы на её орбите -->
   <div class="orb" id="orb">
     <div class="orb-veil" id="orbVeil"></div>
-    <button type="button" class="orb-pl" data-go="feed" data-x="-128" data-y="0" aria-label="Лента"><span class="b"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="6" y="3" width="12" height="18" rx="3"></rect><path d="M10.5 9.5l4 2.5-4 2.5z" fill="currentColor"></path></svg></span>Лента</button>
-    <button type="button" class="orb-pl" data-go="comm" data-x="-70" data-y="-92" aria-label="Сообщества"><span class="b"><svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="14" cy="9.5" r="3.3"></circle><path d="M8.2 21c.7-3.3 3-5.1 5.8-5.1s5.1 1.8 5.8 5.1"></path><circle cx="6.5" cy="12" r="2.4"></circle><path d="M2.5 20.5c.4-2.4 1.9-3.8 3.9-3.8"></path><circle cx="21.5" cy="12" r="2.4"></circle><path d="M25.5 20.5c-.4-2.4-1.9-3.8-3.9-3.8"></path></svg></span>Сообщества</button>
-    <button type="button" class="orb-pl" data-go="chats" data-x="70" data-y="-92" aria-label="Чаты"><span class="b"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M4.5 6.5a2 2 0 012-2h11a2 2 0 012 2v7a2 2 0 01-2 2H11l-4 3.5v-3.5h-.5a2 2 0 01-2-2z"></path></svg></span>Чаты</button>
-    <button type="button" class="orb-pl" data-go="me" data-x="128" data-y="0" aria-label="Я"><span class="b orb-me" id="orbMe">Я</span>Я</button>
+    <svg class="orb-lines" id="orbLines" width="1" height="1" aria-hidden="true"></svg>
+    <button type="button" class="orb-pl" data-go="feed" aria-label="Лента"><span class="b"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="6" y="3" width="12" height="18" rx="3"></rect><path d="M10.5 9.5l4 2.5-4 2.5z" fill="currentColor"></path></svg></span>Лента</button>
+    <button type="button" class="orb-pl" data-go="comm" aria-label="Сообщества"><span class="b"><svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="14" cy="9.5" r="3.3"></circle><path d="M8.2 21c.7-3.3 3-5.1 5.8-5.1s5.1 1.8 5.8 5.1"></path><circle cx="6.5" cy="12" r="2.4"></circle><path d="M2.5 20.5c.4-2.4 1.9-3.8 3.9-3.8"></path><circle cx="21.5" cy="12" r="2.4"></circle><path d="M25.5 20.5c-.4-2.4-1.9-3.8-3.9-3.8"></path></svg></span>Сообщества</button>
+    <button type="button" class="orb-pl" data-go="new" aria-label="Объявление"><span class="b"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 3.5H8a2 2 0 00-2 2v13a2 2 0 002 2h8a2 2 0 002-2V8z"></path><path d="M13.5 3.5V8H18M12 11.5v5M9.5 14h5"></path></svg></span>Объявление</button>
+    <button type="button" class="orb-pl" data-go="find" aria-label="Поиск"><span class="b"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6"></circle><path d="M15 15l5 5"></path></svg></span>Поиск</button>
+    <button type="button" class="orb-pl" data-go="chats" aria-label="Чаты"><span class="b"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M4.5 6.5a2 2 0 012-2h11a2 2 0 012 2v7a2 2 0 01-2 2H11l-4 3.5v-3.5h-.5a2 2 0 01-2-2z"></path></svg></span>Чаты</button>
+    <button type="button" class="orb-pl" data-go="me" aria-label="Я"><span class="b orb-me" id="orbMe">Я</span>Я</button>
     <button type="button" class="orb-sphere" id="orbSphere" aria-label="СЭМ: открыть разделы" aria-expanded="false"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5.5 11a6.5 6.5 0 0013 0M12 17.5V21"></path></svg></button>
     <span class="orb-say">Сказать</span>
     <p class="orb-hint" id="orbHint" hidden></p>
@@ -528,24 +531,24 @@
 
   <div class="toast" id="toast" role="status" hidden></div>
 </div>
-<script src="js/faq.js?v=12062158"></script>
-<script src="js/matcher.js?v=12062158"></script>
-<script src="js/region.js?v=12062158"></script>
-<script src="js/places.js?v=12062158"></script>
-<script src="js/catalog.js?v=12062158"></script>
-<script src="js/vendor/supabase.js?v=12062158"></script>
-<script src="js/config.js?v=12062158"></script>
-<script src="js/server.js?v=12062158"></script>
-<script src="js/app.js?v=12062158"></script>
-<script src="js/deals.js?v=12062158"></script>
-<script src="js/me.js?v=12062158"></script>
-<script src="js/biz.js?v=12062158"></script>
-<script src="js/forms.js?v=12062158"></script>
-<script src="js/geo.js?v=12062158"></script>
-<script src="js/comm.js?v=12062158"></script>
-<script src="js/feed.js?v=12062158"></script>
-<script src="js/ads.js?v=12062158"></script>
-<script src="js/chat.js?v=12062158"></script>
-<script src="js/home.js?v=12062158"></script>
+<script src="js/faq.js?v=12062209"></script>
+<script src="js/matcher.js?v=12062209"></script>
+<script src="js/region.js?v=12062209"></script>
+<script src="js/places.js?v=12062209"></script>
+<script src="js/catalog.js?v=12062209"></script>
+<script src="js/vendor/supabase.js?v=12062209"></script>
+<script src="js/config.js?v=12062209"></script>
+<script src="js/server.js?v=12062209"></script>
+<script src="js/app.js?v=12062209"></script>
+<script src="js/deals.js?v=12062209"></script>
+<script src="js/me.js?v=12062209"></script>
+<script src="js/biz.js?v=12062209"></script>
+<script src="js/forms.js?v=12062209"></script>
+<script src="js/geo.js?v=12062209"></script>
+<script src="js/comm.js?v=12062209"></script>
+<script src="js/feed.js?v=12062209"></script>
+<script src="js/ads.js?v=12062209"></script>
+<script src="js/chat.js?v=12062209"></script>
+<script src="js/home.js?v=12062209"></script>
 </body>
 </html>

@@ -17,7 +17,16 @@
   function say(t) { hint.textContent = t || ''; hint.hidden = !t; }
   function open() {
     orb.classList.add('open'); sphere.setAttribute('aria-expanded', 'true'); sphere.setAttribute('aria-label', 'Сказать СЭМу');
-    planets.forEach(function (p, i) { p.style.transitionDelay = (i * 0.04) + 's'; p.style.transform = 'translate(' + p.getAttribute('data-x') + 'px,' + p.getAttribute('data-y') + 'px) scale(1)'; p.classList.toggle('cur', p.getAttribute('data-go') === cur); });
+    /* Разделы встают дугой над сферой, от каждого к сфере идёт тонкий луч. Радиус подстраивается под ширину экрана. */
+    var R = Math.max(118, Math.min(168, window.innerWidth / 2 - 46)), n = planets.length, NS = 'http://www.w3.org/2000/svg', svg = $('orbLines'); svg.textContent = '';
+    var arc = document.createElementNS(NS, 'path'); arc.setAttribute('d', 'M' + (-R) + ' 0A' + R + ' ' + R + ' 0 0 1 ' + R + ' 0'); arc.setAttribute('class', 'orb-arc'); svg.appendChild(arc);
+    planets.forEach(function (p, i) {
+      var a = Math.PI - Math.PI * i / (n - 1), cx = Math.cos(a), cy = -Math.sin(a), x = Math.round(cx * R), y = Math.round(cy * R);
+      p.style.transitionDelay = (i * 0.04) + 's'; p.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(1)'; p.classList.toggle('cur', p.getAttribute('data-go') === cur);
+      var l = document.createElementNS(NS, 'line'), len = R - 29 - 40; l.setAttribute('x1', cx * 40); l.setAttribute('y1', cy * 40); l.setAttribute('x2', cx * (R - 29)); l.setAttribute('y2', cy * (R - 29));
+      l.style.strokeDasharray = len; l.style.strokeDashoffset = len; l.style.transitionDelay = (0.1 + i * 0.04) + 's'; svg.appendChild(l);
+    });
+    svg.getBoundingClientRect(); Array.prototype.forEach.call(svg.querySelectorAll('line'), function (l) { l.style.strokeDashoffset = 0; });
     say('Ещё раз на сферу — сказать СЭМу');
   }
   function close() {
@@ -35,9 +44,11 @@
     ['deals', 'request', 'flow', 'comm', 'biz', 'bizView', 'assistant', 'post', 'adView'].forEach(function (id) { var n = $(id); if (n) { n.hidden = true; } });
   }
   function go(where) {
+    if (where === 'new') { close(); if ($('fdNew').hidden) { say('Объявления включатся после обновления базы.'); window.setTimeout(function () { say(''); }, 2600); } else { window.APP_ADS.open(); } return; }
     close(); cur = where; fromFeed = false; hideAll();
     if (where === 'feed') { if (Date.now() - loadedAt > 60000) { refresh(); } return; }
     if (where === 'comm') { window.APP_COMM.open(); return; }
+    if (where === 'find') { window.APP_COMM.open(); cur = 'comm'; window.setTimeout(function () { $('cmFind').focus(); }, 80); return; }
     if (where === 'chats') { $('dockPeople').click(); return; }
     if (where === 'me') { $('meBtn').click(); }
   }
