@@ -150,6 +150,11 @@
         });
       });
     },
+    /* Все страницы для работы: сообщества раскладывают их по своим полкам. */
+    shops: function () {
+      return ready().then(function () { return client.from('shops').select('id, created_at, name, kind, items, city, area, mode, about, hours, photo').order('created_at', { ascending: false }).limit(500); })
+        .then(function (r) { return r.error ? [] : (r.data || []); });
+    },
     /* ---------- бизнес-страницы («Моё дело») ---------- */
     myShops: function () {
       return ready().then(function () { return client.rpc('my_shops'); }).then(function (r) {

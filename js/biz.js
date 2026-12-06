@@ -163,7 +163,7 @@
   $('bizBack').addEventListener('click', function () {
     if (step === 0 && group && $('bizFind').value.trim().length < 2) { group = null; drawKinds(); return; }
     if (step > 0) { step -= 1; info(''); draw(); return; }
-    $('biz').hidden = true; if (cur) { openView(cur); } else if (window.APP_ME) { window.APP_ME.open(); }
+    $('biz').hidden = true; if (cur) { openView(cur); } else if (window.APP_COMM && window.APP_COMM.claim()) { return; } else if (window.APP_FEED && window.APP_FEED.claim()) { return; } else if (window.APP_ME) { window.APP_ME.open(); }
   });
   $('bizFind').addEventListener('input', drawKinds);
   $('bizAdd').addEventListener('click', addItem);
@@ -206,7 +206,7 @@
     $('biz').hidden = true; $('bizView').hidden = false; $('bizViewBody').scrollTop = 0;
     if (fresh) { toast('Страница создана. Заполните её до конца, чтобы вас выбирали чаще.'); }
   }
-  $('bizViewClose').addEventListener('click', function () { $('bizView').hidden = true; if (window.APP_FEED && window.APP_FEED.claim()) { return; } if (window.APP_ME) { window.APP_ME.open(); } });
+  $('bizViewClose').addEventListener('click', function () { $('bizView').hidden = true; if (window.APP_COMM && window.APP_COMM.claim()) { return; } if (window.APP_FEED && window.APP_FEED.claim()) { return; } if (window.APP_ME) { window.APP_ME.open(); } });
   $('bvEdit').addEventListener('click', function () { if (viewing) { start(viewing); } });
   /* удаление в два касания: первое спрашивает, второе удаляет */
   $('bvDel').addEventListener('click', function () {

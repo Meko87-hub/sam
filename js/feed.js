@@ -37,7 +37,7 @@
   function go(where) {
     close(); cur = where; fromFeed = false; hideAll();
     if (where === 'feed') { if (Date.now() - loadedAt > 60000) { refresh(); } return; }
-    if (where === 'comm') { $('comm').hidden = false; $('comm').querySelector('.page-body').scrollTop = 0; return; }
+    if (where === 'comm') { window.APP_COMM.open(); return; }
     if (where === 'chats') { $('dockPeople').click(); return; }
     if (where === 'me') { $('meBtn').click(); }
   }

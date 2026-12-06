@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="СЭМ">
-<link rel="stylesheet" href="css/app.css?v=12061816">
+<link rel="stylesheet" href="css/app.css?v=12061846">
 </head>
 <body>
 <div class="app" id="app">
@@ -68,7 +68,7 @@
   <!-- Лента «Рядом»: главный экран приложения -->
   <section class="feed" id="feed" aria-label="Лента">
     <div class="fd-top">
-      <small class="ver" id="ver">версия 06.12 18:16</small>
+      <small class="ver" id="ver">версия 06.12 18:46</small>
       <div class="fd-tabs" role="tablist">
         <button type="button" role="tab" aria-selected="true" class="on">Рядом</button>
         <button type="button" role="tab" aria-selected="false" id="fdDeals">Мои запросы</button>
@@ -399,14 +399,14 @@
 
   <!-- Сообщества: скоро -->
   <section class="page" id="comm" hidden aria-label="Сообщества">
-    <div class="page-body cm-body">
-      <h2 class="cm-h">Сообщества</h2>
-      <p class="cm-sub">Скоро. Здесь люди города будут находить друг друга напрямую, без посредников.</p>
-      <div class="cm-card"><strong>Попутчики</strong><span>Едете в другой город и есть место? Найдите попутчика и поделите расходы на дорогу.</span></div>
-      <div class="cm-card"><strong>Недвижимость без посредников</strong><span>Объявления только от хозяев. Посредников можно отметить, и они исчезнут из сообщества.</span></div>
-      <div class="cm-card"><strong>Мастера рядом</strong><span>Мастера вашего района и их страницы для работы, с отзывами.</span></div>
-      <div class="cm-card"><strong>Свои сообщества</strong><span>Дом, двор, клуб, работа: соберите своих людей, как в WhatsApp.</span></div>
-      <p class="cm-sub">А пока скажите СЭМу, что вам нужно: мастера ответят в разделе «Мои запросы» на главном экране.</p>
+    <div class="page-body cm-body" id="cmBody">
+      <div class="cm-head">
+        <button type="button" class="icon-btn" id="cmBack" aria-label="Назад" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"></path></svg></button>
+        <div class="cm-title"><h2 class="cm-h" id="cmTitle">Сообщества</h2><p class="cm-sub" id="cmSub"></p></div>
+      </div>
+      <label class="cm-find" id="cmFindBox"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4 4"></path></svg><input type="search" id="cmFind" maxlength="30" placeholder="Что ищете? Плитка, такси, аптека…" aria-label="Поиск по сообществам" autocomplete="off"></label>
+      <div class="cm-chips" id="cmChips" hidden></div>
+      <div id="cmList"></div>
     </div>
   </section>
 
@@ -492,19 +492,20 @@
 
   <div class="toast" id="toast" role="status" hidden></div>
 </div>
-<script src="js/faq.js?v=12061816"></script>
-<script src="js/matcher.js?v=12061816"></script>
-<script src="js/region.js?v=12061816"></script>
-<script src="js/catalog.js?v=12061816"></script>
-<script src="js/vendor/supabase.js?v=12061816"></script>
-<script src="js/config.js?v=12061816"></script>
-<script src="js/server.js?v=12061816"></script>
-<script src="js/app.js?v=12061816"></script>
-<script src="js/deals.js?v=12061816"></script>
-<script src="js/me.js?v=12061816"></script>
-<script src="js/biz.js?v=12061816"></script>
-<script src="js/feed.js?v=12061816"></script>
-<script src="js/chat.js?v=12061816"></script>
-<script src="js/home.js?v=12061816"></script>
+<script src="js/faq.js?v=12061846"></script>
+<script src="js/matcher.js?v=12061846"></script>
+<script src="js/region.js?v=12061846"></script>
+<script src="js/catalog.js?v=12061846"></script>
+<script src="js/vendor/supabase.js?v=12061846"></script>
+<script src="js/config.js?v=12061846"></script>
+<script src="js/server.js?v=12061846"></script>
+<script src="js/app.js?v=12061846"></script>
+<script src="js/deals.js?v=12061846"></script>
+<script src="js/me.js?v=12061846"></script>
+<script src="js/biz.js?v=12061846"></script>
+<script src="js/comm.js?v=12061846"></script>
+<script src="js/feed.js?v=12061846"></script>
+<script src="js/chat.js?v=12061846"></script>
+<script src="js/home.js?v=12061846"></script>
 </body>
 </html>

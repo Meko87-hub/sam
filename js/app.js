@@ -826,7 +826,7 @@
       if (shown('meEdit')) { tap('meEditClose'); return true; }
       if (shown('me')) { tap('meClose'); return true; }
       if (shown('people')) { tap('peClose'); return true; }
-      if (shown('comm')) { $('comm').hidden = true; return true; }
+      if (shown('comm')) { if (!window.APP_COMM || !window.APP_COMM.back()) { $('comm').hidden = true; } return true; }
       if (shown('flow')) { tap('fClose'); return true; }
       if (shown('request')) { tap('rClose'); return true; }
       if (shown('deals')) { tap('dClose'); return true; }
