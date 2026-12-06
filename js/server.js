@@ -136,6 +136,20 @@
       return ready().then(function (u) { return client.from('messages').update({ read_at: new Date().toISOString() }).eq('chat_id', chatId).neq('sender', u.id).is('read_at', null); })
         .then(function (r) { if (r.error) { fail(r.error); } });
     },
+    /* Лента «Рядом»: свежие страницы для работы и люди, заполнившие страницу. Чего нет на сервере, то просто не попадает в ленту. */
+    feed: function () {
+      return ready().then(function (u) {
+        var shops = client.from('shops').select('id, created_at, name, kind, items, city, area, mode, about, hours, photo').order('created_at', { ascending: false }).limit(30)
+          .then(function (r) { return r.error ? { err: r.error } : (r.data || []); });
+        var people = client.from('people').select('id, handle, name, city, about, photo, tags, seen_at').neq('id', u.id).order('seen_at', { ascending: false }).limit(30)
+          .then(function (r) { return r.error ? { err: r.error } : (r.data || []).filter(function (p) { return p.name && p.handle; }); });
+        /* таблицы дел может ещё не быть: это не ошибка. Но если не ответило ничего, связи нет */
+        return Promise.all([shops, people]).then(function (x) {
+          if (x[0].err && x[1].err) { fail(x[1].err); }
+          return { shops: x[0].err ? [] : x[0], people: x[1].err ? [] : x[1] };
+        });
+      });
+    },
     /* ---------- бизнес-страницы («Моё дело») ---------- */
     myShops: function () {
       return ready().then(function () { return client.rpc('my_shops'); }).then(function (r) {

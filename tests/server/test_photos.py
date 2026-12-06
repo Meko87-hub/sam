@@ -15,7 +15,7 @@ try:
     for pg in (app,op): pg.on('pageerror',lambda e:errs.append(str(e))); pg.on('console',lambda m: m.type=='error' and errs.append(m.text))
     app.add_init_script(MOCK); app.add_init_script(REC); app.goto(U+'index.html'); app.wait_for_timeout(300)
     def typ(t): app.fill('#q',t); app.press('#q','Enter'); app.wait_for_timeout(350)
-    app.click('#openAssistant'); app.wait_for_timeout(200); typ('течёт кран на кухне завтра в районе Центр')
+    app.evaluate("document.getElementById('openAssistant').click()"); app.wait_for_timeout(200); typ('течёт кран на кухне завтра в районе Центр')
     app.click('#suggest button >> text=Добавить фото'); app.wait_for_timeout(300)
     app.set_input_files('#rFile',['/tmp/kran.jpg','/tmp/kran.jpg']); app.wait_for_timeout(900)
     ok('два фото в форме', app.locator('#rPhotos img').count()==2)

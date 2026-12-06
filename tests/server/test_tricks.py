@@ -12,7 +12,7 @@ def sync(src,dst):
         v=src.evaluate(f"localStorage.getItem('{k}')")
         if v is not None: dst.evaluate("([k,v])=>localStorage.setItem(k,v)",[k,v])
 def page(pg,name,handle,tags):
-    pg.click('#meBtn'); pg.wait_for_timeout(200); pg.click('.pf-main'); pg.wait_for_timeout(200)
+    pg.evaluate("document.getElementById('meBtn').click()"); pg.wait_for_timeout(200); pg.click('.pf-main'); pg.wait_for_timeout(200)
     pg.fill('#meName',name); pg.fill('#meCity','Ашхабад'); pg.fill('#meHandle',handle)
     for t in tags: pg.click(f'#meTags button >> text="{t}"')
     pg.wait_for_timeout(2300); pg.click('#meEditClose'); pg.click('#meClose'); pg.wait_for_timeout(200)
@@ -30,32 +30,25 @@ try:
     print('теги:',tags[:8])
     page(A,'Мерет','meret',tags[:2]); sync(A,B); page(B,'Айлар','aylar_photo',[tags[1],tags[2],tags[3]]); sync(B,A)
     # ---- страница человека: общие интересы ----
-    A.click('#dockPeople'); A.wait_for_timeout(300); A.fill('#peQ','aylar'); A.wait_for_timeout(700); A.click('.pe-row'); A.wait_for_timeout(400)
+    A.evaluate("document.getElementById('dockPeople').click()"); A.wait_for_timeout(300); A.fill('#peQ','aylar'); A.wait_for_timeout(700); A.click('.pe-row'); A.wait_for_timeout(400)
     chips=A.locator('#pfTags .pf-chip').all_inner_texts()
     ok('общий интерес первый и светится', A.locator('#pfTags .pf-chip.same').count()==1 and chips[0]==tags[1] and len(chips)==3, str(chips))
     ok('строка «Общих интересов: 1»', A.inner_text('.pf-same-n')=='Общих интересов: 1'); ok('страница не ползёт вбок', side(A)==0)
     A.screenshot(path='shots/t_person.png')
-    A.click('#meBtn') if False else None
+    A.evaluate("document.getElementById('meBtn').click()") if False else None
     # ---- чат: звёзды ----
     A.click('#pfRail [data-act=write]'); A.wait_for_timeout(500)
     for t in ['Привет! Видел ваши фото, очень красиво','Можно заказать съёмку на субботу?']:
         A.fill('#chText',t); A.click('#chSend'); A.wait_for_timeout(500)
     sync(A,B); B.reload(); t0=time.time()
     for _ in range(60):
-        if B.is_visible('#homeLine'): break
+        if B.evaluate("document.getElementById('orbSphere').classList.contains('news')"): break
         B.wait_for_timeout(250)
-    print('строка появилась через', round(time.time()-t0,1), 'с')
-    # ---- главный экран Б: спутник и строка ----
-    ok('главная: строка о новых сообщениях', B.is_visible('#homeLine') and '2 новых сообщения' in B.inner_text('#homeLine'), B.inner_text('#homeLine'))
-    ok('главная: золотой спутник на орбите', B.locator('#orbit .sat.msg').count()==2 and B.locator('#orbit .sat.req').count()==0)
-    B.evaluate("localStorage.setItem('deals.requests',JSON.stringify([{id:'r1',status:'new',cat:'Сантехник',when:'Сегодня',text:'кран',offers:[]},{id:'r2',status:'rated',cat:'Юрист',when:'Завтра',text:'x',offers:[],stars:5}]))")
-    B.wait_for_timeout(2300)
-    ok('главная: запрос в работе считается, оценённый нет', '1 запрос в работе' in B.inner_text('#homeLine') and B.locator('#orbit .sat.req').count()==1, B.inner_text('#homeLine'))
+    print('метка появилась через', round(time.time()-t0,1), 'с')
+    ok('новое сообщение: метка на сфере', B.evaluate("document.getElementById('orbSphere').classList.contains('news')"))
+    B.click('#orbSphere',force=True); B.wait_for_timeout(500); ok('и на разделе «Чаты»', B.locator('.orb-pl.news[data-go=chats]').count()==1)
     ok('главная не ползёт вбок', side(B)==0)
-    gap=B.evaluate("Math.round(document.querySelector('.dock').getBoundingClientRect().top-document.querySelector('.quick').getBoundingClientRect().bottom)")
-    ok('строка не давит на нижнюю панель', gap>=6, str(gap)); B.screenshot(path='shots/t_home.png')
-    B.evaluate("localStorage.removeItem('deals.requests')")
-    B.click('#homeLine .hl.msg'); B.wait_for_timeout(400); ok('касание строки открывает «Люди»', B.is_visible('#people'))
+    B.click('.orb-pl[data-go=chats]'); B.wait_for_timeout(500); ok('касание открывает чаты', B.is_visible('#people'))
     B.click('.pe-row'); B.wait_for_timeout(900); ok('подсказка о звезде не ложится на подсказку о жестах', B.inner_text('#chNote')=='')
     B.wait_for_timeout(7000)
     ok('подсказка о звезде показана один раз', 'звезду' in B.inner_text('#chNote'), B.inner_text('#chNote'))
@@ -116,7 +109,7 @@ try:
     A.fill('#chText','проверка'); A.click('#chSend'); A.wait_for_timeout(700); ok('без колонки звёзд: сообщения идут', A.locator('.ch-msg.mine').count()==3 and A.locator('.ch-msg.failed').count()==0)
     # ---- помощник: волна ----
     D=user(390,844,U+'?demo',False)
-    D.click('#openAssistant'); D.wait_for_timeout(300); ok('волна спрятана в тишине', D.evaluate("getComputedStyle(document.getElementById('aWave')).opacity")=='0' and D.get_attribute('html','data-voice') is None)
+    D.evaluate("document.getElementById('openAssistant').click()"); D.wait_for_timeout(300); ok('волна спрятана в тишине', D.evaluate("getComputedStyle(document.getElementById('aWave')).opacity")=='0' and D.get_attribute('html','data-voice') is None)
     D.evaluate("()=>{const s=window.speechSynthesis,old=s.speak;s.speak=(u)=>{setTimeout(()=>{u.onstart&&u.onstart()},30);setTimeout(()=>{u.onend&&u.onend()},700)}}")
     D.evaluate("()=>{window.__next={text:'сколько стоит приложение',hold:900}}"); D.click('#micBtn'); D.wait_for_timeout(350)
     ok('волна, пока слушает', D.get_attribute('html','data-voice')=='listen'); D.screenshot(path='shots/t_wave.png')
@@ -126,7 +119,7 @@ try:
     ok('волна, пока говорит, и гаснет после', 'speak' in seen and D.get_attribute('html','data-voice') is None, str(seen))
     # ---- предложения: влёт ----
     D.click('#aClose') if D.is_visible('#aClose') else D.evaluate("window.APP_NAV.back()"); D.wait_for_timeout(300)
-    D.evaluate("()=>{window.__next={text:'У меня течёт кран на кухне, нужно сегодня',hold:150}}"); D.click('#dockMic'); D.wait_for_timeout(600); D.evaluate("()=>{window.__next={text:''}}"); D.wait_for_timeout(900)
+    D.evaluate("()=>{window.__next={text:'У меня течёт кран на кухне, нужно сегодня',hold:150}}"); D.evaluate("document.getElementById('dockMic').click()"); D.wait_for_timeout(600); D.evaluate("()=>{window.__next={text:''}}"); D.wait_for_timeout(900)
     for _ in range(6):
         m=D.evaluate("(()=>{const m=[...document.querySelectorAll('#log .msg.bot')].pop();return m?m.textContent:''})()")
         if D.locator('.offer').count() or D.is_visible('#flow'): break

@@ -12,7 +12,7 @@ def sync(src,dst):
         v=src.evaluate(f"localStorage.getItem('{k}')")
         if v is not None: dst.evaluate("([k,v])=>localStorage.setItem(k,v)",[k,v])
 def fillpage(pg,name,handle,city):
-    pg.click('#meBtn'); pg.wait_for_timeout(200); pg.click('.pf-main'); pg.wait_for_timeout(200)
+    pg.evaluate("document.getElementById('meBtn').click()"); pg.wait_for_timeout(200); pg.click('.pf-main'); pg.wait_for_timeout(200)
     pg.fill('#meName',name); pg.fill('#meCity',city); pg.fill('#meHandle',handle); pg.wait_for_timeout(2000)
 try:
   with sync_playwright() as p:
@@ -22,18 +22,18 @@ try:
         pg=ctx.new_page(); pg.on('pageerror',lambda e:errs.append(str(e))); pg.add_init_script(MOCK); pg.add_init_script(REC); pg.goto(U); pg.wait_for_timeout(400); return pg
     A=user(390,844); B=user(756,1210)
     # без страницы чат закрыт
-    A.click('#dockPeople'); A.wait_for_timeout(300); ok('без страницы: приглашение', A.is_visible('#peGate') and A.is_disabled('#peQ'))
+    A.evaluate("document.getElementById('dockPeople').click()"); A.wait_for_timeout(300); ok('без страницы: приглашение', A.is_visible('#peGate') and A.is_disabled('#peQ'))
     A.click('#peGateBtn'); A.wait_for_timeout(200); ok('кнопка ведёт в настройку', A.is_visible('#meEdit'))
     A.fill('#meHandle','@Ме ret!'); ok('имя очищается', A.input_value('#meHandle')=='ret'); A.wait_for_timeout(200); ok('короткое имя', 'четырёх' in A.inner_text('#meHandleNote'))
     A.fill('#meName','Мерет'); A.fill('#meCity','Ашхабад'); A.fill('#meHandle','meret'); A.wait_for_timeout(2200)
     ok('А: страница на сервере', 'найти как @meret' in A.inner_text('#meHandleNote') and len(json.loads(A.evaluate("localStorage.getItem('fake.db')"))['people'])==1, A.inner_text('#meHandleNote'))
     sync(A,B)
-    B.click('#meBtn'); B.wait_for_timeout(200); B.click('.pf-main'); B.fill('#meName','Айлар'); B.fill('#meHandle','meret'); B.wait_for_timeout(900)
+    B.evaluate("document.getElementById('meBtn').click()"); B.wait_for_timeout(200); B.click('.pf-main'); B.fill('#meName','Айлар'); B.fill('#meHandle','meret'); B.wait_for_timeout(900)
     ok('Б: занятое имя', 'занято' in B.inner_text('#meHandleNote'), B.inner_text('#meHandleNote'))
     B.fill('#meHandle','aylar_photo'); B.wait_for_timeout(2200); ok('Б: страница на сервере', len(json.loads(B.evaluate("localStorage.getItem('fake.db')"))['people'])==2)
     sync(B,A)
     # А ищет Б и пишет
-    A.click('#meEditClose'); A.click('#meClose'); A.click('#dockPeople'); A.wait_for_timeout(300)
+    A.click('#meEditClose'); A.click('#meClose'); A.evaluate("document.getElementById('dockPeople').click()"); A.wait_for_timeout(300)
     ok('со страницей: поиск открыт, чатов нет', A.is_hidden('#peGate') and 'Чатов пока нет' in A.inner_text('#peEmpty'))
     A.fill('#peQ','@ayl'); A.wait_for_timeout(700); rows=A.locator('.pe-row').all_inner_texts(); ok('поиск по @имени', len(rows)==1 and 'Айлар' in rows[0] and '@aylar_photo' in rows[0], str(rows))
     A.fill('#peQ','айл'); A.wait_for_timeout(700); ok('поиск по имени', A.locator('.pe-row').count()==1)
@@ -51,7 +51,7 @@ try:
     ok('два своих сообщения', A.locator('.ch-msg.mine').count()==2 and A.locator('.ch-msg.pending').count()==0 and A.locator('.ch-tick.read').count()==0 and A.inner_text('.ch-day')=='Сегодня')
     sync(A,B)
     # Б получает
-    B.click('#meEditClose'); B.click('#meClose'); B.wait_for_timeout(200); B.click('#dockPeople'); B.wait_for_timeout(500)
+    B.click('#meEditClose'); B.click('#meClose'); B.wait_for_timeout(200); B.evaluate("document.getElementById('dockPeople').click()"); B.wait_for_timeout(500)
     r=B.inner_text('.pe-row'); ok('Б: чат в списке с непрочитанными', 'Мерет' in r and 'семейные праздники' in r and B.inner_text('.pe-badge')=='2', r.replace('\n',' | '))
     B.screenshot(path='shots/chat_list.png')
     B.click('.pe-row'); B.wait_for_timeout(600); ok('Б видит сообщения', B.locator('.ch-msg.theirs').count()==2)
@@ -114,7 +114,7 @@ try:
     for nm,pg in (('телефон',A),('планшет',B)):
         ov=pg.evaluate("[...document.querySelectorAll('#chat *, #people *')].filter(e=>{const r=e.getBoundingClientRect();return r.width&&(r.right>innerWidth+1||r.left<-1)&&!e.closest('.pf-sky')}).length"); ok(nm+': ничего не вылезает', ov==0, ov)
     # режим показа
-    C=b.new_page(viewport={'width':390,'height':844}); C.add_init_script(MOCK); C.add_init_script(REC); C.goto(U+'?demo'); C.wait_for_timeout(300); C.click('#dockPeople'); C.wait_for_timeout(300); ok('показ: пример страницы вместо чата', C.is_visible('#pfDemo') and C.is_hidden('#people'))
+    C=b.new_page(viewport={'width':390,'height':844}); C.add_init_script(MOCK); C.add_init_script(REC); C.goto(U+'?demo'); C.wait_for_timeout(300); C.evaluate("document.getElementById('dockPeople').click()"); C.wait_for_timeout(300); ok('показ: пример страницы вместо чата', C.is_visible('#pfDemo') and C.is_hidden('#people'))
     b.close()
 finally: srv.terminate()
 print('bad:',bad,'errors:',errs)

@@ -657,8 +657,8 @@
   /* Со страницы собеседника «назад» ведёт обратно в этот же чат, а не в общий список. */
   var returnTo = null;
   $('chWho').addEventListener('click', function () { if (cur) { returnTo = { id: cur.id, other: cur.other }; stopPolling(); chat.hidden = true; window.APP_ME.show(cur.other); } });
-  function back() { var r = returnTo; returnTo = null; if (r && ONLINE) { openChat(r.id, r.other); } else { openPeople(); } }
-  $('chBack').addEventListener('click', function () { recEnd(false); stopPlay(); closeView(); stopPolling(); cur = null; openPeople(); });
+  function back() { var r = returnTo; returnTo = null; if (r && ONLINE) { openChat(r.id, r.other); } else if (window.APP_FEED && window.APP_FEED.claim()) { people.hidden = true; chat.hidden = true; stopPolling(); } else { openPeople(); } }
+  $('chBack').addEventListener('click', function () { recEnd(false); stopPlay(); closeView(); stopPolling(); cur = null; if (window.APP_FEED && window.APP_FEED.claim()) { chat.hidden = true; return; } openPeople(); });
   $('peClose').addEventListener('click', function () { people.hidden = true; });
   $('peQ').addEventListener('input', find);
   $('peGateBtn').addEventListener('click', function () { people.hidden = true; window.APP_ME.edit(); });

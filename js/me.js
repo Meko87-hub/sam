@@ -386,7 +386,7 @@
   function openDemo() { hideOthers(); page.hidden = true; tab = 'posts'; drawView(DEMO); view.hidden = false; $('pfBody').scrollTop = 0; }
   function openEdit() { hideOthers(); editing = ''; draw(); view.hidden = true; page.hidden = false; page.querySelector('.page-body').scrollTop = 0; }
   function close() {
-    if (shown && shown.remote) { view.hidden = true; if (window.APP_CHAT) { window.APP_CHAT.back(); } return; }
+    if (shown && shown.remote) { view.hidden = true; if (window.APP_FEED && window.APP_FEED.claim()) { return; } if (window.APP_CHAT) { window.APP_CHAT.back(); } return; }
     if (shown && shown.demo && !fromPeople) { drawView(me); $('pfBody').scrollTop = 0; return; }
     fromPeople = false; view.hidden = true; page.hidden = true;
   }

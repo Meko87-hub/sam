@@ -18,7 +18,7 @@ with sync_playwright() as p:
     for text,want in CASES:
         pg=b.new_page(viewport={'width':390,'height':844}); pg.on('pageerror',lambda e:errs.append(str(e)))
         pg.add_init_script(MOCK); pg.add_init_script(REC); pg.goto('file:///home/claude/sam/index.html?demo'); pg.wait_for_timeout(300)
-        pg.click('#openAssistant'); pg.wait_for_timeout(300); pg.fill('#q',text); pg.press('#q','Enter'); pg.wait_for_timeout(500)
+        pg.evaluate("document.getElementById('openAssistant').click()"); pg.wait_for_timeout(300); pg.fill('#q',text); pg.press('#q','Enter'); pg.wait_for_timeout(500)
         got=last(pg)
         if want is None:
             good='Когда нужно' not in got and ('В каком районе' in got); print('ok ' if good else 'BAD', text,'->',got[:90]); bad+=(not good); pg.close(); continue

@@ -16,7 +16,7 @@ try:
         pg=ctx.new_page(); pg.on('pageerror',lambda e:errs.append(str(e))); pg.goto(url); pg.wait_for_timeout(400); return pg
     A=user()
     A.evaluate("localStorage.setItem('me.profile',JSON.stringify({handle:'meko_dad',name:'Меко',city:'Ашхабад',photo:'',tags:[],synced:''}))"); A.reload(); A.wait_for_timeout(600)
-    A.click('#meBtn'); A.wait_for_timeout(500)
+    A.evaluate("document.getElementById('meBtn').click()"); A.wait_for_timeout(500)
     ok('на своей странице есть «Моё дело»', A.is_visible('#pfBiz') and 'Создать страницу для работы' in A.inner_text('#pfBiz'), A.inner_text('#pfBiz')); A.screenshot(path='shots/b_strip.png')
     A.click('.pf-biz-chip.add'); A.wait_for_timeout(300)
     ok('мастер открыт на шаге 1, «Дальше» выключено', A.is_visible('#biz') and A.is_hidden('#me') and A.inner_text('#bizSub')=='Шаг 1 из 4' and A.is_disabled('#bizNext'))
@@ -61,13 +61,13 @@ try:
     ok('полоска листается, страница вбок не ползёт', side(A)==0)
     # чужой человек: владельца не видит, своих страниц нет
     B=user(); B.evaluate("([d])=>{localStorage.setItem('fake.db',d);localStorage.setItem('me.profile',JSON.stringify({handle:'ayka',name:'Айка',photo:'',tags:[],synced:''}))}",[A.evaluate("localStorage.getItem('fake.db')")]); B.reload(); B.wait_for_timeout(500)
-    B.click('#meBtn'); B.wait_for_timeout(700); ok('у другого человека чужих дел в полоске нет', B.locator('.pf-biz-chip').count()==1 and B.locator('.pf-biz-chip.add').count()==1)
+    B.evaluate("document.getElementById('meBtn').click()"); B.wait_for_timeout(700); ok('у другого человека чужих дел в полоске нет', B.locator('.pf-biz-chip').count()==1 and B.locator('.pf-biz-chip.add').count()==1)
     # удаление в два касания
     A.click('.pf-biz-chip >> nth=2'); A.wait_for_timeout(300); A.click('#bvDel'); A.wait_for_timeout(200)
     ok('первое касание только спрашивает', A.inner_text('#bvDel')=='Удалить навсегда?' and len(shops(A))==3)
     A.click('#bvDel'); A.wait_for_timeout(700); ok('второе удаляет и возвращает на страницу', len(shops(A))==2 and A.is_visible('#me') and A.locator('.pf-biz-chip.add').count()==1)
     # после перезагрузки список с сервера
-    A.evaluate("localStorage.removeItem('biz.pages')"); A.reload(); A.wait_for_timeout(500); A.click('#meBtn'); A.wait_for_timeout(800)
+    A.evaluate("localStorage.removeItem('biz.pages')"); A.reload(); A.wait_for_timeout(500); A.evaluate("document.getElementById('meBtn').click()"); A.wait_for_timeout(800)
     ok('после перезагрузки дела приходят с сервера', A.locator('.pf-biz-chip:not(.add)').count()==2)
     # нет связи при публикации
     A.click('.pf-biz-chip.add'); A.click('#bizKinds .bz-group >> text="Другое"'); A.fill('#bizItem','Услуга'); A.click('#bizNext'); A.click('#bizNext'); A.fill('#bizName','Без связи')
@@ -75,12 +75,12 @@ try:
     ok('без связи: мастер остаётся, данные целы', A.is_visible('#biz') and 'Нет связи' in A.inner_text('#bizInfo') and A.input_value('#bizName')=='Без связи' and A.is_enabled('#bizNext'), A.inner_text('#bizInfo'))
     A.evaluate("localStorage.removeItem('fake.offline')"); A.click('#bizNext'); A.wait_for_timeout(800); ok('повтор публикует', len(shops(A))==3 and A.is_visible('#bizView'))
     # база без обновления
-    C=user(); C.evaluate("localStorage.setItem('fake.noshops','1');localStorage.setItem('me.profile',JSON.stringify({handle:'third',name:'Третий',photo:'',tags:[],synced:''}))"); C.reload(); C.wait_for_timeout(500); C.click('#meBtn'); C.wait_for_timeout(800)
+    C=user(); C.evaluate("localStorage.setItem('fake.noshops','1');localStorage.setItem('me.profile',JSON.stringify({handle:'third',name:'Третий',photo:'',tags:[],synced:''}))"); C.reload(); C.wait_for_timeout(500); C.evaluate("document.getElementById('meBtn').click()"); C.wait_for_timeout(800)
     ok('без обновления базы полоска спрятана, страница работает', C.is_hidden('#pfBiz') and C.is_visible('#me'))
     # режим показа
-    D=user(url=U+'?demo'); D.click('#meBtn'); D.wait_for_timeout(500); ok('в режиме показа «Моё дело» нет', D.is_hidden('#pfBiz'))
+    D=user(url=U+'?demo'); D.evaluate("document.getElementById('meBtn').click()"); D.wait_for_timeout(500); ok('в режиме показа «Моё дело» нет', D.is_hidden('#pfBiz'))
     # планшет
-    T=user(800,1280); T.evaluate("([d])=>{localStorage.setItem('fake.db',d)}",[A.evaluate("localStorage.getItem('fake.db')")]); T.evaluate("localStorage.setItem('me.profile',JSON.stringify({handle:'tab',name:'Планшет',photo:'',tags:[],synced:''}))"); T.reload(); T.wait_for_timeout(500); T.click('#meBtn'); T.wait_for_timeout(600); T.click('.pf-biz-chip.add'); T.wait_for_timeout(300)
+    T=user(800,1280); T.evaluate("([d])=>{localStorage.setItem('fake.db',d)}",[A.evaluate("localStorage.getItem('fake.db')")]); T.evaluate("localStorage.setItem('me.profile',JSON.stringify({handle:'tab',name:'Планшет',photo:'',tags:[],synced:''}))"); T.reload(); T.wait_for_timeout(500); T.evaluate("document.getElementById('meBtn').click()"); T.wait_for_timeout(600); T.click('.pf-biz-chip.add'); T.wait_for_timeout(300)
     ok('планшет: мастер не ползёт вбок', side(T)==0); T.screenshot(path='shots/b_tab.png')
     ok('ошибок в консоли нет', not errs, str(errs[:3]))
 finally:

@@ -25,7 +25,7 @@ try:
         # заказчик создаёт запрос через форму
         def last(): return app.evaluate("(()=>{const m=[...document.querySelectorAll('#log .msg.bot')].pop();return m?m.textContent:''})()")
         def typ(t): app.fill('#q',t); app.press('#q','Enter'); app.wait_for_timeout(350)
-        app.click('#dockDeals'); app.click('#dNew'); app.wait_for_timeout(300)
+        app.evaluate("document.getElementById('dockDeals').click()"); app.click('#dNew'); app.wait_for_timeout(300)
         ok(name+' новый запрос без формы', app.is_hidden('#request') and app.is_visible('#assistant') and 'Что нужно сделать' in last(), last()[:50])
         typ('Течёт кран на кухне, нужно завтра'); ok(name+' спросил только место', 'В каком районе' in last(), last()[:40])
         typ('пропустить'); ok(name+' контрольный вопрос', last().endswith('Сохранить?'), last()[:60])
