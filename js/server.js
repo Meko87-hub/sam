@@ -24,6 +24,18 @@
   function rows(q) { return q.then(function (r) { if (r.error) { fail(r.error); } return r.data || []; }); }
   function one(q) { return rows(q).then(function (list) { return list[0] || null; }); }
 
+  /* Страницы для работы читаем с адресом. Если база ещё без адреса, читаем по-старому: приложение работает в обоих случаях. */
+  var SHOP = 'id, created_at, name, kind, items, city, area, mode, about, hours, photo', ADDR = ', street, mark, lat, lng', addrOk = true;
+  function noCol(e) { return /PGRST204|42703|column|schema cache/i.test(String((e && e.code) || '') + ' ' + String((e && e.message) || '')); }
+  function shopSel() {
+    var make = function (cols) { return client.from('shops').select(cols); }, q = make(SHOP + (addrOk ? ADDR : '')), steps = [];
+    var api = { then: function (ok, bad) {
+      var run = function (b) { steps.forEach(function (st) { b = b[st[0]].apply(b, st[1]); }); return b; };
+      return run(q).then(function (r) { if (r.error && addrOk && noCol(r.error)) { addrOk = false; return run(make(SHOP)); } return r; }).then(ok, bad);
+    } };
+    ['in', 'order', 'limit', 'eq'].forEach(function (m) { api[m] = function () { steps.push([m, arguments]); return api; }; });
+    return api;
+  }
   window.APP_SERVER = {
     available: function () { return !!make(); },
     ready: ready,
@@ -139,7 +151,7 @@
     /* Лента «Рядом»: свежие страницы для работы и люди, заполнившие страницу. Чего нет на сервере, то просто не попадает в ленту. */
     feed: function () {
       return ready().then(function (u) {
-        var shops = client.from('shops').select('id, created_at, name, kind, items, city, area, mode, about, hours, photo').order('created_at', { ascending: false }).limit(30)
+        var shops = shopSel().order('created_at', { ascending: false }).limit(30)
           .then(function (r) { return r.error ? { err: r.error } : (r.data || []); });
         var people = client.from('people').select('id, handle, name, city, about, photo, tags, seen_at').neq('id', u.id).order('seen_at', { ascending: false }).limit(30)
           .then(function (r) { return r.error ? { err: r.error } : (r.data || []).filter(function (p) { return p.name && p.handle; }); });
@@ -152,7 +164,7 @@
     },
     /* Все страницы для работы: сообщества раскладывают их по своим полкам. */
     shops: function () {
-      return ready().then(function () { return client.from('shops').select('id, created_at, name, kind, items, city, area, mode, about, hours, photo').order('created_at', { ascending: false }).limit(500); })
+      return ready().then(function () { return shopSel().order('created_at', { ascending: false }).limit(500); })
         .then(function (r) { return r.error ? [] : (r.data || []); });
     },
     /* ---------- бизнес-страницы («Моё дело») ---------- */
@@ -161,14 +173,21 @@
         if (r.error) { fail(r.error); }
         var ids = (r.data || []).map(function (x) { return typeof x === 'string' ? x : (x.my_shops || x.id); });
         if (!ids.length) { return []; }
-        return rows(client.from('shops').select('id, created_at, name, kind, items, city, area, mode, about, hours, photo').in('id', ids).order('created_at'));
+        return rows(shopSel().in('id', ids).order('created_at'));
       });
     },
     saveShop: function (id, d) {
       var row = { name: d.name, kind: d.kind, items: d.items || [], city: d.city || '', area: d.area || '', mode: d.mode || 'place', about: d.about || '', hours: d.hours || '', photo: d.photo || '' };
-      return ready().then(function () { return one(id ? client.from('shops').update(row).eq('id', id).select('id') : client.from('shops').insert(row).select('id')); })
-        .then(function (r) { if (!r) { throw new Error('страница не сохранилась'); } return r.id; });
+      var full = { street: d.street || '', mark: d.mark || '', lat: typeof d.lat === 'number' ? d.lat : null, lng: typeof d.lng === 'number' ? d.lng : null }, k;
+      function send(r) { return one(id ? client.from('shops').update(r).eq('id', id).select('id') : client.from('shops').insert(r).select('id')); }
+      return ready().then(function () {
+        if (!addrOk) { return send(row); }
+        var all = {}; for (k in row) { all[k] = row[k]; } for (k in full) { all[k] = full[k]; }
+        /* база ещё без адреса: страница сохраняется без него, а не теряется целиком */
+        return send(all).catch(function (e) { if (!noCol(e)) { throw e; } addrOk = false; return send(row); });
+      }).then(function (r) { if (!r) { throw new Error('страница не сохранилась'); } return r.id; });
     },
+    hasAddress: function () { return addrOk; },
     removeShop: function (id) { return ready().then(function () { return rows(client.from('shops').delete().eq('id', id).select('id')); }).then(function (r) { if (!r.length) { throw new Error('страница не удалена'); } }); },
     /* Звёзды переписки: номера отмеченных сообщений. Если база ещё без звёзд, возвращает null, и чат работает как раньше. */
     stars: function (chatId) {

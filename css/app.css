@@ -1033,3 +1033,16 @@ html[data-orb] .page:not(.chat) { padding-bottom: calc(max(24px, env(safe-area-i
 .bz-sug { display: flex; flex-wrap: wrap; gap: 8px; margin-top: -4px; }
 .bz-sug[hidden] { display: none; }
 .bz-sug button { min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid rgba(125,211,252,0.35); background: rgba(8,14,40,0.55); color: #E0F2FE; font-size: 14px; font-weight: 600; }
+
+/* адрес и точка */
+.bz-addr { display: flex; flex-direction: column; gap: 12px; }
+.bz-geo { min-height: 52px; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 0 16px; border-radius: 16px; border: 1px dashed rgba(125,211,252,0.5); background: transparent; color: #BAE6FD; font-size: 15.5px; font-weight: 600; }
+.bz-geo.on { border-style: solid; border-color: #7FD6A8; color: #BBF7D0; background: rgba(127,214,168,0.1); }
+#bizGeoNote { font-size: 13px; }
+#bizGeoNote.warn { color: #FDE68A; }
+.bz-addr-v { margin: 0; font-size: 14.5px; color: #E2E8F0; overflow-wrap: anywhere; }
+.bz-addr-v[hidden] { display: none; }
+.cm-near { min-height: 44px; padding: 0 16px; border-radius: 14px; border: 1px solid rgba(125,211,252,0.4); background: rgba(8,14,40,0.5); color: #BAE6FD; font-size: 14.5px; font-weight: 600; }
+.cm-near.on { border-color: transparent; background: transparent; color: var(--muted); min-height: 28px; text-align: left; padding: 0 4px; }
+.cm-far { color: #7FD6A8 !important; font-weight: 600; }
+@media (min-width: 700px) { .cm-rows > .cm-near { grid-column: 1 / -1; } }

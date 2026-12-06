@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="СЭМ">
-<link rel="stylesheet" href="css/app.css?v=12061912">
+<link rel="stylesheet" href="css/app.css?v=12061931">
 </head>
 <body>
 <div class="app" id="app">
@@ -68,7 +68,7 @@
   <!-- Лента «Рядом»: главный экран приложения -->
   <section class="feed" id="feed" aria-label="Лента">
     <div class="fd-top">
-      <small class="ver" id="ver">версия 06.12 19:12</small>
+      <small class="ver" id="ver">версия 06.12 19:31</small>
       <div class="fd-tabs" role="tablist">
         <button type="button" role="tab" aria-selected="true" class="on">Рядом</button>
         <button type="button" role="tab" aria-selected="false" id="fdDeals">Мои запросы</button>
@@ -348,6 +348,12 @@
         <input type="text" class="bz-in" id="bizCity" maxlength="40" placeholder="Город" aria-label="Город" autocomplete="address-level2">
         <input type="text" class="bz-in" id="bizArea" maxlength="60" placeholder="Район или ориентир, например: Мир 2" aria-label="Район">
         <div class="bz-sug" id="bizSug" hidden></div>
+        <div class="bz-addr" id="bizAddr">
+          <input type="text" class="bz-in" id="bizStreet" maxlength="80" placeholder="Улица и дом, если хотите" aria-label="Улица и дом">
+          <input type="text" class="bz-in" id="bizMark" maxlength="120" placeholder="Ориентир: напротив аптеки, синие ворота" aria-label="Ориентир">
+          <button type="button" class="bz-geo" id="bizGeo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6.500-5.600-6.500-10.500a6.500 6.500 0 0113 0C18.500 15.400 12 21 12 21z"></path><circle cx="12" cy="10.500" r="2.300"></circle></svg><span id="bizGeoT">Я сейчас здесь: поставить точку</span></button>
+          <p class="bz-hint" id="bizGeoNote">Точка нужна, чтобы людям показывалось расстояние до вас. Адрес и точку видят все, поэтому домашний адрес указывать не нужно: достаточно района.</p>
+        </div>
         <div class="bz-mode" id="bizMode" role="radiogroup" aria-label="Как вы работаете">
           <button type="button" role="radio" data-mode="place">Принимаю у себя</button>
           <button type="button" role="radio" data-mode="visit">Выезжаю к клиенту</button>
@@ -382,6 +388,7 @@
         <h2 id="bvName"></h2>
         <p class="bz-kind" id="bvKind"></p>
         <p class="bz-where" id="bvWhere"></p>
+        <p class="bz-addr-v" id="bvAddr" hidden></p>
       </div>
       <div class="bz-power" id="bvPower" hidden>
         <div class="bz-bar"><i id="bvBar"></i></div>
@@ -493,21 +500,21 @@
 
   <div class="toast" id="toast" role="status" hidden></div>
 </div>
-<script src="js/faq.js?v=12061912"></script>
-<script src="js/matcher.js?v=12061912"></script>
-<script src="js/region.js?v=12061912"></script>
-<script src="js/places.js?v=12061912"></script>
-<script src="js/catalog.js?v=12061912"></script>
-<script src="js/vendor/supabase.js?v=12061912"></script>
-<script src="js/config.js?v=12061912"></script>
-<script src="js/server.js?v=12061912"></script>
-<script src="js/app.js?v=12061912"></script>
-<script src="js/deals.js?v=12061912"></script>
-<script src="js/me.js?v=12061912"></script>
-<script src="js/biz.js?v=12061912"></script>
-<script src="js/comm.js?v=12061912"></script>
-<script src="js/feed.js?v=12061912"></script>
-<script src="js/chat.js?v=12061912"></script>
-<script src="js/home.js?v=12061912"></script>
+<script src="js/faq.js?v=12061931"></script>
+<script src="js/matcher.js?v=12061931"></script>
+<script src="js/region.js?v=12061931"></script>
+<script src="js/places.js?v=12061931"></script>
+<script src="js/catalog.js?v=12061931"></script>
+<script src="js/vendor/supabase.js?v=12061931"></script>
+<script src="js/config.js?v=12061931"></script>
+<script src="js/server.js?v=12061931"></script>
+<script src="js/app.js?v=12061931"></script>
+<script src="js/deals.js?v=12061931"></script>
+<script src="js/me.js?v=12061931"></script>
+<script src="js/biz.js?v=12061931"></script>
+<script src="js/comm.js?v=12061931"></script>
+<script src="js/feed.js?v=12061931"></script>
+<script src="js/chat.js?v=12061931"></script>
+<script src="js/home.js?v=12061931"></script>
 </body>
 </html>

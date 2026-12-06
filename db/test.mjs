@@ -169,4 +169,13 @@ ok('больше 12 услуг отклоняется', !!(await q(B,`update pub
 ok('плохой вид деятельности отклоняется', !!(await q(B,`update public.shops set kind='Кафе!' where name='Салон Б'`)).error);
 ok('оператор владельца тоже не видит', !!(await q(OP,`select owner from public.shops`)).error);
 ok('свою страницу можно удалить', (await q(A,`delete from public.shops where id=$1 returning id`,[sid])).rows.length === 1);
+// ---------- адрес и точка ----------
+const addrSql = fs.readFileSync('10-address.txt','utf8').replace(/notify[^;]*;/,'');
+await db.exec(addrSql); await db.exec(addrSql);
+ok('адрес и точка сохраняются', (await q(B,`update public.shops set street='ул. Айтакова, 12', mark='напротив аптеки', lat=37.95, lng=58.38 where name='Салон Б' returning id`)).rows.length === 1);
+ok('адрес видят другие', (await q(A,`select street, mark, lat, lng from public.shops where name='Салон Б'`)).rows[0].lat === 37.95);
+ok('точка вне Земли отклоняется', !!(await q(B,`update public.shops set lat=120, lng=10 where name='Салон Б'`)).error);
+ok('половина точки отклоняется', !!(await q(B,`update public.shops set lat=null where name='Салон Б'`)).error);
+ok('точку можно убрать', !(await q(B,`update public.shops set lat=null, lng=null where name='Салон Б'`)).error);
+ok('владелец по-прежнему скрыт', !!(await q(A,`select owner from public.shops`)).error);
 console.log('ошибок:', bad); process.exit(bad?1:0);

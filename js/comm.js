@@ -110,6 +110,7 @@
     var pic = el('span', 'cm-pic'); if (p.photo) { var im = el('img'); im.src = p.photo; im.alt = ''; pic.appendChild(im); } else { pic.textContent = (p.name || 'Д').charAt(0).toUpperCase(); } b.appendChild(pic);
     var t = el('span', 'cm-shop-t'); t.appendChild(el('strong', '', p.name));
     t.appendChild(el('span', '', [window.APP_BIZ ? window.APP_BIZ.kindName(p.kind) : '', p.city, p.area].filter(Boolean).join(' · ')));
+    var far = window.APP_GEO ? window.APP_GEO.far(p) : ''; if (far) { t.appendChild(el('span', 'cm-far', far)); }
     var it = (p.items || []).slice(0, 2).map(function (x) { return x.t + (x.p ? ' от ' + x.p : ''); }).join(' · '); if (it) { t.appendChild(el('span', 'cm-shop-i', it)); }
     b.appendChild(t);
     b.addEventListener('click', function () { away = true; $('comm').hidden = true; window.APP_BIZ.view(p); });
@@ -145,6 +146,13 @@
     var on = chips.querySelector('.on'); if (on && on.scrollIntoView) { on.scrollIntoView({ inline: 'center', block: 'nearest' }); }
     var kinds = sb ? sb.kinds : com.kinds, found = kinds.length ? shops.filter(function (s) { return kinds.indexOf(s.kind) >= 0; }) : [];
     list.className = 'cm-rows';
+    var G0 = window.APP_GEO, pts = found.filter(function (p) { return typeof p.lat === 'number'; }).length;
+    if (found.length > 1 && pts && G0) {
+      var nb = el('button', 'cm-near' + (G0.here() ? ' on' : ''), G0.here() ? 'Сначала ближние к вам' : 'Показать, кто ближе ко мне'); nb.type = 'button';
+      nb.addEventListener('click', function () { if (G0.here()) { return; } nb.textContent = 'Определяю место…'; G0.ask().then(draw, function (e) { nb.textContent = e && e.code === 1 ? 'Вы не разрешили определять место' : 'Не получилось определить место'; }); });
+      list.appendChild(nb);
+    }
+    if (G0 && G0.here()) { found = found.slice().sort(function (a, b) { var x = G0.km(a), y = G0.km(b); return (x === null ? 1e9 : x) - (y === null ? 1e9 : y); }); }
     found.forEach(function (p) { list.appendChild(shopRow(p)); });
     var box = el('div', 'cm-empty');
     if (!found.length) {

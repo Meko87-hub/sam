@@ -56,9 +56,10 @@
   /* ---------- мастер из четырёх шагов ---------- */
   function start(page) {
     cur = page; step = 0; group = null; info('');
-    draft = page ? JSON.parse(JSON.stringify(page)) : { name: '', kind: '', items: [], city: '', area: '', mode: 'place', about: '', hours: '', photo: '' };
+    draft = page ? JSON.parse(JSON.stringify(page)) : { name: '', kind: '', items: [], city: '', area: '', street: '', mark: '', lat: null, lng: null, mode: 'place', about: '', hours: '', photo: '' };
     if (!page) { try { draft.city = (JSON.parse(window.localStorage.getItem('me.profile') || '{}') || {}).city || ''; } catch (e) { draft.city = ''; } }
     $('bizFind').value = ''; $('bizItem').value = ''; $('bizPrice').value = '';
+    $('bizStreet').value = draft.street || ''; $('bizMark').value = draft.mark || ''; geoDraw('');
     $('bizCity').value = draft.city; $('bizArea').value = draft.area; $('bizName').value = draft.name; $('bizAbout').value = draft.about; $('bizHours').value = draft.hours;
     $('bizMore').hidden = !page; $('bizTitle').textContent = page ? 'Изменить страницу' : 'Моё дело';
     if (window.APP_ME) { window.APP_ME.hide(); }
@@ -140,11 +141,13 @@
   function publish() {
     if (busy) { return; }
     busy = true; $('bizNext').disabled = true; $('bizNext').textContent = 'Сохраняю…'; info('');
-    var d = { name: draft.name.trim(), kind: draft.kind, items: draft.items, city: draft.city.trim(), area: draft.area.trim(), mode: draft.mode, about: draft.about.trim(), hours: draft.hours.trim(), photo: draft.photo };
+    var d = { name: draft.name.trim(), kind: draft.kind, items: draft.items, city: draft.city.trim(), area: draft.area.trim(), street: (draft.street || '').trim(), mark: (draft.mark || '').trim(), lat: draft.lat, lng: draft.lng, mode: draft.mode, about: draft.about.trim(), hours: draft.hours.trim(), photo: draft.photo };
     SRV.saveShop(cur ? cur.id : null, d).then(function (id) {
       busy = false; d.id = id; d.created_at = cur ? cur.created_at : new Date().toISOString();
       if (cur) { pages[pages.indexOf(cur)] = d; } else { pages.push(d); }
+      var lost = SRV.hasAddress && !SRV.hasAddress() && (d.street || d.mark || typeof d.lat === 'number');
       keep(); $('biz').hidden = true; openView(d, !cur);
+      if (lost) { toast('Страница сохранена. Улица, ориентир и точка сохранятся после обновления базы.'); }
     }).catch(function (e) {
       busy = false; draw();
       var why = String((e && e.message) || '') + ' ' + String((e && e.code) || '');
@@ -180,6 +183,26 @@
   }
   $('bizArea').addEventListener('input', function () { draft.area = this.value; sug(); });
   $('bizArea').addEventListener('blur', function () { var k = window.APP_PLACES && window.APP_PLACES.find(this.value); if (k && this.value.trim().length <= k.name.length + 6) { this.value = k.name; draft.area = k.name; } window.setTimeout(function () { $('bizSug').hidden = true; }, 200); });
+  $('bizStreet').addEventListener('input', function () { draft.street = this.value; });
+  $('bizMark').addEventListener('input', function () { draft.mark = this.value; });
+  /* Точка по GPS: ставится одним касанием, вторым убирается. По сети (IP) место не определяем никогда. */
+  function geoDraw(msg, warn) {
+    var has = draft && typeof draft.lat === 'number';
+    $('bizGeo').classList.toggle('on', has); $('bizGeoT').textContent = has ? 'Точка поставлена. Убрать' : 'Я сейчас здесь: поставить точку';
+    if (msg !== undefined && msg !== '') { $('bizGeoNote').textContent = msg; $('bizGeoNote').classList.toggle('warn', !!warn); }
+    else { $('bizGeoNote').classList.remove('warn'); $('bizGeoNote').textContent = 'Точка нужна, чтобы людям показывалось расстояние до вас. Адрес и точку видят все, поэтому домашний адрес указывать не нужно: достаточно района.'; }
+  }
+  $('bizGeo').addEventListener('click', function () {
+    if (typeof draft.lat === 'number') { draft.lat = null; draft.lng = null; geoDraw(''); return; }
+    if (!navigator.geolocation) { geoDraw('Этот телефон не отдаёт своё место. Укажите район, этого достаточно.', true); return; }
+    $('bizGeoT').textContent = 'Определяю место…';
+    navigator.geolocation.getCurrentPosition(function (pos) {
+      draft.lat = Math.round(pos.coords.latitude * 1e5) / 1e5; draft.lng = Math.round(pos.coords.longitude * 1e5) / 1e5;
+      geoDraw(pos.coords.accuracy > 300 ? 'Точка поставлена примерно: телефон определил место неточно. На улице получится точнее.' : 'Точка поставлена там, где вы сейчас стоите. Если вы не на рабочем месте, уберите её и поставьте оттуда.');
+    }, function (e) {
+      geoDraw(e && e.code === 1 ? 'Вы не разрешили определять место. Это можно включить в настройках браузера для этого сайта, или просто укажите район.' : 'Не получилось определить место. Попробуйте на улице или укажите район.', true);
+    }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 });
+  });
   $('bizName').addEventListener('input', function () { draft.name = this.value; $('bizNext').disabled = !valid(); });
   $('bizAbout').addEventListener('input', function () { draft.about = this.value; });
   $('bizHours').addEventListener('input', function () { draft.hours = this.value; });
@@ -193,7 +216,7 @@
   /* ---------- бизнес-страница ---------- */
   var viewing = null;
   function power(p) {
-    var parts = [[!!p.photo, 'Добавьте фото или логотип: страницы с фото открывают чаще.'], [p.items.length >= 3, 'Добавьте хотя бы три услуги или товара.'], [p.items.some(function (i) { return !!i.p; }), 'Укажите цену «от» хотя бы у одной строки: людям проще решиться.'], [!!p.area, 'Укажите район: так вас найдут те, кто рядом.'], [!!p.about, 'Напишите пару слов о деле.'], [!!p.hours, 'Укажите часы работы.']];
+    var parts = [[!!p.photo, 'Добавьте фото или логотип: страницы с фото открывают чаще.'], [p.items.length >= 3, 'Добавьте хотя бы три услуги или товара.'], [p.items.some(function (i) { return !!i.p; }), 'Укажите цену «от» хотя бы у одной строки: людям проще решиться.'], [!!p.area, 'Укажите район: так вас найдут те, кто рядом.'], [typeof p.lat === 'number' || p.mode === 'visit' || !SRV.hasAddress || !SRV.hasAddress(), 'Поставьте точку «Я сейчас здесь»: людям покажется расстояние до вас.'], [!!p.about, 'Напишите пару слов о деле.'], [!!p.hours, 'Укажите часы работы.']];
     var done = parts.filter(function (x) { return x[0]; }).length, next = parts.filter(function (x) { return !x[0]; })[0];
     return { pct: Math.round((2 + done) / (2 + parts.length) * 100), tip: next ? next[1] : 'Страница заполнена полностью.' };
   }
@@ -202,6 +225,8 @@
     pic.textContent = ''; if (p.photo) { var im = el('img'); im.src = p.photo; im.alt = ''; pic.appendChild(im); } else { pic.textContent = (p.name || 'Д').charAt(0).toUpperCase(); }
     $('bvName').textContent = p.name; $('bvKind').textContent = NAME[p.kind] || 'Своё дело';
     $('bvWhere').textContent = [p.city, p.area, MODE[p.mode]].filter(Boolean).join(' · ');
+    var ad = [p.street, p.mark].filter(Boolean).join(' · '), far = window.APP_GEO && typeof p.lat === 'number' ? window.APP_GEO.far(p) : '';
+    $('bvAddr').textContent = [ad, far].filter(Boolean).join(' · '); $('bvAddr').hidden = !ad && !far;
     $('bvAbout').textContent = p.about; $('bvAbout').hidden = !p.about;
     $('bvHours').textContent = p.hours ? 'Часы работы: ' + p.hours : ''; $('bvHours').hidden = !p.hours;
     var box = $('bvItems'); box.textContent = '';
@@ -224,5 +249,14 @@
       .catch(function () { b.disabled = false; toast('Не получилось удалить: нет связи.'); });
   });
 
+  /* Моё место и расстояния. Место спрашиваем только по касанию человека и только у GPS телефона. */
+  var here = null;
+  function km(a, b) { var R = 6371, r = Math.PI / 180, x = (b.lng - a.lng) * r * Math.cos((a.lat + b.lat) / 2 * r), y = (b.lat - a.lat) * r; return Math.sqrt(x * x + y * y) * R; }
+  window.APP_GEO = {
+    here: function () { return here; },
+    ask: function () { return new Promise(function (ok, no) { if (!navigator.geolocation) { no(new Error('нет')); return; } navigator.geolocation.getCurrentPosition(function (p) { here = { lat: p.coords.latitude, lng: p.coords.longitude }; ok(here); }, no, { enableHighAccuracy: true, timeout: 12000, maximumAge: 120000 }); }); },
+    km: function (p) { return here && typeof p.lat === 'number' ? km(here, p) : null; },
+    far: function (p) { var d = this.km(p); if (d === null) { return ''; } return d < 1 ? Math.max(50, Math.round(d * 20) * 50) + ' м от вас' : (d < 10 ? d.toFixed(1).replace('.', ',') : Math.round(d)) + ' км от вас'; }
+  };
   window.APP_BIZ = { view: function (p) { openView(p); }, start: function () { if (window.APP_ME) { window.APP_ME.hide(); } start(null); }, strip: strip, refresh: refresh, pages: function () { return pages.slice(); }, kinds: function () { return GROUPS; }, kindName: function (id) { return NAME[id] || ''; } };
 }());

@@ -7,7 +7,7 @@
     var key = opts.auth.storageKey;
     function me() { return JSON.parse(localStorage.getItem(key) || 'null'); }
     function Q(t) { this.t = t; this.f = []; this.op = 'select'; }
-    Q.prototype.select = function () { return this; };
+    Q.prototype.select = function (c) { if (c) { this.cols = c; } return this; };
     Q.prototype.insert = function (o) { this.op = 'insert'; this.p = o; return this; };
     Q.prototype.update = function (o) { this.op = 'update'; this.p = o; return this; };
     Q.prototype.delete = function () { this.op = 'delete'; return this; };
@@ -26,6 +26,7 @@
       var d = db(); d[this.t] = d[this.t] || []; var rows = d[this.t], u = me(), self = this, hit = function (r) { return self.f.every(function (f) { return f(r); }); };
       var op = u && u.id === 'op';
       if (this.t === 'shops') {
+        if (localStorage.getItem('fake.noaddr') === '1' && (/\blat\b/.test(this.cols || '') || (this.p && 'lat' in this.p))) { return { data: null, error: { code: '42703', message: 'column shops.lat does not exist' } }; }
         if (localStorage.getItem('fake.noshops') === '1') { return { data: null, error: { code: 'PGRST205', message: "Could not find the table 'public.shops' in the schema cache" } }; }
         if (this.op === 'insert') { if (rows.filter(function (r) { return r.owner === u.id; }).length >= 3) { return { data: null, error: { code: 'P0001', message: 'shops_limit' } }; } var shop = Object.assign({ id: 's' + Date.now() + Math.floor(Math.random() * 1000), owner: u.id, created_at: new Date().toISOString() }, this.p); rows.push(shop); put(d); return { data: [{ id: shop.id }], error: null }; }
         if (this.op === 'update' || this.op === 'delete') { rows = rows.filter(function (r) { return r.owner === u.id; }); }
