@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="СЭМ">
-<link rel="stylesheet" href="css/app.css?v=12022142">
+<link rel="stylesheet" href="css/app.css?v=12061036">
 </head>
 <body>
 <div class="app" id="app">
@@ -23,7 +23,7 @@
   <div class="comet c3" aria-hidden="true"></div>
 
   <header class="top">
-    <div class="brand">ВАШ ПОМОЩНИК<small class="ver" id="ver">версия 02.12 21:42</small></div>
+    <div class="brand">ВАШ ПОМОЩНИК<small class="ver" id="ver">версия 06.12 10:36</small></div>
     <button type="button" class="me-btn" id="meBtn" aria-label="Моя страница"><span id="meBtnPic">Я</span></button>
   </header>
 
@@ -219,6 +219,7 @@
         <div class="pf-actions" id="pfActions"></div>
       </div>
 
+      <div class="pf-biz" id="pfBiz" hidden></div>
       <div class="pf-albums" id="pfAlbums" aria-label="Альбомы"></div>
       <div class="pf-row" id="pfTags"></div>
       <div class="pf-row" id="pfNets"></div>
@@ -290,6 +291,85 @@
 
       <p class="info" id="meInfo">Сейчас страницу видите только вы: она хранится на этом устройстве.</p>
       <p class="me-work">Рабочий профиль мастера или продавца ведётся отдельно от личной страницы и появится позже.</p>
+    </div>
+  </section>
+
+  <!-- Моё дело: создание бизнес-страницы за четыре шага -->
+  <section class="page" id="biz" hidden aria-label="Моё дело">
+    <div class="a-head">
+      <button type="button" class="icon-btn" id="bizBack" aria-label="Назад"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"></path></svg></button>
+      <div class="a-title"><strong id="bizTitle">Моё дело</strong><span id="bizSub">Шаг 1 из 4</span></div>
+      <div class="bz-dots" id="bizDots" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    </div>
+    <div class="page-body bz-body" id="bizBody">
+      <div class="bz-step" data-step="0">
+        <h3>Чем вы занимаетесь?</h3>
+        <p class="bz-hint">По этому виду деятельности вас будут находить. Владелец страницы другим людям не виден.</p>
+        <input type="text" class="bz-in" id="bizFind" maxlength="30" placeholder="Найти: кафе, сантехник, цветы…" aria-label="Найти вид деятельности" autocomplete="off">
+        <div class="bz-kinds" id="bizKinds"></div>
+      </div>
+      <div class="bz-step" data-step="1" hidden>
+        <h3>Что вы предлагаете?</h3>
+        <p class="bz-hint" id="bizItemsHint">Добавьте услуги или товары, хотя бы одну строку. Цену можно не указывать.</p>
+        <div class="bz-add">
+          <input type="text" class="bz-in" id="bizItem" maxlength="60" placeholder="Например: замена смесителя" aria-label="Услуга или товар">
+          <input type="text" class="bz-in bz-price" id="bizPrice" maxlength="12" inputmode="numeric" placeholder="от, ман." aria-label="Цена от">
+          <button type="button" id="bizAdd" aria-label="Добавить строку">+</button>
+        </div>
+        <div class="bz-items" id="bizItems"></div>
+      </div>
+      <div class="bz-step" data-step="2" hidden>
+        <h3>Где вы работаете?</h3>
+        <p class="bz-hint">Город и район нужны, чтобы вас находили те, кто рядом.</p>
+        <input type="text" class="bz-in" id="bizCity" maxlength="40" placeholder="Город" aria-label="Город" autocomplete="address-level2">
+        <input type="text" class="bz-in" id="bizArea" maxlength="60" placeholder="Район или ориентир, например: Мир 2" aria-label="Район">
+        <div class="bz-mode" id="bizMode" role="radiogroup" aria-label="Как вы работаете">
+          <button type="button" role="radio" data-mode="place">Принимаю у себя</button>
+          <button type="button" role="radio" data-mode="visit">Выезжаю к клиенту</button>
+          <button type="button" role="radio" data-mode="both">И так, и так</button>
+        </div>
+      </div>
+      <div class="bz-step" data-step="3" hidden>
+        <h3>Название и фото</h3>
+        <p class="bz-hint">Так страница будет выглядеть в поиске. Своё имя указывать не обязательно.</p>
+        <div class="bz-face">
+          <button type="button" class="bz-pic" id="bizPic" aria-label="Выбрать фото или логотип"><span id="bizPicIn">Фото</span></button>
+          <input type="file" id="bizFile" accept="image/*" hidden>
+          <input type="text" class="bz-in" id="bizName" maxlength="50" placeholder="Название, например: Кафе «Айна»" aria-label="Название">
+        </div>
+        <div class="bz-more" id="bizMore" hidden>
+          <textarea class="bz-in" id="bizAbout" maxlength="300" rows="3" placeholder="Коротко о деле: чем вы лучше других" aria-label="О деле"></textarea>
+          <input type="text" class="bz-in" id="bizHours" maxlength="80" placeholder="Часы работы, например: каждый день 9–21" aria-label="Часы работы">
+        </div>
+      </div>
+      <p class="info" id="bizInfo" hidden></p>
+    </div>
+    <button type="button" class="bz-next" id="bizNext">Дальше</button>
+  </section>
+
+  <!-- Бизнес-страница -->
+  <section class="page" id="bizView" hidden aria-label="Бизнес-страница">
+    <div class="a-head" hidden></div>
+    <div class="page-body bz-view" id="bizViewBody">
+      <button type="button" class="icon-btn bz-close" id="bizViewClose" aria-label="Закрыть"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+      <div class="bz-hero">
+        <span class="bz-logo" id="bvPic"></span>
+        <h2 id="bvName"></h2>
+        <p class="bz-kind" id="bvKind"></p>
+        <p class="bz-where" id="bvWhere"></p>
+      </div>
+      <div class="bz-power" id="bvPower" hidden>
+        <div class="bz-bar"><i id="bvBar"></i></div>
+        <strong id="bvPct"></strong><span id="bvTip"></span>
+      </div>
+      <p class="bz-about" id="bvAbout" hidden></p>
+      <div class="bz-list" id="bvItems"></div>
+      <p class="bz-hours" id="bvHours" hidden></p>
+      <p class="bz-secret" id="bvSecret" hidden>Эту страницу ведёте вы, но другим людям это не показывается. Пока её видите только вы: поиск по делам появится на следующем шаге.</p>
+      <div class="bz-owner" id="bvOwner" hidden>
+        <button type="button" class="pf-main" id="bvEdit">Изменить страницу</button>
+        <button type="button" class="pf-ghost" id="bvDel">Удалить</button>
+      </div>
     </div>
   </section>
 
@@ -375,17 +455,18 @@
 
   <div class="toast" id="toast" role="status" hidden></div>
 </div>
-<script src="js/faq.js?v=12022142"></script>
-<script src="js/matcher.js?v=12022142"></script>
-<script src="js/region.js?v=12022142"></script>
-<script src="js/catalog.js?v=12022142"></script>
-<script src="js/vendor/supabase.js?v=12022142"></script>
-<script src="js/config.js?v=12022142"></script>
-<script src="js/server.js?v=12022142"></script>
-<script src="js/app.js?v=12022142"></script>
-<script src="js/deals.js?v=12022142"></script>
-<script src="js/me.js?v=12022142"></script>
-<script src="js/chat.js?v=12022142"></script>
-<script src="js/home.js?v=12022142"></script>
+<script src="js/faq.js?v=12061036"></script>
+<script src="js/matcher.js?v=12061036"></script>
+<script src="js/region.js?v=12061036"></script>
+<script src="js/catalog.js?v=12061036"></script>
+<script src="js/vendor/supabase.js?v=12061036"></script>
+<script src="js/config.js?v=12061036"></script>
+<script src="js/server.js?v=12061036"></script>
+<script src="js/app.js?v=12061036"></script>
+<script src="js/deals.js?v=12061036"></script>
+<script src="js/me.js?v=12061036"></script>
+<script src="js/biz.js?v=12061036"></script>
+<script src="js/chat.js?v=12061036"></script>
+<script src="js/home.js?v=12061036"></script>
 </body>
 </html>

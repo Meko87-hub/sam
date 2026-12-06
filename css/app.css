@@ -847,3 +847,81 @@ html[data-voice="speak"] .a-wave i { background: #FDE68A; animation-duration: 0.
 /* «Люди» без шапки: поиск стоит первым. Закрытие: кнопка «назад» или жест вправо. */
 .a-head[hidden] { display: none; }
 #people > .page-body { padding-top: max(14px, env(safe-area-inset-top)); }
+
+/* ================= «Моё дело»: бизнес-страницы ================= */
+.pf-biz { display: flex; align-items: center; gap: 8px; padding: 4px 4px 8px; overflow-x: auto; scrollbar-width: none; }
+.pf-biz::-webkit-scrollbar { display: none; }
+.pf-biz[hidden] { display: none; }
+.pf-biz-t { flex: 0 0 auto; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: #FDE68A; margin-right: 2px; }
+.pf-biz-chip { flex: 0 0 auto; min-height: 44px; display: inline-flex; align-items: center; gap: 8px; padding: 4px 14px 4px 5px; border-radius: 14px; border: 1px solid rgba(253,230,138,0.45); background: rgba(253,230,138,0.08); color: #FEF3C7; font-size: 14px; font-weight: 600; max-width: 220px; }
+.pf-biz-chip > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-biz-chip.add { padding: 4px 14px; border-style: dashed; color: #FDE68A; background: transparent; }
+.pf-biz-pic { flex: 0 0 34px; width: 34px; height: 34px; border-radius: 10px; overflow: hidden; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, #F59E0B, #B45309); color: #fff; font-weight: 700; }
+.pf-biz-pic img { width: 100%; height: 100%; object-fit: cover; }
+#biz .a-head { gap: 10px; }
+#biz .a-title { flex: 1 1 auto; min-width: 0; }
+.bz-dots { flex: 0 0 auto; display: flex; gap: 6px; }
+.bz-dots i { width: 9px; height: 9px; border-radius: 50%; background: rgba(186,230,253,0.22); transition: background 0.25s, transform 0.25s; }
+.bz-dots i.done { background: #FDE68A; }
+.bz-dots i.on { background: #38BDF8; transform: scale(1.35); box-shadow: 0 0 10px rgba(56,189,248,0.8); }
+.bz-body { gap: 12px; }
+.bz-step { display: flex; flex-direction: column; gap: 12px; animation: rise 0.3s ease-out both; }
+.bz-step[hidden] { display: none; }
+.bz-step h3 { margin: 4px 0 0; font-size: 24px; line-height: 1.2; }
+.bz-hint { margin: 0; font-size: 14px; line-height: 1.45; color: var(--muted); }
+.bz-in { width: 100%; min-height: 52px; padding: 12px 16px; border-radius: 16px; border: 1px solid rgba(125,211,252,0.35); background: rgba(8,14,40,0.55); color: var(--text, #F1F5F9); font: inherit; font-size: 16px; }
+.bz-in:focus { outline: none; border-color: #38BDF8; box-shadow: 0 0 0 3px rgba(56,189,248,0.2); }
+textarea.bz-in { resize: none; line-height: 1.4; }
+.bz-kinds { display: flex; flex-wrap: wrap; gap: 8px; }
+.bz-group, .bz-kind-b { min-height: 48px; padding: 8px 16px; border-radius: 16px; border: 1px solid rgba(125,211,252,0.3); background: rgba(8,14,40,0.5); color: #E0F2FE; font-size: 15px; font-weight: 600; text-align: left; display: inline-flex; align-items: center; gap: 10px; }
+.bz-group i { font-style: normal; font-size: 12px; font-weight: 500; color: var(--muted); }
+.bz-group.back { flex: 1 0 100%; border-style: dashed; color: #BAE6FD; }
+.bz-group.on, .bz-kind-b.on, .bz-mode button.on { border-color: #FDE68A; background: rgba(253,230,138,0.14); color: #FEF3C7; box-shadow: 0 0 16px rgba(253,230,138,0.25); }
+.bz-none { flex: 1 0 100%; margin: 0; font-size: 14px; color: var(--muted); }
+.bz-add { display: flex; gap: 8px; }
+.bz-add .bz-in { flex: 1 1 auto; min-width: 0; }
+.bz-add .bz-price { flex: 0 0 104px; padding: 12px 10px; text-align: center; }
+.bz-add button { flex: 0 0 52px; height: 52px; border-radius: 16px; border: 0; background: linear-gradient(135deg, #38BDF8, #6366F1); color: #fff; font-size: 26px; line-height: 1; }
+.bz-add button:disabled { opacity: 0.4; }
+.bz-items { display: flex; flex-direction: column; gap: 8px; }
+.bz-item { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 6px 6px 16px; border-radius: 14px; border: 1px solid rgba(125,211,252,0.22); background: rgba(8,14,40,0.5); animation: rise 0.25s ease-out both; }
+.bz-item-t { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; font-size: 15px; }
+.bz-item-p { flex: 0 0 auto; color: #FDE68A; font-size: 14px; font-weight: 600; }
+.bz-item-x { flex: 0 0 40px; width: 40px; height: 40px; border-radius: 12px; border: 0; background: transparent; color: var(--muted); font-size: 22px; }
+.bz-mode { display: flex; flex-direction: column; gap: 8px; }
+.bz-mode button { min-height: 52px; padding: 10px 16px; border-radius: 16px; border: 1px solid rgba(125,211,252,0.3); background: rgba(8,14,40,0.5); color: #E0F2FE; font-size: 16px; font-weight: 600; text-align: left; }
+.bz-face { display: flex; align-items: center; gap: 12px; }
+.bz-pic { flex: 0 0 84px; width: 84px; height: 84px; border-radius: 24px; border: 1px dashed rgba(253,230,138,0.6); background: rgba(253,230,138,0.08); color: #FDE68A; font-size: 14px; overflow: hidden; padding: 0; }
+.bz-pic span { display: flex; width: 100%; height: 100%; align-items: center; justify-content: center; }
+.bz-pic img { width: 100%; height: 100%; object-fit: cover; }
+.bz-face .bz-in { flex: 1 1 auto; min-width: 0; }
+.bz-more { display: flex; flex-direction: column; gap: 12px; }
+.bz-more[hidden] { display: none; }
+.bz-next { flex: 0 0 auto; min-height: 56px; margin-top: 10px; border: 0; border-radius: 18px; background: linear-gradient(135deg, #38BDF8, #6366F1); color: #fff; font-size: 17px; font-weight: 700; box-shadow: 0 8px 28px rgba(56,189,248,0.3); transition: opacity 0.2s; }
+.bz-next:disabled { opacity: 0.35; box-shadow: none; }
+#bizInfo.warn { border-color: rgba(248,113,113,0.5); color: #FECACA; }
+.bz-view { position: relative; gap: 14px; padding-top: max(8px, env(safe-area-inset-top)); }
+.bz-close { position: absolute; top: 4px; right: 2px; z-index: 2; }
+.bz-hero { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 18px 12px 4px; text-align: center; animation: rise 0.45s ease-out both; }
+.bz-logo { width: 112px; height: 112px; border-radius: 32px; overflow: hidden; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, #F59E0B, #B45309); color: #fff; font-size: 44px; font-weight: 700; border: 2px solid rgba(253,230,138,0.75); box-shadow: 0 0 42px rgba(253,230,138,0.35); }
+.bz-logo img { width: 100%; height: 100%; object-fit: cover; }
+.bz-hero h2 { margin: 8px 0 0; font-size: 26px; line-height: 1.2; overflow-wrap: anywhere; }
+.bz-kind { margin: 0; padding: 4px 12px; border-radius: 999px; border: 1px solid rgba(253,230,138,0.5); color: #FDE68A; font-size: 13px; font-weight: 600; }
+.bz-where { margin: 2px 0 0; font-size: 14px; color: var(--muted); }
+.bz-power { display: grid; grid-template-columns: 1fr; gap: 4px; padding: 12px 14px; border-radius: 18px; border: 1px solid rgba(125,211,252,0.25); background: rgba(8,14,40,0.5); }
+.bz-power[hidden] { display: none; }
+.bz-bar { height: 8px; border-radius: 4px; background: rgba(186,230,253,0.16); overflow: hidden; }
+.bz-bar i { display: block; height: 100%; border-radius: 4px; background: linear-gradient(90deg, #38BDF8, #FDE68A); transition: width 0.8s ease-out; }
+.bz-power strong { font-size: 14px; margin-top: 4px; }
+.bz-power span { font-size: 13px; line-height: 1.4; color: var(--muted); }
+.bz-about, .bz-hours { margin: 0; font-size: 15px; line-height: 1.5; }
+.bz-hours { color: var(--muted); font-size: 14px; }
+.bz-list { display: flex; flex-direction: column; gap: 8px; }
+.bz-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 10px 16px; border-radius: 16px; border: 1px solid rgba(125,211,252,0.22); background: rgba(8,14,40,0.5); animation: rise 0.35s ease-out both; }
+.bz-line span { min-width: 0; overflow-wrap: anywhere; font-size: 15.5px; }
+.bz-line strong { flex: 0 0 auto; color: #FDE68A; font-size: 14.5px; }
+.bz-secret { margin: 0; padding: 10px 12px; border-radius: 14px; border: 1px dashed rgba(186,230,253,0.3); font-size: 13px; line-height: 1.45; color: var(--muted); }
+.bz-owner { display: flex; gap: 10px; }
+.bz-owner[hidden] { display: none; }
+.bz-owner .pf-main { flex: 1 1 auto; }
+.bz-owner .pf-ghost { flex: 0 0 auto; padding: 0 16px; border: 1px solid rgba(248,113,113,0.45); background: transparent; color: #FCA5A5; }

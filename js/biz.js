@@ -1,0 +1,221 @@
+/* «Моё дело»: бизнес-страницы. У человека личная страница и до трёх страниц для работы.
+   Владелец страницы другим людям не виден: сервер не отдаёт, чья она. */
+(function () {
+  'use strict';
+  function $(id) { return document.getElementById(id); }
+  function el(tag, cls, text) { var n = document.createElement(tag); if (cls) { n.className = cls; } if (text !== undefined) { n.textContent = text; } return n; }
+  var SRV = window.APP_SERVER, CAT = window.APP_CATALOG;
+  var ONLINE = !!(SRV && SRV.available && SRV.available()) && !/[?&]demo(?:[=&]|$)/.test(window.location.search);
+  var MAX = 3, PHOTO_MAX = 60000, KEY = 'biz.pages';
+  /* Виды деятельности: услуги берём из справочника, по которому СЭМ разбирает запросы, и добавляем заведения и товары. */
+  var EXTRA = [
+    ['Еда и кафе', [['cafe', 'Кафе, ресторан'], ['fastfood', 'Фастфуд, шаурма'], ['kofe', 'Кофейня, чайхана'], ['dostavka_edy', 'Доставка еды'], ['vypechka', 'Выпечка и торты на заказ'], ['banket', 'Банкетный зал, той-мекан']]],
+    ['Магазины и товары', [['produkty', 'Продукты'], ['odezhda', 'Одежда и обувь'], ['elektronika', 'Электроника и телефоны'], ['stroymat', 'Стройматериалы'], ['mebel_shop', 'Мебель'], ['cvety', 'Цветы'], ['avtozap', 'Автозапчасти'], ['apteka', 'Аптека'], ['detskoe', 'Детские товары'], ['kosmetika', 'Косметика и парфюмерия'], ['hoz', 'Хозтовары'], ['podarki', 'Подарки и сувениры']]],
+    ['Жильё и отдых', [['arenda', 'Аренда жилья'], ['gostinica', 'Гостиница'], ['turizm', 'Туры и поездки'], ['sportzal', 'Спортзал, секции']]],
+    ['Другое', [['other', 'Другое дело']]]
+  ];
+  var GROUPS = [], NAME = {};
+  EXTRA.slice(0, 3).forEach(function (g) { GROUPS.push({ name: g[0], kinds: g[1].map(function (k) { return { id: k[0], name: k[1] }; }) }); });
+  if (CAT && CAT.GROUPS) { CAT.GROUPS.forEach(function (g) { GROUPS.push({ name: g, kinds: CAT.ITEMS.filter(function (i) { return i.group === g; }).map(function (i) { return { id: String(i.id).toLowerCase().replace(/[^a-z0-9_]/g, '_').slice(0, 24), name: i.name }; }) }); }); }
+  GROUPS.push({ name: EXTRA[3][0], kinds: EXTRA[3][1].map(function (k) { return { id: k[0], name: k[1] }; }) });
+  GROUPS.forEach(function (g) { g.kinds.forEach(function (k) { NAME[k.id] = k.name; }); });
+  var MODE = { place: 'Принимаю у себя', visit: 'Выезжаю к клиенту', both: 'У себя и на выезде' };
+
+  var pages = [], loaded = false, off = false, cur = null, draft = null, step = 0, group = null, busy = false;
+  try { pages = JSON.parse(window.localStorage.getItem(KEY) || '[]') || []; } catch (e) { pages = []; }
+  function keep() { try { window.localStorage.setItem(KEY, JSON.stringify(pages)); } catch (e) { /* память занята: список придёт с сервера */ } }
+  function toast(t) { if (window.APP_SAM) { window.APP_SAM.toast(t); } }
+  function info(t, warn) { var n = $('bizInfo'); n.textContent = t || ''; n.hidden = !t; n.classList.toggle('warn', !!warn); }
+  function missing(e) { return /PGRST20[25]|schema cache|does not exist|42P01|42883/i.test(String((e && e.code) || '') + ' ' + String((e && e.message) || '')); }
+
+  /* ---------- полоска на своей странице: мои дела и кнопка «добавить» ---------- */
+  function strip() {
+    var box = $('pfBiz'); if (!box) { return; }
+    box.textContent = '';
+    if (!ONLINE) { box.hidden = true; return; }
+    box.appendChild(el('span', 'pf-biz-t', 'Моё дело'));
+    pages.forEach(function (p) {
+      var b = el('button', 'pf-biz-chip'); b.type = 'button';
+      var pic = el('span', 'pf-biz-pic'); if (p.photo) { var im = el('img'); im.src = p.photo; im.alt = ''; pic.appendChild(im); } else { pic.textContent = (p.name || 'Д').charAt(0).toUpperCase(); }
+      b.appendChild(pic); b.appendChild(el('span', '', p.name));
+      b.addEventListener('click', function () { openView(p); }); box.appendChild(b);
+    });
+    if (pages.length < MAX && !off) {
+      var add = el('button', 'pf-biz-chip add', pages.length ? '+ Ещё' : '+ Создать страницу для работы'); add.type = 'button';
+      add.addEventListener('click', function () { start(null); }); box.appendChild(add);
+    }
+    if (!loaded) { refresh(); }
+  }
+  function refresh() {
+    if (!ONLINE) { return Promise.resolve(); }
+    loaded = true;
+    return SRV.myShops().then(function (list) { pages = list; off = false; keep(); if (!$('pfBiz').hidden) { strip(); } })
+      .catch(function (e) { if (missing(e)) { off = true; pages = []; if (!$('pfBiz').hidden) { strip(); $('pfBiz').hidden = true; } } else { loaded = false; } });
+  }
+
+  /* ---------- мастер из четырёх шагов ---------- */
+  function start(page) {
+    cur = page; step = 0; group = null; info('');
+    draft = page ? JSON.parse(JSON.stringify(page)) : { name: '', kind: '', items: [], city: '', area: '', mode: 'place', about: '', hours: '', photo: '' };
+    if (!page) { try { draft.city = (JSON.parse(window.localStorage.getItem('me.profile') || '{}') || {}).city || ''; } catch (e) { draft.city = ''; } }
+    $('bizFind').value = ''; $('bizItem').value = ''; $('bizPrice').value = '';
+    $('bizCity').value = draft.city; $('bizArea').value = draft.area; $('bizName').value = draft.name; $('bizAbout').value = draft.about; $('bizHours').value = draft.hours;
+    $('bizMore').hidden = !page; $('bizTitle').textContent = page ? 'Изменить страницу' : 'Моё дело';
+    if (window.APP_ME) { window.APP_ME.hide(); }
+    $('bizView').hidden = true; $('biz').hidden = false; draw();
+  }
+  function valid() {
+    if (step === 0) { return !!draft.kind; }
+    if (step === 1) { return draft.items.length > 0 || $('bizItem').value.trim().length > 1; }
+    if (step === 2) { return draft.city.trim().length > 1; }
+    return draft.name.trim().length > 1;
+  }
+  function draw() {
+    Array.prototype.slice.call($('biz').querySelectorAll('.bz-step')).forEach(function (s) { s.hidden = Number(s.getAttribute('data-step')) !== step; });
+    Array.prototype.slice.call($('bizDots').children).forEach(function (d, i) { d.className = i < step ? 'done' : (i === step ? 'on' : ''); });
+    $('bizSub').textContent = 'Шаг ' + (step + 1) + ' из 4';
+    $('bizNext').textContent = step < 3 ? 'Дальше' : (cur ? 'Сохранить' : 'Опубликовать страницу');
+    $('bizNext').disabled = !valid() || busy;
+    if (step === 0) { drawKinds(); }
+    if (step === 1) { drawItems(); $('bizItemsHint').textContent = 'Вы выбрали: ' + (NAME[draft.kind] || 'своё дело') + '. Добавьте услуги или товары, хотя бы одну строку. Цену можно не указывать.'; }
+    if (step === 2) { Array.prototype.slice.call($('bizMode').children).forEach(function (b) { var on = b.getAttribute('data-mode') === draft.mode; b.classList.toggle('on', on); b.setAttribute('aria-checked', on ? 'true' : 'false'); }); }
+    if (step === 3) { drawPic(); }
+    $('bizBody').scrollTop = 0;
+  }
+  function kindBtn(k) {
+    var b = el('button', 'bz-kind-b' + (draft.kind === k.id ? ' on' : ''), k.name); b.type = 'button';
+    b.addEventListener('click', function () { draft.kind = k.id; step = 1; info(''); draw(); });
+    return b;
+  }
+  function drawKinds() {
+    var box = $('bizKinds'), q = $('bizFind').value.trim().toLowerCase().replace(/ё/g, 'е'); box.textContent = '';
+    if (q.length > 1) {
+      var hit = []; GROUPS.forEach(function (g) { g.kinds.forEach(function (k) { if (k.name.toLowerCase().replace(/ё/g, 'е').indexOf(q) >= 0) { hit.push(k); } }); });
+      /* слова человека могут не совпасть с названием: спрашиваем тот же справочник, которым пользуется СЭМ */
+      if (!hit.length && CAT && CAT.find) { try { var f = CAT.find(q); if (f && f.id && NAME[String(f.id).toLowerCase()]) { hit.push({ id: String(f.id).toLowerCase(), name: NAME[String(f.id).toLowerCase()] }); } } catch (e) { /* справочник не понял слово */ } }
+      if (!hit.length) { box.appendChild(el('p', 'bz-none', 'Такого вида в списке нет. Выберите «Другое дело» и назовите его сами на последнем шаге.')); hit = [{ id: 'other', name: 'Другое дело' }]; }
+      hit.slice(0, 24).forEach(function (k) { box.appendChild(kindBtn(k)); });
+      return;
+    }
+    if (!group) {
+      GROUPS.forEach(function (g) { var b = el('button', 'bz-group' + (g.kinds.some(function (k) { return k.id === draft.kind; }) ? ' on' : ''), g.name); b.type = 'button'; b.appendChild(el('i', '', String(g.kinds.length))); b.addEventListener('click', function () { if (g.kinds.length === 1) { draft.kind = g.kinds[0].id; step = 1; draw(); return; } group = g; drawKinds(); $('bizBody').scrollTop = 0; }); box.appendChild(b); });
+      return;
+    }
+    var back = el('button', 'bz-group back', '← ' + group.name); back.type = 'button'; back.addEventListener('click', function () { group = null; drawKinds(); }); box.appendChild(back);
+    group.kinds.forEach(function (k) { box.appendChild(kindBtn(k)); });
+  }
+  function drawItems() {
+    var box = $('bizItems'); box.textContent = '';
+    draft.items.forEach(function (it, i) {
+      var row = el('div', 'bz-item'); row.appendChild(el('span', 'bz-item-t', it.t));
+      if (it.p) { row.appendChild(el('span', 'bz-item-p', 'от ' + it.p)); }
+      var x = el('button', 'bz-item-x', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Убрать: ' + it.t);
+      x.addEventListener('click', function () { draft.items.splice(i, 1); drawItems(); $('bizNext').disabled = !valid(); }); row.appendChild(x); box.appendChild(row);
+    });
+    $('bizAdd').disabled = draft.items.length >= 12;
+  }
+  function addItem() {
+    var t = $('bizItem').value.replace(/\s+/g, ' ').trim(), p = $('bizPrice').value.replace(/[^0-9]/g, '').slice(0, 7);
+    if (t.length < 2) { $('bizItem').focus(); return false; }
+    if (draft.items.length >= 12) { info('Не больше 12 строк: оставьте главное.', true); return false; }
+    if (draft.items.some(function (x) { return x.t.toLowerCase() === t.toLowerCase(); })) { info('Такая строка уже есть.', true); return false; }
+    draft.items.push(p ? { t: t, p: p } : { t: t }); $('bizItem').value = ''; $('bizPrice').value = ''; info('');
+    drawItems(); $('bizNext').disabled = !valid(); $('bizItem').focus(); return true;
+  }
+  function drawPic() {
+    var n = $('bizPicIn'); n.textContent = '';
+    if (draft.photo) { var im = el('img'); im.src = draft.photo; im.alt = ''; n.appendChild(im); } else { n.textContent = 'Фото'; }
+  }
+  function shrink(file, done) {
+    var url = URL.createObjectURL(file), img = new Image();
+    img.onload = function () {
+      var side = Math.min(img.width, img.height), c = document.createElement('canvas'), q = [0.82, 0.7, 0.6, 0.5, 0.4, 0.3], out = '', i; c.width = c.height = 320;
+      c.getContext('2d').drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 320, 320); URL.revokeObjectURL(url);
+      for (i = 0; i < q.length; i += 1) { out = c.toDataURL('image/jpeg', q[i]); if (out.length <= PHOTO_MAX) { break; } }
+      done(out.length <= PHOTO_MAX ? out : '');
+    };
+    img.onerror = function () { URL.revokeObjectURL(url); done(''); };
+    img.src = url;
+  }
+  function publish() {
+    if (busy) { return; }
+    busy = true; $('bizNext').disabled = true; $('bizNext').textContent = 'Сохраняю…'; info('');
+    var d = { name: draft.name.trim(), kind: draft.kind, items: draft.items, city: draft.city.trim(), area: draft.area.trim(), mode: draft.mode, about: draft.about.trim(), hours: draft.hours.trim(), photo: draft.photo };
+    SRV.saveShop(cur ? cur.id : null, d).then(function (id) {
+      busy = false; d.id = id; d.created_at = cur ? cur.created_at : new Date().toISOString();
+      if (cur) { pages[pages.indexOf(cur)] = d; } else { pages.push(d); }
+      keep(); $('biz').hidden = true; openView(d, !cur);
+    }).catch(function (e) {
+      busy = false; draw();
+      var why = String((e && e.message) || '') + ' ' + String((e && e.code) || '');
+      if (/shops_limit|P0001/.test(why)) { info('У вас уже три страницы для работы. Удалите одну, чтобы создать новую.', true); }
+      else if (missing(e)) { info('Страницы для работы включатся после обновления базы.', true); }
+      else if (/23514|22001/.test(why)) { info('Сервер не принял страницу: что-то длиннее допустимого. Сократите описание или строки услуг.', true); }
+      else { info('Нет связи с сервером. Ничего не потеряно: нажмите «' + $('bizNext').textContent + '» ещё раз.', true); }
+    });
+  }
+  $('bizNext').addEventListener('click', function () {
+    if (step === 1 && $('bizItem').value.trim().length > 1) { addItem(); }
+    if (!valid() || (step === 1 && !draft.items.length)) { return; }
+    if (step < 3) { step += 1; info(''); draw(); if (step === 3 && !draft.name) { $('bizName').focus(); } return; }
+    publish();
+  });
+  $('bizBack').addEventListener('click', function () {
+    if (step === 0 && group && $('bizFind').value.trim().length < 2) { group = null; drawKinds(); return; }
+    if (step > 0) { step -= 1; info(''); draw(); return; }
+    $('biz').hidden = true; if (cur) { openView(cur); } else if (window.APP_ME) { window.APP_ME.open(); }
+  });
+  $('bizFind').addEventListener('input', drawKinds);
+  $('bizAdd').addEventListener('click', addItem);
+  $('bizItem').addEventListener('input', function () { $('bizNext').disabled = !valid() || busy; });
+  $('bizItem').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); addItem(); } });
+  $('bizPrice').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); addItem(); } });
+  $('bizPrice').addEventListener('input', function () { var v = this.value.replace(/[^0-9]/g, '').slice(0, 7); if (v !== this.value) { this.value = v; } });
+  $('bizCity').addEventListener('input', function () { draft.city = this.value; $('bizNext').disabled = !valid(); });
+  $('bizArea').addEventListener('input', function () { draft.area = this.value; });
+  $('bizName').addEventListener('input', function () { draft.name = this.value; $('bizNext').disabled = !valid(); });
+  $('bizAbout').addEventListener('input', function () { draft.about = this.value; });
+  $('bizHours').addEventListener('input', function () { draft.hours = this.value; });
+  Array.prototype.slice.call($('bizMode').children).forEach(function (b) { b.addEventListener('click', function () { draft.mode = b.getAttribute('data-mode'); draw(); }); });
+  $('bizPic').addEventListener('click', function () { $('bizFile').click(); });
+  $('bizFile').addEventListener('change', function () {
+    var f = this.files && this.files[0]; this.value = ''; if (!f) { return; }
+    shrink(f, function (data) { if (!data) { info('Это фото не открылось. Попробуйте другое.', true); return; } draft.photo = data; drawPic(); });
+  });
+
+  /* ---------- бизнес-страница ---------- */
+  var viewing = null;
+  function power(p) {
+    var parts = [[!!p.photo, 'Добавьте фото или логотип: страницы с фото открывают чаще.'], [p.items.length >= 3, 'Добавьте хотя бы три услуги или товара.'], [p.items.some(function (i) { return !!i.p; }), 'Укажите цену «от» хотя бы у одной строки: людям проще решиться.'], [!!p.area, 'Укажите район: так вас найдут те, кто рядом.'], [!!p.about, 'Напишите пару слов о деле.'], [!!p.hours, 'Укажите часы работы.']];
+    var done = parts.filter(function (x) { return x[0]; }).length, next = parts.filter(function (x) { return !x[0]; })[0];
+    return { pct: Math.round((2 + done) / (2 + parts.length) * 100), tip: next ? next[1] : 'Страница заполнена полностью.' };
+  }
+  function openView(p, fresh) {
+    viewing = p; var own = pages.indexOf(p) >= 0, pic = $('bvPic');
+    pic.textContent = ''; if (p.photo) { var im = el('img'); im.src = p.photo; im.alt = ''; pic.appendChild(im); } else { pic.textContent = (p.name || 'Д').charAt(0).toUpperCase(); }
+    $('bvName').textContent = p.name; $('bvKind').textContent = NAME[p.kind] || 'Своё дело';
+    $('bvWhere').textContent = [p.city, p.area, MODE[p.mode]].filter(Boolean).join(' · ');
+    $('bvAbout').textContent = p.about; $('bvAbout').hidden = !p.about;
+    $('bvHours').textContent = p.hours ? 'Часы работы: ' + p.hours : ''; $('bvHours').hidden = !p.hours;
+    var box = $('bvItems'); box.textContent = '';
+    (p.items || []).forEach(function (it, i) { var r = el('div', 'bz-line'); r.style.animationDelay = (i * 0.05) + 's'; r.appendChild(el('span', '', it.t)); if (it.p) { r.appendChild(el('strong', '', 'от ' + it.p + ' ман.')); } box.appendChild(r); });
+    $('bvOwner').hidden = !own; $('bvSecret').hidden = !own; $('bvPower').hidden = !own;
+    if (own) { var w = power(p); $('bvBar').style.width = w.pct + '%'; $('bvPct').textContent = 'Заполнено на ' + w.pct + '%'; $('bvTip').textContent = w.tip; }
+    $('bvDel').textContent = 'Удалить'; $('bvDel').removeAttribute('data-sure');
+    if (window.APP_ME) { window.APP_ME.hide(); }
+    $('biz').hidden = true; $('bizView').hidden = false; $('bizViewBody').scrollTop = 0;
+    if (fresh) { toast('Страница создана. Заполните её до конца, чтобы вас выбирали чаще.'); }
+  }
+  $('bizViewClose').addEventListener('click', function () { $('bizView').hidden = true; if (window.APP_ME) { window.APP_ME.open(); } });
+  $('bvEdit').addEventListener('click', function () { if (viewing) { start(viewing); } });
+  /* удаление в два касания: первое спрашивает, второе удаляет */
+  $('bvDel').addEventListener('click', function () {
+    var b = this, p = viewing; if (!p) { return; }
+    if (!b.getAttribute('data-sure')) { b.setAttribute('data-sure', '1'); b.textContent = 'Удалить навсегда?'; window.setTimeout(function () { b.removeAttribute('data-sure'); b.textContent = 'Удалить'; }, 4000); return; }
+    b.disabled = true;
+    SRV.removeShop(p.id).then(function () { b.disabled = false; pages = pages.filter(function (x) { return x !== p; }); keep(); $('bizView').hidden = true; if (window.APP_ME) { window.APP_ME.open(); } toast('Страница удалена.'); })
+      .catch(function () { b.disabled = false; toast('Не получилось удалить: нет связи.'); });
+  });
+
+  window.APP_BIZ = { strip: strip, refresh: refresh, pages: function () { return pages.slice(); }, kinds: function () { return GROUPS; }, kindName: function (id) { return NAME[id] || ''; } };
+}());

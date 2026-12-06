@@ -262,6 +262,7 @@
     var own = !p.demo && !p.remote, pic = $('pfPic');
     if (p.remote) { p.online = p.seen_at && (Date.now() - new Date(p.seen_at).getTime()) < 180000; }
     $('pfDemo').hidden = !p.demo; $('pfOn').hidden = !p.online;
+    $('pfBiz').hidden = !own; if (own && window.APP_BIZ) { window.APP_BIZ.strip(); }
     pic.textContent = '';
     if (p.photo) { var im = el('img'); im.src = p.photo; im.alt = ''; pic.appendChild(im); } else { pic.textContent = (p.name || 'Я').trim().charAt(0).toUpperCase(); }
     pic.className = 'pf-pic' + (p.demo ? ' demo' : '');
@@ -378,7 +379,7 @@
 
   function hideOthers() {
     if (window.APP_SAM) { window.APP_SAM.stop(); }
-    ['assistant', 'deals', 'request', 'flow'].forEach(function (id) { var n = $(id); if (n) { n.hidden = true; } });
+    ['assistant', 'deals', 'request', 'flow', 'biz', 'bizView'].forEach(function (id) { var n = $(id); if (n) { n.hidden = true; } });
     if (window.APP_CHAT) { window.APP_CHAT.hide(); }
   }
   function open() { hideOthers(); page.hidden = true; tab = 'posts'; drawView(me); view.hidden = false; $('pfBody').scrollTop = 0; space.style.setProperty('--sy', '0px'); }

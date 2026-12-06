@@ -25,6 +25,11 @@
       if (localStorage.getItem('fake.offline') === '1') { return { data: null, error: { message: 'Failed to fetch' } }; }
       var d = db(); d[this.t] = d[this.t] || []; var rows = d[this.t], u = me(), self = this, hit = function (r) { return self.f.every(function (f) { return f(r); }); };
       var op = u && u.id === 'op';
+      if (this.t === 'shops') {
+        if (localStorage.getItem('fake.noshops') === '1') { return { data: null, error: { code: 'PGRST205', message: "Could not find the table 'public.shops' in the schema cache" } }; }
+        if (this.op === 'insert') { if (rows.filter(function (r) { return r.owner === u.id; }).length >= 3) { return { data: null, error: { code: 'P0001', message: 'shops_limit' } }; } var shop = Object.assign({ id: 's' + Date.now() + Math.floor(Math.random() * 1000), owner: u.id, created_at: new Date().toISOString() }, this.p); rows.push(shop); put(d); return { data: [{ id: shop.id }], error: null }; }
+        if (this.op === 'update' || this.op === 'delete') { rows = rows.filter(function (r) { return r.owner === u.id; }); }
+      }
       if (this.op === 'insert') {
         if (this.t === 'offers' && !op) { return { data: null, error: { code: '42501', message: 'row-level security' } }; }
         if (this.t === 'people') {
@@ -77,6 +82,7 @@ rows = rows.filter(function (r) { return r.id === u.id; });
     return {
       from: function (t) { return new Q(t); },
       rpc: function (name, args) {
+        if (name === 'my_shops') { if (localStorage.getItem('fake.noshops') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.my_shops' } }); } var sd = db(), su = me(); return Promise.resolve({ data: (sd.shops || []).filter(function (r) { return r.owner === su.id; }).map(function (r) { return r.id; }), error: null }); }
         if (localStorage.getItem('fake.offline') === '1') { return Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }); }
         var d = db(), u = me(); d.chats = d.chats || []; d.blocks = d.blocks || []; d.people = d.people || [];
         if (!d.people.some(function (p) { return p.id === args.other; })) { return Promise.resolve({ data: null, error: { message: 'человек не найден' } }); }

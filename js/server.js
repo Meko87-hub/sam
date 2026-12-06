@@ -136,6 +136,21 @@
       return ready().then(function (u) { return client.from('messages').update({ read_at: new Date().toISOString() }).eq('chat_id', chatId).neq('sender', u.id).is('read_at', null); })
         .then(function (r) { if (r.error) { fail(r.error); } });
     },
+    /* ---------- бизнес-страницы («Моё дело») ---------- */
+    myShops: function () {
+      return ready().then(function () { return client.rpc('my_shops'); }).then(function (r) {
+        if (r.error) { fail(r.error); }
+        var ids = (r.data || []).map(function (x) { return typeof x === 'string' ? x : (x.my_shops || x.id); });
+        if (!ids.length) { return []; }
+        return rows(client.from('shops').select('id, created_at, name, kind, items, city, area, mode, about, hours, photo').in('id', ids).order('created_at'));
+      });
+    },
+    saveShop: function (id, d) {
+      var row = { name: d.name, kind: d.kind, items: d.items || [], city: d.city || '', area: d.area || '', mode: d.mode || 'place', about: d.about || '', hours: d.hours || '', photo: d.photo || '' };
+      return ready().then(function () { return one(id ? client.from('shops').update(row).eq('id', id).select('id') : client.from('shops').insert(row).select('id')); })
+        .then(function (r) { if (!r) { throw new Error('страница не сохранилась'); } return r.id; });
+    },
+    removeShop: function (id) { return ready().then(function () { return rows(client.from('shops').delete().eq('id', id).select('id')); }).then(function (r) { if (!r.length) { throw new Error('страница не удалена'); } }); },
     /* Звёзды переписки: номера отмеченных сообщений. Если база ещё без звёзд, возвращает null, и чат работает как раньше. */
     stars: function (chatId) {
       function pack(rows, react) { var marks = {}; (rows || []).forEach(function (m) { marks[m.id] = m.react || '✦'; }); return { marks: marks, react: react }; }

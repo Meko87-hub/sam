@@ -147,4 +147,26 @@ ok('посторонний реакцию не ставит', (await q(C,`update
 ok('чужой знак отклоняется', !!(await q(B,`update public.messages set react='👎' where chat_id=$1 and sender=$2`,[cid,A])).error);
 ok('оба видят реакцию', (await q(A,`select id from public.messages where react is not null`)).rows.length >= 1);
 ok('реакцию можно снять', !(await q(B,`update public.messages set react=null where chat_id=$1 and sender=$2`,[cid,A])).error);
+// ---------- бизнес-страницы ----------
+const shopSql = fs.readFileSync('09-business.txt','utf8').replace(/notify[^;]*;/,'');
+await db.exec(shopSql); await db.exec(shopSql);
+const ins = (u,name) => q(u,`insert into public.shops (name,kind,items,city) values ($1,'cafe','[{"t":"Плов","p":"30"}]'::jsonb,'Ашхабад') returning id`,[name]);
+const s1 = await ins(A,'Кафе Айна');
+ok('А заводит бизнес-страницу', !s1.error && s1.rows.length === 1);
+const sid = s1.rows[0].id;
+ok('страницу видят другие', (await q(B,`select id,name,kind,items,city from public.shops`)).rows.length === 1);
+ok('владелец другим не виден', !!(await q(B,`select owner from public.shops`)).error && !!(await q(B,`select * from public.shops`)).error);
+ok('по владельцу искать нельзя', !!(await q(B,`select id from public.shops where owner = $1`,[A])).error);
+ok('свои страницы через my_shops', (await q(A,`select public.my_shops() as id`)).rows.length === 1 && (await q(B,`select public.my_shops() as id`)).rows.length === 0);
+ok('чужую страницу не изменить', (await q(B,`update public.shops set name='взлом' where id=$1 returning id`,[sid])).rows.length === 0);
+ok('чужую страницу не удалить', (await q(B,`delete from public.shops where id=$1 returning id`,[sid])).rows.length === 0);
+ok('свою страницу можно изменить', (await q(A,`update public.shops set about='Домашняя кухня' where id=$1 returning id`,[sid])).rows.length === 1);
+ok('завести страницу за другого нельзя', !!(await q(B,`insert into public.shops (owner,name,kind) values ($1,'Подлог','cafe')`,[A])).error);
+ok('вторая и третья страницы проходят', !(await ins(A,'Доставка Айна')).error && !(await ins(A,'Пекарня Айна')).error);
+ok('четвёртая отклоняется', !!(await ins(A,'Четвёртая')).error);
+ok('у другого человека свой счёт', !(await ins(B,'Салон Б')).error);
+ok('больше 12 услуг отклоняется', !!(await q(B,`update public.shops set items=$1::jsonb where name='Салон Б'`,[JSON.stringify(Array.from({length:13},(_, i)=>({t:'у'+i})))])).error);
+ok('плохой вид деятельности отклоняется', !!(await q(B,`update public.shops set kind='Кафе!' where name='Салон Б'`)).error);
+ok('оператор владельца тоже не видит', !!(await q(OP,`select owner from public.shops`)).error);
+ok('свою страницу можно удалить', (await q(A,`delete from public.shops where id=$1 returning id`,[sid])).rows.length === 1);
 console.log('ошибок:', bad); process.exit(bad?1:0);

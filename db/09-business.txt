@@ -1,0 +1,54 @@
+-- СЭМ: бизнес-страницы («Моё дело»). У человека до трёх страниц.
+-- Владелец другим людям не виден: колонка owner закрыта от чтения, свои страницы человек получает через my_shops().
+create table if not exists public.shops (
+  id uuid primary key default gen_random_uuid(),
+  owner uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  name text not null check (char_length(name) between 2 and 50),
+  kind text not null check (kind ~ '^[a-z0-9_]{2,24}$'),
+  items jsonb not null default '[]'::jsonb check (jsonb_typeof(items) = 'array' and jsonb_array_length(items) <= 12 and char_length(items::text) <= 3000),
+  city text not null default '' check (char_length(city) <= 40),
+  area text not null default '' check (char_length(area) <= 60),
+  mode text not null default 'place' check (mode in ('place', 'visit', 'both')),
+  about text not null default '' check (char_length(about) <= 300),
+  hours text not null default '' check (char_length(hours) <= 80),
+  photo text not null default '' check (char_length(photo) <= 70000)
+);
+create index if not exists shops_kind on public.shops (kind, city);
+alter table public.shops enable row level security;
+revoke all on public.shops from anon, authenticated;
+grant select (id, created_at, name, kind, items, city, area, mode, about, hours, photo) on public.shops to authenticated;
+grant insert (name, kind, items, city, area, mode, about, hours, photo) on public.shops to authenticated;
+grant update (name, kind, items, city, area, mode, about, hours, photo) on public.shops to authenticated;
+grant delete on public.shops to authenticated;
+
+drop policy if exists shops_read on public.shops;
+create policy shops_read on public.shops for select to authenticated using (true);
+drop policy if exists shops_insert on public.shops;
+create policy shops_insert on public.shops for insert to authenticated with check (owner = auth.uid());
+drop policy if exists shops_update on public.shops;
+create policy shops_update on public.shops for update to authenticated using (owner = auth.uid()) with check (owner = auth.uid());
+drop policy if exists shops_delete on public.shops;
+create policy shops_delete on public.shops for delete to authenticated using (owner = auth.uid());
+
+-- Номера своих страниц.
+create or replace function public.my_shops() returns setof uuid
+language sql stable security definer set search_path = public as $$
+  select id from public.shops where owner = auth.uid() order by created_at
+$$;
+revoke all on function public.my_shops() from public, anon;
+grant execute on function public.my_shops() to authenticated;
+
+-- Не больше трёх страниц на человека: защита от россыпи страниц-пустышек.
+create or replace function public.shops_limit() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if (select count(*) from public.shops where owner = new.owner) >= 3 then
+    raise exception 'shops_limit' using errcode = 'P0001';
+  end if;
+  return new;
+end $$;
+drop trigger if exists shops_limit on public.shops;
+create trigger shops_limit before insert on public.shops for each row execute function public.shops_limit();
+
+notify pgrst, 'reload schema';
