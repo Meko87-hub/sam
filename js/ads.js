@@ -34,7 +34,7 @@
     var box = $('poSum'); box.textContent = '';
     if (st.topic && st.ph !== 'topic') { box.appendChild(opt([st.topic.n || st.topic.name, st.comm ? st.comm.n : '', st.sub ? st.sub.n : ''].filter(Boolean).join(' › '), false, function () { go('topic'); }, 'sum shelf')); }
     qs().forEach(function (q, i) { var v = q.t === 'price' ? priceText() : st.ans[q.k]; if (v && !(st.ph === 'q' && st.qi === i)) { box.appendChild(opt(q.k + ': ' + v, false, function () { go('q', i); }, 'sum')); } });
-    box.hidden = !box.children.length || st.ph === 'final';
+    box.hidden = !box.children.length || st.ph === 'final' || st.ph === 'place';
   }
   function priceText() { return st.deal ? 'Договорная' : (typeof st.price === 'number' ? String(st.price).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' ' + st.cur : ''); }
 
@@ -44,6 +44,7 @@
     $('poStep').textContent = st.ph === 'final' ? 'Последний шаг' : 'Отвечайте касанием';
     $('poTitle').textContent = st.plain ? 'Новая публикация' : 'Новое объявление';
     sum();
+    if (st.ph === 'place') { place(A); return; }
     if (st.ph === 'topic') {
       head('grid', 'О чём объявление?', 'Выберите раздел. Объявление встанет на свою полку, и его легко найдут.'); foot(false, false); A.className = 'po-tiles';
       groups().forEach(function (g) { var b = el('button', 'po-tile'); b.type = 'button'; b.style.setProperty('--c', g.c); var ic = el('span', 'cm-ic'); ic.innerHTML = g.i; b.appendChild(ic); b.appendChild(el('strong', '', g.n)); b.addEventListener('click', function () { st.topic = g; st.comm = st.sub = st.form = null; st.plain = false; st.ans = {}; go('comm'); }); A.appendChild(b); });
@@ -122,12 +123,41 @@
       var fl = el('div', 'fd-facts'); facts().filter(function (x) { return x[0].charAt(0) !== '_'; }).forEach(function (x) { var r = el('span', 'fd-fact'); r.appendChild(el('i', '', x[0])); r.appendChild(document.createTextNode(' ' + x[1])); fl.appendChild(r); }); s.appendChild(fl);
       var ed = opt('Изменить ответы', false, function () { go('q', 0); }, 'other'); s.appendChild(ed); A.appendChild(s);
     }
+    var w = where(), wb = el('button', 'po-where'); wb.type = 'button'; wb.id = 'poWhere'; var wi = el('span', 'po-where-ic'); wi.innerHTML = icon('pin'); wb.appendChild(wi);
+    var wt = el('span', 'po-where-t'); wt.appendChild(el('i', '', 'Где')); wt.appendChild(el('strong', '', w.city ? window.APP_PLACE.line(w) : 'Укажите страну и город')); wb.appendChild(wt); wb.appendChild(el('em', '', w.city ? 'Изменить' : 'Указать'));
+    wb.addEventListener('click', function () { st.pd = { country: w.country, region: w.region, city: w.city }; st.pp = 'c'; go('place'); }); A.appendChild(wb);
     var ph = el('button', 'po-photo' + (st.blob ? ' has' : '')); ph.type = 'button'; ph.id = 'poPhoto'; var inn = el('span'); if (st.blob) { var im = el('img'); im.src = st.preview; im.alt = 'Выбранное фото'; inn.appendChild(im); } else { inn.textContent = ad ? 'Добавить фото' : 'Выбрать фото'; } ph.appendChild(inn);
     ph.addEventListener('click', function () { $('poFile').click(); }); A.appendChild(ph);
     var ta = el('textarea', 'bz-in'); ta.id = 'poText'; ta.maxLength = 500; ta.rows = 3; ta.placeholder = ad ? 'Описание от себя: что важно знать' : 'Подпись: что на фото, что нового'; ta.value = st.text; ta.setAttribute('aria-label', 'Описание'); ta.addEventListener('input', function () { st.text = ta.value; }); A.appendChild(ta);
     if (st.from.length > 1) { A.appendChild(el('p', 'po-lab', 'От кого?')); var w = el('div', 'po-opts tight'); w.id = 'poWho'; st.from.forEach(function (f) { w.appendChild(opt(f.name, st.who === f.id, function () { st.who = f.id; draw(); })); }); A.appendChild(w); }
     var need = !ad && !st.blob;
     foot(false, true, sending ? 'Публикую…' : (need ? 'Сначала выберите фото' : 'Опубликовать'), need || sending);
+  }
+  /* Место объявления: выбранное человеком, иначе город его страницы или дела. */
+  function where() {
+    if (st.place && st.place.city) { return st.place; }
+    var shop = st.who ? window.APP_BIZ.pages().filter(function (x) { return x.id === st.who; })[0] : null, city = shop ? shop.city : ((load('me.profile', {}) || {}).city || '');
+    return window.APP_PLACE.find(city) || { country: city ? window.APP_REGION.name() : '', region: '', city: city };
+  }
+  function place(A) {
+    var P = window.APP_PLACE, d = st.pd; A.className = 'po-opts'; st.read = null; foot(false, false);
+    function step(pp) { st.pp = pp; info(''); draw(); $('poBody').scrollTop = 0; }
+    function done() { st.place = { country: d.country, region: d.region || '', city: d.city }; save('ads.place', st.place); go('final'); }
+    function typed(ph, fn) { A.textContent = ''; A.className = ''; var i = input(ph, '', null, 40); A.appendChild(i); foot(false, true, 'Дальше'); st.read = function () { var v = i.value.trim().replace(/\s+/g, ' '); if (v) { fn(v); } }; window.setTimeout(function () { i.focus(); }, 60); }
+    if (st.pp === 'c') {
+      head('pin', 'В какой стране?', 'Объявление найдут те, кто ищет в этом месте.');
+      P.countries().forEach(function (n) { A.appendChild(opt(n, d.country === n, function () { d.country = n; d.region = ''; d.city = ''; step(P.regions(n).length ? 'r' : 't'); })); });
+      A.appendChild(opt('Другая страна', false, function () { typed('Напишите страну', function (v) { d.country = v; d.region = ''; d.city = ''; step('t'); }); }, 'other')); return;
+    }
+    if (st.pp === 'r') {
+      head('pin', d.country + ': какой регион?', '');
+      P.regions(d.country).forEach(function (n) { A.appendChild(opt(n, d.region === n, function () { d.region = n; d.city = ''; var cs = P.cities(d.country, n); if (cs.length === 1) { d.city = cs[0]; done(); } else { step('t'); } })); }); return;
+    }
+    var cs = P.cities(d.country, d.region); head('pin', 'Какой город или посёлок?', [d.country, d.region].filter(Boolean).join(' › '));
+    function own() { typed('Напишите город или посёлок', function (v) { d.city = v; done(); }); }
+    if (!cs.length) { own(); return; }
+    cs.forEach(function (n) { A.appendChild(opt(n, d.city === n, function () { d.city = n; done(); })); });
+    A.appendChild(opt('Другой город или посёлок', false, own, 'other'));
   }
   function facts() { var out = []; qs().forEach(function (q) { if (q.t === 'price') { if (st.deal) { out.push(['Цена', 'Договорная']); } return; } if (st.ans[q.k]) { out.push([q.k, st.ans[q.k]]); } }); if (st.unit && typeof st.price === 'number') { out.push(['_unit', st.unit]); } return out; }
   function title() { var t = ''; try { t = st.form.head(st.ans, st.sub.n) || ''; } catch (e) { t = ''; } t = String(t).replace(/^[\s,·:]+|[\s,·:]+$/g, ''); return (t || st.sub.n).slice(0, 120); }
@@ -148,14 +178,15 @@
   $('poSkip').addEventListener('click', function () { if (st.ph !== 'q') { return; } var q = qs()[st.qi]; if (q.t === 'price') { st.price = null; st.deal = false; } else { answer(q.k, ''); } nextQ(); });
   $('poSend').addEventListener('click', function () {
     if (!st || sending) { return; }
+    if (st.ph === 'place') { if (st.read) { st.read(); } return; }
     if (st.ph === 'q') { if (st.read && st.read()) { nextQ(); } return; }
     if (st.ph !== 'final') { return; }
     var ad = !st.plain; if (!ad && !st.blob) { return; }
     sending = true; draw(); info('');
     var hex = ''; for (var i = 0; i < 32; i += 1) { hex += Math.floor(Math.random() * 16).toString(16); }
-    var city = (load('me.profile', {}) || {}).city || '', shop = st.who ? window.APP_BIZ.pages().filter(function (x) { return x.id === st.who; })[0] : null;
-    var d = { file: hex + '_' + st.w + 'x' + st.h + '.jpg', blob: st.blob, topic: st.topic.id, body: st.text.trim(), shop: st.who || null, city: shop ? shop.city : city };
-    if (ad) { d.sub = st.comm.n + ' › ' + st.sub.n; d.title = title(); d.facts = facts(); d.cur = typeof st.price === 'number' ? st.cur : ''; if (typeof st.price === 'number') { d.price = st.price; } }
+    var w = where();
+    var d = { file: hex + '_' + st.w + 'x' + st.h + '.jpg', blob: st.blob, topic: st.topic.id, body: st.text.trim(), shop: st.who || null, city: w.city };
+    if (ad) { d.sub = st.comm.n + ' › ' + st.sub.n; d.title = title(); d.facts = facts(); if (w.country) { d.facts.push(['_country', w.country]); } if (w.region) { d.facts.push(['_region', w.region]); } d.cur = typeof st.price === 'number' ? st.cur : ''; if (typeof st.price === 'number') { d.price = st.price; } }
     var keep = { topic: st.topic.id, comm: ad ? st.comm.n : '', sub: ad ? st.sub.n : '' };
     SRV.createPost(d).then(function () {
       sending = false; shut(true);
@@ -168,6 +199,7 @@
   });
   $('poBack').addEventListener('click', function () {
     if (!st) { shut(); return; }
+    if (st.ph === 'place') { if (st.pp === 't' && st.pd.country) { st.pp = window.APP_PLACE.regions(st.pd.country).length ? 'r' : 'c'; info(''); draw(); } else if (st.pp === 'r') { st.pp = 'c'; info(''); draw(); } else { go('final'); } return; }
     if (st.ph === 'final') { if (st.plain) { go(st.topic.id === 'life' ? 'topic' : 'comm'); } else { go('q', qs().length - 1); } return; }
     if (st.ph === 'q') { if (st.qi > 0) { go('q', st.qi - 1); } else if (st.pre) { shut(); } else { go('sub'); } return; }
     if (st.ph === 'sub') { if (st.pre) { shut(); } else { go('comm'); } return; }
@@ -180,7 +212,7 @@
     var hasPage = !!(window.APP_ME && window.APP_ME.ready && window.APP_ME.ready()), shops = window.APP_BIZ ? window.APP_BIZ.pages() : [];
     if (!hasPage && !shops.length) { toast('Сначала заполните свою страницу: имя и @имя. Так люди увидят, кто автор.'); $('comm').hidden = true; window.APP_ME.edit(); return; }
     var from = []; if (hasPage) { from.push({ id: '', name: 'От себя' }); } shops.forEach(function (x) { from.push({ id: x.id, name: x.name }); });
-    st = { ph: 'topic', qi: 0, topic: null, comm: null, sub: null, form: null, plain: false, ans: {}, price: null, deal: false, cur: load('ads.cur', 'TMT'), unit: '', blob: null, w: 0, h: 0, preview: '', text: '', who: from[0].id, from: from, pre: false, read: null }; sending = false;
+    st = { ph: 'topic', qi: 0, topic: null, comm: null, sub: null, form: null, plain: false, ans: {}, price: null, deal: false, cur: load('ads.cur', 'TMT'), unit: '', place: load('ads.place', null), pp: 'c', pd: {}, blob: null, w: 0, h: 0, preview: '', text: '', who: from[0].id, from: from, pre: false, read: null }; sending = false;
     if (pre && pre.topic) {
       var g = groups().filter(function (x) { return x.id === pre.topic; })[0], c = g ? g.s.filter(function (x) { return x.n === pre.comm; })[0] : null, u = c ? c.u.filter(function (x) { return x.n === pre.sub; })[0] : null;
       if (c) { st.topic = g; st.comm = c; st.pre = true; if (u) { st.sub = u; st.form = F.pick(g.id, c.n, u.n); st.ph = 'q'; } else { st.ph = 'sub'; } }

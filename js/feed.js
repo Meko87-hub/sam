@@ -132,7 +132,7 @@
     if (shop) { btns.push(action('Открыть страницу', function () { fromFeed = true; window.APP_BIZ.view(shop); }, true)); }
     else if (mine.indexOf(p.id) < 0) { btns.push(action('Написать', function () { fromFeed = true; window.APP_CHAT.openWith(man); }, true)); btns.push(action('Страница', function () { fromFeed = true; window.APP_ME.show(man); })); }
     var c = card({ key: p.id, photo: p.url, title: isAd ? (p.title || tp.name) : name, tag: shop ? 'Дело' : '', gold: !!shop,
-      sub: [isAd ? name : '', isAd ? String(p.sub).split(' › ').pop() : tp.name, p.city, ago(p.created_at)].filter(Boolean).join(' · '), price: price, facts: isAd ? facts.slice(0, 8) : null, body: p.body, buttons: btns });
+      sub: [isAd ? name : '', isAd ? String(p.sub).split(' › ').pop() : tp.name, placeOf(p), ago(p.created_at)].filter(Boolean).join(' · '), price: price, facts: isAd ? facts.slice(0, 8) : null, body: p.body, buttons: btns });
     if (isAd) { c.classList.add('fd-ad'); }
     c.classList.add('fd-post'); if (+size[1] > +size[2] * 1.15) { c.classList.add('wide'); }
     var side = c.querySelector('.fd-side');
@@ -188,7 +188,9 @@
     window.setTimeout(function () { if (orb.hidden || isOpen()) { return; } save('orb.told', true); open(); say('Это разделы. Коснитесь сферы ещё раз, чтобы сказать СЭМу.'); }, 1400);
   }
 
-  window.APP_FEED = { refresh: refresh, go: go, open: open, close: close,
+  /* Город объявления; страна добавляется, только если она не та, где живёт читатель. */
+  function placeOf(p) { var c = ((p.facts || []).filter(function (x) { return x && x[0] === '_country'; })[0] || [])[1] || ''; return c && p.city && c !== window.APP_REGION.name() ? c + ', ' + p.city : (p.city || ''); }
+  window.APP_FEED = { place: placeOf, refresh: refresh, go: go, open: open, close: close,
     /* после публикации: лента сверху и свежая */
     fresh: function () { hideAll(); cur = 'feed'; loadedAt = 0; refresh(); list.scrollTop = 0; },
     /* объявление, открытое с полки сообщества */

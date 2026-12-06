@@ -61,6 +61,23 @@ try:
     ok('своя марка: модель пишется руками', Q(A)=='Какая модель?' and A.is_visible('#poIn')); A.fill('#poIn','412'); A.click('#poSend'); A.wait_for_timeout(200)
     A.click('#poSum .po-opt >> text="Марка: Москвич"'); A.wait_for_timeout(200); ok('касание по ответу возвращает к вопросу', Q(A)=='Какая марка?')
     A.evaluate("window.APP_NAV.back();window.APP_NAV.back();window.APP_NAV.back();window.APP_NAV.back();window.APP_NAV.back()"); A.wait_for_timeout(300); ok('«назад» по шагам закрывает мастер', A.is_hidden('#post'))
+    # ---- страна, регион, город ----
+    A.evaluate("window.APP_ADS.open({topic:'jobs',comm:'Ищу работу',sub:'Водители'})"); A.wait_for_timeout(300)
+    for _ in range(5): A.click('#poSkip'); A.wait_for_timeout(120)
+    ok('место взято со страницы: страна и город', A.inner_text('#poWhere strong')=='Туркменистан › Ашхабад', A.inner_text('#poWhere')); A.screenshot(path='shots/ad_where.png')
+    A.click('#poWhere'); A.wait_for_timeout(200); ok('шаг: страна, 12 стран и «Другая»', Q(A)=='В какой стране?' and A.locator('#poA .po-opt').count()==13 and A.locator('#poA .po-opt.on').inner_text()=='Туркменистан'); A.screenshot(path='shots/ad_country.png')
+    tap(A,'Туркменистан'); ok('шаг: регион, 6 регионов', 'какой регион' in Q(A) and A.locator('#poA .po-opt').count()==6); tap(A,'Марыйский велаят')
+    ok('шаг: города региона', Q(A)=='Какой город или посёлок?' and 'Байрамали' in A.locator('#poA .po-opt').all_inner_texts()); A.screenshot(path='shots/ad_city.png')
+    A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(200); ok('«назад» возвращает к региону', 'какой регион' in Q(A)); tap(A,'Марыйский велаят'); tap(A,'Байрамали')
+    ok('место выбрано', A.inner_text('#poWhere strong')=='Туркменистан › Марыйский велаят › Байрамали')
+    A.click('#poWhere'); tap(A,'Россия'); ok('страна без регионов: сразу города', Q(A)=='Какой город или посёлок?' and 'Казань' in A.locator('#poA .po-opt').all_inner_texts()); tap(A,'Другой город или посёлок'); A.fill('#poIn','Елабуга'); A.click('#poSend'); A.wait_for_timeout(200)
+    ok('свой город пишется руками', A.inner_text('#poWhere strong')=='Россия › Елабуга'); A.click('#poSend'); A.wait_for_timeout(1400)
+    w=[q for q in D(A)['posts'] if q['topic']=='jobs'][0]; ok('место на сервере', w['city']=='Елабуга' and ['_country','Россия'] in w['facts'] and not any(f[0]=='_region' for f in w['facts']), str(w)[:200])
+    ok('чужая страна видна в строке объявления', 'Россия, Елабуга' in A.inner_text('.cm-ad'), A.inner_text('.cm-ad')[:90])
+    A.evaluate("window.APP_ADS.open({topic:'jobs',comm:'Ищу работу',sub:'Водители'})"); A.wait_for_timeout(300); A.click('#poWhere') if False else None
+    for _ in range(5): A.click('#poSkip'); A.wait_for_timeout(120)
+    ok('место запомнено для следующего объявления', A.inner_text('#poWhere strong')=='Россия › Елабуга'); A.click('#poWhere'); tap(A,'Туркменистан'); tap(A,'город Ашхабад'); ok('регион с одним городом не спрашивает город', A.inner_text('#poWhere strong')=='Туркменистан › Ашхабад')
+    A.evaluate("for(var i=0;i<9;i++)window.APP_NAV.back()"); A.wait_for_timeout(300)
     # ---- попутчики ----
     A.click('#fdNew'); A.click('#poA .po-tile >> text="Авто и транспорт"'); A.click('#poA .cm-row >> text="Попутчики"'); tap(A,'Ашхабад ⇄ Мары')
     for v in ['Водитель: есть места','Ашхабад','Мары','Завтра','Утром','2','Небольшая сумка']: tap(A,v)
@@ -82,10 +99,10 @@ try:
     pl=[q for q in D(A)['posts'] if q['topic']=='life']; ok('простая публикация уходит в ленту, не на полку', len(pl)==1 and not pl[0].get('sub') and A.is_hidden('#comm') and 'Закат' in A.locator('.fd-card').first.inner_text())
     # ---- чужой человек, жалоба, удаление ----
     B=user(); sync(A,B); page(B,'Айлар','aylar'); B.reload(); B.wait_for_timeout(1300)
-    ok('Б видит 4 публикации', B.locator('.fd-post').count()==4)
+    ok('Б видит 5 публикаций', B.locator('.fd-post').count()==5)
     c2=B.locator('.fd-ad').first; ok('у чужого объявления «Написать» и жалоба', 'Написать' in c2.inner_text() and c2.locator('[aria-label="Пожаловаться"]').count()==1)
-    fl=B.locator('.fd-post').first.locator('[aria-label="Пожаловаться"]'); fl.click(); B.wait_for_timeout(300); fl.click(); B.wait_for_timeout(700); ok('жалоба в два касания убирает публикацию', len(D(B)['post_reports'])==1 and B.locator('.fd-post').count()==3)
-    dl=A.locator('.fd-post').first.locator('[aria-label="Удалить публикацию"]'); dl.click(); A.wait_for_timeout(300); dl.click(); A.wait_for_timeout(800); ok('автор удаляет свою в два касания', len(D(A)['posts'])==3)
+    fl=B.locator('.fd-post').first.locator('[aria-label="Пожаловаться"]'); fl.click(); B.wait_for_timeout(300); fl.click(); B.wait_for_timeout(700); ok('жалоба в два касания убирает публикацию', len(D(B)['post_reports'])==1 and B.locator('.fd-post').count()==4)
+    dl=A.locator('.fd-post').first.locator('[aria-label="Удалить публикацию"]'); dl.click(); A.wait_for_timeout(300); dl.click(); A.wait_for_timeout(800); ok('автор удаляет свою в два касания', len(D(A)['posts'])==4)
     # ---- сбои ----
     A.evaluate("window.APP_ADS.open({topic:'jobs',comm:'Ищу работу',sub:'Водители'})"); A.wait_for_timeout(300); ok('с полки «Работа» сразу вопросы', Q(A)=='Какой у вас опыт?')
     for v in ['3–5 лет','Полный день','Среднее специальное']: tap(A,v)

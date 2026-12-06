@@ -203,7 +203,7 @@
     var t = el('span', 'cm-shop-t'); t.appendChild(el('strong', '', p.title || 'Объявление'));
     var pr = window.APP_FEED.price(p); if (pr) { t.appendChild(el('span', 'cm-price', pr)); }
     var f = (p.facts || []).filter(function (x) { return x && x[0] && x[0].charAt(0) !== '_' && x[1]; }).slice(0, 3).map(function (x) { return x[1]; }).join(' · '); if (f) { t.appendChild(el('span', '', f)); }
-    t.appendChild(el('span', '', [String(p.sub).split(' › ').pop(), p.city, window.APP_FEED.ago(p.created_at)].filter(Boolean).join(' · ')));
+    t.appendChild(el('span', '', [String(p.sub).split(' › ').pop(), window.APP_FEED.place(p), window.APP_FEED.ago(p.created_at)].filter(Boolean).join(' · ')));
     b.appendChild(t);
     b.addEventListener('click', function () { var d = ads[grp.id].data || {}; window.APP_FEED.view(p, { people: d.people, mine: d.mine, shops: shops }); });
     return b;

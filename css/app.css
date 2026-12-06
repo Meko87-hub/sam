@@ -1125,3 +1125,11 @@ html[data-orb] #adView.page { padding-bottom: 0; }
 
 /* мастер объявлений всегда непрозрачный: под ним ничего не должно читаться */
 #post { background: radial-gradient(120% 70% at 50% 0%, #0B1136 0%, #04061A 62%); -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+/* место объявления на последнем шаге */
+.po-where { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 8px 14px 8px 8px; border-radius: 18px; border: 1px solid rgba(125,211,252,0.28); background: rgba(8,14,40,0.6); color: #F1F5F9; text-align: left; }
+.po-where-ic { flex: 0 0 44px; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 14px; background: rgba(56,189,248,0.14); color: #7DD3FC; }
+.po-where-t { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.po-where-t i { font-style: normal; font-size: 12.5px; color: #94A3B8; }
+.po-where-t strong { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.po-where em { flex: 0 0 auto; font-style: normal; font-size: 13.5px; font-weight: 600; color: #BAE6FD; }
