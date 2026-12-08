@@ -16,7 +16,7 @@ try:
         ctx.route('**/js/vendor/supabase.js*',lambda r:r.fulfill(body=FAKE,content_type='application/javascript'))
         pg=ctx.new_page(); pg.on('pageerror',lambda e:errs.append(str(e))); pg.goto(U); pg.wait_for_timeout(200)
         pg.evaluate("d=>{localStorage.setItem('fake.db',JSON.stringify(d));localStorage.setItem('orb.told','true');localStorage.setItem('me.profile',JSON.stringify({handle:'meko_dad',name:'Меко',city:'Ашхабад',photo:'',tags:[],synced:''}))}",DB)
-        pg.reload(); pg.wait_for_timeout(900); pg.click('#orbSphere',force=True); pg.wait_for_timeout(500); pg.click('.orb-pl[data-go=comm]'); pg.wait_for_timeout(900); return pg
+        pg.reload(); pg.wait_for_timeout(900); pg.click('#orbSphere',force=True); pg.wait_for_timeout(500); pg.click('.orb-pl[data-go=comm]'); pg.wait_for_timeout(900); pg.click('#cmTabs button[data-tab=cat]'); pg.wait_for_timeout(200); return pg
     A=user()
     ok('22 группы плитками', A.locator('.cm-tile').count()==22 and A.is_visible('#cmFind') and A.is_hidden('#cmBack'))
     ok('в группе видно число страниц', '2 страницы' in A.inner_text('.cm-tile >> nth=0'), A.inner_text('.cm-tile >> nth=0'))
@@ -35,7 +35,7 @@ try:
     A.fill('#cmFind','ыыы'); A.wait_for_timeout(200); ok('ничего не найдено: понятная строка', 'пока нет' in A.inner_text('#cmList'))
     A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(250); ok('«назад» очищает поиск', A.locator('.cm-tile').count()==22 and A.is_visible('#comm'))
     A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(300); ok('«назад» с плиток закрывает раздел', A.is_hidden('#comm'))
-    A.click('#orbSphere',force=True); A.wait_for_timeout(500); A.click('.orb-pl[data-go=comm]'); A.wait_for_timeout(400)
+    A.click('#orbSphere',force=True); A.wait_for_timeout(500); A.click('.orb-pl[data-go=comm]'); A.wait_for_timeout(400); A.click('#cmTabs button[data-tab=cat]'); A.wait_for_timeout(200)
     A.click('.cm-tile >> text="Недвижимость"'); A.click('.cm-row >> nth=0'); A.wait_for_timeout(300)
     ok('полка объявлений от людей: «Подать объявление», кнопки дела нет', 'Станьте первым' in A.inner_text('.cm-empty') and A.locator('.cm-btns button').all_inner_texts()==['Подать объявление','Сказать СЭМу, что нужно'])
     A.click('#cmBack'); A.click('#cmBack'); A.click('.cm-tile >> text="Мастера для дома"'); A.click('.cm-row >> nth=0'); A.wait_for_timeout(300)

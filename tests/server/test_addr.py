@@ -33,7 +33,7 @@ try:
     ok('при правке адрес и точка на месте', A.input_value('#bizStreet')=='ул. Айтакова, 12' and 'Точка поставлена' in A.inner_text('#bizGeo'))
     A.evaluate("window.APP_NAV.back();window.APP_NAV.back()"); A.wait_for_timeout(300)
     # рядом в сообществах
-    A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(300); A.evaluate("window.APP_COMM.open()"); A.wait_for_timeout(900)
+    A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(300); A.evaluate("window.APP_COMM.open()"); A.wait_for_timeout(900); A.click('#cmTabs button[data-tab=cat]'); A.wait_for_timeout(200)
     A.click('.cm-tile >> nth=0'); A.click('.cm-row >> nth=0'); A.wait_for_timeout(300)
     names=lambda: A.locator('.cm-shop strong').all_inner_texts()
     ok('до касания порядок обычный, расстояний нет', names()[:1]==['Дальнее кафе'] and A.locator('.cm-far').count()==0 and 'ближе ко мне' in A.inner_text('.cm-near'), str(names()))
@@ -45,7 +45,7 @@ try:
     N=user(geo=False); wizard(N); N.click('#bizGeo'); N.wait_for_timeout(1200)
     ok('без разрешения: понятная строка, мастер идёт дальше', 'поставить точку' in N.inner_text('#bizGeo') and ('не разрешили' in N.inner_text('#bizGeoNote') or 'Не получилось' in N.inner_text('#bizGeoNote')) and N.is_enabled('#bizNext'), N.inner_text('#bizGeoNote'))
     # база без обновления
-    O=user(extra="localStorage.setItem('fake.noaddr','1')"); O.evaluate("window.APP_COMM.open()"); O.wait_for_timeout(900); O.click('.cm-tile >> nth=0'); O.click('.cm-row >> nth=0'); O.wait_for_timeout(300)
+    O=user(extra="localStorage.setItem('fake.noaddr','1')"); O.evaluate("window.APP_COMM.open()"); O.wait_for_timeout(900); O.click('#cmTabs button[data-tab=cat]'); O.wait_for_timeout(200); O.click('.cm-tile >> nth=0'); O.click('.cm-row >> nth=0'); O.wait_for_timeout(300)
     ok('без обновления базы страницы видны', O.locator('.cm-shop').count()==3)
     O.evaluate("window.APP_NAV.back();window.APP_NAV.back();window.APP_NAV.back()"); O.wait_for_timeout(300); wizard(O); O.fill('#bizStreet','ул. Ленина, 5'); O.click('#bizNext'); O.fill('#bizName','Без адреса'); O.click('#bizNext'); O.wait_for_timeout(1200)
     ok('без обновления базы страница сохраняется без адреса', any(x['name']=='Без адреса' for x in shops(O)) and O.is_visible('#bizView'))
