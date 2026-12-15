@@ -117,7 +117,7 @@
   function pages(n) { var m = n % 100, k = n % 10; return n + ' ' + (m > 10 && m < 20 ? 'страниц' : (k === 1 ? 'страница' : (k > 1 && k < 5 ? 'страницы' : 'страниц'))); }
   function head(title, sub, back) { $('cmTitle').textContent = title; $('cmSub').textContent = sub || ''; $('cmSub').hidden = !sub; $('cmBack').hidden = !back; $('cmFindBox').hidden = lvl !== 0; $('cmTabs').hidden = lvl !== 0 || $('cmFind').value.trim().length > 1; $('cmBody').scrollTop = 0; }
   /* Картинки разделов: у раздела несколько вариантов, раз в несколько секунд одна плитка плавно меняет свою. */
-  var PICS = { auto: 3, food: 3, realty: 3, beauty: 2, grocery: 2 }, picAt = {}, live = [], turn = 0;
+  var PICS = { food: 8, grocery: 8, malls: 8, clothes: 8, beauty: 8, health: 8, home: 7, tech: 8, build: 8, masters: 8, auto: 8, realty: 8, gifts: 4 }, picAt = {}, live = [], turn = 0;
   function picUrl(g, k) { return 'img/tiles/' + g.id + '-' + (k + 1) + '.webp'; }
   function spin() {
     if (document.hidden || $('comm').hidden || lvl !== 0 || tab !== 'cat') { return; }
@@ -130,7 +130,7 @@
     };
     im.src = picUrl(t.g, k);
   }
-  if (!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) { window.setInterval(spin, 5000); }
+  if (!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) { window.setInterval(spin, 3500); }
   function tile(g, i) {
     var b = el('button', 'cm-tile'); b.type = 'button'; b.style.setProperty('--c', g.c); b.style.animationDelay = Math.min(i * 0.03, 0.4) + 's';
     var ic = el('span', 'cm-ic'); ic.innerHTML = g.i; b.appendChild(ic); b.appendChild(el('strong', '', g.n));

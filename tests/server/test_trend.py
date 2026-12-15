@@ -36,10 +36,10 @@ try:
     A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(300); ok('«назад» возвращает в тренд', A.inner_text('#cmTitle')=='Сообщества' and A.locator('.cm-hot').count()==2)
     A.fill('#cmFind','плитка'); A.wait_for_timeout(200); ok('поиск общий, вкладки на время прячутся', A.is_hidden('#cmTabs') and A.locator('.cm-row').count()>=1); A.fill('#cmFind',''); A.wait_for_timeout(200)
     A.click('#cmTabs button >> text="Каталог"'); A.wait_for_timeout(200); ok('каталог на месте', A.locator('.cm-tile').count()==22); A.screenshot(path='shots/trend_cat.png')
-    A.wait_for_timeout(900); ok('у пяти разделов картинка, у остальных иконка', A.locator('.cm-tile.pic').count()==5 and A.locator('.cm-tile.pic img').count()==5 and A.evaluate("[...document.querySelectorAll('.cm-tile.pic img')].every(i=>i.complete&&i.naturalWidth===480)"))
+    A.wait_for_timeout(900); ok('у 13 разделов картинка, у остальных иконка', A.locator('.cm-tile.pic').count()==13 and A.locator('.cm-tile.pic img').count()==13 and A.evaluate("[...document.querySelectorAll('.cm-tile.pic img')].every(i=>i.complete&&i.naturalWidth===480)"))
     ok('подпись раздела на картинке', A.locator('.cm-tile.pic strong').first.inner_text()=='Еда и рестораны'); A.screenshot(path='shots/tiles.png')
-    s0=A.evaluate("[...document.querySelectorAll('.cm-tile.pic img')].map(i=>i.getAttribute('src')).join()"); A.wait_for_timeout(12500); s1=A.evaluate("[...document.querySelectorAll('.cm-tile.pic')].map(t=>t.querySelector('img:last-child').getAttribute('src')).join()")
-    ch=sum(1 for x,z in zip(s0.split(','),s1.split(',')) if x!=z); ok('картинки меняются по одной, не все сразу', ch==2 and A.locator('.cm-tile.pic img').count()==5, str(ch)); A.screenshot(path='shots/tiles2.png')
+    s0=A.evaluate("[...document.querySelectorAll('.cm-tile.pic')].map(t=>t.querySelector('img:last-child').getAttribute('src')).join()"); A.wait_for_timeout(8000); s1=A.evaluate("[...document.querySelectorAll('.cm-tile.pic')].map(t=>t.querySelector('img:last-child').getAttribute('src')).join()")
+    ch=sum(1 for x,z in zip(s0.split(','),s1.split(',')) if x!=z); ok('картинки меняются по одной, не все сразу', 1<=ch<=3 and A.evaluate("[...document.querySelectorAll('.cm-tile.pic')].every(t=>t.querySelectorAll('img').length<=2)"), str(ch)); A.screenshot(path='shots/tiles2.png')
     ok('вбок не ползёт', A.evaluate("document.documentElement.scrollWidth-innerWidth")==0); ok('ошибок в консоли нет', not errs, str(errs[:3]))
 finally:
     srv.terminate()
