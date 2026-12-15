@@ -25,6 +25,7 @@
     line.hidden = !(req || msg);
   }
   draw();
-  window.setInterval(draw, 2000);
+  /* старый главный экран спрятан под лентой: перерисовываем его, только когда он виден */
+  window.setInterval(function () { var h = document.querySelector('.globe-wrap'); if (!document.hidden && h && h.getClientRects().length && getComputedStyle(h).visibility !== 'hidden' && document.getElementById('feed').hidden) { draw(); } }, 2000);
   window.APP_HOME = { draw: draw };
 }());
