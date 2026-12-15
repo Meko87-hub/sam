@@ -116,9 +116,31 @@
   function gKinds(g) { var k = []; g.s.forEach(function (c) { c.kinds.forEach(function (x) { if (k.indexOf(x) < 0) { k.push(x); } }); }); return k; }
   function pages(n) { var m = n % 100, k = n % 10; return n + ' ' + (m > 10 && m < 20 ? 'страниц' : (k === 1 ? 'страница' : (k > 1 && k < 5 ? 'страницы' : 'страниц'))); }
   function head(title, sub, back) { $('cmTitle').textContent = title; $('cmSub').textContent = sub || ''; $('cmSub').hidden = !sub; $('cmBack').hidden = !back; $('cmFindBox').hidden = lvl !== 0; $('cmTabs').hidden = lvl !== 0 || $('cmFind').value.trim().length > 1; $('cmBody').scrollTop = 0; }
+  /* Картинки разделов: у раздела несколько вариантов, раз в несколько секунд одна плитка плавно меняет свою. */
+  var PICS = { auto: 3, food: 3, realty: 3, beauty: 2, grocery: 2 }, picAt = {}, live = [], turn = 0;
+  function picUrl(g, k) { return 'img/tiles/' + g.id + '-' + (k + 1) + '.webp'; }
+  function spin() {
+    if (document.hidden || $('comm').hidden || lvl !== 0 || tab !== 'cat') { return; }
+    var pool = live.filter(function (x) { return PICS[x.g.id] > 1 && x.b.isConnected; }); if (!pool.length) { return; }
+    var t = pool[turn % pool.length]; turn += 1;
+    var k = (picAt[t.g.id] + 1) % PICS[t.g.id], im = el('img', 'new'); im.alt = ''; im.decoding = 'async';
+    im.onload = function () {
+      if (!t.b.isConnected) { return; } picAt[t.g.id] = k; t.ph.appendChild(im); im.getBoundingClientRect(); im.classList.remove('new');
+      window.setTimeout(function () { while (t.ph.children.length > 1) { t.ph.removeChild(t.ph.firstChild); } }, 1600);
+    };
+    im.src = picUrl(t.g, k);
+  }
+  if (!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) { window.setInterval(spin, 5000); }
   function tile(g, i) {
     var b = el('button', 'cm-tile'); b.type = 'button'; b.style.setProperty('--c', g.c); b.style.animationDelay = Math.min(i * 0.03, 0.4) + 's';
     var ic = el('span', 'cm-ic'); ic.innerHTML = g.i; b.appendChild(ic); b.appendChild(el('strong', '', g.n));
+    if (PICS[g.id]) {
+      if (picAt[g.id] === undefined) { picAt[g.id] = Math.floor(Math.random() * PICS[g.id]); }
+      var ph = el('span', 'cm-ph'), im = el('img'); im.alt = ''; im.decoding = 'async'; im.src = picUrl(g, picAt[g.id]);
+      /* картинка не пришла — плитка остаётся прежней, с иконкой */
+      im.onerror = function () { b.classList.remove('pic'); if (ph.parentNode) { ph.parentNode.removeChild(ph); } live = live.filter(function (x) { return x.b !== b; }); };
+      ph.appendChild(im); b.insertBefore(ph, b.firstChild); b.classList.add('pic'); live.push({ g: g, b: b, ph: ph });
+    }
     var n = count(gKinds(g)); b.appendChild(el('span', 'cm-n', n ? pages(n) : g.s.length + ' ' + (g.s.length === 1 ? 'сообщество' : (g.s.length < 5 ? 'сообщества' : 'сообществ'))));
     b.addEventListener('click', function () { grp = g; lvl = 1; draw(); });
     return b;
@@ -200,7 +222,7 @@
       if (!picked) { tab = active().length ? 'trend' : 'cat'; }
       Array.prototype.forEach.call($('cmTabs').children, function (b) { var on = b.getAttribute('data-tab') === tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
       if (tab === 'trend') { trend(list, chips); return; }
-      list.className = 'cm-grid'; G.forEach(function (g, i) { list.appendChild(tile(g, i)); });
+      list.className = 'cm-grid'; live = []; G.forEach(function (g, i) { list.appendChild(tile(g, i)); });
       return;
     }
     if (lvl === 1) {
