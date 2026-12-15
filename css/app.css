@@ -1192,17 +1192,3 @@ html[data-orb] #adView.page { padding-bottom: 0; }
 /* небо под экранами плывёт медленным сдвигом без поворота и увеличения: такое движение телефон делает видеокартой, почти без затрат */
 @keyframes chatdrift { from { transform: translate3d(2%, -1%, 0); } to { transform: translate3d(-5%, 4%, 0); } }
 .cosmos > .pf-sky { animation: chatdrift 90s linear infinite alternate !important; will-change: transform; }
-
-/* ---------- Небо по времени суток (картинки 12–50 КБ вместо прежних 770 КБ) ---------- */
-.sky { background-image: url(../img/sky/night.webp); }
-html[data-sky] .cosmos > .pf-sky { inset: -8%; background: #01030C url(../img/sky/night.webp) center top / cover no-repeat; animation: skyslow 120s ease-in-out infinite alternate !important; }
-html[data-sky="aurora"] .cosmos > .pf-sky { background-image: url(../img/sky/aurora.webp); background-position: center bottom; }
-html[data-sky="day"] .cosmos > .pf-sky { background-image: url(../img/sky/day.webp); background-position: center bottom; }
-html[data-sky="morning"] .cosmos > .pf-sky { background-image: url(../img/sky/morning.webp); }
-html[data-sky="evening"] .cosmos > .pf-sky { background-image: url(../img/sky/evening.webp); }
-/* у новых картинок свои звёзды и свет: прежние нарисованные звёзды и туманности поверх не нужны */
-html[data-sky] .cosmos > .pf-sky::before, html[data-sky] .cosmos > .pf-sky::after, html[data-sky] .cosmos > .pf-sky i { display: none; }
-html[data-sky="day"] .cosmos > .pf-sky b, html[data-sky="morning"] .cosmos > .pf-sky b { display: none; }
-@keyframes skyslow { from { transform: translate3d(-3%, -2%, 0); } to { transform: translate3d(3%, 2%, 0); } }
-/* экраны поверх неба затемняют его мягче: сверху небо видно, к низу темнее — там кнопки и текст */
-html[data-sky] .page { background: linear-gradient(rgba(2,4,14,0.42), rgba(2,4,14,0.62) 45%, rgba(2,4,14,0.86)); }
