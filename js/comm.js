@@ -111,7 +111,7 @@
   G.forEach(function (g) { g.s.forEach(function (c) { c.kinds = c.k ? c.k.split(',') : []; c.u = c.u.map(function (x) { var a = x.split('|'); return { n: a[0], kinds: a[1] ? a[1].split(',') : [] }; }); c.u.forEach(function (u) { u.kinds.forEach(function (k) { if (c.kinds.indexOf(k) < 0) { c.kinds.push(k); } }); }); c.g = g; }); });
 
   var shops = [], at = 0, lvl = 0, grp = null, com = null, sb = null, away = false;
-  var tab = '', picked = false, tg = '', via = false, all = { at: 0, list: [], data: {} }, WEEK = 7 * 86400000, HOT = 3;
+  var fromTiles = false, tab = '', picked = false, tg = '', via = false, all = { at: 0, list: [], data: {} }, WEEK = 7 * 86400000, HOT = 3;
   function count(kinds) { return kinds.length ? shops.filter(function (s) { return kinds.indexOf(s.kind) >= 0; }).length : 0; }
   function gKinds(g) { var k = []; g.s.forEach(function (c) { c.kinds.forEach(function (x) { if (k.indexOf(x) < 0) { k.push(x); } }); }); return k; }
   function pages(n) { var m = n % 100, k = n % 10; return n + ' ' + (m > 10 && m < 20 ? 'страниц' : (k === 1 ? 'страница' : (k > 1 && k < 5 ? 'страницы' : 'страниц'))); }
@@ -144,6 +144,24 @@
     var n = count(gKinds(g)); b.appendChild(el('span', 'cm-n', n ? pages(n) : g.s.length + ' ' + (g.s.length === 1 ? 'сообщество' : (g.s.length < 5 ? 'сообщества' : 'сообществ'))));
     b.addEventListener('click', function () { grp = g; lvl = 1; draw(); });
     return b;
+  }
+  /* Плитка сообщества или вида: своя картинка, если она уже есть, иначе иконка и цвет раздела. */
+  function subPics(c) { var ci = c.g.s.indexOf(c) + 1, have = (window.APP_SUBPICS || {})[c.g.id + '-' + ci] || []; return { ci: ci, have: have }; }
+  function subSrc(c, k) { var p = subPics(c); return p.have.indexOf(k) >= 0 ? 'img/sub/' + c.g.id + '-' + p.ci + '-' + k + '.webp' : ''; }
+  function miniTile(name, note, g, src, i, onTap) {
+    var b = el('button', 'cm-tile cm-mini'); b.type = 'button'; b.style.setProperty('--c', g.c); b.style.animationDelay = Math.min(i * 0.03, 0.4) + 's';
+    var ic = el('span', 'cm-ic'); ic.innerHTML = g.i; b.appendChild(ic); b.appendChild(el('strong', '', name)); if (note) { b.appendChild(el('span', 'cm-n', note)); }
+    if (src) {
+      var ph = el('span', 'cm-ph'), im = el('img'); im.alt = ''; im.decoding = 'async'; im.src = src;
+      im.onerror = function () { b.classList.remove('pic'); if (ph.parentNode) { ph.parentNode.removeChild(ph); } };
+      ph.appendChild(im); b.insertBefore(ph, b.firstChild); b.classList.add('pic');
+    }
+    b.addEventListener('click', onTap); return b;
+  }
+  function adsOn(c, u) { var pre = c.n + ' › '; return ((ads[c.g.id] || { list: [] }).list || []).filter(function (p) { return u ? p.sub === pre + u.n : String(p.sub).indexOf(pre) === 0; }).length; }
+  function note(nShops, nAds, fallback) {
+    var bits = []; if (nAds) { bits.push(many(nAds, 'объявление', 'объявления', 'объявлений')); } if (nShops) { bits.push(pages(nShops)); }
+    return bits.length ? bits.join(' · ') : fallback;
   }
   function comRow(c, withGroup) {
     var b = el('button', 'cm-row'); b.type = 'button'; b.style.setProperty('--c', c.g.c);
@@ -226,17 +244,23 @@
       return;
     }
     if (lvl === 1) {
-      head(grp.n, 'Выберите сообщество', true); list.className = 'cm-rows';
-      grp.s.forEach(function (c) { list.appendChild(comRow(c, false)); });
+      head(grp.n, 'Выберите сообщество', true); list.className = 'cm-grid';
+      grp.s.forEach(function (c, i) {
+        var p = subPics(c), k = p.have.length ? p.have[Math.floor(Math.random() * p.have.length)] : 0;
+        list.appendChild(miniTile(c.n, note(count(c.kinds), adsOn(c), c.u.length + ' ' + (c.u.length === 1 ? 'полка' : (c.u.length < 5 ? 'полки' : 'полок'))), grp, k ? subSrc(c, k) : '', i, function () { com = c; sb = null; lvl = 2; via = false; draw(); }));
+      });
+      loadAds(grp.id);
       return;
     }
-    head(com.n, grp.n, true);
-    chips.hidden = false;
-    [{ n: 'Все', all: true }].concat(com.u).forEach(function (u) {
-      var on = u.all ? !sb : sb === u, c = el('button', 'cm-chip' + (on ? ' on' : ''), u.n); c.type = 'button'; c.style.setProperty('--c', grp.c);
-      c.addEventListener('click', function () { sb = u.all ? null : u; draw(); }); chips.appendChild(c);
-    });
-    var on = chips.querySelector('.on'); if (on && on.scrollIntoView) { on.scrollIntoView({ inline: 'center', block: 'nearest' }); }
+    head(sb ? sb.n : com.n, sb ? grp.n + ' › ' + com.n : grp.n, true);
+    loadAds(grp.id);
+    /* Внутри сообщества сначала его полки плитками; полка открывается касанием, «назад» возвращает к плиткам. */
+    if (!sb && com.u.length) {
+      var grid = el('div', 'cm-grid cm-subs');
+      com.u.forEach(function (u, i) { grid.appendChild(miniTile(u.n, note(count(u.kinds), adsOn(com, u), ''), grp, subSrc(com, i + 1), i, function () { sb = u; fromTiles = true; draw(); $('cmBody').scrollTop = 0; })); });
+      list.appendChild(grid);
+      list.appendChild(el('h3', 'cm-sec', 'Всё в сообществе «' + com.n + '»'));
+    }
     var kinds = sb ? sb.kinds : com.kinds, found = kinds.length ? shops.filter(function (s) { return kinds.indexOf(s.kind) >= 0; }) : [];
     list.className = 'cm-rows';
     var G0 = window.APP_GEO, pts = found.filter(function (p) { return typeof p.lat === 'number'; }).length;
@@ -282,7 +306,7 @@
     if (!ONLINE || Date.now() - at < 60000) { return; }
     at = Date.now(); SRV.shops().then(function (l) { shops = l; if (!$('comm').hidden) { draw(); } }).catch(function () { at = 0; });
   }
-  function back() { if (lvl === 2) { lvl = via ? 0 : 1; via = false; sb = null; draw(); return true; } if (lvl === 1) { lvl = 0; draw(); return true; } if ($('cmFind').value) { $('cmFind').value = ''; draw(); return true; } return false; }
+  function back() { if (lvl === 2 && sb) { sb = null; fromTiles = false; draw(); return true; } if (lvl === 2) { fromTiles = false; lvl = via ? 0 : 1; via = false; sb = null; draw(); return true; } if (lvl === 1) { lvl = 0; draw(); return true; } if ($('cmFind').value) { $('cmFind').value = ''; draw(); return true; } return false; }
   $('cmBack').addEventListener('click', back);
   $('cmFind').addEventListener('input', draw);
   Array.prototype.forEach.call($('cmTabs').children, function (b) { b.addEventListener('click', function () { tab = b.getAttribute('data-tab'); picked = true; draw(); }); });

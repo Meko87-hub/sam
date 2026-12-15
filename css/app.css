@@ -1162,3 +1162,11 @@ html[data-orb] #adView.page { padding-bottom: 0; }
 .cm-tile.pic .cm-n { margin-top: 0; color: #CBD5E1; }
 @keyframes cmBreath { from { transform: scale(1); } to { transform: scale(1.06); } }
 @media (prefers-reduced-motion: reduce) { .cm-ph img { animation: none; transition: none; } }
+
+/* плитки сообществ и полок внутри раздела */
+.cm-mini { min-height: 112px; }
+.cm-mini:not(.pic) { justify-content: flex-end; }
+.cm-mini:not(.pic) .cm-ic { margin-bottom: auto; }
+.cm-mini strong { font-size: 15px; overflow-wrap: anywhere; hyphens: auto; }
+.cm-rows > .cm-subs { grid-column: 1 / -1; margin-bottom: 4px; }
+.cm-rows > .cm-sec:first-of-type { margin-top: 14px; }

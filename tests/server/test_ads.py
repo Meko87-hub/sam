@@ -50,8 +50,8 @@ try:
     A.click('#poSend'); A.wait_for_timeout(1500)
     ps=D(A).get('posts',[]); x=ps[0] if ps else {}
     ok('объявление на сервере со всеми ответами', len(ps)==1 and x['topic']=='auto' and x['sub']=='Продажа автомобилей › Легковые' and x['title']=='Toyota Camry, 2018' and x['price']==15000 and x['cur']=='USD' and ['Марка','Toyota'] in x['facts'] and ['Пробег','120 000 миль'] in x['facts'] and not x.get('photo') and not any(f[0]=='Топливо' for f in x['facts']), str(x)[:260])
-    ok('открыта полка, объявление на ней', A.is_visible('#comm') and A.inner_text('#cmTitle')=='Продажа автомобилей' and A.locator('.cm-chip.on').inner_text()=='Легковые' and A.locator('.cm-ad').count()==1 and 'Toyota Camry, 2018' in A.inner_text('.cm-ad') and '15 000 USD' in A.inner_text('.cm-ad'), A.inner_text('#cmList')[:120]); A.screenshot(path='shots/ad_shelf.png')
-    A.click('.cm-chip >> text="Внедорожники"'); A.wait_for_timeout(200); ok('на чужой полке его нет', A.locator('.cm-ad').count()==0); A.click('.cm-chip >> text="Все"'); A.wait_for_timeout(200)
+    ok('открыта полка, объявление на ней', A.is_visible('#comm') and A.inner_text('#cmTitle')=='Легковые' and 'Продажа автомобилей' in A.inner_text('#cmSub') and A.locator('.cm-ad').count()==1 and 'Toyota Camry, 2018' in A.inner_text('.cm-ad') and '15 000 USD' in A.inner_text('.cm-ad'), A.inner_text('#cmList')[:120]); A.screenshot(path='shots/ad_shelf.png')
+    A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(200); ok('над объявлениями плитки полок', A.locator('.cm-subs .cm-mini').count()==4 and '1 объявление' in A.inner_text('.cm-subs .cm-mini >> nth=0')); A.click('.cm-subs .cm-mini >> text="Внедорожники"'); A.wait_for_timeout(200); ok('на чужой полке его нет', A.locator('.cm-ad').count()==0); A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(200)
     A.click('.cm-ad'); A.wait_for_timeout(400); t=A.inner_text('#adBody'); ok('объявление открывается целиком', A.is_visible('#adView') and 'Toyota Camry, 2018' in t and 'Один хозяин' in t and 'Мерет' in t and A.is_hidden('#orb'), t[:100]); A.screenshot(path='shots/ad_view.png')
     A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(300); ok('«назад» возвращает на полку', A.is_hidden('#adView') and A.is_visible('#comm'))
     A.click('.cm-btns .pf-main'); A.wait_for_timeout(300); ok('«Подать объявление» с полки сразу задаёт вопросы', A.is_visible('#post') and 'полка' in Q(A)); ok('полка под мастером спрятана, тексты не накладываются', A.is_hidden('#comm')); A.screenshot(path='shots/ad_over.png'); A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(300); ok('«назад» закрывает мастер', A.is_hidden('#post') and A.is_visible('#comm'))
@@ -77,7 +77,7 @@ try:
     A.evaluate("window.APP_ADS.open({topic:'jobs',comm:'Ищу работу',sub:'Водители'})"); A.wait_for_timeout(300); A.click('#poWhere') if False else None
     for _ in range(5): A.click('#poSkip'); A.wait_for_timeout(120)
     ok('место запомнено для следующего объявления', A.inner_text('#poWhere strong')=='Россия › Елабуга'); A.click('#poWhere'); tap(A,'Туркменистан'); tap(A,'город Ашхабад'); ok('регион с одним городом не спрашивает город', A.inner_text('#poWhere strong')=='Туркменистан › Ашхабад')
-    A.evaluate("for(var i=0;i<9;i++)window.APP_NAV.back()"); A.wait_for_timeout(300)
+    A.evaluate("for(var i=0;i<16;i++)window.APP_NAV.back()"); A.wait_for_timeout(300); A.evaluate("window.APP_FEED.go('feed')"); A.wait_for_timeout(300)
     # ---- попутчики ----
     A.click('#fdNew'); A.click('#poA .po-tile >> text="Авто и транспорт"'); A.click('#poA .cm-row >> text="Попутчики"'); tap(A,'Ашхабад ⇄ Мары')
     for v in ['Водитель: есть места','Ашхабад','Мары','Завтра','Утром','2','Небольшая сумка']: tap(A,v)
