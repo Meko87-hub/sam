@@ -2,7 +2,10 @@
    Меняется раз в 10 минут, только если сменилось время суток; между сменами телефон ничего не делает. */
 (function () {
   'use strict';
+  /* для просмотра: адрес с ?sky=day (morning, day, evening, night, aurora) показывает нужное небо */
+  var force = (location.search.match(/[?&]sky=(morning|day|evening|night|aurora)/) || [])[1];
   function pick() {
+    if (force) { return force; }
     var h = new Date().getHours();
     if (h >= 5 && h < 10) { return 'morning'; }
     if (h >= 10 && h < 17) { return 'day'; }
