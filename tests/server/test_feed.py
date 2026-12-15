@@ -41,6 +41,10 @@ try:
     sph(A); ok('отмечен текущий раздел', A.locator('.orb-pl.cur[data-go=comm]').count()==1); A.click('.orb-pl[data-go=chats]'); A.wait_for_timeout(500)
     ok('чаты открыты, сообщества закрыты', A.is_visible('#people') and A.is_hidden('#comm'))
     sph(A); A.click('.orb-pl[data-go=me]'); A.wait_for_timeout(500); ok('«Я» открывает свою страницу', A.is_visible('#me') and A.is_hidden('#people'))
+    for sec,pid in [('chats','people'),('me','me')]:
+        sph(A); A.click('.orb-pl[data-go=%s]'%sec); A.wait_for_timeout(400); sph(A); A.click('.orb-pl[data-go=new]'); A.wait_for_timeout(400)
+        ok('объявление после раздела %s: под мастером ничего нет'%sec, A.is_visible('#post') and A.is_hidden('#'+pid) and A.evaluate("(()=>{const r=document.querySelector('#poA .po-tile').getBoundingClientRect();return document.elementFromPoint(r.left+20,r.top+20).closest('#post')!==null})()"))
+        A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(300); ok('после закрытия мастера видна лента (%s)'%sec, A.is_hidden('#post') and A.is_hidden('#'+pid))
     sph(A); A.click('.orb-pl[data-go=feed]'); A.wait_for_timeout(400); ok('лента возвращается', A.is_hidden('#me') and A.is_hidden('#people') and A.is_visible('#feed'))
     A.click('.fd-face'); A.wait_for_timeout(500); A.click('#pfRail [data-act=write]'); A.wait_for_timeout(800)
     ok('«Написать» открывает чат, сферы нет', A.is_visible('#chat') and A.is_hidden('#orb') and 'Сельби' in A.inner_text('#chWho'))

@@ -44,7 +44,7 @@
     ['deals', 'request', 'flow', 'comm', 'biz', 'bizView', 'assistant', 'post', 'adView'].forEach(function (id) { var n = $(id); if (n) { n.hidden = true; } });
   }
   function go(where) {
-    if (where === 'new') { close(); if ($('fdNew').hidden) { say('Объявления включатся после обновления базы.'); window.setTimeout(function () { say(''); }, 2600); } else { window.APP_ADS.open(); } return; }
+    if (where === 'new') { close(); if ($('fdNew').hidden) { say('Объявления включатся после обновления базы.'); window.setTimeout(function () { say(''); }, 2600); } else { var onShelf = !$('comm').hidden; hideAll(); $('comm').hidden = !onShelf; cur = onShelf ? 'comm' : 'feed'; window.APP_ADS.open(); } return; }
     close(); cur = where; fromFeed = false; hideAll();
     if (where === 'feed') { if (Date.now() - loadedAt > 60000) { refresh(); } return; }
     if (where === 'comm') { window.APP_COMM.open(); return; }
