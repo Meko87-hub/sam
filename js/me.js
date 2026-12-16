@@ -37,6 +37,7 @@
       var sent = card();
       SRV.saveCard({ handle: me.handle, name: me.name.trim(), about: me.about, city: me.city, photo: me.photo, tags: me.tags }).then(function () {
         me.synced = sent; save(true); handleNote('Свободно. Вас можно найти как @' + me.handle + '.', 'ok');
+        if (window.APP_AUTH) { window.APP_AUTH.claim(); }
         $('meInfo').textContent = 'Страница сохранена. Её видят люди, которые найдут вас по имени.'; $('meInfo').classList.remove('warn');
       }).catch(function (e) {
         if (e.code === '23505') { handleOk = false; handleNote('Это имя уже занято. Попробуйте другое.', 'bad'); }
@@ -311,7 +312,9 @@
     save: '<path d="M7 4h10v16l-5-4-5 4z"/>',
     share: '<path d="M12 15V4M7.5 8.5L12 4l4.5 4.5M5 13v6h14v-6"/>',
     edit: '<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/>',
-    flag: '<path d="M6 21V4M6 5h11l-2 4 2 4H6"/>'
+    flag: '<path d="M6 21V4M6 5h11l-2 4 2 4H6"/>',
+    invite: '<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5M18 8v6M15 11h6"/>',
+    login: '<rect x="7" y="3" width="10" height="18" rx="2.4"/><path d="M11 17.5h2"/>'
   };
   function hand() { try { return window.localStorage.getItem('app.hand') === 'left' ? 'left' : 'right'; } catch (e) { return 'right'; } }
   function applyHand() { document.documentElement.setAttribute('data-hand', hand()); if ($('meHand')) { $('meHand').setAttribute('aria-checked', hand() === 'left' ? 'true' : 'false'); } }
@@ -342,6 +345,8 @@
       main.appendChild(rb('coupons', 'Мои купоны', function () { window.APP_FEED.coupons(); }));
       if (window.APP_BIZ && window.APP_BIZ.pages().length) { main.appendChild(rb('redeem', 'Погасить купон', function () { window.APP_FEED.redeem(); })); }
       var dl = rb('deals', 'Мои запросы', function () { window.APP_DEALS.openList(); }); if (document.getElementById('dockDeals').classList.contains('news')) { dl.classList.add('news'); } main.appendChild(dl);
+      if (window.APP_AUTH && !window.APP_AUTH.registered()) { var lg = rb('login', 'Вход', function () { window.APP_AUTH.open(); }); lg.classList.add('news'); main.insertBefore(lg, main.firstChild); }
+      if (window.APP_AUTH) { main.appendChild(rb('invite', 'Пригласить', function () { window.APP_AUTH.invite(); })); }
       main.appendChild(rb('share', 'Поделиться', function () { share(p); }));
       main.appendChild(rb('edit', 'Изменить', openEdit, 'prime'));
       return;
@@ -406,5 +411,7 @@
 
   /* Страница, которая не дошла до сервера, уходит сама при следующем открытии приложения, без захода в настройки. */
   window.setTimeout(function () { if (ONLINE && me.handle && me.name.trim() && me.synced !== card()) { if (me.photo && me.photo.length > PHOTO_MAX) { refit(); } checkHandle(); } }, 1500);
-  window.APP_ME = { hide: function () { view.hidden = true; page.hidden = true; fromPeople = false; }, open: open, close: close, demo: function (viaPeople) { fromPeople = !!viaPeople; openDemo(); }, edit: openEdit, show: show, ready: ready, saved: saved, readPost: readPost, nets: NETS };
+  window.APP_ME = { hide: function () { view.hidden = true; page.hidden = true; fromPeople = false; }, open: open, close: close, demo: function (viaPeople) { fromPeople = !!viaPeople; openDemo(); }, edit: openEdit, show: show, ready: ready, saved: saved, readPost: readPost, nets: NETS,
+    card: function () { return { handle: me.handle, name: me.name, city: me.city, photo: me.photo }; },
+    setCity: function (c) { if (c && me.city !== c) { me.city = c; save(); } } };
 })();

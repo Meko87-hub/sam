@@ -813,6 +813,8 @@
     function tap(id) { var n = $(id); if (n) { n.click(); } }
     /* Закрывает то, что сейчас сверху. Возвращает false, если закрывать нечего (мы на главном экране). */
     function back() {
+      if (window.APP_AUTH && window.APP_AUTH.back()) { return true; }
+      if (window.APP_CALL && window.APP_CALL.back()) { return true; }
       if (shown('diag')) { $('diag').parentNode.removeChild($('diag')); return true; }
       if (shown('voiceSheet')) { tap('vsDone'); return true; }
       if (shown('chat')) {

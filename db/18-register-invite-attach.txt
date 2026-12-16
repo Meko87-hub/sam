@@ -1,0 +1,123 @@
+-- СЭМ: регистрация, приглашения, скрепка в чате и журнал звонков.
+-- Выполнять после 17-msg-delete.txt. Можно запускать повторно.
+
+-- ---------- 1. Регистрация: страна, регион, город, телефон и почта человека ----------
+-- Закрытая таблица: видит только сам человек. Подтверждён ли номер или почта, знает только сервер входа.
+create table if not exists public.accounts (
+  id uuid primary key default auth.uid() references auth.users (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  country text not null default '' check (char_length(country) <= 40),
+  region text not null default '' check (char_length(region) <= 60),
+  city text not null default '' check (char_length(city) <= 60),
+  phone text not null default '' check (phone = '' or phone ~ '^\+[1-9][0-9]{6,14}$'),
+  email text not null default '' check (char_length(email) <= 120 and (email = '' or email ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$'))
+);
+alter table public.accounts enable row level security;
+revoke all on public.accounts from anon, authenticated;
+grant select on public.accounts to authenticated;
+drop policy if exists accounts_own on public.accounts;
+create policy accounts_own on public.accounts for select to authenticated using (id = auth.uid());
+
+-- Сохранить место и контакт. Возвращает, подтверждены ли номер и почта кодом.
+create or replace function public.account_save(country text, region text, city text, phone text, email text)
+returns table (phone_ok boolean, email_ok boolean)
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid();
+begin
+  if me is null then raise exception 'нужен вход'; end if;
+  insert into public.accounts (id, country, region, city, phone, email)
+  values (me, coalesce(country, ''), coalesce(region, ''), coalesce(city, ''), coalesce(phone, ''), lower(coalesce(email, '')))
+  on conflict (id) do update set
+    country = excluded.country, region = excluded.region, city = excluded.city,
+    phone = case when excluded.phone <> '' then excluded.phone else accounts.phone end,
+    email = case when excluded.email <> '' then excluded.email else accounts.email end,
+    updated_at = now();
+  return query select (u.phone_confirmed_at is not null and u.phone is not null and u.phone <> ''),
+                      (u.email_confirmed_at is not null and u.email is not null and u.email <> '')
+               from auth.users u where u.id = me;
+end $$;
+revoke all on function public.account_save(text, text, text, text, text) from public, anon;
+grant execute on function public.account_save(text, text, text, text, text) to authenticated;
+
+-- ---------- 2. Пригласить друга ----------
+create table if not exists public.invites (
+  invitee uuid primary key default auth.uid() references auth.users (id) on delete cascade,
+  inviter uuid not null references auth.users (id) on delete cascade,
+  via text not null default 'link' check (via in ('link', 'qr', 'sms', 'share')),
+  created_at timestamptz not null default now(),
+  check (invitee <> inviter)
+);
+alter table public.invites enable row level security;
+revoke all on public.invites from anon, authenticated;
+
+-- Новый человек пришёл по приглашению. Засчитывается один раз и только новичку (учётной записи меньше 7 дней).
+create or replace function public.invite_accept(h text, via text) returns boolean
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); who uuid; born timestamptz;
+begin
+  if me is null then return false; end if;
+  select id into who from public.people where handle = lower(trim(both '@' from coalesce(h, '')));
+  if who is null or who = me then return false; end if;
+  if exists (select 1 from public.invites where invitee = me) then return false; end if;
+  select created_at into born from auth.users where id = me;
+  if born is null or born < now() - interval '7 days' then return false; end if;
+  insert into public.invites (invitee, inviter, via) values (me, who, case when via in ('link', 'qr', 'sms', 'share') then via else 'link' end);
+  return true;
+end $$;
+revoke all on function public.invite_accept(text, text) from public, anon;
+grant execute on function public.invite_accept(text, text) to authenticated;
+
+-- Кого я пригласил: только те, у кого уже есть страница.
+create or replace function public.my_invites()
+returns table (id uuid, handle text, name text, photo text, at timestamptz)
+language sql stable security definer set search_path = public as $$
+  select p.id, p.handle, p.name, p.photo, i.created_at from public.invites i join public.people p on p.id = i.invitee
+  where i.inviter = auth.uid() order by i.created_at desc limit 200
+$$;
+revoke all on function public.my_invites() from public, anon;
+grant execute on function public.my_invites() to authenticated;
+
+-- ---------- 3. Скрепка: файл, музыка, геопозиция, контакт, список; журнал звонков ----------
+alter table public.messages add column if not exists meta jsonb;
+alter table public.messages drop constraint if exists messages_meta_size;
+alter table public.messages add constraint messages_meta_size check (meta is null or pg_column_size(meta) < 6000);
+alter table public.messages drop constraint if exists messages_media;
+alter table public.messages add constraint messages_media check (
+  (kind = 'text' and file is null and dur is null)
+  or (kind = 'photo' and file is not null and dur is null)
+  or (kind = 'voice' and file is not null and dur between 1 and 300)
+  or (kind = 'file' and file is not null and meta ? 'name')
+  or (kind = 'audio' and file is not null and meta ? 'name')
+  or (kind = 'geo' and file is null and meta ? 'lat' and meta ? 'lng')
+  or (kind = 'contact' and file is null and meta ? 'handle')
+  or (kind = 'list' and file is null and jsonb_typeof(meta -> 'items') = 'array' and jsonb_array_length(meta -> 'items') between 1 and 20)
+  or (kind = 'call' and file is null and meta ? 'video'));
+grant insert (chat_id, text, kind, file, dur, meta) on public.messages to authenticated;
+
+-- Список: отметить пункт может любой из двоих в переписке.
+create or replace function public.list_toggle(m bigint, i integer) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare rec public.messages; it jsonb; out jsonb;
+begin
+  select * into rec from public.messages where id = m and kind = 'list' and gone_at is null;
+  if rec.id is null or public.chat_other(rec.chat_id) is null then raise exception 'список не найден'; end if;
+  if i < 0 or i >= jsonb_array_length(rec.meta -> 'items') then raise exception 'нет такого пункта'; end if;
+  it := rec.meta -> 'items' -> i;
+  out := jsonb_set(rec.meta, array['items', i::text, 'done'], to_jsonb(not coalesce((it ->> 'done')::boolean, false)));
+  update public.messages set meta = out where id = m;
+  return out;
+end $$;
+revoke all on function public.list_toggle(bigint, integer) from public, anon;
+grant execute on function public.list_toggle(bigint, integer) to authenticated;
+
+-- Файлы в чате: до 20 МБ, только безопасные виды (фото, звук, документы, архивы).
+update storage.buckets set file_size_limit = 20971520,
+  allowed_mime_types = array['image/jpeg', 'image/png', 'image/webp', 'audio/webm', 'audio/mp4', 'audio/ogg', 'audio/mpeg', 'audio/aac', 'audio/wav', 'audio/x-m4a', 'audio/flac',
+    'application/pdf', 'text/plain', 'application/zip', 'application/x-zip-compressed', 'application/vnd.rar', 'application/x-rar-compressed',
+    'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    'application/vnd.ms-excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    'application/vnd.ms-powerpoint', 'application/vnd.openxmlformats-officedocument.presentationml.presentation', 'application/octet-stream']
+where id = 'chat-files';
+
+notify pgrst, 'reload schema';

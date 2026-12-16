@@ -114,6 +114,43 @@
     },
     /* Удалить чат у себя: переписка пропадает только у меня, у собеседника остаётся. Нет функции в базе — ошибка с noFn. */
     deleteChat: function (chatId) { return rpcN('chat_delete', { c: chatId }); },
+    /* ---------- регистрация: номер или почта привязываются к этой же учётной записи ---------- */
+    /* Человек вошёл не гостем: номер или почта подтверждены кодом. */
+    registered: function () {
+      if (!make()) { return Promise.resolve(false); }
+      return client.auth.getSession().then(function (r) { var u = r.data && r.data.session && r.data.session.user; return !!(u && !u.is_anonymous && (u.phone || u.email)); }).catch(function () { return false; });
+    },
+    /* Отправить код. Номер или почта уже есть у другой записи — это вход в неё с нового устройства. */
+    authStart: function (kind, value) {
+      function err(e) { var x = new Error((e && e.message) || 'ошибка'); x.code = e && e.code; x.noProvider = /provider|disabled|not.?authori[sz]ed|unsupported|sms_send_failed|smtp|error sending|not enabled|signups not allowed/i.test(String(x.message) + ' ' + String(x.code || '')); x.wait = /rate|too many|seconds|over_.*limit/i.test(String(x.message) + ' ' + String(x.code || '')); return x; }
+      return ready().then(function () {
+        var attrs = {}; attrs[kind] = value;
+        return client.auth.updateUser(attrs).then(function (r) {
+          if (!r.error) { return { mode: 'link' }; }
+          if (/already|exists|registered|taken/i.test(String(r.error.message) + ' ' + String(r.error.code || ''))) {
+            var o = kind === 'phone' ? { phone: value, options: { shouldCreateUser: false } } : { email: value, options: { shouldCreateUser: false } };
+            return client.auth.signInWithOtp(o).then(function (s) { if (s.error) { throw err(s.error); } return { mode: 'login' }; });
+          }
+          throw err(r.error);
+        });
+      });
+    },
+    authVerify: function (kind, value, code, mode) {
+      var o = { token: code, type: kind === 'phone' ? (mode === 'login' ? 'sms' : 'phone_change') : (mode === 'login' ? 'email' : 'email_change') }; o[kind] = value;
+      return ready().then(function () { return client.auth.verifyOtp(o); }).then(function (r) {
+        if (r.error) { var x = new Error(r.error.message || 'неверный код'); x.code = r.error.code; throw x; }
+        userPromise = null;
+        return client.auth.refreshSession().then(function () { return { mode: mode }; }, function () { return { mode: mode }; });
+      });
+    },
+    /* Место и контакт — в закрытую запись. Нет функции в базе — ошибка с noFn. */
+    accountSave: function (d) { return rpcN('account_save', { country: d.country || '', region: d.region || '', city: d.city || '', phone: d.phone || '', email: d.email || '' }).then(function (r) { return (r && r[0]) || { phone_ok: false, email_ok: false }; }); },
+    inviteAccept: function (handle, via) { return rpcN('invite_accept', { h: handle, via: via || 'link' }); },
+    myInvites: function () { return rpcN('my_invites', {}); },
+    listToggle: function (msgId, i) { return rpcN('list_toggle', { m: msgId, i: i }); },
+    /* Звонки: канал сигналов. Без сервера — null. */
+    channel: function (name) { return make() ? client.channel(name, { config: { broadcast: { self: false, ack: false } } }) : null; },
+    unchannel: function (ch) { try { if (ch && client) { client.removeChannel(ch); } } catch (e) { /* уже закрыт */ } },
     /* Удалить сообщения: forBoth — «также у собеседника» (сервер сам удалит у обоих только свои и не старше 48 часов). */
     deleteMessages: function (ids, forBoth) { return rpcN('msg_delete', { ids: ids, for_both: !!forBoth }); },
     /* Какие из показанных сообщений собеседник удалил у обоих. Нет функции в базе — пустой список. */
@@ -128,7 +165,7 @@
         q = afterId ? q.gt('id', afterId).order('id').limit(200) : q.order('id', { ascending: false }).limit(80);
         return rows(q).then(function (list) {
           if (!afterId) { list.reverse(); }
-          return list.map(function (m) { return { id: m.id, text: m.text, at: m.created_at, mine: m.sender === u.id, read: !!m.read_at, star: !!m.starred, kind: m.kind || 'text', file: m.file || '', dur: m.dur || 0 }; });
+          return list.map(function (m) { return { id: m.id, text: m.text, at: m.created_at, mine: m.sender === u.id, read: !!m.read_at, star: !!m.starred, kind: m.kind || 'text', file: m.file || '', dur: m.dur || 0, meta: m.meta || null }; });
         });
       });
     },
@@ -140,9 +177,9 @@
     },
     sendMessage: function (chatId, text, media) {
       var row = { chat_id: chatId, text: text };
-      if (media) { row.kind = media.kind; row.file = media.file; if (media.dur) { row.dur = media.dur; } }
+      if (media) { row.kind = media.kind; if (media.file) { row.file = media.file; } if (media.dur) { row.dur = media.dur; } if (media.meta) { row.meta = media.meta; } }
       return ready().then(function () { return one(client.from('messages').insert(row).select()); })
-        .then(function (m) { return { id: m.id, text: m.text, at: m.created_at, mine: true, read: false, kind: m.kind || 'text', file: m.file || '', dur: m.dur || 0 }; });
+        .then(function (m) { return { id: m.id, text: m.text, at: m.created_at, mine: true, read: false, kind: m.kind || 'text', file: m.file || '', dur: m.dur || 0, meta: m.meta || null }; });
     },
     /* Файл чата: лежит в закрытом хранилище в папке «чат/отправитель». Открыть его могут только двое собеседников. */
     uploadChatFile: function (chatId, blob, name, mime) {

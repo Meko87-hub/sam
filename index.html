@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="СЭМ">
-<link rel="stylesheet" href="css/app.css?v=12162120">
+<link rel="stylesheet" href="css/app.css?v=12162150">
 </head>
 <body>
 <div class="app" id="app">
@@ -68,7 +68,7 @@
   <!-- Лента «Рядом»: главный экран приложения -->
   <section class="feed" id="feed" aria-label="Лента">
     <div class="fd-top">
-      <small class="ver" id="ver">версия 16.12 21:20</small>
+      <small class="ver" id="ver">версия 16.12 21:50</small>
       <button type="button" class="fd-new" id="fdNew" aria-label="Новая публикация" hidden><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
       <div class="fd-tabs2" id="fdTabs" role="tablist" aria-label="Лента">
         <button type="button" role="tab" data-tab="friends">Друзья</button>
@@ -573,27 +573,96 @@
     </form>
   </section>
 
+  <!-- Вход и регистрация -->
+  <section class="au" id="auth" hidden role="dialog" aria-modal="true" aria-labelledby="auTitle">
+    <div class="au-box">
+      <button type="button" class="icon-btn au-x" id="auX" aria-label="Закрыть"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+      <div class="au-orb" aria-hidden="true"><i></i><b>С</b></div>
+      <div class="au-step" id="auStart">
+        <h2 id="auTitle">Добро пожаловать в СЭМ</h2>
+        <p class="au-lead" id="auLead">Войдите по номеру или почте: страница, переписки и купоны сохранятся, даже если смените телефон.</p>
+        <p class="au-inv" id="auInv" hidden></p>
+        <div class="au-tabs" id="auTabs" role="tablist"><button type="button" role="tab" data-m="phone" class="on">Телефон</button><button type="button" role="tab" data-m="email">Почта</button></div>
+        <div class="au-phone" id="auPhoneBox"><button type="button" class="au-cc" id="auCc" aria-label="Код страны"></button><input type="tel" id="auPhone" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="Номер телефона" aria-label="Номер телефона"></div>
+        <input type="email" class="au-in" id="auEmail" inputmode="email" autocomplete="email" maxlength="120" placeholder="Электронная почта" aria-label="Электронная почта" hidden>
+        <small class="au-note" id="auNote"></small>
+        <button type="button" class="big-btn" id="auGo" disabled>Получить код</button>
+        <button type="button" class="au-link" id="auLater">Позже</button>
+        <small class="au-safe">Номер и почту видите только вы. Мы не показываем их другим людям.</small>
+      </div>
+      <div class="au-step" id="auCode" hidden>
+        <h2>Введите код</h2>
+        <p class="au-lead" id="auSent"></p>
+        <input type="text" class="au-otp" id="auOtp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••" aria-label="Код из сообщения">
+        <small class="au-note" id="auCodeNote"></small>
+        <button type="button" class="big-btn" id="auCheck" disabled>Подтвердить</button>
+        <button type="button" class="au-link" id="auAgain" disabled></button>
+        <button type="button" class="au-link" id="auBack">Изменить номер</button>
+      </div>
+      <div class="au-step" id="auPlace" hidden>
+        <h2>Где вы живёте?</h2>
+        <p class="au-lead">Покажем людей, дела и объявления рядом с вами. Поменять можно в любой момент.</p>
+        <p class="au-ok" id="auOk" hidden></p>
+        <div class="au-lbl">Страна</div><div class="au-chips" id="auCountry"></div>
+        <input type="text" class="au-in" id="auCountryOther" maxlength="40" placeholder="Ваша страна" hidden>
+        <div class="au-lbl" id="auRegL" hidden>Велаят</div><div class="au-chips" id="auRegion"></div>
+        <div class="au-lbl" id="auCityL" hidden>Город</div><div class="au-chips" id="auCity"></div>
+        <input type="text" class="au-in" id="auCityOther" maxlength="60" placeholder="Другой город или посёлок" hidden>
+        <button type="button" class="big-btn" id="auDone" disabled>Готово</button>
+      </div>
+    </div>
+    <div class="au-cclist" id="auCcList" hidden role="listbox" aria-label="Выберите страну"></div>
+  </section>
+
+  <!-- Пригласить друга -->
+  <section class="au inv" id="invite" hidden role="dialog" aria-modal="true" aria-labelledby="invTitle">
+    <div class="au-box inv-box">
+      <button type="button" class="icon-btn au-x" id="invX" aria-label="Закрыть"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+      <h2 id="invTitle">Пригласить друга</h2>
+      <p class="au-lead" id="invLead">Покажите код другу: пусть наведёт камеру телефона. Или отправьте ссылку.</p>
+      <div class="inv-qr"><div class="inv-ring" aria-hidden="true"></div><canvas id="invQr" width="560" height="560" aria-label="QR-код приглашения"></canvas></div>
+      <strong class="inv-h" id="invH"></strong>
+      <div class="inv-acts">
+        <button type="button" id="invShare"><i><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4M7.5 8.5L12 4l4.5 4.5M5 13v6h14v-6"></path></svg></i>Поделиться</button>
+        <button type="button" id="invCopy"><i><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4.5 4.5 0 006.4 0l3-3a4.5 4.5 0 00-6.4-6.4l-1 1M14 10a4.5 4.5 0 00-6.4 0l-3 3a4.5 4.5 0 006.4 6.4l1-1"></path></svg></i>Ссылка</button>
+        <button type="button" id="invSms"><i><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M4.5 6.5a2 2 0 012-2h11a2 2 0 012 2v7a2 2 0 01-2 2H11l-4 3.5v-3.5h-.5a2 2 0 01-2-2z"></path></svg></i>СМС</button>
+        <button type="button" id="invScan"><i><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 8V5.5A1.5 1.5 0 015.5 4H8M16 4h2.5A1.5 1.5 0 0120 5.5V8M20 16v2.5a1.5 1.5 0 01-1.5 1.5H16M8 20H5.5A1.5 1.5 0 014 18.5V16M4 12h16"></path></svg></i>Сканировать</button>
+      </div>
+      <div class="inv-count" id="invCount"></div>
+      <div class="inv-people" id="invPeople"></div>
+    </div>
+  </section>
+
+  <!-- Сканер QR-кода -->
+  <section class="scan" id="scan" hidden role="dialog" aria-modal="true" aria-label="Сканировать QR-код">
+    <video id="scVideo" playsinline muted autoplay></video>
+    <div class="sc-frame" aria-hidden="true"><i></i></div>
+    <p class="sc-text" id="scText">Наведите камеру на QR-код друга</p>
+    <button type="button" class="sc-x" id="scX">Закрыть</button>
+  </section>
+
   <div class="toast" id="toast" role="status" hidden></div>
 </div>
-<script src="js/faq.js?v=12162120"></script>
-<script src="js/matcher.js?v=12162120"></script>
-<script src="js/region.js?v=12162120"></script>
-<script src="js/places.js?v=12162120"></script>
-<script src="js/catalog.js?v=12162120"></script>
-<script src="js/vendor/supabase.js?v=12162120"></script>
-<script src="js/config.js?v=12162120"></script>
-<script src="js/server.js?v=12162120"></script>
-<script src="js/app.js?v=12162120"></script>
-<script src="js/deals.js?v=12162120"></script>
-<script src="js/me.js?v=12162120"></script>
-<script src="js/biz.js?v=12162120"></script>
-<script src="js/forms.js?v=12162120"></script>
-<script src="js/geo.js?v=12162120"></script>
-<script src="js/subpics.js?v=12162120"></script>
-<script src="js/comm.js?v=12162120"></script>
-<script src="js/feed.js?v=12162120"></script>
-<script src="js/ads.js?v=12162120"></script>
-<script src="js/chat.js?v=12162120"></script>
-<script src="js/home.js?v=12162120"></script>
+<script src="js/faq.js?v=12162150"></script>
+<script src="js/matcher.js?v=12162150"></script>
+<script src="js/region.js?v=12162150"></script>
+<script src="js/places.js?v=12162150"></script>
+<script src="js/catalog.js?v=12162150"></script>
+<script src="js/vendor/supabase.js?v=12162150"></script>
+<script src="js/config.js?v=12162150"></script>
+<script src="js/server.js?v=12162150"></script>
+<script src="js/app.js?v=12162150"></script>
+<script src="js/deals.js?v=12162150"></script>
+<script src="js/me.js?v=12162150"></script>
+<script src="js/biz.js?v=12162150"></script>
+<script src="js/forms.js?v=12162150"></script>
+<script src="js/geo.js?v=12162150"></script>
+<script src="js/subpics.js?v=12162150"></script>
+<script src="js/comm.js?v=12162150"></script>
+<script src="js/feed.js?v=12162150"></script>
+<script src="js/ads.js?v=12162150"></script>
+<script src="js/chat.js?v=12162150"></script>
+<script src="js/auth.js?v=12162150"></script>
+<script src="js/home.js?v=12162150"></script>
 </body>
 </html>

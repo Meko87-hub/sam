@@ -72,7 +72,7 @@
           var other = chat && (chat.a === u.id ? chat.b : chat.a);
           if (!chat || (d.blocks || []).some(function (b) { return b.blocker === other && b.blocked === u.id; })) { return { data: null, error: { code: '42501', message: 'new row violates row-level security policy' } }; }
           var seq = Number(localStorage.getItem('fake.seq') || '0') + 1; localStorage.setItem('fake.seq', String(seq));
-          var msg = { id: seq, chat_id: chat.id, sender: u.id, created_at: new Date().toISOString(), text: this.p.text, read_at: null, kind: this.p.kind || 'text', file: this.p.file || null, dur: this.p.dur || null };
+          var msg = { id: seq, chat_id: chat.id, sender: u.id, created_at: new Date().toISOString(), text: this.p.text, read_at: null, kind: this.p.kind || 'text', file: this.p.file || null, dur: this.p.dur || null, meta: this.p.meta || null };
           if (this.p.kind && localStorage.getItem('fake.nomedia') === '1') { return { data: null, error: { code: 'PGRST204', message: "Could not find the 'kind' column of 'messages' in the schema cache" } }; }
           if (msg.file && msg.file.indexOf(chat.id + '/' + u.id + '/') !== 0) { return { data: null, error: { code: '42501', message: 'new row violates row-level security policy' } }; }
           rows.push(msg); chat.last_at = msg.created_at; chat.last_text = msg.text; chat.last_sender = u.id; put(d); return { data: [msg], error: null };
@@ -190,6 +190,24 @@ rows = rows.filter(function (r) { return r.id === u.id; });
           var res = (args.ids || []).map(function (id) { var l = sd2.post_stars.filter(function (x) { return x.post === id; }); return { post: id, n: l.length, mine: l.some(function (x) { return su && x.who === su.id; }) }; }).filter(function (x) { return x.n; });
           return Promise.resolve({ data: res, error: null });
         }
+        if (['account_save', 'invite_accept', 'my_invites', 'list_toggle'].indexOf(name) >= 0) {
+          if (localStorage.getItem('fake.noreg') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + name } }); }
+          var rd = db(), ru = me(); rd.accounts = rd.accounts || {}; rd.invites = rd.invites || []; rd.people = rd.people || [];
+          if (name === 'account_save') {
+            if (args.phone && !/^\+[1-9][0-9]{6,14}$/.test(args.phone)) { return Promise.resolve({ data: null, error: { code: '23514', message: 'check constraint' } }); }
+            var old = rd.accounts[ru.id] || {}; rd.accounts[ru.id] = { country: args.country, region: args.region, city: args.city, phone: args.phone || old.phone || '', email: (args.email || old.email || '').toLowerCase() }; put(rd);
+            return Promise.resolve({ data: [{ phone_ok: !!ru.phone, email_ok: !!ru.email }], error: null });
+          }
+          if (name === 'invite_accept') {
+            var who = rd.people.filter(function (x) { return x.handle === String(args.h || '').replace(/^@/, '').toLowerCase(); })[0];
+            if (!who || who.id === ru.id || rd.invites.some(function (x) { return x.invitee === ru.id; })) { return Promise.resolve({ data: false, error: null }); }
+            rd.invites.push({ invitee: ru.id, inviter: who.id, via: args.via, at: new Date().toISOString() }); put(rd); return Promise.resolve({ data: true, error: null });
+          }
+          if (name === 'my_invites') { return Promise.resolve({ data: rd.invites.filter(function (x) { return x.inviter === ru.id; }).map(function (x) { var pp = rd.people.filter(function (q) { return q.id === x.invitee; })[0]; return pp ? { id: pp.id, handle: pp.handle, name: pp.name, photo: pp.photo || '', at: x.at } : null; }).filter(Boolean), error: null }); }
+          var lm = (rd.messages || []).filter(function (x) { return x.id === args.m && x.kind === 'list'; })[0];
+          if (!lm) { return Promise.resolve({ data: null, error: { message: 'список не найден' } }); }
+          lm.meta.items[args.i].done = !lm.meta.items[args.i].done; put(rd); return Promise.resolve({ data: lm.meta, error: null });
+        }
         if (name === 'msg_delete' || name === 'msg_gone') {
           if (localStorage.getItem('fake.nomsgdel') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + name } }); }
           if (localStorage.getItem('fake.offline') === '1') { return Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }); }
@@ -242,6 +260,23 @@ rows = rows.filter(function (r) { return r.id === u.id; });
         createSignedUrl: function (path) { var f = JSON.parse(localStorage.getItem('fake.files') || '{}'); if (!f[bucket + ':' + path]) { return Promise.resolve({ data: null, error: { message: 'Object not found' } }); } return Promise.resolve({ data: { signedUrl: /\.jpg$/.test(path) ? 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7' : 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=' }, error: null }); },
         createSignedUrls: function (paths) { return Promise.resolve({ data: paths.map(function (x) { return { path: x, signedUrl: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7#' + x }; }), error: null }); }
       }; } },
+      /* канал сигналов: через ретранслятор на localhost (адрес в fake.ws); без него — ошибка подключения */
+      channel: function (name) {
+        var hs = {}, ws = null, ch = {
+          on: function (type, f, cb) { hs[f.event] = cb; return ch; },
+          subscribe: function (cb) {
+            var url = localStorage.getItem('fake.ws'); if (!url) { if (cb) { setTimeout(function () { cb('CHANNEL_ERROR'); }, 10); } return ch; }
+            ws = new WebSocket(url); ws.onopen = function () { ws.send(JSON.stringify({ join: name })); if (cb) { cb('SUBSCRIBED'); } };
+            ws.onmessage = function (e) { var m = JSON.parse(e.data); if (hs[m.event]) { hs[m.event]({ event: m.event, payload: m.payload }); } };
+            ws.onerror = function () { if (cb) { cb('CHANNEL_ERROR'); } };
+            return ch;
+          },
+          send: function (m) { if (ws && ws.readyState === 1) { ws.send(JSON.stringify({ room: name, event: m.event, payload: m.payload })); return Promise.resolve('ok'); } return Promise.resolve('error'); },
+          _close: function () { if (ws) { try { ws.close(); } catch (e) { /* закрыт */ } } }
+        };
+        return ch;
+      },
+      removeChannel: function (ch) { if (ch && ch._close) { ch._close(); } return Promise.resolve('ok'); },
       auth: {
         getSession: function () { var u = me(); return Promise.resolve({ data: { session: u ? { user: u } : null }, error: null }); },
         signInAnonymously: function () {
@@ -252,7 +287,28 @@ rows = rows.filter(function (r) { return r.id === u.id; });
           if (c.email !== 'op@test' || c.password !== 'pw') { return Promise.resolve({ data: {}, error: { message: 'Invalid login credentials' } }); }
           var u = { id: 'op' }; localStorage.setItem(key, JSON.stringify(u)); return Promise.resolve({ data: { user: u }, error: null });
         },
-        signOut: function () { localStorage.removeItem(key); return Promise.resolve({ error: null }); }
+        signOut: function () { localStorage.removeItem(key); return Promise.resolve({ error: null }); },
+        /* вход по коду: код всегда 123456; fake.sms=off / fake.mail=off — сервис не подключён */
+        updateUser: function (a) {
+          var kind = a.phone ? 'phone' : 'email', v = a.phone || a.email, d = db(), u = me(); d.auth = d.auth || [];
+          if (localStorage.getItem(kind === 'phone' ? 'fake.sms' : 'fake.mail') === 'off') { return Promise.resolve({ data: {}, error: kind === 'phone' ? { code: 'sms_send_failed', message: 'Unsupported phone provider' } : { code: 'email_address_not_authorized', message: 'Email address not authorized' } }); }
+          if (d.auth.some(function (x) { return x[kind] === v && x.id !== u.id; })) { return Promise.resolve({ data: {}, error: { code: kind + '_exists', message: 'A user with this ' + kind + ' has already been registered' } }); }
+          localStorage.setItem('fake.pending', JSON.stringify({ kind: kind, v: v, mode: 'link' })); return Promise.resolve({ data: { user: u }, error: null });
+        },
+        signInWithOtp: function (a) {
+          var kind = a.phone ? 'phone' : 'email', v = a.phone || a.email, d = db(); d.auth = d.auth || [];
+          if (!d.auth.some(function (x) { return x[kind] === v; })) { return Promise.resolve({ data: {}, error: { code: 'otp_disabled', message: 'Signups not allowed for otp' } }); }
+          localStorage.setItem('fake.pending', JSON.stringify({ kind: kind, v: v, mode: 'login' })); return Promise.resolve({ data: {}, error: null });
+        },
+        verifyOtp: function (a) {
+          var pend = JSON.parse(localStorage.getItem('fake.pending') || 'null'), d = db(), u = me(); d.auth = d.auth || [];
+          if (!pend || a.token !== '123456') { return Promise.resolve({ data: {}, error: { code: 'otp_expired', message: 'Token has expired or is invalid' } }); }
+          if (pend.mode === 'link') { u[pend.kind] = pend.v; u.is_anonymous = false; var row = d.auth.filter(function (x) { return x.id === u.id; })[0]; if (!row) { row = { id: u.id }; d.auth.push(row); } row[pend.kind] = pend.v; }
+          else { var hit = d.auth.filter(function (x) { return x[pend.kind] === pend.v; })[0]; u = { id: hit.id, is_anonymous: false }; u[pend.kind] = pend.v; }
+          localStorage.setItem(key, JSON.stringify(u)); put(d); localStorage.removeItem('fake.pending');
+          return Promise.resolve({ data: { session: { user: u }, user: u }, error: null });
+        },
+        refreshSession: function () { var u = me(); return Promise.resolve({ data: { session: u ? { user: u } : null }, error: null }); }
       }
     };
   }
