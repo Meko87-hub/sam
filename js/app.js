@@ -819,6 +819,9 @@
       if (shown('voiceSheet')) { tap('vsDone'); return true; }
       if (shown('chat')) {
         if (shown('chAsk')) { tap('chAskNo'); return true; }
+        if (shown('chContacts')) { tap('chContactsX'); return true; }
+        if (shown('chListNew')) { tap('chLX'); return true; }
+        if (shown('chAtt')) { tap('chPic'); return true; }
         if (shown('chSel')) { tap('chSelX'); return true; }
         if (shown('chReact')) { tap('chReact'); return true; }
         if (shown('chView')) { tap('chViewClose'); return true; }

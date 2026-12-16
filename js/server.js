@@ -147,6 +147,8 @@
     accountSave: function (d) { return rpcN('account_save', { country: d.country || '', region: d.region || '', city: d.city || '', phone: d.phone || '', email: d.email || '' }).then(function (r) { return (r && r[0]) || { phone_ok: false, email_ok: false }; }); },
     inviteAccept: function (handle, via) { return rpcN('invite_accept', { h: handle, via: via || 'link' }); },
     myInvites: function () { return rpcN('my_invites', {}); },
+    /* Свежие отметки в списках: только meta нужных сообщений. */
+    messagesMeta: function (chatId, ids) { if (!ids.length) { return Promise.resolve([]); } return ready().then(function () { return rows(client.from('messages').select('id, meta').eq('chat_id', chatId).in('id', ids)); }); },
     listToggle: function (msgId, i) { return rpcN('list_toggle', { m: msgId, i: i }); },
     /* Звонки: канал сигналов. Без сервера — null. */
     channel: function (name) { return make() ? client.channel(name, { config: { broadcast: { self: false, ack: false } } }) : null; },

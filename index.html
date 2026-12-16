@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="СЭМ">
-<link rel="stylesheet" href="css/app.css?v=12162150">
+<link rel="stylesheet" href="css/app.css?v=12162155">
 </head>
 <body>
 <div class="app" id="app">
@@ -68,7 +68,7 @@
   <!-- Лента «Рядом»: главный экран приложения -->
   <section class="feed" id="feed" aria-label="Лента">
     <div class="fd-top">
-      <small class="ver" id="ver">версия 16.12 21:50</small>
+      <small class="ver" id="ver">версия 16.12 21:55</small>
       <button type="button" class="fd-new" id="fdNew" aria-label="Новая публикация" hidden><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
       <div class="fd-tabs2" id="fdTabs" role="tablist" aria-label="Лента">
         <button type="button" role="tab" data-tab="friends">Друзья</button>
@@ -498,7 +498,25 @@
     </div>
   </div>
 
-<div class="pe-ask" id="chAsk" hidden role="dialog" aria-modal="true" aria-labelledby="chAskTitle">
+<div class="pe-ask ch-sheet" id="chContacts" hidden role="dialog" aria-modal="true" aria-labelledby="chContactsT">
+    <div class="pe-ask-box">
+      <strong id="chContactsT">Отправить контакт</strong>
+      <p>Кого показать собеседнику? Номер телефона не передаётся — только страница в СЭМ.</p>
+      <div class="ch-clist" id="chCList"></div>
+      <button type="button" class="pe-ask-no" id="chContactsX">Отмена</button>
+    </div>
+  </div>
+  <div class="pe-ask ch-sheet" id="chListNew" hidden role="dialog" aria-modal="true" aria-labelledby="chListNewT">
+    <div class="pe-ask-box">
+      <strong id="chListNewT">Новый список</strong>
+      <input type="text" class="au-in" id="chListTitle" maxlength="80" placeholder="Название: например, «Купить к празднику»">
+      <div class="ch-litems" id="chLItems"></div>
+      <button type="button" class="au-link" id="chLAdd">+ Добавить пункт</button>
+      <button type="button" class="big-btn" id="chLSend" disabled>Отправить список</button>
+      <button type="button" class="pe-ask-no" id="chLX">Отмена</button>
+    </div>
+  </div>
+  <div class="pe-ask" id="chAsk" hidden role="dialog" aria-modal="true" aria-labelledby="chAskTitle">
     <div class="pe-ask-box">
       <strong id="chAskTitle">Удалить сообщения?</strong>
       <p id="chAskText"></p>
@@ -551,6 +569,15 @@
       <div class="ch-etabs" id="chEtabs" role="tablist" aria-label="Разделы смайликов"></div>
       <div class="ch-egrid" id="chEgrid"></div>
     </div>
+    <div class="ch-att" id="chAtt" hidden role="menu" aria-label="Прикрепить">
+      <button type="button" data-a="gallery" role="menuitem"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3.5"></rect><circle cx="9" cy="9.5" r="1.8"></circle><path d="M3.5 17l5-5 4 4 3-3 5 5"></path></svg></i>Галерея</button>
+      <button type="button" data-a="camera" role="menuitem"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.5A2.5 2.5 0 016.5 6h1.7l1.3-2h5l1.3 2h1.7A2.5 2.5 0 0120 8.5v8a2.5 2.5 0 01-2.5 2.5h-11A2.5 2.5 0 014 16.5z"></path><circle cx="12" cy="12.5" r="3.5"></circle></svg></i>Камера</button>
+      <button type="button" data-a="file" role="menuitem"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7.5A2.5 2.5 0 005 5.5v13A2.5 2.5 0 007.5 21h9a2.5 2.5 0 002.5-2.5V8z"></path><path d="M14 3v5h5"></path></svg></i>Файл</button>
+      <button type="button" data-a="geo" role="menuitem"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0113 0c0 5.4-6.5 11-6.5 11z"></path><circle cx="12" cy="10" r="2.4"></circle></svg></i>Геопозиция</button>
+      <button type="button" data-a="contact" role="menuitem"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="10" r="3"></circle><path d="M6.6 18.2c1.2-2 3.1-3 5.4-3s4.2 1 5.4 3"></path></svg></i>Контакт</button>
+      <button type="button" data-a="music" role="menuitem"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M10 8.8v6.4l5.2-3.2z" fill="currentColor"></path></svg></i>Музыка</button>
+      <button type="button" data-a="list" role="menuitem"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="3.5"></rect><path d="M8 12.3l2.7 2.7L16.3 9"></path></svg></i>Список</button>
+    </div>
     <form class="ch-form" id="chForm" autocomplete="off">
       <button type="button" class="ch-ebtn" id="chEbtn" aria-label="Смайлики" aria-expanded="false">
         <svg class="i-smile" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="9"></circle><path d="M8.5 14.2c.9 1.4 2.1 2.1 3.5 2.1s2.6-.7 3.5-2.1"></path><path d="M9 9.6v.6M15 9.6v.6"></path></svg>
@@ -562,10 +589,13 @@
         <span class="ch-rec-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
         <button type="button" id="chRecCancel">Отмена</button>
       </div>
-      <button type="button" class="ch-pic" id="chPic" aria-label="Отправить фото">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"></rect><circle cx="8.5" cy="10" r="1.6"></circle><path d="M4 17l5-4.5 3.5 3 3-2.5L21 17"></path></svg>
+      <button type="button" class="ch-pic" id="chPic" aria-label="Прикрепить" aria-expanded="false">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 11.5l-8.3 8.3a5.2 5.2 0 01-7.4-7.4l8.6-8.6a3.5 3.5 0 015 5l-8.6 8.6a1.8 1.8 0 01-2.6-2.6l7.9-7.9"></path></svg>
       </button>
       <input type="file" id="chFile" accept="image/*" hidden>
+      <input type="file" id="chCam" accept="image/*" capture="environment" hidden>
+      <input type="file" id="chDoc" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.zip,.rar,application/pdf,text/plain" hidden>
+      <input type="file" id="chMusic" accept="audio/*" hidden>
       <button type="submit" id="chSend" class="mic" aria-label="Записать голосовое сообщение">
         <svg class="i-mic" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5.5 11a6.5 6.5 0 0013 0M12 17.5V21"></path></svg>
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5.5 11.5L12 5l6.5 6.5"></path></svg>
@@ -643,26 +673,26 @@
 
   <div class="toast" id="toast" role="status" hidden></div>
 </div>
-<script src="js/faq.js?v=12162150"></script>
-<script src="js/matcher.js?v=12162150"></script>
-<script src="js/region.js?v=12162150"></script>
-<script src="js/places.js?v=12162150"></script>
-<script src="js/catalog.js?v=12162150"></script>
-<script src="js/vendor/supabase.js?v=12162150"></script>
-<script src="js/config.js?v=12162150"></script>
-<script src="js/server.js?v=12162150"></script>
-<script src="js/app.js?v=12162150"></script>
-<script src="js/deals.js?v=12162150"></script>
-<script src="js/me.js?v=12162150"></script>
-<script src="js/biz.js?v=12162150"></script>
-<script src="js/forms.js?v=12162150"></script>
-<script src="js/geo.js?v=12162150"></script>
-<script src="js/subpics.js?v=12162150"></script>
-<script src="js/comm.js?v=12162150"></script>
-<script src="js/feed.js?v=12162150"></script>
-<script src="js/ads.js?v=12162150"></script>
-<script src="js/chat.js?v=12162150"></script>
-<script src="js/auth.js?v=12162150"></script>
-<script src="js/home.js?v=12162150"></script>
+<script src="js/faq.js?v=12162155"></script>
+<script src="js/matcher.js?v=12162155"></script>
+<script src="js/region.js?v=12162155"></script>
+<script src="js/places.js?v=12162155"></script>
+<script src="js/catalog.js?v=12162155"></script>
+<script src="js/vendor/supabase.js?v=12162155"></script>
+<script src="js/config.js?v=12162155"></script>
+<script src="js/server.js?v=12162155"></script>
+<script src="js/app.js?v=12162155"></script>
+<script src="js/deals.js?v=12162155"></script>
+<script src="js/me.js?v=12162155"></script>
+<script src="js/biz.js?v=12162155"></script>
+<script src="js/forms.js?v=12162155"></script>
+<script src="js/geo.js?v=12162155"></script>
+<script src="js/subpics.js?v=12162155"></script>
+<script src="js/comm.js?v=12162155"></script>
+<script src="js/feed.js?v=12162155"></script>
+<script src="js/ads.js?v=12162155"></script>
+<script src="js/chat.js?v=12162155"></script>
+<script src="js/auth.js?v=12162155"></script>
+<script src="js/home.js?v=12162155"></script>
 </body>
 </html>

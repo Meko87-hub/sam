@@ -184,6 +184,7 @@
     if (fresh) { window.setTimeout(function () { b.classList.remove('new'); }, 1300); }
     if (m.kind === 'photo') { b.classList.add('pic'); b.appendChild(photoNode(m)); }
     else if (m.kind === 'voice') { b.classList.add('voice'); b.appendChild(voiceNode(m)); }
+    else if (KINDS[m.kind] && m.meta) { b.classList.add('att', 'att-' + m.kind); b.appendChild(KINDS[m.kind](m)); }
     else { b.appendChild(el('span', 'ch-text', m.text)); }
     var meta = el('span', 'ch-meta', hm(m.at));
     if (m.mine) { var t = el('i', 'ch-tick' + (m.read ? ' read' : '')); t.setAttribute('aria-label', m.failed ? 'не отправлено' : (m.pending ? 'отправляется' : (m.read ? 'прочитано' : 'доставлено'))); meta.appendChild(t); }
@@ -414,6 +415,16 @@
     if (!cur || chat.hidden || document.hidden) { return; }
     var id = cur.id;
     goneTick += 1;
+    if (goneTick % 3 === 0) {
+      var lists = msgs.filter(function (m) { return m.kind === 'list' && typeof m.id === 'number'; });
+      if (lists.length) {
+        SRV.messagesMeta(id, lists.map(function (m) { return m.id; })).then(function (rows) {
+          if (!cur || cur.id !== id) { return; } var changed = false;
+          rows.forEach(function (r) { var m = lists.filter(function (x) { return x.id === r.id; })[0]; if (m && r.meta && JSON.stringify(m.meta) !== JSON.stringify(r.meta)) { m.meta = r.meta; changed = true; } });
+          if (changed) { drawLog(false); }
+        }).catch(function () {});
+      }
+    }
     if (goneTick % 2 === 0) {
       SRV.goneMessages(id, msgs.filter(function (m) { return typeof m.id === 'number'; }).map(function (m) { return m.id; }).slice(-200)).then(function (gone) {
         if (!gone.length || !cur || cur.id !== id) { return; }
@@ -450,7 +461,7 @@
   function stopPolling() { window.clearInterval(timer); timer = null; }
   function openChat(id, other) {
     hideOthers(); people.hidden = true; $('chMenuBox').hidden = true; $('chMenu').setAttribute('aria-expanded', 'false');
-    stopPick(); $('chAsk').hidden = true;
+    stopPick(); $('chAsk').hidden = true; attOpen(false); $('chContacts').hidden = true; $('chListNew').hidden = true;
     cur = { id: id, other: other, blocked: false }; msgs = []; lastId = 0; drawn = {}; closeEmoji(); setMarks(null); starAt = 0; closeSky(); closeReact(); drawStars(); recEnd(false); stopPlay(); closeView();
     avatar($('chAva'), other); $('chName').textContent = other.name || 'Человек'; $('chStatus').textContent = status(other);
     $('chText').value = ''; grow(); sendDraw(); note('');
@@ -556,12 +567,12 @@
   /* Общая отправка файла: пузырь появляется сразу, файл уходит на сервер, потом уходит само сообщение. */
   function postMedia(kind, blob, mime, name, text, extra) {
     if (!cur) { return; }
-    var id = cur.id, tmp = { id: 'tmp' + Date.now(), text: text, at: new Date().toISOString(), mine: true, read: false, pending: true, kind: kind, file: '', dur: extra.dur || 0, local: extra.local, w: extra.w, h: extra.h };
+    var id = cur.id, tmp = { id: 'tmp' + Date.now(), text: text, at: new Date().toISOString(), mine: true, read: false, pending: true, kind: kind, file: '', dur: extra.dur || 0, local: extra.local, w: extra.w, h: extra.h, meta: extra.meta || null };
     tmp.retry = function () { postMedia(kind, blob, mime, name, text, extra); };
     msgs.push(tmp); drawLog(true); burst();
     SRV.uploadChatFile(id, blob, name, mime).then(function (path) {
       localUrl[path] = extra.local;
-      return SRV.sendMessage(id, text, { kind: kind, file: path, dur: extra.dur || 0 });
+      return SRV.sendMessage(id, text, { kind: kind, file: path, dur: extra.dur || 0, meta: extra.meta || null });
     }).then(function (m) {
       if (!cur || cur.id !== id) { return; }
       var i = msgs.indexOf(tmp), node = $('chLog').querySelector('[data-id="' + tmp.id + '"]');
@@ -573,6 +584,8 @@
       var why = String((e && e.message) || '') + ' ' + String((e && e.code) || '');
       if (!cur || cur.id !== id) { return; }
       /* база ещё без хранилища для чата: не оставляем «вечно не отправленное», а объясняем */
+      if (/mime|size|exceed|too large|413/i.test(why)) { msgs = msgs.filter(function (x) { return x !== tmp; }); drawLog(true); note(/size|exceed|large|413/i.test(why) ? 'Файл слишком большой: можно до 20 МБ.' : 'Такой вид файла отправить нельзя. Подойдут фото, музыка, PDF, Word, Excel, архивы.'); return; }
+      if (kind !== 'photo' && kind !== 'voice' && /check constraint|23514|meta|PGRST204|column/i.test(why)) { msgs = msgs.filter(function (x) { return x !== tmp; }); drawLog(true); note('Файлы и музыка включатся после обновления базы.'); return; }
       if (/bucket|not found|PGRST204|column|schema cache/i.test(why)) { msgs = msgs.filter(function (x) { return x !== tmp; }); drawLog(true); note('Фото и голосовые включатся после обновления базы.'); return; }
       tmp.pending = false; tmp.failed = true; drawLog(true);
       if (/row-level|policy|42501/i.test(why)) { note('Сообщение не отправлено: этот человек ограничил переписку.'); }
@@ -589,7 +602,165 @@
     img.onerror = function () { URL.revokeObjectURL(url); done(null); };
     img.src = url;
   }
-  $('chPic').addEventListener('click', function () { if (cur && !cur.blocked) { $('chFile').click(); } });
+  /* ---------- скрепка: галерея, камера, файл, геопозиция, контакт, музыка, список ---------- */
+  var KINDS = {};
+  function attOpen(on) { $('chAtt').hidden = !on; $('chPic').setAttribute('aria-expanded', on ? 'true' : 'false'); $('chPic').classList.toggle('on', on); if (on) { closeEmoji(); } }
+  $('chPic').addEventListener('click', function () { if (!cur || cur.blocked) { return; } attOpen($('chAtt').hidden); });
+  document.addEventListener('pointerdown', function (e) { if (!$('chAtt').hidden && !e.target.closest('#chAtt') && !e.target.closest('#chPic')) { attOpen(false); } }, true);
+  $('chAtt').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-a]'); if (!b || !cur) { return; } var a = b.getAttribute('data-a'); attOpen(false);
+    if (a === 'gallery') { $('chFile').click(); } else if (a === 'camera') { $('chCam').click(); } else if (a === 'file') { $('chDoc').click(); } else if (a === 'music') { $('chMusic').click(); }
+    else if (a === 'geo') { sendGeo(); } else if (a === 'contact') { pickContact(); } else if (a === 'list') { newList(); }
+  });
+  function kb(n) { return n < 1024 * 1024 ? Math.max(1, Math.round(n / 1024)) + ' КБ' : (n / 1048576).toFixed(1).replace('.', ',') + ' МБ'; }
+  function ext(name) { var m = /\.([a-z0-9]{1,5})$/i.exec(name || ''); return m ? m[1].toLowerCase() : ''; }
+  var MAX = 20 * 1024 * 1024;
+  function sendPhotoFile(f) {
+    if (!f || !cur) { return; }
+    if (!/^image\//.test(f.type)) { toast('Это не фото. Выберите снимок из галереи.'); return; }
+    shrink(f, function (blob, w, h) {
+      if (!blob) { toast('Не получилось открыть это фото.'); return; }
+      postMedia('photo', blob, 'image/jpeg', fileName('jpg', w, h), '📷 Фото', { local: URL.createObjectURL(blob), w: w, h: h });
+    });
+  }
+  $('chCam').addEventListener('change', function () { var f = this.files && this.files[0]; this.value = ''; sendPhotoFile(f); });
+  $('chDoc').addEventListener('change', function () {
+    var f = this.files && this.files[0]; this.value = ''; if (!f || !cur) { return; }
+    if (f.size > MAX) { toast('Файл больше 20 МБ. Отправьте файл поменьше.'); return; }
+    var e = ext(f.name) || 'bin', mime = f.type || 'application/octet-stream';
+    postMedia('file', f, mime, fileName(e), '📎 ' + f.name.slice(0, 120), { meta: { name: f.name.slice(0, 120), size: f.size, type: mime } });
+  });
+  $('chMusic').addEventListener('change', function () {
+    var f = this.files && this.files[0]; this.value = ''; if (!f || !cur) { return; }
+    if (f.size > MAX) { toast('Трек больше 20 МБ. Выберите файл поменьше.'); return; }
+    var e = ext(f.name) || 'mp3', mime = f.type || 'audio/mpeg', title = f.name.replace(/\.[^.]+$/, '').slice(0, 100);
+    postMedia('audio', f, mime, fileName(e), '🎵 ' + title, { local: URL.createObjectURL(f), meta: { name: title, size: f.size, type: mime } });
+  });
+  /* Сообщение без файла (геопозиция, контакт, список): пузырь сразу, потом сервер. */
+  function postMeta(kind, text, meta) {
+    if (!cur) { return; }
+    var id = cur.id, tmp = { id: 'tmp' + Date.now(), text: text, at: new Date().toISOString(), mine: true, read: false, pending: true, kind: kind, file: '', dur: 0, meta: meta };
+    msgs.push(tmp); drawLog(true); burst();
+    SRV.sendMessage(id, text, { kind: kind, meta: meta }).then(function (m) {
+      if (!cur || cur.id !== id) { return; }
+      drawn[m.id] = true; lastId = Math.max(lastId, m.id); var i = msgs.indexOf(tmp);
+      if (msgs.some(function (x) { return x.id === m.id; })) { if (i >= 0) { msgs.splice(i, 1); } } else if (i >= 0) { msgs[i] = m; }
+      drawLog(false);
+    }).catch(function (e) {
+      if (!cur || cur.id !== id) { return; }
+      var why = String((e && e.message) || '') + ' ' + String((e && e.code) || '');
+      msgs = msgs.filter(function (x) { return x !== tmp; }); drawLog(false);
+      note(/check constraint|23514|meta|PGRST204|column/i.test(why) ? 'Геопозиция, контакты и списки включатся после обновления базы.' : (/row-level|policy|42501/i.test(why) ? 'Сообщение не отправлено: этот человек ограничил переписку.' : 'Не отправилось: нет связи с сервером.'));
+    });
+  }
+  /* Геопозиция: только по GPS телефона и только с разрешения. По адресу в интернете не определяем. */
+  function sendGeo() {
+    if (!navigator.geolocation) { toast('Этот браузер не умеет определять место.'); return; }
+    toast('Определяем место по GPS…');
+    navigator.geolocation.getCurrentPosition(function (p) {
+      var lat = Math.round(p.coords.latitude * 1e6) / 1e6, lng = Math.round(p.coords.longitude * 1e6) / 1e6, acc = Math.round(p.coords.accuracy || 0);
+      postMeta('geo', '📍 Геопозиция', { lat: lat, lng: lng, acc: acc });
+    }, function (e) {
+      toast(e && e.code === 1 ? 'Нет разрешения на геопозицию. Разрешите её в настройках браузера.' : 'Не получилось определить место. Выйдите на открытое место и попробуйте снова.');
+    }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 });
+  }
+  /* Контакт: человек из моих чатов или закреплённых. Передаётся только страница в СЭМ, не номер. */
+  function pickContact() {
+    var seen = {}, list = [];
+    chats.forEach(function (c) { if (c.other && c.other.handle && !seen[c.other.id] && (!cur || c.other.id !== cur.other.id)) { seen[c.other.id] = true; list.push(c.other); } });
+    (window.APP_ME && window.APP_ME.saved ? window.APP_ME.saved() : []).forEach(function (p) { if (p.handle && !seen[p.id] && (!cur || p.id !== cur.other.id)) { seen[p.id] = true; list.push(p); } });
+    var box = $('chCList'); box.textContent = '';
+    if (!list.length) { box.appendChild(el('p', 'ch-cempty', 'Пока некого: контакты берутся из ваших чатов и закреплённых людей.')); }
+    list.forEach(function (p) {
+      var b = el('button', 'ch-crow'); b.type = 'button'; var a = el('span', 'ch-ava'); avatar(a, p); b.appendChild(a);
+      var t = el('span', 'ch-cn'); t.appendChild(el('strong', '', p.name || 'Человек')); t.appendChild(el('span', '', '@' + p.handle)); b.appendChild(t);
+      b.addEventListener('click', function () { $('chContacts').hidden = true; postMeta('contact', '👤 ' + (p.name || '@' + p.handle), { id: p.id, handle: p.handle, name: (p.name || '').slice(0, 40) }); });
+      box.appendChild(b);
+    });
+    $('chContacts').hidden = false;
+  }
+  $('chContactsX').addEventListener('click', function () { $('chContacts').hidden = true; });
+  $('chContacts').addEventListener('click', function (e) { if (e.target === $('chContacts')) { $('chContacts').hidden = true; } });
+  /* Список дел: до 20 пунктов, отмечать могут оба */
+  function newList() {
+    $('chListTitle').value = ''; $('chLItems').textContent = ''; addItem(); addItem(); $('chLSend').disabled = true; $('chListNew').hidden = false; window.setTimeout(function () { $('chListTitle').focus(); }, 60);
+  }
+  function addItem() {
+    if ($('chLItems').children.length >= 20) { toast('В списке может быть до 20 пунктов.'); return; }
+    var row = el('div', 'ch-lrow'), i = el('input'); i.type = 'text'; i.maxLength = 80; i.className = 'au-in'; i.placeholder = 'Пункт ' + ($('chLItems').children.length + 1);
+    i.addEventListener('input', listCheck); i.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); addItem(); var all = $('chLItems').querySelectorAll('input'); all[all.length - 1].focus(); } });
+    row.appendChild(el('i', 'ch-lbox')); row.appendChild(i); $('chLItems').appendChild(row);
+  }
+  function listItems() { return Array.prototype.map.call($('chLItems').querySelectorAll('input'), function (i) { return i.value.trim(); }).filter(Boolean); }
+  function listCheck() { $('chLSend').disabled = !listItems().length; }
+  $('chLAdd').addEventListener('click', function () { addItem(); var all = $('chLItems').querySelectorAll('input'); all[all.length - 1].focus(); });
+  $('chLX').addEventListener('click', function () { $('chListNew').hidden = true; });
+  $('chLSend').addEventListener('click', function () {
+    var items = listItems(), title = $('chListTitle').value.trim() || 'Список'; if (!items.length) { return; }
+    $('chListNew').hidden = true; postMeta('list', '☑ ' + title.slice(0, 80), { title: title.slice(0, 80), items: items.map(function (t) { return { t: t, done: false }; }) });
+  });
+  /* --- пузыри --- */
+  var EXT_COLOR = { pdf: '#F87171', doc: '#60A5FA', docx: '#60A5FA', xls: '#34D399', xlsx: '#34D399', ppt: '#FB923C', pptx: '#FB923C', zip: '#FBBF24', rar: '#FBBF24', txt: '#CBD5E1' };
+  KINDS.file = function (m) {
+    var mt = m.meta || {}, e = ext(mt.name) || 'файл', box = el('span', 'ch-fileb'), ic = el('span', 'ch-fext', e.toUpperCase().slice(0, 4)); ic.style.setProperty('--c', EXT_COLOR[e] || '#A5B4FC');
+    var t = el('span', 'ch-fmeta'); t.appendChild(el('strong', '', mt.name || 'Файл')); t.appendChild(el('span', '', (mt.size ? kb(mt.size) + ' · ' : '') + 'нажмите, чтобы открыть'));
+    box.appendChild(ic); box.appendChild(t);
+    box.addEventListener('click', function (ev) { if (picking) { return; } ev.stopPropagation(); if (!m.file) { return; } toast('Открываем файл…'); fileUrl(m.file).then(function (u) { var a = document.createElement('a'); a.href = u; a.download = mt.name || ''; a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); }).catch(function () { toast('Файл не загрузился: проверьте связь.'); }); });
+    return box;
+  };
+  var track = null, trackBox = null;
+  KINDS.audio = function (m) {
+    var mt = m.meta || {}, box = el('span', 'ch-music'), btn = el('button', 'ch-mplay'), t = el('span', 'ch-mmeta'), bar = el('span', 'ch-mbar'), fill = el('i');
+    btn.type = 'button'; btn.setAttribute('aria-label', 'Слушать'); t.appendChild(el('strong', '', mt.name || 'Музыка')); t.appendChild(el('span', 'ch-mtime', mt.size ? kb(mt.size) : '')); bar.appendChild(fill); t.appendChild(bar);
+    box.appendChild(btn); box.appendChild(t);
+    btn.addEventListener('click', function (ev) {
+      ev.stopPropagation(); if (picking) { return; }
+      if (trackBox === box && track && !track.paused) { track.pause(); box.classList.remove('on'); return; }
+      stopPlay(); if (track) { track.pause(); if (trackBox) { trackBox.classList.remove('on'); } }
+      track = track || new window.Audio(); trackBox = box; box.classList.add('on');
+      track.ontimeupdate = function () { if (trackBox && track.duration) { trackBox.querySelector('.ch-mbar i').style.width = (100 * track.currentTime / track.duration) + '%'; trackBox.querySelector('.ch-mtime').textContent = mmss(track.currentTime) + ' / ' + mmss(track.duration); } };
+      track.onended = function () { if (trackBox) { trackBox.classList.remove('on'); } };
+      (m.local ? Promise.resolve(m.local) : fileUrl(m.file)).then(function (u) { if (trackBox !== box) { return; } if (track.src !== u) { track.src = u; } return track.play(); }).catch(function () { box.classList.remove('on'); toast('Трек не загрузился: проверьте связь.'); });
+    });
+    return box;
+  };
+  KINDS.geo = function (m) {
+    var mt = m.meta || {}, box = el('a', 'ch-geo'); box.href = 'geo:' + mt.lat + ',' + mt.lng + '?q=' + mt.lat + ',' + mt.lng; box.target = '_blank'; box.rel = 'noopener';
+    var radar = el('span', 'ch-radar'); radar.appendChild(el('i', 'ch-rpin')); radar.appendChild(el('i', 'ch-rwave')); box.appendChild(radar);
+    var t = el('span', 'ch-gmeta'); t.appendChild(el('strong', '', 'Геопозиция')); t.appendChild(el('span', '', mt.lat.toFixed(5) + ', ' + mt.lng.toFixed(5) + (mt.acc ? ' · ±' + mt.acc + ' м' : ''))); t.appendChild(el('em', '', 'Открыть в картах')); box.appendChild(t);
+    box.addEventListener('click', function (ev) { if (picking) { ev.preventDefault(); } else { ev.stopPropagation(); } });
+    return box;
+  };
+  KINDS.contact = function (m) {
+    var mt = m.meta || {}, box = el('span', 'ch-contact'), a = el('span', 'ch-ava'); avatar(a, { name: mt.name, handle: mt.handle }); box.appendChild(a);
+    var t = el('span', 'ch-cn'); t.appendChild(el('strong', '', mt.name || 'Человек')); t.appendChild(el('span', '', '@' + mt.handle)); box.appendChild(t);
+    var go = el('button', 'ch-copen', 'Открыть'); go.type = 'button'; box.appendChild(go);
+    go.addEventListener('click', function (ev) { ev.stopPropagation(); if (picking) { return; } SRV.person(mt.id).then(function (p) { if (!p) { toast('Страница не найдена.'); return; } p.remote = true; returnTo = cur ? { id: cur.id, other: cur.other } : null; stopPolling(); chat.hidden = true; window.APP_ME.show(p); }).catch(function () { toast('Нет связи с сервером.'); }); });
+    return box;
+  };
+  KINDS.list = function (m) {
+    var mt = m.meta || {}, box = el('span', 'ch-list'), items = mt.items || [], done = items.filter(function (x) { return x.done; }).length;
+    var head = el('span', 'ch-lhead'); head.appendChild(el('strong', '', mt.title || 'Список')); head.appendChild(el('span', 'ch-lcount', done + ' из ' + items.length)); box.appendChild(head);
+    items.forEach(function (it, i) {
+      var r = el('button', 'ch-litem' + (it.done ? ' done' : '')); r.type = 'button'; r.appendChild(el('i', 'ch-lbox')); r.appendChild(el('span', '', it.t));
+      r.addEventListener('click', function (ev) {
+        ev.stopPropagation(); if (picking || typeof m.id !== 'number') { return; }
+        it.done = !it.done; r.classList.toggle('done', it.done); head.querySelector('.ch-lcount').textContent = items.filter(function (x) { return x.done; }).length + ' из ' + items.length;
+        if (it.done && navigator.vibrate) { try { navigator.vibrate(10); } catch (er) { /* без вибрации */ } }
+        SRV.listToggle(m.id, i).then(function (meta) { if (meta) { m.meta = meta; } }).catch(function (e) { it.done = !it.done; r.classList.toggle('done', it.done); toast(e && e.noFn ? 'Списки включатся после обновления базы.' : 'Отметка не сохранилась: нет связи.'); });
+      });
+      box.appendChild(r);
+    });
+    return box;
+  };
+  KINDS.call = function (m) {
+    var mt = m.meta || {}, box = el('span', 'ch-callb' + (mt.missed ? ' missed' : '')), ic = el('span', 'ch-cic');
+    ic.innerHTML = mt.video ? '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><rect x="3" y="6.5" width="12.5" height="11" rx="2.5"></rect><path d="M15.5 10.5l5-3v9l-5-3z"></path></svg>' : '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M6.6 3.5h3l1.5 4.2-2.2 1.5a11 11 0 005.9 5.9l1.5-2.2 4.2 1.5v3a2 2 0 01-2.2 2A17 17 0 014.6 5.7a2 2 0 012-2.2z"></path></svg>';
+    box.appendChild(ic); var t = el('span', 'ch-cn'); t.appendChild(el('strong', '', (mt.missed ? 'Пропущенный ' : '') + (mt.video ? 'видеозвонок' : 'звонок'))); t.appendChild(el('span', '', mt.missed ? 'Нажмите, чтобы перезвонить' : (mt.dur ? mmss(mt.dur) : 'не состоялся'))); box.appendChild(t);
+    box.addEventListener('click', function (ev) { if (picking) { return; } ev.stopPropagation(); if (window.APP_CALL && cur) { window.APP_CALL.start(cur, !!mt.video); } });
+    return box;
+  };
+  $('chPic').addEventListener('dblclick', function (e) { e.preventDefault(); });
   $('chFile').addEventListener('change', function () {
     var f = this.files && this.files[0]; this.value = '';
     if (!f || !cur) { return; }
