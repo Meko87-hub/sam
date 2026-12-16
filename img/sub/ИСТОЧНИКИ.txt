@@ -52,3 +52,17 @@ malls-1-1	папка 3/Gemini_Generated_Image (73).jpeg
 malls-1-2	папка 3/Gemini_Generated_Image (71).jpeg
 malls-1-3	папка 3/Gemini_Generated_Image (74).jpeg
 malls-2-1	папка 3/Gemini_Generated_Image (75).jpeg
+clothes-5-1	папка 4/Gemini_Generated_Image_ixh0akixh0akixh0.jpeg
+clothes-5-2	папка 4/Gemini_Generated_Image_3zyzk3zyzk3zyzk3.jpeg
+clothes-6-1	папка 4/Gemini_Generated_Image_w5bcfzw5bcfzw5bc.jpeg
+clothes-6-2	папка 4/Gemini_Generated_Image_5u11ku5u11ku5u11.jpeg
+clothes-6-3	папка 4/Gemini_Generated_Image_kuj2t8kuj2t8kuj2.jpeg
+clothes-6-4	папка 4/Gemini_Generated_Image_bi7xslbi7xslbi7x.jpeg
+beauty-1-1	папка 4/Gemini_Generated_Image_t45969t45969t459.jpeg
+beauty-1-2	папка 4/Gemini_Generated_Image_4rj6lq4rj6lq4rj6.jpeg
+beauty-1-3	папка 4/Gemini_Generated_Image_olxoiuolxoiuolxo.jpeg
+beauty-1-4	папка 4/Gemini_Generated_Image_ery58kery58kery5.jpeg
+beauty-1-5	папка 4/Gemini_Generated_Image_akbg4eakbg4eakbg.jpeg
+beauty-2-1	папка 4/Gemini_Generated_Image_8h35u98h35u98h35.jpeg
+beauty-2-2	папка 4/Gemini_Generated_Image_vvdtw8vvdtw8vvdt.jpeg
+beauty-2-3	папка 4/Gemini_Generated_Image_zfozgbzfozgbzfoz.jpeg

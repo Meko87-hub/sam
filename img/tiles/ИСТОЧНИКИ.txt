@@ -193,3 +193,8 @@ malls-10	папка 3/Gemini_Generated_Image (72).jpeg
 clothes-9	папка 3/Gemini_Generated_Image_0d33aadae3cead90.jpeg
 clothes-10	папка 3/Gemini_Generated_Image_420ef9eaa485c8ee.jpeg
 clothes-11	папка 3/Gemini_Generated_Image_554a4b4d3a951399.jpeg
+clothes-12	папка 4/Gemini_Generated_Image_to7pvito7pvito7p.jpeg
+clothes-13	папка 4/Gemini_Generated_Image_mwoddsmwoddsmwod.jpeg
+clothes-14	папка 4/Gemini_Generated_Image_dni3c9dni3c9dni3.jpeg
+clothes-15	папка 4/Gemini_Generated_Image_k8u26bk8u26bk8u2.jpeg
+beauty-9	папка 4/Gemini_Generated_Image_5l0c7i5l0c7i5l0c.jpeg
