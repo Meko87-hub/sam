@@ -1,0 +1,54 @@
+clothes-1-1	папка 3/Gemini_Generated_Image_be442b262ca3096e.jpeg
+clothes-1-2	папка 3/Gemini_Generated_Image_3a20943eb0ddbafa.jpeg
+clothes-1-3	папка 3/Gemini_Generated_Image_c4172a833d711fa7.jpeg
+clothes-1-5	папка 3/Gemini_Generated_Image_f16285a1b1a81955.jpeg
+clothes-2-1	папка 3/Gemini_Generated_Image_8236a59977641252.jpeg
+clothes-2-2	папка 3/Gemini_Generated_Image_ad04f7e779f22400.jpeg
+clothes-2-3	папка 3/Gemini_Generated_Image_20174251bed61673.jpeg
+clothes-2-4	папка 3/Gemini_Generated_Image_b7286ca8414a68d6.jpeg
+clothes-3-1	папка 3/Gemini_Generated_Image_8f35fb5f35d6a6b4.jpeg
+clothes-3-2	папка 3/Gemini_Generated_Image_57430ab02fe6f910.jpeg
+clothes-3-3	папка 3/Gemini_Generated_Image_633a8e7d802e1ece.jpeg
+clothes-3-4	папка 3/Gemini_Generated_Image_a4139e8c3100845c.jpeg
+clothes-4-1	папка 3/Gemini_Generated_Image_eb320ed40e11d9bf.jpeg
+clothes-4-2	папка 3/Gemini_Generated_Image_ab18c1b8ef86ee86.jpeg
+clothes-4-3	папка 3/Gemini_Generated_Image_3fa0a68e2334c951.jpeg
+clothes-4-4	папка 3/Gemini_Generated_Image_1af2ccfdf8f69dd2.jpeg
+clothes-5-1	папка 3/Gemini_Generated_Image_dc1b5be31ceeb6cc.jpeg
+food-1-1	папка 3/Gemini_Generated_Image (26).jpeg
+food-1-2	папка 3/Gemini_Generated_Image (27).jpeg
+food-1-3	папка 3/Gemini_Generated_Image (28).jpeg
+food-1-4	папка 3/Gemini_Generated_Image (29).jpeg
+food-1-5	папка 3/Gemini_Generated_Image (30).jpeg
+food-2-1	папка 3/Gemini_Generated_Image (31).jpeg
+food-2-2	папка 3/Gemini_Generated_Image (32).jpeg
+food-2-3	папка 3/Gemini_Generated_Image (33).jpeg
+food-2-4	папка 3/Gemini_Generated_Image (34).jpeg
+food-3-1	папка 3/Gemini_Generated_Image (36).jpeg
+food-3-2	папка 3/Gemini_Generated_Image (37).jpeg
+food-3-3	папка 3/Gemini_Generated_Image (38).jpeg
+food-4-1	папка 3/Gemini_Generated_Image (41).jpeg
+food-4-2	папка 3/Gemini_Generated_Image (42).jpeg
+food-4-3	папка 3/Gemini_Generated_Image (43).jpeg
+grocery-1-1	папка 3/Gemini_Generated_Image (46).jpeg
+grocery-1-2	папка 3/Gemini_Generated_Image (47).jpeg
+grocery-1-3	папка 3/Gemini_Generated_Image (48).jpeg
+grocery-2-1	папка 3/Gemini_Generated_Image (51).jpeg
+grocery-2-2	папка 3/Gemini_Generated_Image (52).jpeg
+grocery-2-3	папка 3/Gemini_Generated_Image (53).jpeg
+grocery-3-1	папка 3/Gemini_Generated_Image (56).jpeg
+grocery-3-2	папка 3/Gemini_Generated_Image (57).jpeg
+grocery-3-3	папка 3/Gemini_Generated_Image (58).jpeg
+grocery-3-4	папка 3/Gemini_Generated_Image (59).jpeg
+grocery-3-5	папка 3/Gemini_Generated_Image (60).jpeg
+grocery-4-1	папка 3/Gemini_Generated_Image (61).jpeg
+grocery-4-2	папка 3/Gemini_Generated_Image (62).jpeg
+grocery-4-3	папка 3/Gemini_Generated_Image (63).jpeg
+grocery-4-4	папка 3/Gemini_Generated_Image (64).jpeg
+grocery-4-5	папка 3/Gemini_Generated_Image (65).jpeg
+grocery-5-1	папка 3/Gemini_Generated_Image (66).jpeg
+grocery-5-2	папка 3/Gemini_Generated_Image (67).jpeg
+malls-1-1	папка 3/Gemini_Generated_Image (73).jpeg
+malls-1-2	папка 3/Gemini_Generated_Image (71).jpeg
+malls-1-3	папка 3/Gemini_Generated_Image (74).jpeg
+malls-2-1	папка 3/Gemini_Generated_Image (75).jpeg

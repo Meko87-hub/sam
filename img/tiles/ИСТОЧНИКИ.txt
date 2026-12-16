@@ -148,3 +148,48 @@ gifts-5	папка 2/Gemini_Generated_Image_71bs9i71bs9i71bs.jpeg
 gifts-6	папка 2/Gemini_Generated_Image_orb47sorb47sorb4.jpeg
 gifts-7	папка 2/Gemini_Generated_Image_3lx2803lx2803lx2.jpeg
 gifts-8	папка 2/Gemini_Generated_Image_lvo9j7lvo9j7lvo9.jpeg
+biz-1	папка 3/Gemini_Generated_Image (1).jpeg
+biz-2	папка 3/Gemini_Generated_Image (2).jpeg
+biz-3	папка 3/Gemini_Generated_Image (4).jpeg
+biz-4	папка 3/Gemini_Generated_Image (5).jpeg
+biz-5	папка 3/Gemini_Generated_Image (6).jpeg
+biz-6	папка 3/Gemini_Generated_Image (7).jpeg
+biz-7	папка 3/Gemini_Generated_Image (8).jpeg
+biz-8	папка 3/Gemini_Generated_Image (9).jpeg
+pets-1	папка 3/Gemini_Generated_Image (11).jpeg
+pets-2	папка 3/Gemini_Generated_Image (10).jpeg
+pets-3	папка 3/Gemini_Generated_Image (12).jpeg
+pets-4	папка 3/Gemini_Generated_Image (13).jpeg
+pets-5	папка 3/Gemini_Generated_Image (14).jpeg
+pets-6	папка 3/Gemini_Generated_Image (15).jpeg
+pets-7	папка 3/Gemini_Generated_Image (16).jpeg
+pets-8	папка 3/Gemini_Generated_Image (17).jpeg
+neighbors-1	папка 3/Gemini_Generated_Image (18).jpeg
+neighbors-2	папка 3/Gemini_Generated_Image (19).jpeg
+neighbors-3	папка 3/Gemini_Generated_Image (20).jpeg
+neighbors-4	папка 3/Gemini_Generated_Image (21).jpeg
+neighbors-5	папка 3/Gemini_Generated_Image (22).jpeg
+neighbors-6	папка 3/Gemini_Generated_Image (23).jpeg
+neighbors-7	папка 3/Gemini_Generated_Image (24).jpeg
+neighbors-8	папка 3/Gemini_Generated_Image (25).jpeg
+travel-8	папка 3/Gemini_Generated_Image_f3ypsbf3ypsbf3yp.jpeg
+travel-9	папка 3/Gemini_Generated_Image.jpeg
+food-9	папка 3/Gemini_Generated_Image (35).jpeg
+food-10	папка 3/Gemini_Generated_Image (39).jpeg
+food-11	папка 3/Gemini_Generated_Image (40).jpeg
+food-12	папка 3/Gemini_Generated_Image (45).jpeg
+food-13	папка 3/Gemini_Generated_Image (44).jpeg
+grocery-9	папка 3/Gemini_Generated_Image (49).jpeg
+grocery-10	папка 3/Gemini_Generated_Image (50).jpeg
+grocery-11	папка 3/Gemini_Generated_Image (54).jpeg
+grocery-12	папка 3/Gemini_Generated_Image (55).jpeg
+grocery-13	папка 3/Gemini_Generated_Image (68).jpeg
+grocery-14	папка 3/Gemini_Generated_Image (69).jpeg
+grocery-15	папка 3/Gemini_Generated_Image_8827b92dccf7699e.jpeg
+grocery-16	папка 3/Gemini_Generated_Image_f812a850121e3136.jpeg
+grocery-17	папка 3/Gemini_Generated_Image_1b6f9106a1b0aec7.jpeg
+malls-9	папка 3/Gemini_Generated_Image (70).jpeg
+malls-10	папка 3/Gemini_Generated_Image (72).jpeg
+clothes-9	папка 3/Gemini_Generated_Image_0d33aadae3cead90.jpeg
+clothes-10	папка 3/Gemini_Generated_Image_420ef9eaa485c8ee.jpeg
+clothes-11	папка 3/Gemini_Generated_Image_554a4b4d3a951399.jpeg
