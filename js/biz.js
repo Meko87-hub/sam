@@ -266,5 +266,7 @@
     km: function (p) { return here && typeof p.lat === 'number' ? km(here, p) : null; },
     far: function (p) { var d = this.km(p); if (d === null) { return ''; } return d < 1 ? Math.max(50, Math.round(d * 20) * 50) + ' м от вас' : (d < 10 ? d.toFixed(1).replace('.', ',') : Math.round(d)) + ' км от вас'; }
   };
+  /* свои дела нужны и ленте (акции, погашение купонов), поэтому подгружаем их вскоре после запуска */
+  window.setTimeout(function () { if (!loaded) { refresh(); } }, 1200);
   window.APP_BIZ = { view: function (p) { openView(p); }, start: function () { if (window.APP_ME) { window.APP_ME.hide(); } start(null); }, strip: strip, refresh: refresh, pages: function () { return pages.slice(); }, kinds: function () { return GROUPS; }, kindName: function (id) { return NAME[id] || ''; } };
 }());

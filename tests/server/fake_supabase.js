@@ -25,6 +25,8 @@
       if (localStorage.getItem('fake.offline') === '1') { return { data: null, error: { message: 'Failed to fetch' } }; }
       var d = db(); d[this.t] = d[this.t] || []; var rows = d[this.t], u = me(), self = this, hit = function (r) { return self.f.every(function (f) { return f(r); }); };
       var op = u && u.id === 'op';
+      if (this.t === 'boost_prices') { if (localStorage.getItem('fake.nopromo') === '1') { return { data: null, error: { code: 'PGRST205', message: "Could not find the table" } }; } return { data: [{ kind: 'up', price: 5, cur: 'TMT', days: 1 }, { kind: 'color', price: 3, cur: 'TMT', days: 7 }, { kind: 'urgent', price: 3, cur: 'TMT', days: 7 }], error: null }; }
+      if (this.t === 'boost_orders') { return { data: (d.boost_orders || []).filter(function (o) { return u && o.who === u.id; }), error: null }; }
       if (this.t === 'post_comments' || this.t === 'comment_reports') {
         if (localStorage.getItem('fake.nofeed') === '1') { return { data: null, error: { code: 'PGRST205', message: "Could not find the table 'public." + this.t + "' in the schema cache" } }; }
         if (this.t === 'comment_reports') { if (rows.some(function (r) { return r.comment === self.p.comment && r.who === u.id; })) { return { data: null, error: { code: '23505', message: 'duplicate' } }; } rows.push({ comment: self.p.comment, who: u.id }); var nrep = rows.filter(function (r) { return r.comment === self.p.comment; }).length; if (nrep >= 3) { (d.post_comments || []).forEach(function (c) { if (c.id === self.p.comment) { c.hidden = true; } }); } put(d); return { data: null, error: null }; }
@@ -111,6 +113,52 @@ rows = rows.filter(function (r) { return r.id === u.id; });
       from: function (t) { return new Q(t); },
       rpc: function (name, args) {
         if (name === 'my_posts') { if (localStorage.getItem('fake.noposts') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'no function' } }); } var pd = db(), pu = me(); return Promise.resolve({ data: (pd.posts || []).filter(function (r) { return r.author === pu.id; }).map(function (r) { return r.id; }), error: null }); }
+        if (['promo_info', 'create_promo', 'take_coupon', 'my_coupons', 'redeem_coupon', 'order_boost', 'post_boosts', 'boost_paid'].indexOf(name) >= 0) {
+          if (localStorage.getItem('fake.nopromo') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + name } }); }
+          if (localStorage.getItem('fake.offline') === '1') { return Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }); }
+          var pd2 = db(), pu2 = me(); ['promos', 'coupons', 'boost_orders'].forEach(function (k) { pd2[k] = pd2[k] || []; });
+          var OK = function (v) { put(pd2); return Promise.resolve({ data: v, error: null }); }, NO = function (m) { return Promise.resolve({ data: null, error: { code: 'P0001', message: m } }); };
+          var myShops = (pd2.shops || []).filter(function (x) { return x.owner === pu2.id; }).map(function (x) { return x.id; });
+          var code = function () { var c = ''; for (var i = 0; i < 6; i += 1) { c += '0123456789ABCDEF'.charAt(Math.floor(Math.random() * 16)); } return c; };
+          if (name === 'create_promo') {
+            var post = (pd2.posts || []).filter(function (x) { return x.id === args.p && x.author === pu2.id && x.shop; })[0];
+            if (!post) { return NO('акцию объявляет только страница для работы, к своей публикации'); }
+            if (!(args.new_price < args.old_price)) { return NO('check'); }
+            if (pd2.promos.filter(function (m) { return m.shop === post.shop && new Date(m.ends_at) > new Date(); }).length >= 2) { return NO('У дела уже 2 действующие акции. Дождитесь окончания одной из них.'); }
+            pd2.promos.push({ post: args.p, shop: post.shop, old_price: args.old_price, new_price: args.new_price, cur: args.cur, ends_at: new Date(Date.now() + args.days * 86400000).toISOString(), max_coupons: args.max_coupons, friend_pct: args.friend_pct }); return OK(true);
+          }
+          if (name === 'promo_info') { return OK(pd2.promos.filter(function (m) { return (args.ids || []).indexOf(m.post) >= 0; }).map(function (m) { var cs = pd2.coupons.filter(function (c) { return c.post === m.post && !c.reward; }), mine = cs.filter(function (c) { return c.who === pu2.id; })[0]; return { post: m.post, old_price: m.old_price, new_price: m.new_price, cur: m.cur, ends_at: m.ends_at, max_coupons: m.max_coupons, taken: cs.length, friend_pct: m.friend_pct, my_code: mine ? mine.code : null, my_used: !!(mine && mine.used_at) }; })); }
+          if (name === 'take_coupon') {
+            var m = pd2.promos.filter(function (x) { return x.post === args.p; })[0]; if (!m) { return NO('акции нет'); }
+            var had = pd2.coupons.filter(function (c) { return c.post === args.p && c.who === pu2.id && !c.reward; })[0]; if (had) { return OK(had.code); }
+            if (new Date(m.ends_at) <= new Date()) { return NO('Акция закончилась.'); }
+            if (myShops.indexOf(m.shop) >= 0) { return NO('Это акция вашего дела.'); }
+            if (pd2.coupons.filter(function (c) { return c.post === args.p && !c.reward; }).length >= m.max_coupons) { return NO('Купоны закончились.'); }
+            var rp = args.ref_handle ? (pd2.people || []).filter(function (x) { return x.handle === String(args.ref_handle).toLowerCase(); })[0] : null;
+            var cc = { id: 'c' + Date.now() + Math.floor(Math.random() * 1000), post: args.p, who: pu2.id, code: code(), ref: rp && rp.id !== pu2.id ? rp.id : null, reward: false, pct: null, created_at: new Date().toISOString(), expires_at: m.ends_at, used_at: null, saved: null };
+            pd2.coupons.push(cc); return OK(cc.code);
+          }
+          if (name === 'my_coupons') { return OK(pd2.coupons.filter(function (c) { return c.who === pu2.id; }).map(function (c) { var m2 = pd2.promos.filter(function (x) { return x.post === c.post; })[0] || {}, p2 = (pd2.posts || []).filter(function (x) { return x.id === c.post; })[0] || {}, s2 = (pd2.shops || []).filter(function (x) { return x.id === m2.shop; })[0] || {}; return { id: c.id, post: c.post, code: c.code, reward: c.reward, pct: c.pct, expires_at: c.expires_at, used_at: c.used_at, saved: c.saved, title: p2.title, shop_name: s2.name, old_price: m2.old_price, new_price: m2.new_price, cur: m2.cur }; })); }
+          if (name === 'redeem_coupon') {
+            if (myShops.indexOf(args.s) < 0) { return NO('гасить купоны может только владелец дела'); }
+            var k = pd2.coupons.filter(function (c) { return c.code === String(args.c || '').trim().toUpperCase(); })[0]; if (!k) { return NO('Такого купона нет. Проверьте код.'); }
+            var m3 = pd2.promos.filter(function (x) { return x.post === k.post; })[0]; if (m3.shop !== args.s) { return NO('Этот купон другого дела.'); }
+            if (k.used_at) { return NO('Купон уже использован.'); }
+            var first = !pd2.coupons.some(function (x) { return x.who === k.who && x.used_at && (pd2.promos.filter(function (y) { return y.post === x.post; })[0] || {}).shop === args.s; });
+            k.used_at = new Date().toISOString(); k.saved = k.reward ? null : m3.old_price - m3.new_price;
+            if (!k.reward && k.ref && first && m3.friend_pct > 0) { pd2.coupons.push({ id: 'c' + Date.now() + 'r', post: k.post, who: k.ref, code: code(), ref: null, reward: true, pct: m3.friend_pct, created_at: new Date().toISOString(), expires_at: new Date(Date.now() + 30 * 86400000).toISOString(), used_at: null, saved: null }); }
+            var p3 = (pd2.posts || []).filter(function (x) { return x.id === k.post; })[0] || {};
+            return OK([{ saved: k.saved, cur: m3.cur, title: p3.title, reward: k.reward, pct: k.pct }]);
+          }
+          if (name === 'order_boost') {
+            var p4 = (pd2.posts || []).filter(function (x) { return x.id === args.p && x.author === pu2.id; })[0]; if (!p4) { return NO('поднять можно только свою публикацию'); }
+            var pr = { up: [5, 1], color: [3, 7], urgent: [3, 7] }[args.k]; if (!pr) { return NO('нет такой услуги'); }
+            var o0 = pd2.boost_orders.filter(function (o) { return o.post === args.p && o.kind === args.k && o.status === 'wait'; })[0]; if (o0) { return OK(o0.id); }
+            var o = { id: 'o' + Date.now(), post: args.p, who: pu2.id, kind: args.k, price: pr[0], cur: 'TMT', days: pr[1], status: 'wait', created_at: new Date().toISOString(), until: null }; pd2.boost_orders.push(o); return OK(o.id);
+          }
+          if (name === 'boost_paid') { var o1 = pd2.boost_orders.filter(function (o) { return o.id === args.o && o.status === 'wait'; })[0]; if (!o1) { return OK(false); } if (args.ok) { o1.status = 'paid'; o1.paid_at = new Date().toISOString(); o1.until = new Date(Date.now() + o1.days * 86400000).toISOString(); } else { o1.status = 'cancel'; } return OK(true); }
+          if (name === 'post_boosts') { var out = {}; pd2.boost_orders.filter(function (o) { return o.status === 'paid' && new Date(o.until) > new Date() && (args.ids || []).indexOf(o.post) >= 0; }).forEach(function (o) { var r = out[o.post] = out[o.post] || { post: o.post, up: null, color: null, urgent: null }; r[o.kind] = o.kind === 'up' ? o.paid_at : o.until; }); return OK(Object.keys(out).map(function (k2) { return out[k2]; })); }
+        }
         if (['post_counts', 'post_save', 'post_share', 'follow', 'my_saves', 'my_follows', 'comment_remove'].indexOf(name) >= 0) {
           if (localStorage.getItem('fake.nofeed') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + name } }); }
           if (localStorage.getItem('fake.offline') === '1') { return Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }); }

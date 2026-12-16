@@ -47,6 +47,11 @@
     if (st.ph === 'place') { place(A); return; }
     if (st.ph === 'topic') {
       head('grid', 'О чём объявление?', 'Выберите раздел. Объявление встанет на свою полку, и его легко найдут.'); foot(false, false); A.className = 'po-tiles';
+      if (st.from.some(function (f) { return f.id; })) {
+        var pt = el('button', 'po-tile po-promo'); pt.type = 'button'; pt.style.setProperty('--c', '#FDE68A'); var pic = el('span', 'cm-ic'); pic.innerHTML = icon('tag'); pt.appendChild(pic); pt.appendChild(el('strong', '', 'Акция или скидка')); pt.appendChild(el('span', 'po-tile-n', 'Купоны для покупателей'));
+        pt.addEventListener('click', function () { st.promo = true; st.plain = false; st.topic = { id: 'promo', n: 'Акция' }; st.comm = { n: 'Акция', u: [] }; st.sub = { n: 'Акция' }; st.form = PROMO; st.ans = {}; st.from = st.from.filter(function (f) { return f.id; }); st.who = st.from[0].id; go('q', 0); });
+        A.appendChild(pt);
+      }
       groups().forEach(function (g) { var b = el('button', 'po-tile'); b.type = 'button'; b.style.setProperty('--c', g.c); var ic = el('span', 'cm-ic'); ic.innerHTML = g.i; b.appendChild(ic); b.appendChild(el('strong', '', g.n)); b.addEventListener('click', function () { st.topic = g; st.comm = st.sub = st.form = null; st.plain = false; st.ans = {}; go('comm'); }); A.appendChild(b); });
       var l = el('button', 'po-tile'); l.type = 'button'; l.style.setProperty('--c', '#CBD5E1'); var li = el('span', 'cm-ic'); li.innerHTML = icon('pic'); l.appendChild(li); l.appendChild(el('strong', '', 'Просто фото из жизни города'));
       l.addEventListener('click', function () { st.topic = { id: 'life', n: 'Жизнь города' }; st.comm = st.sub = st.form = null; st.plain = true; go('final'); }); A.appendChild(l);
@@ -105,6 +110,23 @@
       st.read = function () { var v = pi.value.replace(/[^0-9]/g, ''); st.deal = false; st.price = v ? +v : null; return true; };
       window.setTimeout(function () { pi.focus(); }, 60); return;
     }
+    if (q.t === 'money') {
+      var mi = input('Сумма цифрами', cur, 'numeric', 9); mi.addEventListener('input', function () { var v = mi.value.replace(/[^0-9]/g, ''); if (v !== mi.value) { mi.value = v; } hint(); }); A.appendChild(mi);
+      var note = el('p', 'po-calc'); A.appendChild(note);
+      function hint() {
+        if (q.k !== 'Стало') { note.textContent = ''; return; }
+        var was = +String(st.ans['Было'] || '').replace(/\s/g, ''), now = +mi.value; note.classList.remove('warn');
+        if (!was || !mi.value) { note.textContent = 'Обычная цена: ' + (st.ans['Было'] || '—') + ' ' + st.cur; return; }
+        if (now >= was) { note.textContent = 'Цена по акции должна быть ниже обычной (' + st.ans['Было'] + ' ' + st.cur + ').'; note.classList.add('warn'); return; }
+        var pct = Math.round((was - now) / was * 100);
+        note.textContent = '−' + pct + '% · покупатель экономит ' + (was - now) + ' ' + st.cur + (pct > 50 ? '. Скидка больше половины — проверьте, что не уходите в минус.' : (pct >= 5 ? '. Хорошая скидка: заметная, но не в убыток.' : '. Маленькая скидка — её могут не заметить.'));
+        if (pct > 50) { note.classList.add('warn'); }
+      }
+      if (q.k === 'Было') { A.appendChild(el('p', 'po-lab', 'Валюта')); var cs2 = el('div', 'po-opts tight'); (function curs2() { cs2.textContent = ''; F.currencies.slice(0, 6).forEach(function (c) { cs2.appendChild(opt(c, st.cur === c, function () { st.cur = c; save('ads.cur', c); curs2(); })); }); }()); A.appendChild(cs2); }
+      hint(); foot(false, true, 'Дальше');
+      st.read = function () { var v = mi.value.replace(/[^0-9]/g, ''); if (!v || +v <= 0) { info('Напишите сумму цифрами.', true); return false; } if (q.k === 'Стало' && +v >= +String(st.ans['Было'] || '0').replace(/\s/g, '')) { info('Цена по акции должна быть ниже обычной.', true); return false; } answer(q.k, String(+v)); return true; };
+      window.setTimeout(function () { mi.focus(); }, 60); return;
+    }
     if (q.t === 'place') {
       var li2 = typed('Например: Мир 2, 11 микрорайон'), sg = el('div', 'bz-sug');
       function sug() { sg.textContent = ''; var l2 = window.APP_PLACES && li2.value.trim() ? window.APP_PLACES.suggest(li2.value, 6) : []; l2.forEach(function (n) { var b = el('button', '', n); b.type = 'button'; b.addEventListener('click', function () { done(n); }); sg.appendChild(b); }); }
@@ -119,7 +141,7 @@
     head('pic', ad ? 'Фото и описание' : 'Фото и подпись', ad ? 'Фото по желанию, но с ним объявление открывают чаще.' : 'Публикацию увидят все в ленте.');
     if (ad) {
       var s = el('div', 'po-review'); s.appendChild(el('strong', '', title()));
-      var pr = priceText(); if (pr) { s.appendChild(el('span', 'po-price', pr + (st.unit && !st.deal ? ' ' + st.unit : ''))); }
+      var pr = st.promo ? ((st.ans['Было'] ? '~' + st.ans['Было'] + '~ ' : '') + (st.ans['Стало'] || '') + ' ' + st.cur) : priceText(); if (st.promo && st.ans['Было'] && st.ans['Стало']) { pr = st.ans['Стало'] + ' ' + st.cur + ' вместо ' + st.ans['Было'] + ' · −' + Math.round((st.ans['Было'] - st.ans['Стало']) / st.ans['Было'] * 100) + '%'; } if (pr) { s.appendChild(el('span', 'po-price', pr + (st.unit && !st.deal ? ' ' + st.unit : ''))); }
       var fl = el('div', 'fd-facts'); facts().filter(function (x) { return x[0].charAt(0) !== '_'; }).forEach(function (x) { var r = el('span', 'fd-fact'); r.appendChild(el('i', '', x[0])); r.appendChild(document.createTextNode(' ' + x[1])); fl.appendChild(r); }); s.appendChild(fl);
       var ed = opt('Изменить ответы', false, function () { go('q', 0); }, 'other'); s.appendChild(ed); A.appendChild(s);
     }
@@ -159,7 +181,16 @@
     cs.forEach(function (n) { A.appendChild(opt(n, d.city === n, function () { d.city = n; done(); })); });
     A.appendChild(opt('Другой город или посёлок', false, own, 'other'));
   }
-  function facts() { var out = []; qs().forEach(function (q) { if (q.t === 'price') { if (st.deal) { out.push(['Цена', 'Договорная']); } return; } if (st.ans[q.k]) { out.push([q.k, st.ans[q.k]]); } }); if (st.unit && typeof st.price === 'number') { out.push(['_unit', st.unit]); } return out; }
+  /* Акция: что, обычная цена, цена по акции, срок, сколько купонов, скидка тому, кто позовёт друга. */
+  var PROMO = { head: function (a) { return a['Что'] || 'Акция'; }, q: [
+    { k: 'Что', q: 'Что по акции?', t: 'text', i: 'tag', ph: 'Например: мужская стрижка, плов на двоих, шиномонтаж' },
+    { k: 'Было', q: 'Обычная цена?', t: 'money', i: 'tag', hint: 'Честная цена, по которой вы продаёте обычно. Её покажем зачёркнутой.' },
+    { k: 'Стало', q: 'Цена по акции?', t: 'money', i: 'tag', hint: 'Покупатель получит её по купону. Совет: скидка плюс комиссия приложения 3% — не больше трети вашей наценки.' },
+    { k: 'Срок', q: 'Сколько дней идёт акция?', t: 'pick', i: 'cal', o: ['1 день', '3 дня', '7 дней', '14 дней', '30 дней'] },
+    { k: 'Купонов', q: 'Сколько купонов выдать?', t: 'pick', i: 'check', o: ['20', '50', '100', '200', '500'], hint: 'Покупатели увидят, сколько осталось. Когда купоны кончатся, акция закроется сама.' },
+    { k: 'За друга', q: 'Скидка тому, кто приведёт друга?', t: 'pick', i: 'user', o: ['Без скидки', '5%', '10%', '15%'], hint: 'Если друг придёт по ссылке и купит, тот, кто позвал, получит эту скидку на следующую покупку.' }] };
+  function facts() {
+    if (st.promo) { return [['_promo', '1'], ['_old', String(st.ans['Было'] || '')], ['Срок', st.ans['Срок'] || ''], ['Купонов', st.ans['Купонов'] || '']].filter(function (x) { return x[1]; }); } var out = []; qs().forEach(function (q) { if (q.t === 'price') { if (st.deal) { out.push(['Цена', 'Договорная']); } return; } if (st.ans[q.k]) { out.push([q.k, st.ans[q.k]]); } }); if (st.unit && typeof st.price === 'number') { out.push(['_unit', st.unit]); } return out; }
   function title() { var t = ''; try { t = st.form.head(st.ans, st.sub.n) || ''; } catch (e) { t = ''; } t = String(t).replace(/^[\s,·:]+|[\s,·:]+$/g, ''); return (t || st.sub.n).slice(0, 120); }
 
   $('poFile').addEventListener('change', function () {
@@ -188,6 +219,18 @@
     var d = { file: hex + '_' + st.w + 'x' + st.h + '.jpg', blob: st.blob, topic: st.topic.id, body: st.text.trim(), shop: st.who || null, city: w.city };
     if (ad) { d.sub = st.comm.n + ' › ' + st.sub.n; d.title = title(); d.facts = facts(); if (w.country) { d.facts.push(['_country', w.country]); } if (w.region) { d.facts.push(['_region', w.region]); } d.cur = typeof st.price === 'number' ? st.cur : ''; if (typeof st.price === 'number') { d.price = st.price; } }
     var keep = { topic: st.topic.id, comm: ad ? st.comm.n : '', sub: ad ? st.sub.n : '' };
+    if (st.promo) {
+      var was = +st.ans['Было'], now = +st.ans['Стало'], days = parseInt(st.ans['Срок'], 10) || 7, max = parseInt(st.ans['Купонов'], 10) || 100, fr = parseInt(st.ans['За друга'], 10) || 0;
+      d.sub = 'Акция'; d.price = now; d.cur = st.cur; d.shop = st.who;
+      var made = null;
+      SRV.createPost(d).then(function (id) { made = id; return SRV.createPromo(id, { old: was, now: now, cur: st.cur, days: days, max: max, friend: fr }); }).then(function () {
+        sending = false; shut(true); window.APP_FEED.fresh('promo'); toast('Акция опубликована во вкладке «Акции». Покупатели берут купоны, а вы гасите их по коду.');
+      }).catch(function (e) {
+        sending = false; if (made) { SRV.removePost({ id: made, photo: d.blob ? d.file : '' }).catch(function () { /* уберёт оператор */ }); }
+        draw(); info(e && e.noFn ? 'Акции включатся после обновления базы.' : (e && /акции|Акция|Купон/.test(e.message) ? e.message : 'Не получилось: нет связи. Ответы сохранены, попробуйте ещё раз.'), true);
+      });
+      return;
+    }
     SRV.createPost(d).then(function () {
       sending = false; shut(true);
       window.APP_FEED.fresh();
@@ -201,11 +244,13 @@
     if (!st) { shut(); return; }
     if (st.ph === 'place') { if (st.pp === 't' && st.pd.country) { st.pp = window.APP_PLACE.regions(st.pd.country).length ? 'r' : 'c'; info(''); draw(); } else if (st.pp === 'r') { st.pp = 'c'; info(''); draw(); } else { go('final'); } return; }
     if (st.ph === 'final') { if (st.plain) { go(st.topic.id === 'life' ? 'topic' : 'comm'); } else { go('q', qs().length - 1); } return; }
-    if (st.ph === 'q') { if (st.qi > 0) { go('q', st.qi - 1); } else if (st.pre) { shut(); } else { go('sub'); } return; }
+    if (st.ph === 'q') { if (st.qi > 0) { go('q', st.qi - 1); } else if (st.pre) { shut(); } else if (st.promo) { st.promo = false; reopen(); } else { go('sub'); } return; }
     if (st.ph === 'sub') { if (st.pre) { shut(); } else { go('comm'); } return; }
     if (st.ph === 'comm') { go('topic'); return; }
     shut();
   });
+  /* назад с первого вопроса акции — снова к выбору раздела, с полным списком «от кого» */
+  function reopen() { var u = under; open(); under = u; }
   var under = false;
   function shut(keep) { $('post').hidden = true; st = null; if (under && !keep) { $('comm').hidden = false; } under = false; }
   function open(pre) {

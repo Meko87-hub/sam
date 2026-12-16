@@ -81,8 +81,8 @@
   var TINTS = [['#0B2340', '#1F5C8C'], ['#2B1840', '#7A3E8C'], ['#3B1F0E', '#8A4A1C'], ['#0F2A26', '#1D7A66'], ['#2A1020', '#8C2F4F'], ['#14213D', '#3F51B5']];
   function tint(key) { var h = 0, s = String(key || ''); for (var i = 0; i < s.length; i += 1) { h = (h * 31 + s.charCodeAt(i)) % 997; } var t = TINTS[h % TINTS.length]; return 'linear-gradient(165deg,' + t[0] + ' 0%,' + t[1] + ' 55%,#05070F 100%)'; }
   function action(text, fn, main) { var b = el('button', 'fd-btn' + (main ? ' main' : ''), text); b.type = 'button'; b.addEventListener('click', function (e) { e.stopPropagation(); fn(); }); return b; }
-  function share(title) {
-    var url = window.location.href.split('?')[0].split('#')[0];
+  function share(title, url) {
+    url = url || window.location.href.split('?')[0].split('#')[0];
     if (navigator.share) { navigator.share({ title: title, text: title + ' — в приложении СЭМ', url: url }).catch(function () { /* человек передумал */ }); return; }
     if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(url).then(function () { if (window.APP_SAM) { window.APP_SAM.toast('Ссылка на приложение скопирована.'); } }); }
   }
@@ -156,6 +156,8 @@
     var sh2 = sideNum('Поделиться', ARROW, 'fd-share', function () { spread(c, p, isAd ? (p.title || tp.name) : name); }); side.appendChild(sh2);
     if (starsOff) { side.querySelector('.fd-like').hidden = true; } if (feedOff) { ['.fd-cmt', '.fd-save', '.fd-follow'].forEach(function (q) { var n = side.querySelector(q); if (n) { n.hidden = true; } }); }
     paintCounts(c); paintFollow(c);
+    if (mine.indexOf(p.id) >= 0 && !promoOff) { side.appendChild(sideBtn('Поднять', ROCKET, function () { boostSheet(p); })); }
+    if ((p.facts || []).some(function (f) { return f && f[0] === '_promo'; })) { c.classList.add('fd-promo'); }
     if (mine.indexOf(p.id) >= 0) {
       side.appendChild(sideBtn('Удалить публикацию', '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12M10 11v5M14 11v5"></path></svg>', function (b) {
         twice(b, 'Коснитесь ещё раз, чтобы удалить публикацию.', function () { SRV.removePost(p).then(function () { c.remove(); if (window.APP_SAM) { window.APP_SAM.toast('Публикация удалена.'); } }).catch(function () { if (window.APP_SAM) { window.APP_SAM.toast('Не получилось удалить: нет связи.'); } }); });
@@ -295,6 +297,7 @@
   function hideExtra(hideLike) { Array.prototype.forEach.call(document.querySelectorAll('.fd-cmt, .fd-save, .fd-share-n, .fd-follow'), function (b) { b.hidden = true; }); if (hideLike) { Array.prototype.forEach.call(document.querySelectorAll('.fd-like'), function (b) { b.hidden = true; }); } }
   function loadCounts() {
     var ids = pool.map(function (x) { return x.id; }).filter(Boolean); if (!ONLINE || !ids.length || !SRV.postCounts) { return; }
+    loadPromos(ids);
     SRV.postCounts(ids).then(function (r) {
       if (r !== null) { counts = r; pool.forEach(function (x) { if (x.id) { paintCounts(x.el); } }); return; }
       /* 14-feed.txt ещё не выполнен: лайки берём из 13-post-stars.txt, остальное прячем */
@@ -323,7 +326,8 @@
     });
   }
   function spread(c, p, title) {
-    share(title);
+    var me = load('me.profile', {}) || {}, base = window.location.href.split('?')[0].split('#')[0];
+    share(title, promos[p.id] && me.handle ? base + '?ref=' + encodeURIComponent(me.handle) + '&p=' + encodeURIComponent(p.id) : '');
     if (feedOff || !SRV.sharePost) { return; }
     bump(p.id, 'shares', null, true); paintCounts(c);
     SRV.sharePost(p.id).then(function (n) { if (typeof n === 'number') { counts[p.id].shares = n; paintCounts(c); } }).catch(function () { /* счётчик не главное */ });
@@ -374,6 +378,116 @@
       .catch(function (err) { toast(err && /грубые|Слишком много/.test(err.message) ? err.message : 'Не отправилось: нет связи.'); })
       .then(function () { $('fdSheetSend').disabled = false; });
   });
+
+  /* ---------- акции и купоны ---------- */
+  var promos = {}, boosts = {}, promoOff = false;
+  var ROCKET = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c3 2 4.500 5.500 4.500 9.500l-2 3h-5l-2-3C7.500 8.500 9 5 12 3z"></path><path d="M9.500 15.500L7 19l3-.5M14.500 15.500L17 19l-3-.5M12 9.500h.01"></path></svg>';
+  /* ссылка от друга: ?ref=имя — запоминаем на неделю, чтобы он получил скидку, когда мы купим */
+  (function () { var m = /[?&]ref=([a-z0-9_]{4,20})/i.exec(window.location.search); if (m) { save('feed.ref', { h: m[1].toLowerCase(), t: Date.now() }); } }());
+  function refName() { var r = load('feed.ref', null), me = load('me.profile', {}) || {}; return r && Date.now() - r.t < 7 * 86400000 && r.h !== me.handle ? r.h : ''; }
+  function money(n, cur) { return String(Math.round(+n * 100) / 100).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' ' + (cur || ''); }
+  function dayText(iso) { var d = new Date(iso), M = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря']; return d.getDate() + ' ' + M[d.getMonth()]; }
+  function loadPromos(ids) {
+    if (!SRV.promoInfo) { return; }
+    var pids = pool.filter(function (x) { return x.promo; }).map(function (x) { return x.id; });
+    var a = pids.length ? SRV.promoInfo(pids) : Promise.resolve({}), b = SRV.postBoosts(ids);
+    Promise.all([a.catch(function () { return {}; }), b.catch(function () { return {}; })]).then(function (r) {
+      if (r[0] === null || r[1] === null) { promoOff = true; Array.prototype.forEach.call(document.querySelectorAll('.fd-tt [aria-label="Поднять"]'), function (n) { n.hidden = true; }); }
+      promos = r[0] || {}; boosts = r[1] || {};
+      pool.forEach(function (x) { if (promos[x.id]) { paintPromo(x.el, promos[x.id]); } paintBoost(x); });
+      var up = pool.filter(function (x) { return boosts[x.id] && boosts[x.id].up; });
+      if (up.length) { pool = up.slice(0, 2).concat(pool.filter(function (x) { return up.slice(0, 2).indexOf(x) < 0; })); if (tab === 'all' && !savedMode && list.scrollTop < 40) { render(); } }
+    });
+  }
+  function paintBoost(x) {
+    var b = boosts[x.id] || {}; x.el.classList.toggle('fd-color', !!b.color);
+    var who = x.el.querySelector('.fd-who'); if (!who) { return; } var t = who.querySelector('.fd-urgent');
+    if (b.urgent && !t) { who.appendChild(el('span', 'fd-tag fd-urgent', 'Срочно')); } else if (!b.urgent && t) { t.remove(); }
+  }
+  function paintPromo(c, m) {
+    var t = c.querySelector('.fd-text'); if (!t) { return; }
+    var old = c.querySelector('.fd-promo-box'); if (old) { old.remove(); } var oldB = c.querySelector('.fd-badge'); if (oldB) { oldB.remove(); }
+    var pct = Math.round((m.old_price - m.new_price) / m.old_price * 100), left = Math.max(0, m.max_coupons - m.taken), ended = new Date(m.ends_at) <= new Date();
+    c.appendChild(el('span', 'fd-badge', '−' + pct + '%'));
+    var box = el('div', 'fd-promo-box'), pr = el('div', 'fd-pp'); pr.appendChild(el('s', '', money(m.old_price, m.cur))); pr.appendChild(el('strong', '', money(m.new_price, m.cur))); pr.appendChild(el('em', '', 'вы экономите ' + money(m.old_price - m.new_price, m.cur))); box.appendChild(pr);
+    box.appendChild(el('div', 'fd-pmeta', ended ? 'Акция закончилась' : 'Осталось ' + left + ' из ' + m.max_coupons + ' купонов · взяли ' + m.taken + ' · до ' + dayText(m.ends_at)));
+    var bar = el('div', 'fd-pbar'), fill = el('i'); fill.style.width = Math.min(100, Math.round(m.taken / m.max_coupons * 100)) + '%'; bar.appendChild(fill); box.appendChild(bar);
+    var id = c.getAttribute('data-post'), btn;
+    if (m.my_code) { btn = action(m.my_used ? 'Купон использован' : 'Ваш купон: ' + m.my_code, function () { coupons(); }, !m.my_used); btn.classList.add('fd-code'); }
+    else if (mine.indexOf(id) >= 0) { btn = null; box.appendChild(el('div', 'fd-pmeta', 'Это ваша акция. Купоны гасите в разделе «Я» → «Погасить купон».')); }
+    else if (ended || !left) { btn = action(ended ? 'Акция закончилась' : 'Купоны закончились', function () {}, false); btn.disabled = true; }
+    else { btn = action('Взять купон · −' + money(m.old_price - m.new_price, m.cur), function () { takeCoupon(c, id); }, true); }
+    if (btn) { box.appendChild(btn); }
+    if (m.friend_pct && !ended) { box.appendChild(el('div', 'fd-pmeta', 'Позовите друга по ссылке «Поделиться» — когда он купит, вы получите −' + m.friend_pct + '%.')); }
+    var btns = t.querySelector('.fd-btns'); t.insertBefore(box, btns || null);
+    /* цена и срок уже в блоке акции — повторять их выше не нужно */
+    ['.fd-price', '.fd-facts'].forEach(function (q) { var n = t.querySelector(q); if (n && n.parentNode === t) { n.hidden = true; } });
+  }
+  function takeCoupon(c, id) {
+    var me = load('me.profile', {}) || {}; if (!me.handle) { toast('Чтобы взять купон, заполните свою страницу: имя и @имя.'); fromFeed = true; go('me'); if (window.APP_ME && window.APP_ME.edit) { window.APP_ME.edit(); } return; }
+    SRV.takeCoupon(id, refName()).then(function (code) {
+      var m = promos[id]; m.my_code = code; m.taken += 1; paintPromo(c, m);
+      toast('Купон ваш: ' + code + '. Покажите код продавцу — он в разделе «Я» → «Мои купоны».');
+    }).catch(function (e) { toast(e && e.noFn ? 'Акции включатся после обновления базы.' : (e && /закончил|вашего дела|нет/.test(e.message) ? e.message : 'Купон не получился: нет связи.')); });
+  }
+  /* ---------- всплывающее окно снизу: купоны, погашение, поднятие ---------- */
+  function pop(title) {
+    var o = $('fdPop'); if (!o) { o = el('div', 'fd-sheet'); o.id = 'fdPop'; o.setAttribute('role', 'dialog'); var v = el('button', 'fd-sheet-veil'); v.type = 'button'; v.setAttribute('aria-label', 'Закрыть'); v.addEventListener('click', popClose); o.appendChild(v); var bx = el('div', 'fd-sheet-box'); var h = el('div', 'fd-sheet-head'); h.appendChild(el('strong', '', '')); var x = el('button', 'fd-tool'); x.type = 'button'; x.id = 'fdPopClose'; x.setAttribute('aria-label', 'Закрыть'); x.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>'; x.addEventListener('click', popClose); h.appendChild(x); bx.appendChild(h); var b2 = el('div', 'fd-sheet-list fd-pop'); b2.id = 'fdPopBody'; bx.appendChild(b2); o.appendChild(bx); document.body.appendChild(o); }
+    o.querySelector('.fd-sheet-head strong').textContent = title; $('fdPopBody').textContent = ''; o.hidden = false; return $('fdPopBody');
+  }
+  function popClose() { var o = $('fdPop'); if (o) { o.hidden = true; } }
+  function coupons() {
+    var b = pop('Мои купоны'); b.appendChild(el('p', 'fd-sheet-empty', 'Загружаю…'));
+    SRV.myCoupons().then(function (l) {
+      b.textContent = ''; if (l === null) { b.appendChild(el('p', 'fd-sheet-empty', 'Купоны включатся после обновления базы.')); return; }
+      var total = 0, cur = 'TMT'; l.forEach(function (k) { if (k.used_at && k.saved) { total += +k.saved; cur = k.cur || cur; } });
+      var pig = el('div', 'cp-pig'); pig.appendChild(el('span', '', 'Вы сэкономили с СЭМом')); pig.appendChild(el('strong', '', money(total, cur))); b.appendChild(pig);
+      if (!l.length) { b.appendChild(el('p', 'fd-sheet-empty', 'Купонов пока нет. Загляните во вкладку «Акции» в ленте.')); return; }
+      l.forEach(function (k) {
+        var r = el('div', 'cp-row' + (k.used_at ? ' used' : '')), t = el('div', 'cp-t');
+        t.appendChild(el('strong', '', k.reward ? '−' + k.pct + '% за друга · ' + (k.shop_name || '') : (k.title || 'Акция')));
+        t.appendChild(el('span', '', k.reward ? 'На следующую покупку' : (k.shop_name || '') + ' · ' + money(k.new_price, k.cur) + ' вместо ' + money(k.old_price, k.cur)));
+        t.appendChild(el('span', '', k.used_at ? 'Использован' + (k.saved ? ' · сэкономили ' + money(k.saved, k.cur) : '') : 'Действует до ' + dayText(k.expires_at)));
+        r.appendChild(t); r.appendChild(el('span', 'cp-code', k.code)); b.appendChild(r);
+      });
+      b.appendChild(el('p', 'fd-sheet-rule', 'Покажите код продавцу. Он вводит его у себя, и скидка ваша.'));
+    }).catch(function () { b.textContent = ''; b.appendChild(el('p', 'fd-sheet-empty', 'Нет связи. Купоны появятся, когда связь вернётся.')); });
+  }
+  function redeem() {
+    var shops = window.APP_BIZ ? window.APP_BIZ.pages() : [], b = pop('Погасить купон'), shop = shops[0] ? shops[0].id : null;
+    if (!shops.length) { b.appendChild(el('p', 'fd-sheet-empty', 'Гасить купоны может владелец страницы для работы.')); return; }
+    if (shops.length > 1) { var w = el('div', 'po-opts tight'); shops.forEach(function (x) { var o = el('button', 'po-opt' + (x.id === shop ? ' on' : ''), x.name); o.type = 'button'; o.addEventListener('click', function () { shop = x.id; Array.prototype.forEach.call(w.children, function (n) { n.classList.toggle('on', n === o); }); }); w.appendChild(o); }); b.appendChild(w); }
+    var f = el('form', 'fd-sheet-form'), i = el('input'); i.id = 'cpCode'; i.maxLength = 6; i.autocomplete = 'off'; i.placeholder = 'Код купона, 6 знаков'; i.style.textTransform = 'uppercase'; var go2 = el('button', '', 'OK'); go2.type = 'submit'; f.appendChild(i); f.appendChild(go2); b.appendChild(f);
+    var res = el('div', 'cp-res'); b.appendChild(res);
+    f.addEventListener('submit', function (e) {
+      e.preventDefault(); var v = i.value.trim().toUpperCase(); if (v.length !== 6) { res.className = 'cp-res bad'; res.textContent = 'В коде 6 знаков.'; return; }
+      go2.disabled = true; res.className = 'cp-res'; res.textContent = 'Проверяю…';
+      SRV.redeemCoupon(v, shop).then(function (r) {
+        res.className = 'cp-res good'; res.textContent = r && r.reward ? 'Купон за друга: скидка −' + r.pct + '% на эту покупку.' : 'Купон погашен. «' + ((r && r.title) || 'Акция') + '»: скидка ' + money(r && r.saved, r && r.cur) + '.'; i.value = '';
+      }).catch(function (err) { res.className = 'cp-res bad'; res.textContent = err && err.noFn ? 'Купоны включатся после обновления базы.' : (err && /купон|Купон|Срок|дела/.test(err.message) ? err.message : 'Нет связи. Попробуйте ещё раз.'); })
+        .then(function () { go2.disabled = false; });
+    });
+    window.setTimeout(function () { i.focus(); }, 60);
+  }
+  var PAY = (window.APP_CONFIG && window.APP_CONFIG.payInfo) || 'Оплата по счёту от владельца приложения: реквизиты пришлёт оператор.';
+  function boostSheet(p) {
+    var b = pop('Продвинуть публикацию'), NAMES = { up: ['Поднять наверх', 'Первым в ленте «Для вас»'], color: ['Выделить цветом', 'Золотая рамка — заметнее в ленте'], urgent: ['Пометка «Срочно»', 'Красная метка рядом с именем'] };
+    b.appendChild(el('p', 'fd-sheet-empty', 'Загружаю цены…'));
+    SRV.boostPrices().then(function (l) {
+      b.textContent = ''; if (l === null) { b.appendChild(el('p', 'fd-sheet-empty', 'Продвижение включится после обновления базы.')); return; }
+      ['up', 'color', 'urgent'].forEach(function (k) {
+        var x = l.filter(function (y) { return y.kind === k; })[0]; if (!x) { return; }
+        var r = el('button', 'bo-row'); r.type = 'button'; var t = el('span', 'bo-t'); t.appendChild(el('strong', '', NAMES[k][0])); t.appendChild(el('span', '', NAMES[k][1] + ' · ' + x.days + ' ' + (x.days === 1 ? 'день' : (x.days < 5 ? 'дня' : 'дней')))); r.appendChild(t); r.appendChild(el('em', '', money(x.price, x.cur)));
+        r.addEventListener('click', function () {
+          r.disabled = true;
+          SRV.orderBoost(p.id, k).then(function () { b.textContent = ''; b.appendChild(el('p', 'bo-done', 'Заявка принята: «' + NAMES[k][0] + '», ' + money(x.price, x.cur) + '.')); b.appendChild(el('p', 'fd-sheet-rule', PAY + ' После оплаты публикация продвинется сама.')); })
+            .catch(function (e) { r.disabled = false; toast(e && e.noFn ? 'Продвижение включится после обновления базы.' : 'Заявка не отправилась: нет связи.'); });
+        });
+        b.appendChild(r);
+      });
+      b.appendChild(el('p', 'fd-sheet-rule', 'Платите только за выбранное. Скоро — оплата из своего кошелька в приложении.'));
+    });
+  }
   var postsById = {};
   var DEMO = { shops: [{ id: 'd1', name: 'Кафе «Айна»', kind: 'cafe', city: 'Ашхабад', area: 'Мир 2', about: 'Сегодня плов на углях. Столики до 21:00.', items: [{ t: 'Плов', p: '30' }, { t: 'Манты', p: '25' }], photo: '' }],
     people: [{ id: 'd2', handle: 'selbi', name: 'Сельби', city: 'Ашхабад', about: 'Закат над Копетдагом сегодня.', tags: [], photo: '' }] };
@@ -401,7 +515,8 @@
   function placeOf(p) { var c = ((p.facts || []).filter(function (x) { return x && x[0] === '_country'; })[0] || [])[1] || ''; return c && p.city && c !== window.APP_REGION.name() ? c + ', ' + p.city : (p.city || ''); }
   window.APP_FEED = { place: placeOf, refresh: refresh, go: go, open: open, close: close,
     /* после публикации: лента сверху и свежая */
-    fresh: function () { hideAll(); cur = 'feed'; loadedAt = 0; refresh(); list.scrollTop = 0; },
+    fresh: function (t) { hideAll(); cur = 'feed'; if (t) { tab = t; save('feed.tab', t); savedMode = false; tabs(); } loadedAt = 0; refresh(); list.scrollTop = 0; },
+    coupons: coupons, redeem: redeem,
     /* объявление, открытое с полки сообщества */
     view: function (p, data) { (data.people || []).forEach(function (x) { peopleById[x.id] = x; }); (data.shops || []).forEach(function (x) { shopsById[x.id] = x; }); if (data.me) { peopleById[data.me.id] = data.me; } mine = data.mine || mine; var c = postCard(p); if (!c) { return; } var b = $('adBody'); b.textContent = ''; b.appendChild(c); $('adView').hidden = false; },
     price: function (p) { var u = ((p.facts || []).filter(function (x) { return x && x[0] === '_unit'; })[0] || [])[1] || ''; return typeof p.price === 'number' ? ((u === 'от' ? 'от ' : '') + String(p.price).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' ' + (p.cur || '') + (u && u !== 'от' ? ' ' + u : '')) : ''; },

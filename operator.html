@@ -57,6 +57,7 @@
       <button type="button" class="ghost small" data-f="chosen">Мастер выбран</button>
       <button type="button" class="ghost small" data-f="all">Все</button>
       <button type="button" class="ghost small" data-f="misses">Вопросы без ответа</button>
+      <button type="button" class="ghost small" data-f="money">Оплаты и комиссия</button>
       <span style="flex:1"></span>
       <small id="stamp"></small>
       <button type="button" class="ghost small" id="refresh">Обновить</button>
@@ -104,6 +105,7 @@
   function load() {
     if (busy) { return Promise.resolve(); }
     if (filter === 'misses') { return loadMisses(); }
+    if (filter === 'money') { return loadMoney(); }
     busy = true;
     var q = db.from('requests').select('*').order('created_at', { ascending: false }).limit(100);
     if (filter === 'open') { q = q.in('status', ['new', 'offers']); } else if (filter === 'chosen') { q = q.in('status', ['chosen', 'done']); }
@@ -114,6 +116,46 @@
     }).then(function () { $('stamp').textContent = 'Обновлено в ' + when(new Date().toISOString()).slice(6); })
       .catch(function (e) { msg('Не получилось загрузить: ' + e.message); })
       .then(function () { busy = false; });
+  }
+
+  /* Оплаты: заявки на продвижение ждут подтверждения после оплаты по счёту; комиссия магазинов с купонов — за месяц.
+     Позже эти же заявки будут оплачиваться из кошелька в приложении, и подтверждать их вручную не придётся. */
+  var KIND = { up: 'Поднять наверх', color: 'Выделить цветом', urgent: 'Пометка «Срочно»' };
+  function loadMoney() {
+    busy = true; var box = $('list'), month = new Date(); month.setDate(1);
+    var mstr = month.getFullYear() + '-' + (month.getMonth() < 9 ? '0' : '') + (month.getMonth() + 1) + '-01';
+    return Promise.all([
+      db.from('boost_orders').select('id, post, kind, price, cur, days, status, created_at').eq('status', 'wait').order('created_at').limit(200),
+      db.rpc('shop_fees', { month_start: mstr })
+    ]).then(function (r) {
+      box.textContent = '';
+      if (r[0].error && /boost_orders|schema cache|does not exist/i.test(r[0].error.message)) { box.appendChild(el('p', 'card', 'Оплаты включатся после выполнения 15-promo.txt в Supabase.')); return; }
+      var orders = check(r[0]) || [];
+      box.appendChild(el('h2', '', 'Заявки на продвижение — ждут оплаты: ' + orders.length));
+      if (!orders.length) { box.appendChild(el('p', 'card', 'Новых заявок нет.')); }
+      orders.forEach(function (o) {
+        var c = el('div', 'card new');
+        c.appendChild(el('div', '', (KIND[o.kind] || o.kind) + ' · ' + o.price + ' ' + o.cur + ' · на ' + o.days + ' дн. · ' + when(o.created_at)));
+        c.appendChild(el('small', '', 'Публикация ' + o.post.slice(0, 8) + '…  Подтверждайте, только когда деньги получены.'));
+        var row = el('div', 'bar');
+        [['Оплачено', true], ['Отменить', false]].forEach(function (x) {
+          var b = el('button', x[1] ? 'small' : 'ghost small', x[0]); b.type = 'button';
+          b.addEventListener('click', function () {
+            if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = x[1] ? 'Точно оплачено?' : 'Точно отменить?'; return; }
+            b.disabled = true; db.rpc('boost_paid', { o: o.id, ok: x[1] }).then(function (rr) { check(rr); msg(x[1] ? 'Отмечено как оплаченное: публикация продвинута.' : 'Заявка отменена.', true); load(); }).catch(function (e) { msg('Не получилось: ' + e.message); b.disabled = false; });
+          });
+          row.appendChild(b);
+        });
+        c.appendChild(row); box.appendChild(c);
+      });
+      box.appendChild(el('h2', '', 'Комиссия магазинов с купонов за этот месяц'));
+      if (r[1].error) { box.appendChild(el('p', 'card', 'Не получилось загрузить: ' + r[1].error.message)); return; }
+      var fees = r[1].data || [], total = 0;
+      if (!fees.length) { box.appendChild(el('p', 'card', 'Погашенных купонов в этом месяце пока нет.')); return; }
+      fees.forEach(function (f) { total += +f.fee; box.appendChild(el('div', 'card', f.name + ' — купонов: ' + f.coupons + ', к оплате: ' + (+f.fee).toFixed(2) + ' TMT')); });
+      box.appendChild(el('p', '', 'Итого к выставлению счетов: ' + total.toFixed(2) + ' TMT. 3% от цены по акции и 3 маната за каждого нового покупателя по ссылке друга.'));
+    }).then(function () { $('stamp').textContent = 'Обновлено в ' + when(new Date().toISOString()).slice(6); })
+      .catch(function (e) { msg('Не получилось загрузить: ' + e.message); }).then(function () { busy = false; });
   }
 
   /* Вопросы, на которые СЭМ не ответил: одинаковые собраны вместе, частые сверху. */

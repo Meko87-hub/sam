@@ -1,0 +1,229 @@
+-- СЭМ: акции с купонами, «приведи друга» и платное поднятие объявлений.
+-- Выполнять после 14-feed.txt. Можно запускать повторно.
+-- Деньги здесь только учитываются: заказ получает сумму и статус. Сейчас оплату подтверждает оператор,
+-- позже тот же заказ будет оплачиваться из кошелька человека — таблицы под это уже готовы.
+
+-- ---------- условия акции: привязаны к публикации страницы для работы ----------
+create table if not exists public.promos (
+  post uuid primary key references public.posts (id) on delete cascade,
+  shop uuid not null references public.shops (id) on delete cascade,
+  old_price numeric(12,2) not null check (old_price > 0),
+  new_price numeric(12,2) not null check (new_price >= 0),
+  cur text not null default 'TMT' check (cur ~ '^[A-Z]{3}$'),
+  ends_at timestamptz not null,
+  max_coupons integer not null default 100 check (max_coupons between 1 and 10000),
+  friend_pct integer not null default 10 check (friend_pct between 0 and 50),
+  created_at timestamptz not null default now(),
+  check (new_price < old_price)
+);
+alter table public.promos enable row level security;
+revoke all on public.promos from anon, authenticated;
+
+-- ---------- купоны ----------
+create table if not exists public.coupons (
+  id uuid primary key default gen_random_uuid(),
+  post uuid not null references public.posts (id) on delete cascade,
+  who uuid not null references auth.users (id) on delete cascade,
+  code text not null unique check (code ~ '^[A-Z0-9]{6}$'),
+  ref uuid references auth.users (id) on delete set null,
+  reward boolean not null default false,
+  pct integer check (pct between 1 and 50),
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null,
+  used_at timestamptz,
+  saved numeric(12,2),
+  fee numeric(12,2) not null default 0
+);
+create unique index if not exists coupons_once on public.coupons (post, who) where not reward;
+alter table public.coupons enable row level security;
+revoke all on public.coupons from anon, authenticated;
+
+create or replace function public.coupon_code() returns text
+language plpgsql volatile set search_path = public as $$
+declare c text;
+begin
+  loop
+    c := upper(substr(md5(random()::text || clock_timestamp()::text), 1, 6));
+    if length(c) = 6 and not exists (select 1 from public.coupons where code = c) then return c; end if;
+  end loop;
+end $$;
+
+-- Магазин объявляет акцию к своей публикации. Не больше 2 действующих акций у одного дела.
+create or replace function public.create_promo(p uuid, old_price numeric, new_price numeric, cur text, days integer, max_coupons integer, friend_pct integer) returns boolean
+language plpgsql volatile security definer set search_path = public as $$
+declare s uuid;
+begin
+  select shop into s from public.posts where id = p and author = auth.uid();
+  if s is null then raise exception 'акцию объявляет только страница для работы, к своей публикации'; end if;
+  if days not between 1 and 30 then raise exception 'срок акции — от 1 до 30 дней'; end if;
+  if (select count(*) from public.promos where shop = s and ends_at > now()) >= 2 then raise exception 'У дела уже 2 действующие акции. Дождитесь окончания одной из них.'; end if;
+  insert into public.promos (post, shop, old_price, new_price, cur, ends_at, max_coupons, friend_pct)
+  values (p, s, old_price, new_price, upper(cur), now() + make_interval(days => days), max_coupons, friend_pct);
+  return true;
+end $$;
+revoke all on function public.create_promo(uuid, numeric, numeric, text, integer, integer, integer) from public, anon;
+grant execute on function public.create_promo(uuid, numeric, numeric, text, integer, integer, integer) to authenticated;
+
+-- Условия акций для ленты: цены, срок, сколько купонов взято, мой ли купон.
+create or replace function public.promo_info(ids uuid[]) returns table (post uuid, old_price numeric, new_price numeric, cur text, ends_at timestamptz, max_coupons integer, taken integer, friend_pct integer, my_code text, my_used boolean)
+language sql stable security definer set search_path = public as $$
+  select m.post, m.old_price, m.new_price, m.cur, m.ends_at, m.max_coupons,
+    (select count(*)::integer from public.coupons c where c.post = m.post and not c.reward),
+    m.friend_pct,
+    (select c.code from public.coupons c where c.post = m.post and c.who = auth.uid() and not c.reward),
+    coalesce((select c.used_at is not null from public.coupons c where c.post = m.post and c.who = auth.uid() and not c.reward), false)
+  from public.promos m join public.posts p on p.id = m.post
+  where m.post = any (ids[1:200]) and not p.hidden
+$$;
+revoke all on function public.promo_info(uuid[]) from public, anon;
+grant execute on function public.promo_info(uuid[]) to authenticated;
+
+-- Взять купон. ref — имя (@handle) того, кто прислал ссылку: ему достанется скидка, когда друг купит.
+create or replace function public.take_coupon(p uuid, ref_handle text) returns text
+language plpgsql volatile security definer set search_path = public as $$
+declare m public.promos; c text; r uuid;
+begin
+  if auth.uid() is null then raise exception 'нужен вход'; end if;
+  select * into m from public.promos where post = p;
+  if m.post is null or exists (select 1 from public.posts where id = p and hidden) then raise exception 'акции нет'; end if;
+  select code into c from public.coupons where post = p and who = auth.uid() and not reward;
+  if c is not null then return c; end if;
+  if m.ends_at <= now() then raise exception 'Акция закончилась.'; end if;
+  if m.shop in (select public.my_shops()) then raise exception 'Это акция вашего дела.'; end if;
+  if (select count(*) from public.coupons where post = p and not reward) >= m.max_coupons then raise exception 'Купоны закончились.'; end if;
+  if ref_handle is not null and ref_handle <> '' then select id into r from public.people where handle = lower(ref_handle); end if;
+  if r = auth.uid() then r := null; end if;
+  c := public.coupon_code();
+  insert into public.coupons (post, who, code, ref, expires_at) values (p, auth.uid(), c, r, m.ends_at);
+  return c;
+end $$;
+revoke all on function public.take_coupon(uuid, text) from public, anon;
+grant execute on function public.take_coupon(uuid, text) to authenticated;
+
+-- Мои купоны и копилка экономии.
+create or replace function public.my_coupons() returns table (id uuid, post uuid, code text, reward boolean, pct integer, expires_at timestamptz, used_at timestamptz, saved numeric, title text, shop_name text, old_price numeric, new_price numeric, cur text)
+language sql stable security definer set search_path = public as $$
+  select c.id, c.post, c.code, c.reward, c.pct, c.expires_at, c.used_at, c.saved, p.title, s.name, m.old_price, m.new_price, m.cur
+  from public.coupons c join public.posts p on p.id = c.post join public.promos m on m.post = c.post join public.shops s on s.id = m.shop
+  where c.who = auth.uid() order by (c.used_at is null) desc, c.created_at desc limit 200
+$$;
+revoke all on function public.my_coupons() from public, anon;
+grant execute on function public.my_coupons() to authenticated;
+
+-- Продавец гасит купон по коду. Комиссия приложения записывается сразу: 3% от цены по акции,
+-- и 3 маната за нового покупателя, который пришёл по ссылке друга. Счёт — раз в месяц.
+create or replace function public.redeem_coupon(c text, s uuid) returns table (saved numeric, cur text, title text, reward boolean, pct integer)
+language plpgsql volatile security definer set search_path = public as $$
+declare k public.coupons; m public.promos; t text; sv numeric; first_buy boolean;
+begin
+  if s is null or s not in (select public.my_shops()) then raise exception 'гасить купоны может только владелец дела'; end if;
+  select * into k from public.coupons where code = upper(btrim(c)) for update;
+  if k.id is null then raise exception 'Такого купона нет. Проверьте код.'; end if;
+  select * into m from public.promos where post = k.post;
+  if m.shop <> s then raise exception 'Этот купон другого дела.'; end if;
+  if k.used_at is not null then raise exception 'Купон уже использован.'; end if;
+  if k.expires_at <= now() then raise exception 'Срок купона истёк.'; end if;
+  select p.title into t from public.posts p where p.id = k.post;
+  sv := case when k.reward then null else m.old_price - m.new_price end;
+  first_buy := not exists (select 1 from public.coupons x join public.promos y on y.post = x.post where x.who = k.who and y.shop = s and x.used_at is not null);
+  update public.coupons set used_at = now(), saved = sv, fee = case when k.reward then 0 else round(m.new_price * 0.03, 2) end where id = k.id;
+  -- друг пришёл по ссылке и это его первая покупка в этом деле: тому, кто позвал, — скидка
+  if not k.reward and k.ref is not null and first_buy and m.friend_pct > 0 then
+    insert into public.coupons (post, who, code, reward, pct, expires_at, fee) values (k.post, k.ref, public.coupon_code(), true, m.friend_pct, now() + interval '30 days', 3);
+  end if;
+  return query select sv, m.cur, t, k.reward, k.pct;
+end $$;
+revoke all on function public.redeem_coupon(text, uuid) from public, anon;
+grant execute on function public.redeem_coupon(text, uuid) to authenticated;
+
+-- ---------- платное поднятие объявлений ----------
+create table if not exists public.boost_prices (
+  kind text primary key check (kind in ('up', 'color', 'urgent')),
+  price numeric(10,2) not null check (price >= 0),
+  cur text not null default 'TMT',
+  days integer not null check (days between 1 and 30)
+);
+insert into public.boost_prices (kind, price, cur, days) values ('up', 5, 'TMT', 1), ('color', 3, 'TMT', 7), ('urgent', 3, 'TMT', 7) on conflict (kind) do nothing;
+alter table public.boost_prices enable row level security;
+revoke all on public.boost_prices from anon, authenticated;
+grant select on public.boost_prices to authenticated;
+drop policy if exists boost_prices_read on public.boost_prices;
+create policy boost_prices_read on public.boost_prices for select to authenticated using (true);
+
+create table if not exists public.boost_orders (
+  id uuid primary key default gen_random_uuid(),
+  post uuid not null references public.posts (id) on delete cascade,
+  who uuid not null references auth.users (id) on delete cascade,
+  kind text not null references public.boost_prices (kind),
+  price numeric(10,2) not null,
+  cur text not null,
+  days integer not null,
+  status text not null default 'wait' check (status in ('wait', 'paid', 'cancel')),
+  paid_by text check (paid_by in ('operator', 'wallet')),
+  created_at timestamptz not null default now(),
+  paid_at timestamptz,
+  until timestamptz
+);
+alter table public.boost_orders enable row level security;
+revoke all on public.boost_orders from anon, authenticated;
+grant select on public.boost_orders to authenticated;
+drop policy if exists boost_orders_read on public.boost_orders;
+create policy boost_orders_read on public.boost_orders for select to authenticated using (who = auth.uid() or public.is_operator());
+
+-- Заказ на поднятие своей публикации. Одна неоплаченная заявка одного вида на публикацию.
+create or replace function public.order_boost(p uuid, k text) returns uuid
+language plpgsql volatile security definer set search_path = public as $$
+declare b public.boost_prices; o uuid;
+begin
+  if not exists (select 1 from public.posts where id = p and author = auth.uid() and not hidden) then raise exception 'поднять можно только свою публикацию'; end if;
+  select * into b from public.boost_prices where kind = k;
+  if b.kind is null then raise exception 'нет такой услуги'; end if;
+  select id into o from public.boost_orders where post = p and kind = k and status = 'wait';
+  if o is not null then return o; end if;
+  insert into public.boost_orders (post, who, kind, price, cur, days) values (p, auth.uid(), k, b.price, b.cur, b.days) returning id into o;
+  return o;
+end $$;
+revoke all on function public.order_boost(uuid, text) from public, anon;
+grant execute on function public.order_boost(uuid, text) to authenticated;
+
+-- Оператор подтверждает оплату или отменяет заявку.
+create or replace function public.boost_paid(o uuid, ok boolean) returns boolean
+language plpgsql volatile security definer set search_path = public as $$
+begin
+  if not public.is_operator() then raise exception 'только оператор'; end if;
+  if ok then
+    update public.boost_orders set status = 'paid', paid_by = 'operator', paid_at = now(), until = now() + make_interval(days => days) where id = o and status = 'wait';
+  else
+    update public.boost_orders set status = 'cancel' where id = o and status = 'wait';
+  end if;
+  return found;
+end $$;
+revoke all on function public.boost_paid(uuid, boolean) from public, anon;
+grant execute on function public.boost_paid(uuid, boolean) to authenticated;
+
+-- Какие публикации сейчас подняты, выделены цветом или помечены «Срочно».
+create or replace function public.post_boosts(ids uuid[]) returns table (post uuid, up timestamptz, color timestamptz, urgent timestamptz)
+language sql stable security definer set search_path = public as $$
+  select o.post,
+    max(case when o.kind = 'up' then o.paid_at end) filter (where o.until > now()),
+    max(case when o.kind = 'color' then o.until end) filter (where o.until > now()),
+    max(case when o.kind = 'urgent' then o.until end) filter (where o.until > now())
+  from public.boost_orders o where o.status = 'paid' and o.until > now() and o.post = any (ids[1:200]) group by o.post
+$$;
+revoke all on function public.post_boosts(uuid[]) from public, anon;
+grant execute on function public.post_boosts(uuid[]) to authenticated;
+
+-- Для оператора: что начислить магазинам за месяц (комиссия с купонов).
+create or replace function public.shop_fees(month_start date) returns table (shop uuid, name text, coupons integer, fee numeric)
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.is_operator() then raise exception 'только оператор'; end if;
+  return query select m.shop, s.name, count(*)::integer, sum(c.fee)
+    from public.coupons c join public.promos m on m.post = c.post join public.shops s on s.id = m.shop
+    where c.fee > 0 and (
+      (not c.reward and c.used_at >= month_start and c.used_at < (month_start + interval '1 month'))
+      or (c.reward and c.created_at >= month_start and c.created_at < (month_start + interval '1 month')))
+    group by m.shop, s.name order by sum(c.fee) desc;
+end $$;
+revoke all on function public.shop_fees(date) from public, anon;
+grant execute on function public.shop_fees(date) to authenticated;

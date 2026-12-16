@@ -241,6 +241,24 @@
     },
     removeComment: function (id) { return rpcN('comment_remove', { c: id }); },
     reportComment: function (id) { return ready().then(function () { return client.from('comment_reports').insert({ comment: id }); }).then(function (r) { if (r.error && r.error.code !== '23505') { fail(r.error); } }); },
+    /* ---------- акции, купоны, поднятие (15-promo.txt). null — SQL ещё не выполнен ---------- */
+    promoInfo: function (ids) {
+      if (!ids.length) { return Promise.resolve({}); }
+      return ready().then(function () { return client.rpc('promo_info', { ids: ids.slice(0, 200) }); }).then(function (r) {
+        if (r.error) { if (noFn(r.error)) { return null; } fail(r.error); } var o = {}; (r.data || []).forEach(function (x) { o[x.post] = x; }); return o;
+      });
+    },
+    createPromo: function (post, d) { return rpcN('create_promo', { p: post, old_price: d.old, new_price: d.now, cur: d.cur, days: d.days, max_coupons: d.max, friend_pct: d.friend }); },
+    takeCoupon: function (post, ref) { return rpcN('take_coupon', { p: post, ref_handle: ref || '' }); },
+    myCoupons: function () { return ready().then(function () { return client.rpc('my_coupons'); }).then(function (r) { if (r.error) { if (noFn(r.error)) { return null; } fail(r.error); } return r.data || []; }); },
+    redeemCoupon: function (code, shop) { return ready().then(function () { return client.rpc('redeem_coupon', { c: code, s: shop }); }).then(function (r) { if (r.error) { if (noFn(r.error)) { var e = new Error('нужно обновление базы'); e.noFn = true; throw e; } fail(r.error); } return (r.data || [])[0] || null; }); },
+    boostPrices: function () { return ready().then(function () { return client.from('boost_prices').select('kind, price, cur, days'); }).then(function (r) { return r.error ? null : (r.data || []); }); },
+    orderBoost: function (post, kind) { return rpcN('order_boost', { p: post, k: kind }); },
+    myOrders: function () { return ready().then(function () { return client.from('boost_orders').select('id, post, kind, price, cur, days, status, created_at, until').order('created_at', { ascending: false }).limit(50); }).then(function (r) { return r.error ? [] : (r.data || []); }); },
+    postBoosts: function (ids) {
+      if (!ids.length) { return Promise.resolve({}); }
+      return ready().then(function () { return client.rpc('post_boosts', { ids: ids.slice(0, 200) }); }).then(function (r) { if (r.error) { return noFn(r.error) ? null : {}; } var o = {}; (r.data || []).forEach(function (x) { o[x.post] = x; }); return o; });
+    },
     reportPost: function (id, reason) {
       return ready().then(function () { return client.from('post_reports').insert({ post: id, reason: reason || '' }); })
         .then(function (r) { if (r.error && r.error.code !== '23505') { fail(r.error); } });
