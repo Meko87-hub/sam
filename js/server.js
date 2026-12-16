@@ -112,6 +112,8 @@
         });
       });
     },
+    /* Удалить чат у себя: переписка пропадает только у меня, у собеседника остаётся. Нет функции в базе — ошибка с noFn. */
+    deleteChat: function (chatId) { return rpcN('chat_delete', { c: chatId }); },
     /* Сообщения чата: без afterId последние 80, с afterId только новые. mine проставляется здесь. */
     messages: function (chatId, afterId) {
       return ready().then(function (u) {

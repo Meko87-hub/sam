@@ -320,4 +320,22 @@ ok('пока не оплачено, не поднято', (await q(C,`select * f
 ok('оператор видит заявку и подтверждает', (await q(OP,`select * from public.boost_orders where status='wait'`)).rows.length >= 1 && (await q(OP,`select public.boost_paid($1,true) as r`,[ord])).rows[0].r === true);
 ok('после оплаты объявление поднято', !!(await q(C,`select * from public.post_boosts(array[$1]::uuid[])`,[ap])).rows[0].up);
 ok('цены услуг видны всем, изменить нельзя', (await q(C,`select * from public.boost_prices`)).rows.length === 3 && !!(await q(C,`update public.boost_prices set price=0`)).error);
+
+// ---------- 16: удалить чат у себя ----------
+await db.exec(fs.readFileSync('16-chat-delete.txt','utf8').replace(/notify[^;]*;/,''));
+await db.exec(fs.readFileSync('16-chat-delete.txt','utf8').replace(/notify[^;]*;/,''));   // повторный запуск
+const dc = (await q(A,`select public.open_chat($1) as id`,[B])).rows[0].id;
+await q(B,`insert into public.messages (chat_id,text) values ($1,'старое от Б')`,[dc]);
+ok('до удаления А видит чат и сообщение', (await q(A,`select * from public.chats where id=$1`,[dc])).rows.length === 1 && (await q(A,`select * from public.messages where chat_id=$1`,[dc])).rows.length >= 1);
+ok('чужой не может удалить чат', !!(await q(OP,`select public.chat_delete($1)`,[dc])).error);
+ok('А удаляет чат', (await q(A,`select public.chat_delete($1) as r`,[dc])).rows[0]?.r === true);
+ok('у А чата нет в списке', (await q(A,`select * from public.chats where id=$1`,[dc])).rows.length === 0);
+ok('у А нет старых сообщений', (await q(A,`select * from public.messages where chat_id=$1`,[dc])).rows.length === 0);
+ok('у Б переписка осталась', (await q(B,`select * from public.chats where id=$1`,[dc])).rows.length === 1 && (await q(B,`select * from public.messages where chat_id=$1`,[dc])).rows.length >= 1);
+ok('А не видит таблицу удалений напрямую', !!(await q(A,`select * from public.chat_clears`)).error);
+await new Promise(r=>setTimeout(r,20));
+await q(B,`insert into public.messages (chat_id,text) values ($1,'новое от Б')`,[dc]);
+const after = (await q(A,`select text from public.messages where chat_id=$1`,[dc])).rows.map(r=>r.text);
+ok('новое сообщение возвращает чат, но без старой переписки', (await q(A,`select * from public.chats where id=$1`,[dc])).rows.length === 1 && after.length === 1 && after[0] === 'новое от Б', after);
+ok('А снова пишет в этот чат', !(await q(A,`insert into public.messages (chat_id,text) values ($1,'привет')`,[dc])).error);
 console.log('ошибок:', bad); process.exit(bad?1:0);

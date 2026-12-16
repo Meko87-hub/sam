@@ -68,12 +68,64 @@
       box.appendChild(strip);
     }
     chats.forEach(function (c) {
-      box.appendChild(row(c.other, (c.lastMine && c.lastText ? 'Вы: ' : '') + (c.lastText || 'Напишите первым'), c.lastText ? when(c.lastAt) : '', c.unread, function () { openChat(c.id, c.other); }));
+      box.appendChild(swipeRow(c, row(c.other, (c.lastMine && c.lastText ? 'Вы: ' : '') + (c.lastText || 'Напишите первым'), c.lastText ? when(c.lastAt) : '', c.unread, function () { openChat(c.id, c.other); })));
     });
     var empty = $('peEmpty');
     empty.hidden = chats.length > 0 || !hasPage();
     empty.textContent = 'Чатов пока нет. Найдите человека по имени и напишите ему.';
     badge();
+  }
+  /* ---------- удалить чат: удержание или свайп справа налево ---------- */
+  var HOLD = 600, OPEN = 88, opened = null;
+  function shut(item) { if (item) { item.classList.remove('open', 'moving'); item.querySelector('.pe-row').style.transform = ''; } if (opened === item) { opened = null; } }
+  function swipeRow(c, b) {
+    var item = el('div', 'pe-item'), del = el('button', 'pe-del', 'Удалить'); del.type = 'button'; del.tabIndex = -1;
+    del.addEventListener('click', function (e) { e.stopPropagation(); ask(c); });
+    item.appendChild(del); item.appendChild(b);
+    var x0 = 0, y0 = 0, dx = 0, mode = '', hold = null, base = 0, eat = false;
+    function stopHold() { window.clearTimeout(hold); hold = null; b.classList.remove('holding'); }
+    b.addEventListener('pointerdown', function (e) {
+      if (e.button) { return; } x0 = e.clientX; y0 = e.clientY; dx = 0; mode = ''; eat = false; base = item.classList.contains('open') ? -OPEN : 0;
+      if (opened && opened !== item) { shut(opened); }
+      b.classList.add('holding');
+      hold = window.setTimeout(function () { hold = null; b.classList.remove('holding'); eat = true; if (navigator.vibrate) { try { navigator.vibrate(15); } catch (er) { /* без вибрации */ } } shut(item); ask(c); }, HOLD);
+    });
+    b.addEventListener('pointermove', function (e) {
+      var mx = e.clientX - x0, my = e.clientY - y0;
+      if (!mode && (Math.abs(mx) > 8 || Math.abs(my) > 8)) { stopHold(); mode = Math.abs(mx) > Math.abs(my) ? 'x' : 'y'; if (mode === 'x') { item.classList.add('moving'); b.style.transition = 'none'; try { b.setPointerCapture(e.pointerId); } catch (er) { /* без захвата */ } } }
+      if (mode === 'x') { dx = Math.max(-OPEN - 24, Math.min(0, base + mx)); b.style.transform = 'translateX(' + dx + 'px)'; }
+    });
+    function end() {
+      stopHold();
+      if (mode === 'x') { eat = true; b.style.transition = ''; if (dx < -OPEN / 2) { item.classList.remove('moving'); item.classList.add('open'); b.style.transform = 'translateX(' + (-OPEN) + 'px)'; opened = item; } else { shut(item); } }
+      mode = '';
+    }
+    b.addEventListener('pointerup', end); b.addEventListener('pointercancel', function () { stopHold(); if (mode === 'x') { b.style.transition = ''; shut(item); } mode = ''; });
+    b.addEventListener('pointerleave', function () { if (mode !== 'x') { stopHold(); } });
+    b.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    /* после жеста касание не открывает чат; открытую строку первое касание просто закрывает */
+    b.addEventListener('click', function (e) { if (eat || (item.classList.contains('open') && mode === '')) { if (!eat) { shut(item); } eat = false; e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+    return item;
+  }
+  var asking = null;
+  function ask(c) {
+    asking = c; var name = (c.other && c.other.name) || 'этим человеком';
+    $('peAskTitle').textContent = 'Удалить чат с ' + name + '?';
+    $('peAskText').textContent = 'Переписка исчезнет только у вас. У ' + ((c.other && c.other.name) || 'собеседника') + ' она останется. Если вам напишут снова, чат вернётся с новыми сообщениями.';
+    $('peAsk').hidden = false; $('peAskYes').focus();
+  }
+  function closeAsk() { $('peAsk').hidden = true; asking = null; }
+  $('peAskNo').addEventListener('click', closeAsk);
+  $('peAsk').addEventListener('click', function (e) { if (e.target === $('peAsk')) { closeAsk(); } });
+  $('peAskYes').addEventListener('click', function () { var c = asking; closeAsk(); if (c) { removeChat(c, false); } });
+  /* Удаление: строка сразу уходит из списка; если сервер не ответил — возвращается с объяснением. */
+  function removeChat(c, fromChat) {
+    var keep = chats.slice(); chats = chats.filter(function (x) { return x.id !== c.id; }); if (opened) { opened = null; }
+    if (fromChat) { stopPolling(); cur = null; openPeople(); } else { drawChats(); }
+    return SRV.deleteChat(c.id).then(function () { toast('Чат удалён.'); loadChats(true); }).catch(function (e) {
+      chats = keep; if (!people.hidden && !$('peQ').value.trim()) { drawChats(); }
+      info(e && e.noFn ? 'Удаление чатов включится после обновления базы.' : 'Чат не удалился: нет связи с сервером. Попробуйте ещё раз.', true);
+    });
   }
   function badge() {
     var n = chats.reduce(function (s, c) { return s + c.unread; }, 0);
@@ -640,7 +692,7 @@
     post(text);
   });
   function drawBlock() { $('chBlock').textContent = cur && cur.blocked ? 'Разблокировать' : 'Заблокировать'; note(cur && cur.blocked ? 'Вы заблокировали этого человека. Он не может вам писать.' : ''); }
-  $('chMenu').addEventListener('click', function () { var box = $('chMenuBox'); box.hidden = !box.hidden; this.setAttribute('aria-expanded', box.hidden ? 'false' : 'true'); $('chReport').textContent = 'Пожаловаться'; });
+  $('chMenu').addEventListener('click', function () { var box = $('chMenuBox'); box.hidden = !box.hidden; this.setAttribute('aria-expanded', box.hidden ? 'false' : 'true'); $('chReport').textContent = 'Пожаловаться'; $('chDelete').textContent = 'Удалить чат'; $('chDelete').removeAttribute('data-sure'); });
   $('chBlock').addEventListener('click', function () {
     if (!cur) { return; }
     var now = !cur.blocked, id = cur.other.id;
@@ -653,6 +705,13 @@
     this.removeAttribute('data-sure');
     SRV.report(cur.other.id, 'other').then(function () { $('chMenuBox').hidden = true; if (window.APP_SAM) { window.APP_SAM.toast('Жалоба отправлена. Мы её рассмотрим.'); } })
       .catch(function () { note('Жалоба не отправилась: нет связи с сервером.'); });
+  });
+  $('chDelete').addEventListener('click', function () {
+    if (!cur) { return; }
+    if (this.getAttribute('data-sure') !== cur.id) { this.setAttribute('data-sure', cur.id); this.textContent = 'Удалить переписку у себя? Нажмите ещё раз'; return; }
+    this.removeAttribute('data-sure'); $('chMenuBox').hidden = true; $('chMenu').setAttribute('aria-expanded', 'false');
+    var c = chats.filter(function (x) { return x.id === cur.id; })[0] || { id: cur.id, other: cur.other };
+    returnTo = null; chat.hidden = true; removeChat(c, true);
   });
   /* Со страницы собеседника «назад» ведёт обратно в этот же чат, а не в общий список. */
   var returnTo = null;

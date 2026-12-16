@@ -1,0 +1,45 @@
+-- СЭМ: удалить чат у себя.
+-- Переписка пропадает только у того, кто удалил. У собеседника она остаётся (так нельзя стереть чужие доказательства).
+-- Если собеседник напишет снова, чат вернётся в список, но только с новыми сообщениями.
+-- Выполнять после 05-chat.txt. Можно запускать повторно.
+
+create table if not exists public.chat_clears (
+  person uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  chat_id uuid not null references public.chats (id) on delete cascade,
+  cleared_at timestamptz not null default now(),
+  primary key (person, chat_id)
+);
+alter table public.chat_clears enable row level security;
+revoke all on public.chat_clears from anon, authenticated;
+
+-- С какого момента этот человек видит чат (до удаления — с самого начала).
+create or replace function public.chat_seen_from(chat uuid) returns timestamptz
+language sql stable security definer set search_path = public as $$
+  select coalesce((select cleared_at from public.chat_clears where person = auth.uid() and chat_id = chat), '-infinity'::timestamptz)
+$$;
+revoke all on function public.chat_seen_from(uuid) from public, anon;
+grant execute on function public.chat_seen_from(uuid) to authenticated;
+
+-- Удалить чат у себя: только свой чат.
+create or replace function public.chat_delete(c uuid) returns boolean
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null or public.chat_other(c) is null then raise exception 'чат не найден'; end if;
+  insert into public.chat_clears (person, chat_id, cleared_at) values (auth.uid(), c, now())
+    on conflict (person, chat_id) do update set cleared_at = now();
+  return true;
+end $$;
+revoke all on function public.chat_delete(uuid) from public, anon;
+grant execute on function public.chat_delete(uuid) to authenticated;
+
+-- Список чатов: удалённый не показывается, пока не придёт новое сообщение.
+drop policy if exists chats_read on public.chats;
+create policy chats_read on public.chats for select to authenticated
+  using (auth.uid() in (a, b) and last_at > public.chat_seen_from(id));
+
+-- Сообщения: после удаления видны только новые.
+drop policy if exists messages_read on public.messages;
+create policy messages_read on public.messages for select to authenticated
+  using (public.chat_other(chat_id) is not null and created_at > public.chat_seen_from(chat_id));
+
+notify pgrst, 'reload schema';

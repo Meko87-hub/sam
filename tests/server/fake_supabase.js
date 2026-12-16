@@ -83,9 +83,9 @@
         rows.push(row); put(d); return { data: [row], error: null };
       }
       if (this.t === 'requests' && !op) { rows = rows.filter(function (r) { return r.user_id === u.id; }); }
-      if (this.t === 'chats') { rows = rows.filter(function (c) { return c.a === u.id || c.b === u.id; }); }
+      if (this.t === 'chats') { rows = rows.filter(function (c) { var cl = (d.chat_clears || []).filter(function (x) { return x.person === u.id && x.chat_id === c.id; })[0]; return (c.a === u.id || c.b === u.id) && (!cl || c.last_at > cl.at); }); }
       if (this.t === 'blocks') { rows = rows.filter(function (b) { return b.blocker === u.id; }); }
-      if (this.t === 'messages') { var mine = (d.chats || []).filter(function (c) { return c.a === u.id || c.b === u.id; }).map(function (c) { return c.id; }); rows = rows.filter(function (m) { return mine.indexOf(m.chat_id) >= 0; }); }
+      if (this.t === 'messages') { var mine = (d.chats || []).filter(function (c) { return c.a === u.id || c.b === u.id; }).map(function (c) { return c.id; }); rows = rows.filter(function (m) { var cl = (d.chat_clears || []).filter(function (x) { return x.person === u.id && x.chat_id === m.chat_id; })[0]; return mine.indexOf(m.chat_id) >= 0 && (!cl || m.created_at > cl.at); }); }
       if (this.t === 'people' && this.op === 'update') {
         if ((self.p.photo || '').length > 70000 || (self.p.about || '').length > 140 || (self.p.tags || []).length > 8) { return { data: null, error: { code: '23514', message: 'new row for relation "people" violates check constraint' } }; }
 rows = rows.filter(function (r) { return r.id === u.id; });
@@ -189,6 +189,14 @@ rows = rows.filter(function (r) { return r.id === u.id; });
           }
           var res = (args.ids || []).map(function (id) { var l = sd2.post_stars.filter(function (x) { return x.post === id; }); return { post: id, n: l.length, mine: l.some(function (x) { return su && x.who === su.id; }) }; }).filter(function (x) { return x.n; });
           return Promise.resolve({ data: res, error: null });
+        }
+        if (name === 'chat_delete') {
+          if (localStorage.getItem('fake.nochatdel') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.chat_delete' } }); }
+          if (localStorage.getItem('fake.offline') === '1') { return Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }); }
+          var cd = db(), cu = me(); cd.chat_clears = cd.chat_clears || [];
+          if (!(cd.chats || []).some(function (c) { return c.id === args.c && (c.a === cu.id || c.b === cu.id); })) { return Promise.resolve({ data: null, error: { message: 'чат не найден' } }); }
+          cd.chat_clears = cd.chat_clears.filter(function (x) { return !(x.person === cu.id && x.chat_id === args.c); }); cd.chat_clears.push({ person: cu.id, chat_id: args.c, at: new Date().toISOString() }); put(cd);
+          return Promise.resolve({ data: true, error: null });
         }
         if (name === 'my_shops') { if (localStorage.getItem('fake.noshops') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.my_shops' } }); } var sd = db(), su = me(); return Promise.resolve({ data: (sd.shops || []).filter(function (r) { return r.owner === su.id; }).map(function (r) { return r.id; }), error: null }); }
         if (localStorage.getItem('fake.offline') === '1') { return Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }); }

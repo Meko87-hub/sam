@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="СЭМ">
-<link rel="stylesheet" href="css/app.css?v=12162028">
+<link rel="stylesheet" href="css/app.css?v=12162049">
 </head>
 <body>
 <div class="app" id="app">
@@ -68,7 +68,7 @@
   <!-- Лента «Рядом»: главный экран приложения -->
   <section class="feed" id="feed" aria-label="Лента">
     <div class="fd-top">
-      <small class="ver" id="ver">версия 16.12 20:28</small>
+      <small class="ver" id="ver">версия 16.12 20:49</small>
       <button type="button" class="fd-new" id="fdNew" aria-label="Новая публикация" hidden><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
       <div class="fd-tabs2" id="fdTabs" role="tablist" aria-label="Лента">
         <button type="button" role="tab" data-tab="friends">Друзья</button>
@@ -489,6 +489,15 @@
   </section>
 
   <!-- Переписка -->
+  <div class="pe-ask" id="peAsk" hidden role="dialog" aria-modal="true" aria-labelledby="peAskTitle">
+    <div class="pe-ask-box">
+      <strong id="peAskTitle">Удалить чат?</strong>
+      <p id="peAskText"></p>
+      <button type="button" class="pe-ask-yes" id="peAskYes">Удалить</button>
+      <button type="button" class="pe-ask-no" id="peAskNo">Отмена</button>
+    </div>
+  </div>
+
   <section class="page chat" id="chat" hidden aria-label="Чат">
     <div class="ch-head">
       <button type="button" class="icon-btn" id="chBack" aria-label="Назад к чатам">
@@ -506,6 +515,7 @@
     <div class="ch-menu" id="chMenuBox" hidden>
       <button type="button" id="chBlock">Заблокировать</button>
       <button type="button" id="chReport">Пожаловаться</button>
+      <button type="button" id="chDelete" class="ch-del">Удалить чат</button>
     </div>
     <div class="ch-sky" id="chSky" hidden>
       <div class="ch-sky-box" role="dialog" aria-label="Созвездие переписки">
@@ -548,25 +558,25 @@
 
   <div class="toast" id="toast" role="status" hidden></div>
 </div>
-<script src="js/faq.js?v=12162028"></script>
-<script src="js/matcher.js?v=12162028"></script>
-<script src="js/region.js?v=12162028"></script>
-<script src="js/places.js?v=12162028"></script>
-<script src="js/catalog.js?v=12162028"></script>
-<script src="js/vendor/supabase.js?v=12162028"></script>
-<script src="js/config.js?v=12162028"></script>
-<script src="js/server.js?v=12162028"></script>
-<script src="js/app.js?v=12162028"></script>
-<script src="js/deals.js?v=12162028"></script>
-<script src="js/me.js?v=12162028"></script>
-<script src="js/biz.js?v=12162028"></script>
-<script src="js/forms.js?v=12162028"></script>
-<script src="js/geo.js?v=12162028"></script>
-<script src="js/subpics.js?v=12162028"></script>
-<script src="js/comm.js?v=12162028"></script>
-<script src="js/feed.js?v=12162028"></script>
-<script src="js/ads.js?v=12162028"></script>
-<script src="js/chat.js?v=12162028"></script>
-<script src="js/home.js?v=12162028"></script>
+<script src="js/faq.js?v=12162049"></script>
+<script src="js/matcher.js?v=12162049"></script>
+<script src="js/region.js?v=12162049"></script>
+<script src="js/places.js?v=12162049"></script>
+<script src="js/catalog.js?v=12162049"></script>
+<script src="js/vendor/supabase.js?v=12162049"></script>
+<script src="js/config.js?v=12162049"></script>
+<script src="js/server.js?v=12162049"></script>
+<script src="js/app.js?v=12162049"></script>
+<script src="js/deals.js?v=12162049"></script>
+<script src="js/me.js?v=12162049"></script>
+<script src="js/biz.js?v=12162049"></script>
+<script src="js/forms.js?v=12162049"></script>
+<script src="js/geo.js?v=12162049"></script>
+<script src="js/subpics.js?v=12162049"></script>
+<script src="js/comm.js?v=12162049"></script>
+<script src="js/feed.js?v=12162049"></script>
+<script src="js/ads.js?v=12162049"></script>
+<script src="js/chat.js?v=12162049"></script>
+<script src="js/home.js?v=12162049"></script>
 </body>
 </html>
