@@ -284,7 +284,8 @@
     row.textContent = ''; act.textContent = ''; row.hidden = !withRx;
     if (withRx) {
       SIGNS.forEach(function (sg, i) {
-        var b = el('button', 'rx' + (marks[m.id] === sg ? ' on' : ''), sg); b.type = 'button'; b.setAttribute('role', 'menuitem');
+        var b = el('button', 'rx' + (marks[m.id] === sg ? ' on' : '')); b.type = 'button'; b.setAttribute('role', 'menuitem'); b.setAttribute('aria-label', sg);
+        var face = el('span', 'rx-e rx-' + i, sg); face.style.animationDelay = (0.3 + i * 0.12) + 's'; b.appendChild(face);
         b.style.setProperty('--lift', Math.round(Math.pow(Math.abs(i - 2.5), 2) * 2.2) + 'px'); b.style.animationDelay = (i * 0.03) + 's';
         b.addEventListener('click', function (ev) { ev.stopPropagation(); var same = marks[m.id] === sg; closeReact(); mark(m, node, same ? '' : sg); });
         row.appendChild(b);
