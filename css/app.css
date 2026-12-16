@@ -1320,3 +1320,9 @@ html[data-orb] #adView.page { padding-bottom: 0; }
 .bo-row em { font-style: normal; font-weight: 800; font-size: 17px; color: #FDE68A; }
 .bo-done { margin: 16px 0 4px; font-size: 16px; color: #86EFAC; text-align: center; }
 .fd-text > [hidden] { display: none !important; }
+
+/* Сообщества: список до самого низа экрана, плитки проезжают под сферой; при прокрутке сфера полупрозрачная */
+html[data-orb] #comm { padding-bottom: 0; }
+#comm .cm-body { padding-bottom: calc(max(24px, env(safe-area-inset-bottom) + 12px) + 96px); }
+.orb-sphere { transition: opacity 0.35s ease; }
+.orb.dim:not(.open) .orb-sphere { opacity: 0.45; }

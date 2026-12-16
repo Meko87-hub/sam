@@ -115,6 +115,14 @@
   function count(kinds) { return kinds.length ? shops.filter(function (s) { return kinds.indexOf(s.kind) >= 0; }).length : 0; }
   function gKinds(g) { var k = []; g.s.forEach(function (c) { c.kinds.forEach(function (x) { if (k.indexOf(x) < 0) { k.push(x); } }); }); return k; }
   function pages(n) { var m = n % 100, k = n % 10; return n + ' ' + (m > 10 && m < 20 ? 'страниц' : (k === 1 ? 'страница' : (k > 1 && k < 5 ? 'страницы' : 'страниц'))); }
+  /* пока список едет, сфера меню становится полупрозрачной; через секунду после остановки — снова обычная */
+  (function () {
+    var body = $('cmBody'), orb = document.getElementById('orb'), t = 0; if (!body || !orb) { return; }
+    body.addEventListener('scroll', function () {
+      if (!orb.classList.contains('dim')) { orb.classList.add('dim'); }
+      window.clearTimeout(t); t = window.setTimeout(function () { orb.classList.remove('dim'); }, 1000);
+    }, { passive: true });
+  }());
   function head(title, sub, back) { $('cmTitle').textContent = title; $('cmSub').textContent = sub || ''; $('cmSub').hidden = !sub; $('cmBack').hidden = !back; $('cmFindBox').hidden = lvl !== 0; $('cmTabs').hidden = lvl !== 0 || $('cmFind').value.trim().length > 1; $('cmBody').scrollTop = 0; }
   /* Картинки разделов: у раздела несколько вариантов, раз в несколько секунд одна плитка плавно меняет свою. */
   var PICS = { food: 13, grocery: 17, malls: 10, clothes: 15, beauty: 9, health: 8, home: 7, tech: 8, build: 8, masters: 8, auto: 8, realty: 8, gifts: 8, services: 8, sport: 8, fun: 8, kids: 8, jobs: 8, travel: 9, biz: 8, pets: 8, neighbors: 8 }, picAt = {}, live = [], turn = 0;
