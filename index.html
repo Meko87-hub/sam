@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="СЭМ">
-<link rel="stylesheet" href="css/app.css?v=12162155">
+<link rel="stylesheet" href="css/app.css?v=12162212">
 </head>
 <body>
 <div class="app" id="app">
@@ -68,7 +68,7 @@
   <!-- Лента «Рядом»: главный экран приложения -->
   <section class="feed" id="feed" aria-label="Лента">
     <div class="fd-top">
-      <small class="ver" id="ver">версия 16.12 21:55</small>
+      <small class="ver" id="ver">версия 16.12 22:12</small>
       <button type="button" class="fd-new" id="fdNew" aria-label="Новая публикация" hidden><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
       <div class="fd-tabs2" id="fdTabs" role="tablist" aria-label="Лента">
         <button type="button" role="tab" data-tab="friends">Друзья</button>
@@ -537,6 +537,8 @@
         <span class="ch-names"><strong id="chName"></strong><span id="chStatus"></span></span>
       </button>
       <button type="button" class="ch-stars" id="chStars" hidden></button>
+      <button type="button" class="icon-btn ch-callbtn" id="chCall" aria-label="Позвонить"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M6.6 3.5h3l1.5 4.2-2.2 1.5a11 11 0 005.9 5.9l1.5-2.2 4.2 1.5v3a2 2 0 01-2.2 2A17 17 0 014.6 5.7a2 2 0 012-2.2z"></path></svg></button>
+      <button type="button" class="icon-btn ch-callbtn" id="chVideo" aria-label="Видеозвонок"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><rect x="3" y="6.5" width="12.5" height="11" rx="2.5"></rect><path d="M15.5 10.5l5-3v9l-5-3z"></path></svg></button>
       <button type="button" class="icon-btn" id="chMenu" aria-label="Действия" aria-expanded="false">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.9"></circle><circle cx="12" cy="12" r="1.9"></circle><circle cx="12" cy="19" r="1.9"></circle></svg>
       </button>
@@ -671,28 +673,52 @@
     <button type="button" class="sc-x" id="scX">Закрыть</button>
   </section>
 
+  <!-- Звонок -->
+  <section class="call" id="call" hidden role="dialog" aria-modal="true" aria-labelledby="callName">
+    <div class="call-sky" aria-hidden="true"><i></i><i></i><i></i></div>
+    <video class="call-remote" id="callRemote" playsinline autoplay></video>
+    <audio id="callAudio" autoplay></audio>
+    <div class="call-who" id="callWho">
+      <div class="call-ava"><span class="call-ring r1"></span><span class="call-ring r2"></span><span class="call-ring r3"></span><span class="call-pic" id="callPic"></span></div>
+      <h2 id="callName"></h2>
+      <p class="call-status" id="callStatus"></p>
+    </div>
+    <video class="call-self" id="callSelf" playsinline autoplay muted hidden></video>
+    <div class="call-bar" id="callBar">
+      <button type="button" class="call-b" id="callMic" aria-label="Выключить микрофон"><i><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5.5 11a6.5 6.5 0 0013 0M12 17.5V21"></path></svg></i><span>Микрофон</span></button>
+      <button type="button" class="call-b" id="callCam" aria-label="Камера"><i><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><rect x="3" y="6.5" width="12.5" height="11" rx="2.5"></rect><path d="M15.5 10.5l5-3v9l-5-3z"></path></svg></i><span>Камера</span></button>
+      <button type="button" class="call-b" id="callFlip" aria-label="Повернуть камеру" hidden><i><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.5A2.5 2.5 0 016.5 6h1.7l1.3-2h5l1.3 2h1.7A2.5 2.5 0 0120 8.5v8a2.5 2.5 0 01-2.5 2.5h-11A2.5 2.5 0 014 16.5z"></path><path d="M9 12.5a3 3 0 015.2-2M15 12.5a3 3 0 01-5.2 2M14.2 8.6v1.9h-1.9M9.8 16.4v-1.9h1.9"></path></svg></i><span>Повернуть</span></button>
+      <button type="button" class="call-b end" id="callEnd" aria-label="Завершить"><i><svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor"><path d="M12 9c-3.6 0-6.9 1-9.2 2.8-.6.5-.8 1.3-.4 2l1.2 2c.4.6 1.1.9 1.8.6l2.6-1c.6-.2 1-.8 1-1.4V12a12 12 0 016 0v2c0 .6.4 1.2 1 1.4l2.6 1c.7.3 1.4 0 1.8-.6l1.2-2c.4-.7.2-1.5-.4-2C18.9 10 15.6 9 12 9z"></path></svg></i><span>Завершить</span></button>
+    </div>
+    <div class="call-in" id="callIn" hidden>
+      <button type="button" class="call-b end" id="callNo" aria-label="Отклонить"><i><svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor"><path d="M12 9c-3.6 0-6.9 1-9.2 2.8-.6.5-.8 1.3-.4 2l1.2 2c.4.6 1.1.9 1.8.6l2.6-1c.6-.2 1-.8 1-1.4V12a12 12 0 016 0v2c0 .6.4 1.2 1 1.4l2.6 1c.7.3 1.4 0 1.8-.6l1.2-2c.4-.7.2-1.5-.4-2C18.9 10 15.6 9 12 9z"></path></svg></i><span>Отклонить</span></button>
+      <button type="button" class="call-b ok" id="callYes" aria-label="Ответить"><i><svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor"><path d="M6.6 3.5h3l1.5 4.2-2.2 1.5a11 11 0 005.9 5.9l1.5-2.2 4.2 1.5v3a2 2 0 01-2.2 2A17 17 0 014.6 5.7a2 2 0 012-2.2z"></path></svg></i><span id="callYesT">Ответить</span></button>
+    </div>
+  </section>
+
   <div class="toast" id="toast" role="status" hidden></div>
 </div>
-<script src="js/faq.js?v=12162155"></script>
-<script src="js/matcher.js?v=12162155"></script>
-<script src="js/region.js?v=12162155"></script>
-<script src="js/places.js?v=12162155"></script>
-<script src="js/catalog.js?v=12162155"></script>
-<script src="js/vendor/supabase.js?v=12162155"></script>
-<script src="js/config.js?v=12162155"></script>
-<script src="js/server.js?v=12162155"></script>
-<script src="js/app.js?v=12162155"></script>
-<script src="js/deals.js?v=12162155"></script>
-<script src="js/me.js?v=12162155"></script>
-<script src="js/biz.js?v=12162155"></script>
-<script src="js/forms.js?v=12162155"></script>
-<script src="js/geo.js?v=12162155"></script>
-<script src="js/subpics.js?v=12162155"></script>
-<script src="js/comm.js?v=12162155"></script>
-<script src="js/feed.js?v=12162155"></script>
-<script src="js/ads.js?v=12162155"></script>
-<script src="js/chat.js?v=12162155"></script>
-<script src="js/auth.js?v=12162155"></script>
-<script src="js/home.js?v=12162155"></script>
+<script src="js/faq.js?v=12162212"></script>
+<script src="js/matcher.js?v=12162212"></script>
+<script src="js/region.js?v=12162212"></script>
+<script src="js/places.js?v=12162212"></script>
+<script src="js/catalog.js?v=12162212"></script>
+<script src="js/vendor/supabase.js?v=12162212"></script>
+<script src="js/config.js?v=12162212"></script>
+<script src="js/server.js?v=12162212"></script>
+<script src="js/app.js?v=12162212"></script>
+<script src="js/deals.js?v=12162212"></script>
+<script src="js/me.js?v=12162212"></script>
+<script src="js/biz.js?v=12162212"></script>
+<script src="js/forms.js?v=12162212"></script>
+<script src="js/geo.js?v=12162212"></script>
+<script src="js/subpics.js?v=12162212"></script>
+<script src="js/comm.js?v=12162212"></script>
+<script src="js/feed.js?v=12162212"></script>
+<script src="js/ads.js?v=12162212"></script>
+<script src="js/chat.js?v=12162212"></script>
+<script src="js/auth.js?v=12162212"></script>
+<script src="js/call.js?v=12162212"></script>
+<script src="js/home.js?v=12162212"></script>
 </body>
 </html>

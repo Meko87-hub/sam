@@ -756,7 +756,7 @@
   KINDS.call = function (m) {
     var mt = m.meta || {}, box = el('span', 'ch-callb' + (mt.missed ? ' missed' : '')), ic = el('span', 'ch-cic');
     ic.innerHTML = mt.video ? '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><rect x="3" y="6.5" width="12.5" height="11" rx="2.5"></rect><path d="M15.5 10.5l5-3v9l-5-3z"></path></svg>' : '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M6.6 3.5h3l1.5 4.2-2.2 1.5a11 11 0 005.9 5.9l1.5-2.2 4.2 1.5v3a2 2 0 01-2.2 2A17 17 0 014.6 5.7a2 2 0 012-2.2z"></path></svg>';
-    box.appendChild(ic); var t = el('span', 'ch-cn'); t.appendChild(el('strong', '', (mt.missed ? 'Пропущенный ' : '') + (mt.video ? 'видеозвонок' : 'звонок'))); t.appendChild(el('span', '', mt.missed ? 'Нажмите, чтобы перезвонить' : (mt.dur ? mmss(mt.dur) : 'не состоялся'))); box.appendChild(t);
+    box.appendChild(ic); var t = el('span', 'ch-cn'); t.appendChild(el('strong', '', mt.missed ? 'Пропущенный ' + (mt.video ? 'видеозвонок' : 'звонок') : (mt.video ? 'Видеозвонок' : 'Звонок'))); t.appendChild(el('span', '', mt.missed ? 'Нажмите, чтобы перезвонить' : (mt.dur ? mmss(mt.dur) + ' · нажмите, чтобы позвонить' : 'не состоялся'))); box.appendChild(t);
     box.addEventListener('click', function (ev) { if (picking) { return; } ev.stopPropagation(); if (window.APP_CALL && cur) { window.APP_CALL.start(cur, !!mt.video); } });
     return box;
   };
@@ -976,5 +976,10 @@
   }
 
   window.APP_CHAT = { open: openPeople, back: back, openWith: openWith, hide: function () { recEnd(false); stopPlay(); people.hidden = true; chat.hidden = true; stopPolling(); }, online: ONLINE,
-    unread: function () { return chats.reduce(function (s, c) { return s + c.unread; }, 0); } };
+    unread: function () { return chats.reduce(function (s, c) { return s + c.unread; }, 0); },
+    /* для звонков: есть ли переписка с человеком, текущий открытый чат, записать звонок в переписку */
+    chatWith: function (personId) { return chats.filter(function (c) { return c.other && c.other.id === personId; })[0] || null; },
+    current: function () { return cur && !chat.hidden ? cur : null; },
+    reload: function () { return loadChats(true); },
+    logCall: function (chatId, meta) { var text = meta.missed ? (meta.video ? '📹 Пропущенный видеозвонок' : '📞 Пропущенный звонок') : (meta.video ? '📹 Видеозвонок' : '📞 Звонок'); return SRV.sendMessage(chatId, text, { kind: 'call', meta: meta }).catch(function () { return SRV.sendMessage(chatId, text); }).then(function () { if (cur && cur.id === chatId) { poll(); } }, function () {}); } };
 })();
