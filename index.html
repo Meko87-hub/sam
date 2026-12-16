@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="СЭМ">
-<link rel="stylesheet" href="css/app.css?v=12160606">
+<link rel="stylesheet" href="css/app.css?v=12160709">
 </head>
 <body>
 <div class="app" id="app">
@@ -68,12 +68,31 @@
   <!-- Лента «Рядом»: главный экран приложения -->
   <section class="feed" id="feed" aria-label="Лента">
     <div class="fd-top">
-      <small class="ver" id="ver">версия 16.12 06:06</small>
-      <div class="fd-cats" id="fdCats" role="tablist" aria-label="Категории ленты"></div>
+      <small class="ver" id="ver">версия 16.12 07:09</small>
       <button type="button" class="fd-new" id="fdNew" aria-label="Новая публикация" hidden><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
+      <div class="fd-tabs2" id="fdTabs" role="tablist" aria-label="Лента">
+        <button type="button" role="tab" data-tab="friends">Друзья</button>
+        <button type="button" role="tab" data-tab="subs">Подписки</button>
+        <button type="button" role="tab" data-tab="all">Для вас</button>
+        <button type="button" role="tab" data-tab="promo">Акции</button>
+      </div>
+      <div class="fd-tools">
+        <button type="button" class="fd-tool" id="fdFind" aria-label="Поиск"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="M15.5 15.5L20 20"></path></svg></button>
+        <button type="button" class="fd-tool" id="fdSaved" aria-label="Избранное" aria-pressed="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h12v17l-6-4-6 4z"></path></svg></button>
+      </div>
     </div>
     <div class="fd-list" id="fdList" aria-live="polite"></div>
   </section>
+  <!-- Комментарии под публикацией: шторка снизу -->
+  <div class="fd-sheet" id="fdSheet" hidden role="dialog" aria-label="Комментарии">
+    <button type="button" class="fd-sheet-veil" id="fdSheetVeil" aria-label="Закрыть комментарии"></button>
+    <div class="fd-sheet-box">
+      <div class="fd-sheet-head"><strong id="fdSheetTitle">Комментарии</strong><button type="button" class="fd-tool" id="fdSheetClose" aria-label="Закрыть"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
+      <div class="fd-sheet-list" id="fdSheetList"></div>
+      <p class="fd-sheet-rule">Пишите по-доброму. Автор публикации может удалить комментарий, а три жалобы скрывают его.</p>
+      <form class="fd-sheet-form" id="fdSheetForm"><input id="fdSheetIn" maxlength="300" autocomplete="off" placeholder="Добавьте комментарий"><button type="submit" id="fdSheetSend" aria-label="Отправить"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12l16-8-6 16-2.500-6.500z"></path></svg></button></form>
+    </div>
+  </div>
 
   <!-- Сфера СЭМа и разделы на её орбите -->
   <div class="orb" id="orb">
@@ -529,25 +548,25 @@
 
   <div class="toast" id="toast" role="status" hidden></div>
 </div>
-<script src="js/faq.js?v=12160606"></script>
-<script src="js/matcher.js?v=12160606"></script>
-<script src="js/region.js?v=12160606"></script>
-<script src="js/places.js?v=12160606"></script>
-<script src="js/catalog.js?v=12160606"></script>
-<script src="js/vendor/supabase.js?v=12160606"></script>
-<script src="js/config.js?v=12160606"></script>
-<script src="js/server.js?v=12160606"></script>
-<script src="js/app.js?v=12160606"></script>
-<script src="js/deals.js?v=12160606"></script>
-<script src="js/me.js?v=12160606"></script>
-<script src="js/biz.js?v=12160606"></script>
-<script src="js/forms.js?v=12160606"></script>
-<script src="js/geo.js?v=12160606"></script>
-<script src="js/subpics.js?v=12160606"></script>
-<script src="js/comm.js?v=12160606"></script>
-<script src="js/feed.js?v=12160606"></script>
-<script src="js/ads.js?v=12160606"></script>
-<script src="js/chat.js?v=12160606"></script>
-<script src="js/home.js?v=12160606"></script>
+<script src="js/faq.js?v=12160709"></script>
+<script src="js/matcher.js?v=12160709"></script>
+<script src="js/region.js?v=12160709"></script>
+<script src="js/places.js?v=12160709"></script>
+<script src="js/catalog.js?v=12160709"></script>
+<script src="js/vendor/supabase.js?v=12160709"></script>
+<script src="js/config.js?v=12160709"></script>
+<script src="js/server.js?v=12160709"></script>
+<script src="js/app.js?v=12160709"></script>
+<script src="js/deals.js?v=12160709"></script>
+<script src="js/me.js?v=12160709"></script>
+<script src="js/biz.js?v=12160709"></script>
+<script src="js/forms.js?v=12160709"></script>
+<script src="js/geo.js?v=12160709"></script>
+<script src="js/subpics.js?v=12160709"></script>
+<script src="js/comm.js?v=12160709"></script>
+<script src="js/feed.js?v=12160709"></script>
+<script src="js/ads.js?v=12160709"></script>
+<script src="js/chat.js?v=12160709"></script>
+<script src="js/home.js?v=12160709"></script>
 </body>
 </html>

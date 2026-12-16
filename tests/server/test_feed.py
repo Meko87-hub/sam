@@ -53,7 +53,7 @@ try:
     A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(400); ok('«назад» со страницы человека — в ленту', A.is_hidden('#me') and A.is_hidden('#people'))
     A.click('.fd-card >> nth=0 >> .fd-btn.main'); A.wait_for_timeout(500); ok('дело открывается', A.is_visible('#bizView') and A.inner_text('#bvName')=='Кафе «Айна»' and A.is_hidden('#bvOwner'))
     A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(400); ok('«назад» из дела — в ленту', A.is_hidden('#bizView') and A.is_hidden('#me'))
-    ok('вкладок «Рядом | Мои запросы» нет, есть категории', A.locator('#fdDeals').count()==0 and A.locator('.fd-cat').first.inner_text()=='Для вас'); A.evaluate("window.APP_FEED.go('me')"); A.wait_for_timeout(400); A.click('#pfRail [data-act=deals]'); A.wait_for_timeout(400); ok('«Мои запросы» теперь в разделе «Я»', A.is_visible('#deals')); A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(300)
+    ok('вкладок «Рядом | Мои запросы» нет, есть категории', A.locator('#fdDeals').count()==0 and A.locator('#fdTabs .on').inner_text()=='Для вас'); A.evaluate("window.APP_FEED.go('me')"); A.wait_for_timeout(400); A.click('#pfRail [data-act=deals]'); A.wait_for_timeout(400); ok('«Мои запросы» теперь в разделе «Я»', A.is_visible('#deals')); A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(300)
     ok('лента не ползёт вбок', side(A)==0); A.screenshot(path='shots/f_feed.png')
     top=A.evaluate("Math.round(document.querySelector('.fd-card .fd-btns').getBoundingClientRect().bottom)"); sp=A.evaluate("Math.round(document.getElementById('orbSphere').getBoundingClientRect().top)")
     ok('кнопки карточки не под сферой', top<sp-6, f'{top} {sp}')

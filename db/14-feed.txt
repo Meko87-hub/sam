@@ -1,0 +1,194 @@
+-- СЭМ: лента как в TikTok — сохранения, «поделиться», подписки и комментарии.
+-- Выполнять после 13-post-stars.txt. Можно запускать повторно.
+
+-- Публикация видна всем? Колонка hidden закрыта от чтения, поэтому проверка идёт через функцию.
+create or replace function public.post_open(p uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.posts where id = p and not hidden)
+$$;
+revoke all on function public.post_open(uuid) from public, anon;
+grant execute on function public.post_open(uuid) to authenticated;
+
+-- ---------- сохранённое (флажок «Избранное») ----------
+create table if not exists public.post_saves (
+  post uuid not null references public.posts (id) on delete cascade,
+  who uuid not null references auth.users (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (post, who)
+);
+alter table public.post_saves enable row level security;
+revoke all on public.post_saves from anon, authenticated;
+
+create or replace function public.post_save(p uuid, put boolean) returns integer
+language plpgsql volatile security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'нужен вход'; end if;
+  if put then
+    if not exists (select 1 from public.posts where id = p and not hidden) then raise exception 'публикации нет'; end if;
+    insert into public.post_saves (post, who) values (p, auth.uid()) on conflict do nothing;
+  else
+    delete from public.post_saves where post = p and who = auth.uid();
+  end if;
+  return (select count(*)::integer from public.post_saves where post = p);
+end $$;
+revoke all on function public.post_save(uuid, boolean) from public, anon;
+grant execute on function public.post_save(uuid, boolean) to authenticated;
+
+create or replace function public.my_saves() returns setof uuid
+language sql stable security definer set search_path = public as $$
+  select post from public.post_saves where who = auth.uid() order by created_at desc limit 300
+$$;
+revoke all on function public.my_saves() from public, anon;
+grant execute on function public.my_saves() to authenticated;
+
+-- ---------- «поделиться»: только счётчик, кто делился — не хранится ----------
+create table if not exists public.post_shares (
+  post uuid primary key references public.posts (id) on delete cascade,
+  n integer not null default 0
+);
+alter table public.post_shares enable row level security;
+revoke all on public.post_shares from anon, authenticated;
+
+create or replace function public.post_share(p uuid) returns integer
+language plpgsql volatile security definer set search_path = public as $$
+declare r integer;
+begin
+  if auth.uid() is null then raise exception 'нужен вход'; end if;
+  if not exists (select 1 from public.posts where id = p and not hidden) then raise exception 'публикации нет'; end if;
+  insert into public.post_shares (post, n) values (p, 1) on conflict (post) do update set n = public.post_shares.n + 1 returning n into r;
+  return r;
+end $$;
+revoke all on function public.post_share(uuid) from public, anon;
+grant execute on function public.post_share(uuid) to authenticated;
+
+-- ---------- подписки на людей и на страницы для работы ----------
+create table if not exists public.follows (
+  who uuid not null references auth.users (id) on delete cascade,
+  person uuid references public.people (id) on delete cascade,
+  shop uuid references public.shops (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  check ((person is null) <> (shop is null))
+);
+create unique index if not exists follows_person on public.follows (who, person) where person is not null;
+create unique index if not exists follows_shop on public.follows (who, shop) where shop is not null;
+alter table public.follows enable row level security;
+revoke all on public.follows from anon, authenticated;
+
+-- kind: 'person' или 'shop'. На себя подписаться нельзя.
+create or replace function public.follow(kind text, target uuid, put boolean) returns integer
+language plpgsql volatile security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'нужен вход'; end if;
+  if kind = 'person' then
+    if target = auth.uid() then raise exception 'на себя подписаться нельзя'; end if;
+    if put then
+      if not exists (select 1 from public.people where id = target) then raise exception 'человека нет'; end if;
+      insert into public.follows (who, person) values (auth.uid(), target) on conflict do nothing;
+    else delete from public.follows where who = auth.uid() and person = target; end if;
+    return (select count(*)::integer from public.follows where person = target);
+  elsif kind = 'shop' then
+    if put then
+      if not exists (select 1 from public.shops where id = target) then raise exception 'страницы нет'; end if;
+      if target in (select public.my_shops()) then raise exception 'на своё дело подписаться нельзя'; end if;
+      insert into public.follows (who, shop) values (auth.uid(), target) on conflict do nothing;
+    else delete from public.follows where who = auth.uid() and shop = target; end if;
+    return (select count(*)::integer from public.follows where shop = target);
+  end if;
+  raise exception 'неизвестно, на что подписка';
+end $$;
+revoke all on function public.follow(text, uuid, boolean) from public, anon;
+grant execute on function public.follow(text, uuid, boolean) to authenticated;
+
+create or replace function public.my_follows() returns table (person uuid, shop uuid)
+language sql stable security definer set search_path = public as $$
+  select person, shop from public.follows where who = auth.uid()
+$$;
+revoke all on function public.my_follows() from public, anon;
+grant execute on function public.my_follows() to authenticated;
+
+-- ---------- комментарии ----------
+create table if not exists public.post_comments (
+  id uuid primary key default gen_random_uuid(),
+  post uuid not null references public.posts (id) on delete cascade,
+  person uuid not null default auth.uid() references public.people (id) on delete cascade,
+  body text not null check (char_length(btrim(body)) between 1 and 300),
+  created_at timestamptz not null default now(),
+  hidden boolean not null default false
+);
+create index if not exists post_comments_post on public.post_comments (post, created_at);
+alter table public.post_comments enable row level security;
+revoke all on public.post_comments from anon, authenticated;
+grant select (id, post, person, body, created_at) on public.post_comments to authenticated;
+grant insert (post, body) on public.post_comments to authenticated;
+
+drop policy if exists post_comments_read on public.post_comments;
+create policy post_comments_read on public.post_comments for select to authenticated using (not hidden and public.post_open(post));
+drop policy if exists post_comments_insert on public.post_comments;
+create policy post_comments_insert on public.post_comments for insert to authenticated with check (person = auth.uid() and public.post_open(post));
+
+-- Грубые слова не проходят. Список короткий и явный: это не цензура мнений, а защита от оскорблений.
+create or replace function public.comment_clean() returns trigger
+language plpgsql set search_path = public as $$
+begin
+  if lower(new.body) ~ '(х[уy][йеёяию]|п[иi]зд|[её]б[ауеиоы]|бля[дт]?|сук[аи]|муда[кч]|пидо?р|гнид|урод|дебил|идиот|тупая|тупой)' then
+    raise exception 'В комментарии есть грубые слова. Напишите по-доброму.';
+  end if;
+  if (select count(*) from public.post_comments where person = new.person and created_at > now() - interval '1 hour') >= 30 then
+    raise exception 'Слишком много комментариев за час. Отдохните немного.';
+  end if;
+  new.body := btrim(new.body);
+  return new;
+end $$;
+drop trigger if exists post_comments_clean on public.post_comments;
+create trigger post_comments_clean before insert on public.post_comments for each row execute function public.comment_clean();
+
+-- Удалить комментарий может его автор и автор публикации.
+create or replace function public.comment_remove(c uuid) returns boolean
+language plpgsql volatile security definer set search_path = public as $$
+declare ok boolean;
+begin
+  select (k.person = auth.uid() or p.author = auth.uid()) into ok
+  from public.post_comments k join public.posts p on p.id = k.post where k.id = c;
+  if not coalesce(ok, false) then return false; end if;
+  delete from public.post_comments where id = c; return true;
+end $$;
+revoke all on function public.comment_remove(uuid) from public, anon;
+grant execute on function public.comment_remove(uuid) to authenticated;
+
+-- Жалоба: три жалобы от разных людей скрывают комментарий.
+create table if not exists public.comment_reports (
+  comment uuid not null references public.post_comments (id) on delete cascade,
+  who uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (comment, who)
+);
+alter table public.comment_reports enable row level security;
+revoke all on public.comment_reports from anon, authenticated;
+grant insert (comment) on public.comment_reports to authenticated;
+drop policy if exists comment_reports_insert on public.comment_reports;
+create policy comment_reports_insert on public.comment_reports for insert to authenticated with check (who = auth.uid());
+create or replace function public.comment_report_hide() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if (select count(*) from public.comment_reports where comment = new.comment) >= 3 then
+    update public.post_comments set hidden = true where id = new.comment;
+  end if;
+  return new;
+end $$;
+drop trigger if exists comment_reports_hide on public.comment_reports;
+create trigger comment_reports_hide after insert on public.comment_reports for each row execute function public.comment_report_hide();
+
+-- ---------- все числа под публикациями одним запросом ----------
+create or replace function public.post_counts(ids uuid[]) returns table (post uuid, likes integer, liked boolean, saves integer, saved boolean, shares integer, comments integer)
+language sql stable security definer set search_path = public as $$
+  select i.id,
+    (select count(*)::integer from public.post_stars s where s.post = i.id),
+    exists (select 1 from public.post_stars s where s.post = i.id and s.who = auth.uid()),
+    (select count(*)::integer from public.post_saves v where v.post = i.id),
+    exists (select 1 from public.post_saves v where v.post = i.id and v.who = auth.uid()),
+    coalesce((select h.n from public.post_shares h where h.post = i.id), 0),
+    (select count(*)::integer from public.post_comments k where k.post = i.id and not k.hidden)
+  from unnest(ids[1:200]) as i(id)
+$$;
+revoke all on function public.post_counts(uuid[]) from public, anon;
+grant execute on function public.post_counts(uuid[]) to authenticated;

@@ -1213,3 +1213,74 @@ html[data-orb] #adView.page { padding-bottom: 0; }
 .pf-rb.news .pf-ric { position: relative; }
 .pf-rb.news .pf-ric::after { content: ""; position: absolute; top: 4px; right: 4px; width: 8px; height: 8px; border-radius: 50%; background: #7DD3FC; }
 .fd-star { margin-bottom: 12px; }
+
+/* ---------- лента как в TikTok: верхняя строка ---------- */
+.fd-top { display: grid; grid-template-columns: 46px 1fr auto; align-items: center; gap: 6px; padding: max(10px, env(safe-area-inset-top)) 10px 8px; }
+.fd-top .fd-new { position: static; width: 42px; height: 42px; }
+.fd-tabs2 { display: flex; justify-content: center; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.fd-tabs2::-webkit-scrollbar { display: none; }
+.fd-tabs2 button { position: relative; flex: 0 0 auto; min-height: 42px; padding: 0 8px; border: 0; background: none; color: rgba(241,245,249,0.62); font-size: 15px; font-weight: 600; white-space: nowrap; text-shadow: 0 1px 6px rgba(0,0,0,0.7); }
+.fd-tabs2 button.on { color: #F8FAFC; font-weight: 700; }
+.fd-tabs2 button.on::after { content: ""; position: absolute; left: 50%; bottom: 4px; width: 22px; height: 3px; margin-left: -11px; border-radius: 2px; background: #F8FAFC; }
+.fd-tabs2.dim button { opacity: 0.45; }
+.fd-tools { display: flex; gap: 2px; }
+.fd-tool { width: 40px; height: 42px; display: grid; place-items: center; border: 0; background: none; color: #F8FAFC; filter: drop-shadow(0 1px 4px rgba(0,0,0,0.7)); }
+.fd-tool.on { color: #FDE68A; }
+.fd-tool.on svg path { fill: #FDE68A; }
+@media (max-width: 359px) { .fd-tabs2 button { font-size: 13.5px; padding: 0 5px; } }
+/* ---------- правая колонка ---------- */
+.fd-side.fd-tt { right: 8px; bottom: 150px; gap: 14px; align-items: center; }
+.fd-tt .fd-act { background: none; border: 0; width: 52px; height: auto; min-height: 48px; display: flex; flex-direction: column; align-items: center; gap: 2px; color: #F8FAFC; filter: drop-shadow(0 1px 5px rgba(0,0,0,0.65)); }
+.fd-tt .fd-act svg { width: 32px; height: 32px; }
+.fd-tt .fd-n { position: static; transform: none; font-size: 12.5px; font-weight: 700; min-height: 15px; color: #F8FAFC; text-shadow: 0 1px 4px rgba(0,0,0,0.8); }
+.fd-tt .fd-like.on { color: #FB7185; }
+.fd-tt .fd-like.on svg path { fill: #FB7185; }
+.fd-tt .fd-save.on { color: #FDE68A; }
+.fd-tt .fd-save.on svg path { fill: #FDE68A; }
+.fd-avawrap { position: relative; width: 52px; height: 60px; }
+.fd-ava { width: 50px; height: 50px; padding: 0; border-radius: 50%; border: 2px solid #F8FAFC; background: linear-gradient(135deg, #38BDF8, #6366F1); color: #fff; font-size: 20px; font-weight: 700; overflow: hidden; display: grid; place-items: center; }
+.fd-ava img { width: 100%; height: 100%; object-fit: cover; }
+.fd-follow { position: absolute; left: 50%; bottom: 0; width: 24px; height: 24px; margin-left: -12px; padding: 0; border: 0; border-radius: 50%; background: #F43F5E; color: #fff; font-size: 18px; font-weight: 700; line-height: 22px; }
+.fd-follow[hidden] { display: none; }
+.fd-tt .fd-act[hidden] { display: none; }
+.fd-burst { color: #FB7185; }
+.fd-burst svg path { fill: #FB7185; }
+.fd-burst svg { filter: drop-shadow(0 0 18px rgba(251,113,133,0.7)); }
+.fd-emptytab .fd-text, .fd-endcard .fd-text { bottom: 40%; right: 18px; }
+/* ---------- комментарии: шторка ---------- */
+.fd-sheet { position: fixed; inset: 0; z-index: 40; }
+.fd-sheet[hidden] { display: none; }
+.fd-sheet-veil { position: absolute; inset: 0; border: 0; background: rgba(0,0,0,0.5); }
+.fd-sheet-box { position: absolute; left: 0; right: 0; bottom: 0; max-height: 72%; display: flex; flex-direction: column; border-radius: 20px 20px 0 0; background: #0B1020; color: #F1F5F9; padding-bottom: env(safe-area-inset-bottom); animation: fdSheetUp 0.22s ease-out; }
+@keyframes fdSheetUp { from { transform: translateY(40px); opacity: 0.6; } to { transform: none; opacity: 1; } }
+.fd-sheet-head { display: flex; align-items: center; justify-content: center; position: relative; min-height: 52px; border-bottom: 1px solid rgba(148,163,184,0.15); }
+.fd-sheet-head strong { font-size: 15px; }
+.fd-sheet-head .fd-tool { position: absolute; right: 6px; top: 5px; filter: none; }
+.fd-sheet-list { flex: 1 1 auto; min-height: 120px; overflow-y: auto; padding: 8px 14px; }
+.fd-sheet-empty { margin: 24px 0; text-align: center; color: #94A3B8; font-size: 14px; }
+.fd-cm { display: flex; gap: 10px; padding: 8px 0; }
+.fd-cm-ava { flex: 0 0 36px; width: 36px; height: 36px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: linear-gradient(135deg, #38BDF8, #6366F1); font-weight: 700; }
+.fd-cm-ava img { width: 100%; height: 100%; object-fit: cover; }
+.fd-cm-t { flex: 1 1 auto; min-width: 0; }
+.fd-cm-h { display: flex; gap: 8px; align-items: baseline; font-size: 13px; color: #94A3B8; }
+.fd-cm-h strong { color: #CBD5E1; font-weight: 600; }
+.fd-cm-t p { margin: 2px 0 2px; font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; }
+.fd-cm-act { padding: 4px 0; border: 0; background: none; color: #64748B; font-size: 12.5px; }
+.fd-cm-act.sure { color: #FCA5A5; }
+.fd-sheet-rule { margin: 0; padding: 6px 14px; font-size: 12px; color: #64748B; }
+.fd-sheet-form { display: flex; gap: 8px; padding: 8px 12px 12px; }
+.fd-sheet-form input { flex: 1 1 auto; min-width: 0; min-height: 46px; padding: 0 14px; border-radius: 23px; border: 1px solid rgba(148,163,184,0.3); background: #111833; color: #F8FAFC; font-size: 16px; }
+.fd-sheet-form button { flex: 0 0 46px; height: 46px; border-radius: 50%; border: 0; background: linear-gradient(135deg, #38BDF8, #6366F1); color: #fff; display: grid; place-items: center; }
+.fd-sheet-form button:disabled { opacity: 0.5; }
+/* четыре вкладки помещаются на узком телефоне без прокрутки */
+.fd-top { grid-template-columns: 40px 1fr auto; gap: 2px; padding-left: 6px; padding-right: 4px; }
+.fd-top .fd-new { width: 38px; height: 38px; }
+.fd-tabs2 { gap: 0; overflow: visible; }
+.fd-tabs2 button { padding: 0 5px; font-size: 14px; letter-spacing: -0.1px; }
+.fd-tool { width: 36px; }
+@media (max-width: 370px) { .fd-tabs2 button { font-size: 13px; padding: 0 4px; } .fd-tool { width: 32px; } }
+@media (max-width: 340px) { .fd-tabs2 button { font-size: 12px; padding: 0 3px; } }
+.fd-top .fd-new { grid-column: 1; }
+.fd-tabs2 { grid-column: 2; }
+.fd-tools { grid-column: 3; }
+@media (max-width: 340px) { .fd-top { grid-template-columns: 34px 1fr auto; } .fd-top .fd-new { width: 34px; height: 34px; } .fd-tabs2 button { font-size: 11.5px; padding: 0 2px; } .fd-tool { width: 30px; } }

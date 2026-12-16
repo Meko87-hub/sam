@@ -10,6 +10,8 @@
   }
   /* функции в базе нет: SQL ещё не выполнен */
   function noFn(e) { return !!e && (e.code === 'PGRST202' || e.code === '42883' || /could not find the function|does not exist/i.test(e.message || '')); }
+  /* вызов функции базы: число в ответ; нет функции — ошибка с пометкой noFn */
+  function rpcN(name, args) { return ready().then(function () { return client.rpc(name, args); }).then(function (r) { if (r.error) { if (noFn(r.error)) { var e = new Error('нужно обновление базы'); e.noFn = true; throw e; } fail(r.error); } return r.data; }); }
   function fail(error) { var e = new Error(error && error.message ? error.message : String(error)); e.code = error && error.code; throw e; }
   /* Вход: если устройство уже знакомо серверу, берём прежнюю учётную запись; иначе заводим новую без регистрации. */
   function ready() {
@@ -212,6 +214,33 @@
         return r.data;
       });
     },
+    /* ---------- лента как в TikTok (14-feed.txt). Пока SQL не выполнен, функции отвечают null. ---------- */
+    postCounts: function (ids) {
+      if (!ids.length) { return Promise.resolve({}); }
+      return ready().then(function () { return client.rpc('post_counts', { ids: ids.slice(0, 200) }); }).then(function (r) {
+        if (r.error) { if (noFn(r.error)) { return null; } fail(r.error); }
+        var out = {}; (r.data || []).forEach(function (x) { out[x.post] = x; }); return out;
+      });
+    },
+    savePost: function (id, put) { return rpcN('post_save', { p: id, put: !!put }); },
+    sharePost: function (id) { return rpcN('post_share', { p: id }); },
+    follow: function (kind, id, put) { return rpcN('follow', { kind: kind, target: id, put: !!put }); },
+    mySaves: function () { return ready().then(function () { return client.rpc('my_saves'); }).then(function (r) { if (r.error) { return noFn(r.error) ? null : []; } return (r.data || []).map(function (v) { return typeof v === 'string' ? v : (v.my_saves || v.id); }); }); },
+    myFollows: function () { return ready().then(function () { return client.rpc('my_follows'); }).then(function (r) { if (r.error) { return noFn(r.error) ? null : { people: [], shops: [] }; } var o = { people: [], shops: [] }; (r.data || []).forEach(function (x) { if (x.person) { o.people.push(x.person); } if (x.shop) { o.shops.push(x.shop); } }); return o; }); },
+    /* комментарии под публикацией: старые сверху, с именами авторов */
+    comments: function (post) {
+      return ready().then(function () { return client.from('post_comments').select('id, post, person, body, created_at').eq('post', post).order('created_at').limit(200); }).then(function (r) {
+        if (r.error) { if (/PGRST205|42P01|does not exist|schema cache/i.test(String(r.error.code) + ' ' + String(r.error.message))) { return null; } fail(r.error); }
+        var list = r.data || [], ids = []; list.forEach(function (c) { if (ids.indexOf(c.person) < 0) { ids.push(c.person); } });
+        if (!ids.length) { return list; }
+        return client.from('people').select('id, handle, name, photo').in('id', ids).then(function (x) { var who = {}; (x.data || []).forEach(function (p) { who[p.id] = p; }); list.forEach(function (c) { c.who = who[c.person] || { name: 'Человек', handle: '', photo: '' }; }); return list; });
+      });
+    },
+    addComment: function (post, body) {
+      return ready().then(function () { return client.from('post_comments').insert({ post: post, body: body }).select('id, post, person, body, created_at'); }).then(function (r) { if (r.error) { fail(r.error); } return (r.data || [])[0]; });
+    },
+    removeComment: function (id) { return rpcN('comment_remove', { c: id }); },
+    reportComment: function (id) { return ready().then(function () { return client.from('comment_reports').insert({ comment: id }); }).then(function (r) { if (r.error && r.error.code !== '23505') { fail(r.error); } }); },
     reportPost: function (id, reason) {
       return ready().then(function () { return client.from('post_reports').insert({ post: id, reason: reason || '' }); })
         .then(function (r) { if (r.error && r.error.code !== '23505') { fail(r.error); } });

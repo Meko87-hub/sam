@@ -25,6 +25,19 @@
       if (localStorage.getItem('fake.offline') === '1') { return { data: null, error: { message: 'Failed to fetch' } }; }
       var d = db(); d[this.t] = d[this.t] || []; var rows = d[this.t], u = me(), self = this, hit = function (r) { return self.f.every(function (f) { return f(r); }); };
       var op = u && u.id === 'op';
+      if (this.t === 'post_comments' || this.t === 'comment_reports') {
+        if (localStorage.getItem('fake.nofeed') === '1') { return { data: null, error: { code: 'PGRST205', message: "Could not find the table 'public." + this.t + "' in the schema cache" } }; }
+        if (this.t === 'comment_reports') { if (rows.some(function (r) { return r.comment === self.p.comment && r.who === u.id; })) { return { data: null, error: { code: '23505', message: 'duplicate' } }; } rows.push({ comment: self.p.comment, who: u.id }); var nrep = rows.filter(function (r) { return r.comment === self.p.comment; }).length; if (nrep >= 3) { (d.post_comments || []).forEach(function (c) { if (c.id === self.p.comment) { c.hidden = true; } }); } put(d); return { data: null, error: null }; }
+        if (this.op === 'insert') {
+          var body = String(this.p.body || '').trim();
+          if (!body || body.length > 300) { return { data: null, error: { code: '23514', message: 'check constraint' } }; }
+          if (/(дебил|идиот|урод|сука|тупой|тупая)/i.test(body)) { return { data: null, error: { code: 'P0001', message: 'В комментарии есть грубые слова. Напишите по-доброму.' } }; }
+          if (!(d.people || []).some(function (x) { return x.id === u.id; })) { return { data: null, error: { code: '23503', message: 'foreign key' } }; }
+          var cmt = { id: 'k' + Date.now() + Math.floor(Math.random() * 1000), post: this.p.post, person: u.id, body: body, created_at: new Date().toISOString(), hidden: false }; rows.push(cmt); put(d);
+          return { data: [{ id: cmt.id, post: cmt.post, person: cmt.person, body: cmt.body, created_at: cmt.created_at }], error: null };
+        }
+        return { data: rows.filter(function (r) { return !r.hidden && hit(r); }).map(function (r) { return { id: r.id, post: r.post, person: r.person, body: r.body, created_at: r.created_at }; }), error: null };
+      }
       if (this.t === 'posts' || this.t === 'post_reports') {
         if (localStorage.getItem('fake.noposts') === '1') { return { data: null, error: { code: 'PGRST205', message: "Could not find the table 'public.posts' in the schema cache" } }; }
         if (this.t === 'post_reports') { if (rows.some(function (r) { return r.post === self.p.post && r.reporter === u.id; })) { return { data: null, error: { code: '23505', message: 'duplicate' } }; } rows.push({ post: self.p.post, reporter: u.id, reason: self.p.reason }); if (rows.filter(function (r) { return r.post === self.p.post; }).length >= 3) { (d.posts || []).forEach(function (x) { if (x.id === self.p.post) { x.hidden = true; } }); } put(d); return { data: null, error: null }; }
@@ -98,6 +111,24 @@ rows = rows.filter(function (r) { return r.id === u.id; });
       from: function (t) { return new Q(t); },
       rpc: function (name, args) {
         if (name === 'my_posts') { if (localStorage.getItem('fake.noposts') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'no function' } }); } var pd = db(), pu = me(); return Promise.resolve({ data: (pd.posts || []).filter(function (r) { return r.author === pu.id; }).map(function (r) { return r.id; }), error: null }); }
+        if (['post_counts', 'post_save', 'post_share', 'follow', 'my_saves', 'my_follows', 'comment_remove'].indexOf(name) >= 0) {
+          if (localStorage.getItem('fake.nofeed') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + name } }); }
+          if (localStorage.getItem('fake.offline') === '1') { return Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }); }
+          var fd = db(), fu = me(); ['post_stars', 'post_saves', 'follows', 'post_comments'].forEach(function (k) { fd[k] = fd[k] || []; }); fd.post_shares = fd.post_shares || {};
+          var R = function (v) { put(fd); return Promise.resolve({ data: v, error: null }); };
+          if (name === 'post_counts') { return R((args.ids || []).map(function (id) { var L = fd.post_stars.filter(function (x) { return x.post === id; }), S = fd.post_saves.filter(function (x) { return x.post === id; }); return { post: id, likes: L.length, liked: L.some(function (x) { return x.who === fu.id; }), saves: S.length, saved: S.some(function (x) { return x.who === fu.id; }), shares: fd.post_shares[id] || 0, comments: fd.post_comments.filter(function (c) { return c.post === id && !c.hidden; }).length }; })); }
+          if (name === 'post_save') { fd.post_saves = fd.post_saves.filter(function (x) { return !(x.post === args.p && x.who === fu.id); }); if (args.put) { fd.post_saves.push({ post: args.p, who: fu.id }); } return R(fd.post_saves.filter(function (x) { return x.post === args.p; }).length); }
+          if (name === 'post_share') { fd.post_shares[args.p] = (fd.post_shares[args.p] || 0) + 1; return R(fd.post_shares[args.p]); }
+          if (name === 'my_saves') { return R(fd.post_saves.filter(function (x) { return x.who === fu.id; }).map(function (x) { return x.post; })); }
+          if (name === 'my_follows') { return R(fd.follows.filter(function (x) { return x.who === fu.id; }).map(function (x) { return { person: x.person || null, shop: x.shop || null }; })); }
+          if (name === 'follow') {
+            var key = args.kind === 'person' ? 'person' : 'shop';
+            if (key === 'person' && args.target === fu.id) { return Promise.resolve({ data: null, error: { message: 'на себя подписаться нельзя' } }); }
+            fd.follows = fd.follows.filter(function (x) { return !(x.who === fu.id && x[key] === args.target); }); if (args.put) { var fo = { who: fu.id }; fo[key] = args.target; fd.follows.push(fo); }
+            return R(fd.follows.filter(function (x) { return x[key] === args.target; }).length);
+          }
+          if (name === 'comment_remove') { var kc = fd.post_comments.filter(function (c) { return c.id === args.c; })[0], kp = kc ? (fd.posts || []).filter(function (x) { return x.id === kc.post; })[0] : null; if (!kc || !(kc.person === fu.id || (kp && kp.author === fu.id))) { return R(false); } fd.post_comments = fd.post_comments.filter(function (c) { return c.id !== args.c; }); return R(true); }
+        }
         if (name === 'post_star' || name === 'post_stars_of') {
           if (localStorage.getItem('fake.nopstar') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + name } }); }
           if (localStorage.getItem('fake.offline') === '1') { return Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }); }

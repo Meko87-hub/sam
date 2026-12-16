@@ -55,7 +55,7 @@
   planets.forEach(function (p) { p.addEventListener('click', function () { go(p.getAttribute('data-go')); }); });
 
   /* Сфера прячется там, где внизу своё поле или своя кнопка: чат, формы, разговор со СЭМом. */
-  var HIDE = ['chat', 'meEdit', 'biz', 'request', 'flow', 'voiceSheet', 'assistant', 'post', 'adView'];
+  var HIDE = ['chat', 'meEdit', 'biz', 'request', 'flow', 'voiceSheet', 'assistant', 'post', 'adView', 'fdSheet'];
   function sync() {
     var hide = HIDE.some(function (id) { var n = $(id); return n && !n.hidden; });
     orb.hidden = hide; if (hide) { close(); }
@@ -147,8 +147,15 @@
     c.classList.add('fd-post'); if (+size[1] > +size[2] * 1.15) { c.classList.add('wide'); }
     var side = c.querySelector('.fd-side');
     c.setAttribute('data-post', p.id); c.setAttribute('data-topic', p.topic || '');
-    var sb = sideBtn('Звезда', STAR, function () { star(c, p, !sb.classList.contains('on')); }); sb.classList.add('fd-star'); sb.appendChild(el('span', 'fd-n', '')); side.insertBefore(sb, side.firstChild);
-    if (starsOff) { sb.hidden = true; }
+    /* колонка как в TikTok: автор с «+», лайк, комментарии, избранное, поделиться */
+    side.textContent = ''; side.classList.add('fd-tt');
+    side.appendChild(author(p));
+    side.appendChild(sideNum('Нравится', HEART, 'fd-like', function (b) { like(c, p, !b.classList.contains('on')); }));
+    side.appendChild(sideNum('Комментарии', BUBBLE, 'fd-cmt', function () { openComments(c, p); }));
+    side.appendChild(sideNum('В избранное', FLAG, 'fd-save', function () { keep(c, p); }));
+    var sh2 = sideNum('Поделиться', ARROW, 'fd-share', function () { spread(c, p, isAd ? (p.title || tp.name) : name); }); side.appendChild(sh2);
+    if (starsOff) { side.querySelector('.fd-like').hidden = true; } if (feedOff) { ['.fd-cmt', '.fd-save', '.fd-follow'].forEach(function (q) { var n = side.querySelector(q); if (n) { n.hidden = true; } }); }
+    paintCounts(c); paintFollow(c);
     if (mine.indexOf(p.id) >= 0) {
       side.appendChild(sideBtn('Удалить публикацию', '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12M10 11v5M14 11v5"></path></svg>', function (b) {
         twice(b, 'Коснитесь ещё раз, чтобы удалить публикацию.', function () { SRV.removePost(p).then(function () { c.remove(); if (window.APP_SAM) { window.APP_SAM.toast('Публикация удалена.'); } }).catch(function () { if (window.APP_SAM) { window.APP_SAM.toast('Не получилось удалить: нет связи.'); } }); });
@@ -176,43 +183,58 @@
     var liked = load('feed.likes', {}), H6 = 6 * 3600000;
     pool = (data.posts || []).filter(function (x) { return gone.indexOf(x.id) < 0; }).map(function (x) {
       var c = postCard(x); if (!c) { return null; }
-      return { el: c, topic: x.topic, city: !x.sub, t: new Date(x.created_at).getTime() + Math.min(liked[x.topic] || 0, 5) * H6 };
+      var promo = (x.facts || []).some(function (f) { return f && (f[0] === '_promo' || f[0] === '_old'); });
+      return { el: c, id: x.id, topic: x.topic, person: x.person, shopId: x.shop, promo: promo, t: new Date(x.created_at).getTime() + Math.min(liked[x.topic] || 0, 5) * H6 };
     }).filter(Boolean).sort(function (a, b) { return b.t - a.t; });
-    data.shops.filter(function (x) { return !seen[x.id]; }).forEach(function (x) { pool.push({ el: shopCard(x), topic: '', city: true, shop: true }); });
+    data.shops.filter(function (x) { return !seen[x.id]; }).forEach(function (x) { pool.push({ el: shopCard(x), topic: '', shopId: x.id }); });
     people = data.people.length ? peopleCard(data.people) : null;
-    cats(); render();
-    loadStars(pool.filter(function (x) { return x.el.getAttribute('data-post'); }).map(function (x) { return x.el.getAttribute('data-post'); }));
+    tabs(); render(); loadCounts(); loadMine(); if (tab === 'friends') { loadFriends(); }
   }
-  /* ---------- категории наверху ленты ---------- */
+  /* ---------- вкладки: Друзья · Подписки · Для вас · Акции, флажок «Избранное» ---------- */
+  var pool = [], people = null, tab = load('feed.tab', 'all'), savedMode = false, follows = { people: [], shops: [] }, friends = [], saves = [], feedOff = false;
+  if (['friends', 'subs', 'all', 'promo'].indexOf(tab) < 0) { tab = 'all'; }
   var SHORT = { food: 'Еда', grocery: 'Продукты', malls: 'Торговые центры', clothes: 'Одежда', beauty: 'Красота', health: 'Здоровье', home: 'Дом', tech: 'Техника', build: 'Стройка', masters: 'Мастера', auto: 'Авто', realty: 'Недвижимость', gifts: 'Подарки', services: 'Услуги', sport: 'Спорт', fun: 'Развлечения', kids: 'Дети', jobs: 'Работа', travel: 'Путешествия', biz: 'Для дела', pets: 'Животные', neighbors: 'Соседи', life: 'Город' };
-  var pool = [], people = null, cat = load('feed.cat', 'all');
-  function inCat(x, c) { return c === 'all' || (c === 'city' ? x.city : x.topic === c); }
-  function cats() {
-    var bar = $('fdCats'), have = {}, order = [];
-    pool.forEach(function (x) { if (x.topic && x.topic !== 'life' && !have[x.topic]) { have[x.topic] = 0; order.push(x.topic); } if (x.topic) { have[x.topic] = (have[x.topic] || 0) + 1; } });
-    order.sort(function (a, b) { return have[b] - have[a]; });
-    var list0 = [{ id: 'all', n: 'Для вас' }];
-    if (pool.some(function (x) { return x.city; })) { list0.push({ id: 'city', n: 'Город' }); }
-    order.forEach(function (id) { list0.push({ id: id, n: SHORT[id] || topic(id).name || id }); });
-    if (!list0.some(function (x) { return x.id === cat; })) { cat = 'all'; }
-    bar.textContent = '';
-    list0.forEach(function (x) {
-      var b = el('button', 'fd-cat' + (x.id === cat ? ' on' : ''), x.n); b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', x.id === cat ? 'true' : 'false'); b.setAttribute('data-cat', x.id);
-      b.addEventListener('click', function () { cat = x.id; save('feed.cat', cat); cats(); render(); list.scrollTop = 0; }); bar.appendChild(b);
-    });
-    var on = bar.querySelector('.on'); if (on && on.scrollIntoView && cat !== 'all') { on.scrollIntoView({ inline: 'center', block: 'nearest' }); }
+  /* интересы из страницы человека («спорт», «машины») превращаются в темы ленты */
+  var WORDS = { auto: /маш|авто|car|руль/i, sport: /спорт|футбол|бег|фитнес|тенн|бокс/i, food: /еда|кух|готов|плов|ресторан|кафе/i, beauty: /красот|макияж|ногт|маник|бьюти/i, clothes: /одежд|мод|стил/i, travel: /путеш|туризм|поезд/i, realty: /недвиж|квартир|дом/i, tech: /техн|гаджет|телефон|комп/i, kids: /дет|учёб|учеб|школ/i, pets: /живот|собак|кош|кот/i, fun: /развлеч|кино|музык|игр/i, jobs: /работ|ваканс/i };
+  function interests() {
+    var tags = ((load('me.profile', {}) || {}).tags || []).join(' '), out = [];
+    Object.keys(WORDS).forEach(function (k) { if (WORDS[k].test(tags)) { out.push(k); } });
+    var lk = load('feed.likes', {}); Object.keys(lk).sort(function (a, b) { return lk[b] - lk[a]; }).slice(0, 3).forEach(function (k) { if (lk[k] > 0 && out.indexOf(k) < 0) { out.push(k); } });
+    return out;
   }
+  function inTab(x) {
+    if (savedMode) { return !!x.id && saves.indexOf(x.id) >= 0; }
+    if (tab === 'all') { return true; }
+    if (tab === 'promo') { return !!x.promo; }
+    if (tab === 'friends') { return !!x.person && friends.indexOf(x.person) >= 0; }
+    if (tab === 'subs') { var t = interests(); return (!!x.person && follows.people.indexOf(x.person) >= 0) || (!!x.shopId && follows.shops.indexOf(x.shopId) >= 0) || (!!x.id && t.indexOf(x.topic) >= 0); }
+    return true;
+  }
+  function tabs() {
+    Array.prototype.forEach.call($('fdTabs').children, function (b) { var on = !savedMode && b.getAttribute('data-tab') === tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
+    $('fdTabs').classList.toggle('dim', savedMode); $('fdSaved').classList.toggle('on', savedMode); $('fdSaved').setAttribute('aria-pressed', savedMode ? 'true' : 'false');
+  }
+  Array.prototype.forEach.call($('fdTabs').children, function (b) { b.addEventListener('click', function () { tab = b.getAttribute('data-tab'); save('feed.tab', tab); savedMode = false; tabs(); render(); list.scrollTop = 0; if (tab === 'friends') { loadFriends(); } }); });
+  $('fdSaved').addEventListener('click', function () { savedMode = !savedMode; tabs(); render(); list.scrollTop = 0; });
+  $('fdFind').addEventListener('click', function () { go('find'); });
   function render() {
     list.textContent = '';
-    var items = pool.filter(function (x) { return inCat(x, cat); }).map(function (x) { return x.el; });
-    if (cat === 'all' && people) { items.splice(Math.min(2, items.length), 0, people); }
-    if (!items.length) { list.appendChild(cat === 'all' ? emptyCard() : emptyCat()); return; }
+    var items = pool.filter(inTab).map(function (x) { return x.el; });
+    if (tab === 'all' && !savedMode && people) { items.splice(Math.min(2, items.length), 0, people); }
+    if (!items.length) { list.appendChild(pool.length || tab !== 'all' || savedMode ? emptyTab() : emptyCard()); return; }
     items.forEach(function (c) { list.appendChild(c); });
     list.appendChild(endCard());
   }
-  function emptyCat() {
-    var name = (($('fdCats').querySelector('.on') || {}).textContent) || '';
-    return card({ key: 'empty-' + cat, title: 'В «' + name + '» пока пусто', body: 'Станьте первым: ваша публикация будет здесь наверху.', buttons: canPost ? [action('Опубликовать', function () { close(); window.APP_ADS.open(); }, true)] : [] });
+  function emptyTab() {
+    var T = savedMode ? ['Избранное пока пусто', 'Нажмите на флажок справа у публикации — она сохранится здесь.']
+      : tab === 'friends' ? ['Здесь публикации друзей', 'Друзья — это люди, с которыми вы переписывались или которых закрепили. Найдите знакомых в разделе «Чаты».']
+      : tab === 'subs' ? ['Здесь ваши подписки и интересы', 'Нажмите «+» на фото автора, чтобы подписаться. А интересы — спорт, машины — укажите на своей странице.']
+      : tab === 'promo' ? ['Акций пока нет', 'Здесь будут скидки и распродажи от магазинов и мастеров города.'] : ['Здесь пока пусто', 'Станьте первым: ваша публикация будет здесь наверху.'];
+    var btns = [];
+    if (tab === 'friends' && !savedMode) { btns.push(action('Чаты', function () { go('chats'); }, true)); }
+    if (tab === 'subs' && !savedMode) { btns.push(action('Указать интересы', function () { fromFeed = true; go('me'); if (window.APP_ME && window.APP_ME.edit) { window.APP_ME.edit(); } }, true)); }
+    if (savedMode || tab === 'all') { if (canPost) { btns.push(action('Опубликовать', function () { close(); window.APP_ADS.open(); }, true)); } }
+    var c = card({ key: 'empty-' + tab + savedMode, title: T[0], body: T[1], buttons: btns }); c.classList.add('fd-emptytab'); var sd = c.querySelector('.fd-side'); if (sd) { sd.remove(); } return c;
   }
   /* Честный конец ленты: показали всё новое — так и говорим, без бесконечной прокрутки. */
   function endCard() {
@@ -220,36 +242,137 @@
       buttons: canPost ? [action('Опубликовать', function () { close(); window.APP_ADS.open(); }, true), action('Сообщества', function () { go('comm'); })] : [action('Сообщества', function () { go('comm'); }, true)] });
     c.classList.add('fd-endcard'); var s = c.querySelector('.fd-side'); if (s) { s.remove(); } return c;
   }
-  /* ---------- звёзды: касание по звезде или двойное касание по публикации ---------- */
-  var STAR = '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.2l2.6 5.5 6 .8-4.4 4.2 1.1 6-5.3-2.9-5.3 2.9 1.1-6-4.4-4.2 6-.8z"></path></svg>';
-  var starsOff = false, stars = {};
-  function paintStar(c, s) { var b = c.querySelector('.fd-star'); if (!b) { return; } b.classList.toggle('on', !!(s && s.mine)); b.querySelector('.fd-n').textContent = s && s.n ? String(s.n) : ''; b.setAttribute('aria-pressed', s && s.mine ? 'true' : 'false'); }
-  function loadStars(ids) {
-    if (!ONLINE || !ids.length || !SRV.postStars) { return; }
-    SRV.postStars(ids).then(function (r) {
-      if (r === null) { starsOff = true; Array.prototype.forEach.call(document.querySelectorAll('.fd-star'), function (b) { b.hidden = true; }); return; }
-      stars = r; pool.forEach(function (x) { var id = x.el.getAttribute('data-post'); if (id) { paintStar(x.el, stars[id]); } });
-    }).catch(function () { /* без связи звёзды просто не видны */ });
+  function loadFriends() {
+    if (!ONLINE || !SRV.chats) { return; }
+    SRV.chats().then(function (l) {
+      var ids = l.map(function (c) { return c.other && c.other.id; }).filter(Boolean);
+      (load('me.saved', []) || []).forEach(function (x) { if (x.id && ids.indexOf(x.id) < 0) { ids.push(x.id); } });
+      var ch = ids.join() !== friends.join(); friends = ids; if (ch && tab === 'friends' && !savedMode) { render(); }
+    }).catch(function () { /* без связи друзей не видно */ });
   }
-  function burst(c) { var b = el('span', 'fd-burst'); b.innerHTML = STAR; c.appendChild(b); window.setTimeout(function () { b.remove(); }, 900); }
-  function star(c, p, put) {
-    if (starsOff) { if (window.APP_SAM) { window.APP_SAM.toast('Звёзды включатся после обновления базы.'); } return; }
-    var was = stars[p.id] || { n: 0, mine: false }; if (was.mine === put) { if (put) { burst(c); } return; }
-    var now = { n: Math.max(0, was.n + (put ? 1 : -1)), mine: put }; stars[p.id] = now; paintStar(c, now); if (put) { burst(c); }
-    var lk = load('feed.likes', {}); lk[p.topic] = Math.max(0, (lk[p.topic] || 0) + (put ? 1 : -1)); save('feed.likes', lk);
-    SRV.starPost(p.id, put).then(function (n) { if (typeof n === 'number') { stars[p.id].n = n; paintStar(c, stars[p.id]); } }).catch(function (e) {
-      stars[p.id] = was; paintStar(c, was);
-      if (e && e.noFn) { starsOff = true; Array.prototype.forEach.call(document.querySelectorAll('.fd-star'), function (b) { b.hidden = true; }); }
-      if (window.APP_SAM) { window.APP_SAM.toast(e && e.noFn ? 'Звёзды включатся после обновления базы.' : 'Звезда не сохранилась: нет связи.'); }
+  function loadMine() {
+    if (!ONLINE || !SRV.myFollows) { return; }
+    Promise.all([SRV.myFollows().catch(function () { return null; }), SRV.mySaves().catch(function () { return null; })]).then(function (r) {
+      if (r[0]) { follows = r[0]; } if (r[1]) { saves = r[1]; }
+      pool.forEach(function (x) { paintFollow(x.el); });
+      if (tab !== 'all' || savedMode) { render(); }
     });
   }
-  /* двойное касание по публикации — звезда, как в привычных лентах; по кнопкам не срабатывает */
+  /* ---------- правая колонка: автор, лайк, комментарии, избранное, поделиться ---------- */
+  var HEART = '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.2-9.4C1.700 7.900 3.800 4.500 7.200 4.500c2 0 3.500 1.100 4.800 2.800 1.300-1.700 2.800-2.800 4.800-2.800 3.400 0 5.500 3.400 4.400 6.600C19.500 15.900 12 20.500 12 20.500z"></path></svg>';
+  var BUBBLE = '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.500c4.900 0 8.500 3.300 8.500 7.400s-3.600 7.400-8.500 7.400c-1 0-2-.1-2.900-.4L4.500 20l1.200-3.700C4.300 15 3.500 13.100 3.500 10.900 3.500 6.800 7.100 3.500 12 3.500z"></path><path d="M8.500 11h.01M12 11h.01M15.500 11h.01" stroke-width="2.600" stroke-linecap="round"></path></svg>';
+  var FLAG = '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.500h12v17.500l-6-4-6 4z"></path></svg>';
+  var ARROW = '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M13.500 5v4C7 9 4 13 3.500 19c2-3 5-4.500 10-4.500V19l7-7z"></path></svg>';
+  var counts = {}, stars = {};
+  function num(n) { n = +n || 0; return n >= 1000 ? (Math.round(n / 100) / 10 + ' тыс.').replace('.', ',') : (n ? String(n) : ''); }
+  function sideNum(label, svg, cls, fn) { var b = sideBtn(label, svg, fn); b.classList.add('fd-k', cls); b.appendChild(el('span', 'fd-n', '')); return b; }
+  function author(p) {
+    var shop = p.shop ? shopsById[p.shop] : null, man = p.person ? peopleById[p.person] : null, who = shop || man || {};
+    var b = el('button', 'fd-ava'); b.type = 'button'; b.setAttribute('aria-label', 'Страница автора: ' + (who.name || ''));
+    if (who.photo) { var im = el('img'); im.src = who.photo; im.alt = ''; b.appendChild(im); } else { b.appendChild(el('span', '', String(who.name || '?').charAt(0).toUpperCase())); }
+    b.addEventListener('click', function (e) { e.stopPropagation(); fromFeed = true; if (shop) { window.APP_BIZ.view(shop); } else if (man) { window.APP_ME.show(man); } });
+    var plus = el('button', 'fd-follow'); plus.type = 'button'; plus.setAttribute('aria-label', 'Подписаться'); plus.textContent = '+';
+    plus.addEventListener('click', function (e) { e.stopPropagation(); doFollow(p, true); });
+    var w = el('div', 'fd-avawrap'); w.appendChild(b); w.appendChild(plus); return w;
+  }
+  function isMineAuthor(p) { var me = load('me.profile', {}) || {}; return mine.indexOf(p.id) >= 0 || (p.person && me.id && p.person === me.id); }
+  function followed(p) { return p.shop ? follows.shops.indexOf(p.shop) >= 0 : follows.people.indexOf(p.person) >= 0; }
+  function paintFollow(c) { var id = c.getAttribute('data-post'), p = id ? postsById[id] : null, f = c.querySelector('.fd-follow'); if (!p || !f) { return; } f.hidden = feedOff || isMineAuthor(p) || followed(p); }
+  function doFollow(p, put) {
+    if (feedOff) { toast('Подписки включатся после обновления базы.'); return; }
+    var kind = p.shop ? 'shop' : 'person', id = p.shop || p.person, key = p.shop ? 'shops' : 'people';
+    follows[key] = follows[key].filter(function (x) { return x !== id; }); if (put) { follows[key].push(id); }
+    pool.forEach(function (x) { paintFollow(x.el); }); if (put) { toast('Вы подписались. Новые публикации — во вкладке «Подписки».'); }
+    SRV.follow(kind, id, put).catch(function (e) { follows[key] = follows[key].filter(function (x) { return x !== id; }); pool.forEach(function (x) { paintFollow(x.el); }); toast(e && e.noFn ? 'Подписки включатся после обновления базы.' : 'Не получилось: нет связи.'); });
+  }
+  function toast(t) { if (window.APP_SAM) { window.APP_SAM.toast(t); } }
+  function paintCounts(c) {
+    var id = c.getAttribute('data-post'), k = counts[id] || {}, s = stars[id] || {};
+    var likes = k.likes !== undefined ? k.likes : (s.n || 0), liked = k.likes !== undefined ? k.liked : !!s.mine;
+    var set = function (cls, n, on) { var b = c.querySelector('.' + cls); if (!b) { return; } b.querySelector('.fd-n').textContent = num(n); if (on !== undefined) { b.classList.toggle('on', !!on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); } };
+    set('fd-like', likes, liked); set('fd-cmt', k.comments || 0); set('fd-save', k.saves || 0, k.saved !== undefined ? k.saved : saves.indexOf(id) >= 0); set('fd-share', k.shares || 0);
+  }
+  function hideExtra(hideLike) { Array.prototype.forEach.call(document.querySelectorAll('.fd-cmt, .fd-save, .fd-share-n, .fd-follow'), function (b) { b.hidden = true; }); if (hideLike) { Array.prototype.forEach.call(document.querySelectorAll('.fd-like'), function (b) { b.hidden = true; }); } }
+  function loadCounts() {
+    var ids = pool.map(function (x) { return x.id; }).filter(Boolean); if (!ONLINE || !ids.length || !SRV.postCounts) { return; }
+    SRV.postCounts(ids).then(function (r) {
+      if (r !== null) { counts = r; pool.forEach(function (x) { if (x.id) { paintCounts(x.el); } }); return; }
+      /* 14-feed.txt ещё не выполнен: лайки берём из 13-post-stars.txt, остальное прячем */
+      feedOff = true; hideExtra(false);
+      return SRV.postStars(ids).then(function (st) { if (st === null) { starsOff = true; hideExtra(true); return; } stars = st; pool.forEach(function (x) { if (x.id) { paintCounts(x.el); } }); });
+    }).catch(function () { /* без связи числа просто не видны */ });
+  }
+  var starsOff = false;
+  function burst(c) { var b = el('span', 'fd-burst'); b.innerHTML = HEART; c.appendChild(b); window.setTimeout(function () { b.remove(); }, 900); }
+  function bump(id, field, flag, put) { var k = counts[id] = counts[id] || { likes: (stars[id] || {}).n || 0, liked: !!(stars[id] || {}).mine, saves: 0, saved: false, shares: 0, comments: 0 }; k[field] = Math.max(0, (k[field] || 0) + (put ? 1 : -1)); if (flag) { k[flag] = put; } return k; }
+  function like(c, p, put) {
+    if (starsOff) { toast('Лайки включатся после обновления базы.'); return; }
+    var k = counts[p.id] || { liked: !!(stars[p.id] || {}).mine }; if (!!k.liked === put) { if (put) { burst(c); } return; }
+    bump(p.id, 'likes', 'liked', put); paintCounts(c); if (put) { burst(c); }
+    var lk = load('feed.likes', {}); lk[p.topic] = Math.max(0, (lk[p.topic] || 0) + (put ? 1 : -1)); save('feed.likes', lk);
+    SRV.starPost(p.id, put).then(function (n) { if (typeof n === 'number') { counts[p.id].likes = n; paintCounts(c); } }).catch(function (e) {
+      bump(p.id, 'likes', 'liked', !put); paintCounts(c); if (e && e.noFn) { starsOff = true; hideExtra(true); } toast(e && e.noFn ? 'Лайки включатся после обновления базы.' : 'Лайк не сохранился: нет связи.');
+    });
+  }
+  function keep(c, p) {
+    if (feedOff) { toast('Избранное включится после обновления базы.'); return; }
+    var put = saves.indexOf(p.id) < 0; saves = put ? [p.id].concat(saves) : saves.filter(function (x) { return x !== p.id; });
+    bump(p.id, 'saves', 'saved', put); paintCounts(c); toast(put ? 'Сохранено в избранное — флажок вверху справа.' : 'Убрано из избранного.');
+    SRV.savePost(p.id, put).then(function (n) { if (typeof n === 'number') { counts[p.id].saves = n; paintCounts(c); } }).catch(function (e) {
+      saves = !put ? [p.id].concat(saves) : saves.filter(function (x) { return x !== p.id; }); bump(p.id, 'saves', 'saved', !put); paintCounts(c); toast(e && e.noFn ? 'Избранное включится после обновления базы.' : 'Не сохранилось: нет связи.');
+    });
+  }
+  function spread(c, p, title) {
+    share(title);
+    if (feedOff || !SRV.sharePost) { return; }
+    bump(p.id, 'shares', null, true); paintCounts(c);
+    SRV.sharePost(p.id).then(function (n) { if (typeof n === 'number') { counts[p.id].shares = n; paintCounts(c); } }).catch(function () { /* счётчик не главное */ });
+  }
+  /* двойное касание по публикации — лайк, как в TikTok; по кнопкам не срабатывает */
   var lastTap = { t: 0, c: null };
   list.addEventListener('pointerup', function (e) {
     var c = e.target.closest('.fd-post'); if (!c || e.target.closest('button, a, input')) { lastTap.t = 0; return; }
     var now = Date.now();
-    if (lastTap.c === c && now - lastTap.t < 320) { lastTap.t = 0; var id = c.getAttribute('data-post'), p = postsById[id]; if (p) { star(c, p, true); } return; }
+    if (lastTap.c === c && now - lastTap.t < 320) { lastTap.t = 0; var id = c.getAttribute('data-post'), p = postsById[id]; if (p) { like(c, p, true); } return; }
     lastTap = { t: now, c: c };
+  });
+  /* ---------- комментарии: шторка снизу ---------- */
+  var sheetPost = null, sheetCard = null;
+  function ago2(iso) { return ago(iso); }
+  function openComments(c, p) {
+    if (feedOff) { toast('Комментарии включатся после обновления базы.'); return; }
+    sheetPost = p; sheetCard = c; $('fdSheetList').textContent = ''; $('fdSheetList').appendChild(el('p', 'fd-sheet-empty', 'Загружаю…'));
+    $('fdSheetTitle').textContent = 'Комментарии'; $('fdSheet').hidden = false; $('fdSheetIn').value = '';
+    SRV.comments(p.id).then(function (l) { if (sheetPost !== p) { return; } if (l === null) { feedOff = true; $('fdSheet').hidden = true; toast('Комментарии включатся после обновления базы.'); return; } drawComments(l); })
+      .catch(function () { $('fdSheetList').textContent = ''; $('fdSheetList').appendChild(el('p', 'fd-sheet-empty', 'Нет связи. Комментарии появятся, когда связь вернётся.')); });
+  }
+  function closeComments() { $('fdSheet').hidden = true; sheetPost = null; sheetCard = null; }
+  function drawComments(l) {
+    var box = $('fdSheetList'), me = load('me.profile', {}) || {}, myPost = sheetPost && mine.indexOf(sheetPost.id) >= 0; box.textContent = '';
+    $('fdSheetTitle').textContent = 'Комментарии' + (l.length ? ' · ' + l.length : '');
+    if (!l.length) { box.appendChild(el('p', 'fd-sheet-empty', 'Пока никто не написал. Будьте первым — по-доброму.')); return; }
+    l.forEach(function (k) {
+      var r = el('div', 'fd-cm'), who = k.who || { name: 'Человек', photo: '' }, ava = el('span', 'fd-cm-ava');
+      if (who.photo) { var im = el('img'); im.src = who.photo; im.alt = ''; ava.appendChild(im); } else { ava.textContent = String(who.name || '?').charAt(0).toUpperCase(); }
+      var t = el('div', 'fd-cm-t'); var h = el('div', 'fd-cm-h'); h.appendChild(el('strong', '', who.name || 'Человек')); h.appendChild(el('span', '', ago2(k.created_at))); t.appendChild(h); t.appendChild(el('p', '', k.body));
+      var mineC = me.id && k.person === me.id, act = el('button', 'fd-cm-act', mineC || myPost ? 'Удалить' : 'Пожаловаться'); act.type = 'button';
+      act.addEventListener('click', function () {
+        if (mineC || myPost) { twice(act, 'Коснитесь ещё раз, чтобы удалить комментарий.', function () { SRV.removeComment(k.id).then(function (okk) { if (okk) { r.remove(); bumpC(-1); } }).catch(function () { toast('Не удалилось: нет связи.'); }); }); }
+        else { twice(act, 'Коснитесь ещё раз, чтобы пожаловаться на комментарий.', function () { SRV.reportComment(k.id).then(function () { r.remove(); toast('Спасибо. Вы больше не увидите этот комментарий.'); }).catch(function () { toast('Не отправилось: нет связи.'); }); }); }
+      });
+      t.appendChild(act); r.appendChild(ava); r.appendChild(t); box.appendChild(r);
+    });
+    box.scrollTop = box.scrollHeight;
+  }
+  function bumpC(d) { if (!sheetPost) { return; } var k = counts[sheetPost.id] = counts[sheetPost.id] || { likes: 0, saves: 0, shares: 0, comments: 0 }; k.comments = Math.max(0, (k.comments || 0) + d); if (sheetCard) { paintCounts(sheetCard); } }
+  $('fdSheetVeil').addEventListener('click', closeComments); $('fdSheetClose').addEventListener('click', closeComments);
+  $('fdSheetForm').addEventListener('submit', function (e) {
+    e.preventDefault(); var v = $('fdSheetIn').value.trim(); if (!v || !sheetPost) { return; }
+    var me = load('me.profile', {}) || {}; if (!me.handle) { closeComments(); toast('Чтобы писать комментарии, заполните свою страницу.'); fromFeed = true; go('me'); if (window.APP_ME && window.APP_ME.edit) { window.APP_ME.edit(); } return; }
+    $('fdSheetSend').disabled = true; var post = sheetPost;
+    SRV.addComment(post.id, v).then(function () { $('fdSheetIn').value = ''; bumpC(1); return SRV.comments(post.id); }).then(function (l) { if (l && sheetPost === post) { drawComments(l); } })
+      .catch(function (err) { toast(err && /грубые|Слишком много/.test(err.message) ? err.message : 'Не отправилось: нет связи.'); })
+      .then(function () { $('fdSheetSend').disabled = false; });
   });
   var postsById = {};
   var DEMO = { shops: [{ id: 'd1', name: 'Кафе «Айна»', kind: 'cafe', city: 'Ашхабад', area: 'Мир 2', about: 'Сегодня плов на углях. Столики до 21:00.', items: [{ t: 'Плов', p: '30' }, { t: 'Манты', p: '25' }], photo: '' }],
