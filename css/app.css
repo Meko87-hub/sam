@@ -1321,8 +1321,11 @@ html[data-orb] #adView.page { padding-bottom: 0; }
 .bo-done { margin: 16px 0 4px; font-size: 16px; color: #86EFAC; text-align: center; }
 .fd-text > [hidden] { display: none !important; }
 
-/* Сообщества: список до самого низа экрана, плитки проезжают под сферой; при прокрутке сфера полупрозрачная */
-html[data-orb] #comm { padding-bottom: 0; }
-#comm .cm-body { padding-bottom: calc(max(24px, env(safe-area-inset-bottom) + 12px) + 96px); }
+/* Во всех окнах список идёт до самого низа экрана и проезжает под сферой; при прокрутке сфера полупрозрачная.
+   Если внизу окна есть своя кнопка («Новый запрос», «Далее», «Опубликовать»), она стоит над сферой, а список заканчивается над кнопкой. */
+html[data-orb] .page:not(.chat) { padding-bottom: 0; }
+html[data-orb] .page:not(.chat) > .page-body { padding-bottom: calc(max(24px, env(safe-area-inset-bottom) + 12px) + 96px); }
+html[data-orb] .page:not(.chat) > .big-btn, html[data-orb] .page:not(.chat) > .bz-next, html[data-orb] .page:not(.chat) > .po-foot { margin-bottom: calc(max(24px, env(safe-area-inset-bottom) + 12px) + 84px); }
+html[data-orb] .page:not(.chat) > .page-body:has(~ .big-btn:not([hidden]), ~ .bz-next:not([hidden]), ~ .po-foot:not([hidden])) { padding-bottom: 12px; }
 .orb-sphere { transition: opacity 0.35s ease; }
 .orb.dim:not(.open) .orb-sphere { opacity: 0.45; }

@@ -7,6 +7,14 @@
   var SRV = window.APP_SERVER;
   var ONLINE = !!(SRV && SRV.available && SRV.available()) && !/[?&]demo(?:[=&]|$)/.test(window.location.search);
   var orb = $('orb'), sphere = $('orbSphere'), veil = $('orbVeil'), hint = $('orbHint'), list = $('fdList');
+  /* в любом окне: пока что-то прокручивается, сфера полупрозрачная; через секунду после остановки — снова обычная */
+  (function () {
+    var t = 0;
+    document.addEventListener('scroll', function () {
+      if (!orb) { return; } if (!orb.classList.contains('dim')) { orb.classList.add('dim'); }
+      window.clearTimeout(t); t = window.setTimeout(function () { orb.classList.remove('dim'); }, 1000);
+    }, { capture: true, passive: true });
+  }());
   var planets = Array.prototype.slice.call(orb.querySelectorAll('.orb-pl'));
   var fromFeed = false, loadedAt = 0, cur = 'feed';
   function load(k, d) { try { var v = window.localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }
