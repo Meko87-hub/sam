@@ -114,6 +114,13 @@
     },
     /* Удалить чат у себя: переписка пропадает только у меня, у собеседника остаётся. Нет функции в базе — ошибка с noFn. */
     deleteChat: function (chatId) { return rpcN('chat_delete', { c: chatId }); },
+    /* Удалить сообщения: forBoth — «также у собеседника» (сервер сам удалит у обоих только свои и не старше 48 часов). */
+    deleteMessages: function (ids, forBoth) { return rpcN('msg_delete', { ids: ids, for_both: !!forBoth }); },
+    /* Какие из показанных сообщений собеседник удалил у обоих. Нет функции в базе — пустой список. */
+    goneMessages: function (chatId, ids) {
+      if (!ids.length) { return Promise.resolve([]); }
+      return ready().then(function () { return client.rpc('msg_gone', { c: chatId, ids: ids }); }).then(function (r) { if (r.error) { if (noFn(r.error)) { return []; } fail(r.error); } return (r.data || []).map(Number); });
+    },
     /* Сообщения чата: без afterId последние 80, с afterId только новые. mine проставляется здесь. */
     messages: function (chatId, afterId) {
       return ready().then(function (u) {

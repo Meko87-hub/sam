@@ -1,0 +1,68 @@
+-- СЭМ: удалить сообщения в переписке.
+-- «Только у меня»: любое сообщение пропадает только у того, кто удалил.
+-- «Также у собеседника»: только свои сообщения и только в первые 48 часов — как в WhatsApp.
+--   Так нельзя переписать историю задним числом или стереть чужие слова.
+--   Сообщение не стирается из базы, а прячется от обоих: запись остаётся для разбора жалоб.
+-- Выполнять после 16-chat-delete.txt. Можно запускать повторно.
+
+alter table public.messages add column if not exists gone_at timestamptz;
+
+create table if not exists public.message_hides (
+  person uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  message bigint not null references public.messages (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (person, message)
+);
+alter table public.message_hides enable row level security;
+revoke all on public.message_hides from anon, authenticated;
+
+create or replace function public.msg_hidden(m bigint) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.message_hides where person = auth.uid() and message = m)
+$$;
+revoke all on function public.msg_hidden(bigint) from public, anon;
+grant execute on function public.msg_hidden(bigint) to authenticated;
+
+-- Видны только живые сообщения своего чата, которые я не удалял у себя.
+drop policy if exists messages_read on public.messages;
+create policy messages_read on public.messages for select to authenticated
+  using (public.chat_other(chat_id) is not null and created_at > public.chat_seen_from(chat_id)
+         and gone_at is null and not public.msg_hidden(id));
+
+-- Удалить сообщения. for_both = «также у собеседника». Возвращает, сколько удалено у обоих (остальные — только у меня).
+create or replace function public.msg_delete(ids bigint[], for_both boolean) returns integer
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); r record; n_both int := 0; touched uuid[] := '{}';
+begin
+  if me is null then raise exception 'нужен вход'; end if;
+  if coalesce(array_length(ids, 1), 0) = 0 then return 0; end if;
+  if array_length(ids, 1) > 300 then raise exception 'слишком много сообщений за раз'; end if;
+  for r in select m.id, m.sender, m.created_at, m.chat_id from public.messages m
+           where m.id = any(ids) and m.gone_at is null and public.chat_other(m.chat_id) is not null loop
+    if for_both and r.sender = me and r.created_at > now() - interval '48 hours' then
+      update public.messages set gone_at = now() where id = r.id;
+      n_both := n_both + 1; touched := array_append(touched, r.chat_id);
+    else
+      insert into public.message_hides (person, message) values (me, r.id) on conflict do nothing;
+    end if;
+  end loop;
+  -- в списке чатов последняя строка не должна показывать удалённое у обоих
+  update public.chats c set
+    last_text = coalesce((select left(m.text, 120) from public.messages m where m.chat_id = c.id and m.gone_at is null order by m.id desc limit 1), ''),
+    last_sender = (select m.sender from public.messages m where m.chat_id = c.id and m.gone_at is null order by m.id desc limit 1)
+  where c.id = any(touched);
+  return n_both;
+end $$;
+revoke all on function public.msg_delete(bigint[], boolean) from public, anon;
+grant execute on function public.msg_delete(bigint[], boolean) to authenticated;
+
+-- Какие из показанных сообщений собеседник удалил у обоих: открытый чат убирает их сразу.
+create or replace function public.msg_gone(c uuid, ids bigint[]) returns setof bigint
+language sql stable security definer set search_path = public as $$
+  select m.id from public.messages m
+  where public.chat_other(c) is not null and m.chat_id = c and m.id = any(ids) and m.gone_at is not null
+$$;
+revoke all on function public.msg_gone(uuid, bigint[]) from public, anon;
+grant execute on function public.msg_gone(uuid, bigint[]) to authenticated;
+
+notify pgrst, 'reload schema';

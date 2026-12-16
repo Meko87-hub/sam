@@ -338,4 +338,25 @@ await q(B,`insert into public.messages (chat_id,text) values ($1,'новое о�
 const after = (await q(A,`select text from public.messages where chat_id=$1`,[dc])).rows.map(r=>r.text);
 ok('новое сообщение возвращает чат, но без старой переписки', (await q(A,`select * from public.chats where id=$1`,[dc])).rows.length === 1 && after.length === 1 && after[0] === 'новое от Б', after);
 ok('А снова пишет в этот чат', !(await q(A,`insert into public.messages (chat_id,text) values ($1,'привет')`,[dc])).error);
+
+// ---------- 17: удалить сообщения ----------
+await db.exec(fs.readFileSync('17-msg-delete.txt','utf8').replace(/notify[^;]*;/,''));
+await db.exec(fs.readFileSync('17-msg-delete.txt','utf8').replace(/notify[^;]*;/,''));
+const mc = (await q(A,`select public.open_chat($1) as id`,[B])).rows[0].id;
+const mA1 = (await q(A,`insert into public.messages (chat_id,text) values ($1,'А: первое') returning id`,[mc])).rows[0].id;
+const mA2 = (await q(A,`insert into public.messages (chat_id,text) values ($1,'А: второе') returning id`,[mc])).rows[0].id;
+const mB1 = (await q(B,`insert into public.messages (chat_id,text) values ($1,'Б: ответ') returning id`,[mc])).rows[0].id;
+await db.exec(`insert into public.messages (chat_id,sender,text,created_at) values ('${mc}','${A}','А: старое', now() - interval '3 days')`);
+const mOld = (await db.query(`select id from public.messages where text='А: старое'`)).rows[0].id;
+const seen = async (u) => (await q(u,`select id from public.messages where chat_id=$1`,[mc])).rows.map(r=>Number(r.id));
+ok('Б не может удалить у обоих чужое: удалится только у Б', (await q(B,`select public.msg_delete(array[$1]::bigint[], true) as n`,[mA1])).rows[0].n === 0 && !(await seen(B)).includes(Number(mA1)) && (await seen(A)).includes(Number(mA1)));
+ok('А удаляет своё у обоих', (await q(A,`select public.msg_delete(array[$1]::bigint[], true) as n`,[mA2])).rows[0].n === 1 && !(await seen(A)).includes(Number(mA2)) && !(await seen(B)).includes(Number(mA2)));
+ok('старое (больше 48 часов) у обоих не удаляется, только у себя', (await q(A,`select public.msg_delete(array[$1]::bigint[], true) as n`,[mOld])).rows[0].n === 0 && !(await seen(A)).includes(Number(mOld)) && (await seen(B)).includes(Number(mOld)));
+ok('А удаляет ответ Б только у себя', (await q(A,`select public.msg_delete(array[$1]::bigint[], false) as n`,[mB1])).rows[0].n === 0 && !(await seen(A)).includes(Number(mB1)) && (await seen(B)).includes(Number(mB1)));
+ok('Б узнаёт, что сообщение удалено у обоих', (await q(B,`select * from public.msg_gone($1, array[$2,$3]::bigint[]) as id`,[mc,mA2,mB1])).rows.map(r=>Number(r.id)).join() === String(mA2));
+ok('чужой не узнаёт про чужой чат', (await q(OP,`select * from public.msg_gone($1, array[$2]::bigint[])`,[mc,mA2])).rows.length === 0);
+ok('чужой не удалит сообщения чужого чата', (await q(OP,`select public.msg_delete(array[$1]::bigint[], true) as n`,[mB1])).rows[0].n === 0 && (await seen(B)).includes(Number(mB1)));
+ok('таблица скрытых закрыта', !!(await q(A,`select * from public.message_hides`)).error);
+ok('в списке чатов не видно удалённого у обоих', (await q(B,`select last_text from public.chats where id=$1`,[mc])).rows[0].last_text !== 'А: второе');
+ok('запись в базе осталась', (await db.query(`select gone_at from public.messages where id=$1`,[mA2])).rows[0].gone_at !== null);
 console.log('ошибок:', bad); process.exit(bad?1:0);

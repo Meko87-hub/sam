@@ -85,7 +85,7 @@
       if (this.t === 'requests' && !op) { rows = rows.filter(function (r) { return r.user_id === u.id; }); }
       if (this.t === 'chats') { rows = rows.filter(function (c) { var cl = (d.chat_clears || []).filter(function (x) { return x.person === u.id && x.chat_id === c.id; })[0]; return (c.a === u.id || c.b === u.id) && (!cl || c.last_at > cl.at); }); }
       if (this.t === 'blocks') { rows = rows.filter(function (b) { return b.blocker === u.id; }); }
-      if (this.t === 'messages') { var mine = (d.chats || []).filter(function (c) { return c.a === u.id || c.b === u.id; }).map(function (c) { return c.id; }); rows = rows.filter(function (m) { var cl = (d.chat_clears || []).filter(function (x) { return x.person === u.id && x.chat_id === m.chat_id; })[0]; return mine.indexOf(m.chat_id) >= 0 && (!cl || m.created_at > cl.at); }); }
+      if (this.t === 'messages') { var mine = (d.chats || []).filter(function (c) { return c.a === u.id || c.b === u.id; }).map(function (c) { return c.id; }); rows = rows.filter(function (m) { var cl = (d.chat_clears || []).filter(function (x) { return x.person === u.id && x.chat_id === m.chat_id; })[0]; return mine.indexOf(m.chat_id) >= 0 && (!cl || m.created_at > cl.at) && !m.gone_at && !(d.msg_hides || []).some(function (h) { return h.person === u.id && h.message === m.id; }); }); }
       if (this.t === 'people' && this.op === 'update') {
         if ((self.p.photo || '').length > 70000 || (self.p.about || '').length > 140 || (self.p.tags || []).length > 8) { return { data: null, error: { code: '23514', message: 'new row for relation "people" violates check constraint' } }; }
 rows = rows.filter(function (r) { return r.id === u.id; });
@@ -189,6 +189,20 @@ rows = rows.filter(function (r) { return r.id === u.id; });
           }
           var res = (args.ids || []).map(function (id) { var l = sd2.post_stars.filter(function (x) { return x.post === id; }); return { post: id, n: l.length, mine: l.some(function (x) { return su && x.who === su.id; }) }; }).filter(function (x) { return x.n; });
           return Promise.resolve({ data: res, error: null });
+        }
+        if (name === 'msg_delete' || name === 'msg_gone') {
+          if (localStorage.getItem('fake.nomsgdel') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + name } }); }
+          if (localStorage.getItem('fake.offline') === '1') { return Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }); }
+          var md = db(), mu = me(); md.msg_hides = md.msg_hides || [];
+          var myChats = (md.chats || []).filter(function (c) { return c.a === mu.id || c.b === mu.id; }).map(function (c) { return c.id; });
+          if (name === 'msg_gone') { return Promise.resolve({ data: myChats.indexOf(args.c) < 0 ? [] : (md.messages || []).filter(function (m) { return m.chat_id === args.c && args.ids.indexOf(m.id) >= 0 && m.gone_at; }).map(function (m) { return m.id; }), error: null }); }
+          var nb = 0, now = Date.now();
+          (md.messages || []).forEach(function (m) {
+            if (args.ids.indexOf(m.id) < 0 || m.gone_at || myChats.indexOf(m.chat_id) < 0) { return; }
+            if (args.for_both && m.sender === mu.id && now - new Date(m.created_at).getTime() < 48 * 3600000) { m.gone_at = new Date().toISOString(); nb += 1; }
+            else if (!md.msg_hides.some(function (h) { return h.person === mu.id && h.message === m.id; })) { md.msg_hides.push({ person: mu.id, message: m.id }); }
+          });
+          put(md); return Promise.resolve({ data: nb, error: null });
         }
         if (name === 'chat_delete') {
           if (localStorage.getItem('fake.nochatdel') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.chat_delete' } }); }

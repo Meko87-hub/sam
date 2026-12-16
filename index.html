@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="СЭМ">
-<link rel="stylesheet" href="css/app.css?v=12162049">
+<link rel="stylesheet" href="css/app.css?v=12162110">
 </head>
 <body>
 <div class="app" id="app">
@@ -68,7 +68,7 @@
   <!-- Лента «Рядом»: главный экран приложения -->
   <section class="feed" id="feed" aria-label="Лента">
     <div class="fd-top">
-      <small class="ver" id="ver">версия 16.12 20:49</small>
+      <small class="ver" id="ver">версия 16.12 21:10</small>
       <button type="button" class="fd-new" id="fdNew" aria-label="Новая публикация" hidden><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
       <div class="fd-tabs2" id="fdTabs" role="tablist" aria-label="Лента">
         <button type="button" role="tab" data-tab="friends">Друзья</button>
@@ -498,6 +498,17 @@
     </div>
   </div>
 
+<div class="pe-ask" id="chAsk" hidden role="dialog" aria-modal="true" aria-labelledby="chAskTitle">
+    <div class="pe-ask-box">
+      <strong id="chAskTitle">Удалить сообщения?</strong>
+      <p id="chAskText"></p>
+      <label class="ch-both" id="chBothRow"><input type="checkbox" id="chBoth"><span id="chBothText"></span></label>
+      <small class="ch-both-note" id="chBothNote" hidden></small>
+      <button type="button" class="pe-ask-yes" id="chAskYes">Удалить</button>
+      <button type="button" class="pe-ask-no" id="chAskNo">Отмена</button>
+    </div>
+  </div>
+
   <section class="page chat" id="chat" hidden aria-label="Чат">
     <div class="ch-head">
       <button type="button" class="icon-btn" id="chBack" aria-label="Назад к чатам">
@@ -511,10 +522,16 @@
       <button type="button" class="icon-btn" id="chMenu" aria-label="Действия" aria-expanded="false">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.9"></circle><circle cx="12" cy="12" r="1.9"></circle><circle cx="12" cy="19" r="1.9"></circle></svg>
       </button>
+      <div class="ch-sel" id="chSel" hidden>
+        <button type="button" class="icon-btn" id="chSelX" aria-label="Отменить выбор"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+        <strong id="chSelN">Выберите сообщения</strong>
+        <button type="button" class="ch-sel-del" id="chSelDel" aria-label="Удалить выбранные" disabled><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 7h15M9.5 7V4.8h5V7M6.5 7l.9 12.2a1.8 1.8 0 001.8 1.6h5.6a1.8 1.8 0 001.8-1.6L17.5 7M10.2 10.8v6.2M13.8 10.8v6.2"></path></svg></button>
+      </div>
     </div>
     <div class="ch-menu" id="chMenuBox" hidden>
       <button type="button" id="chBlock">Заблокировать</button>
       <button type="button" id="chReport">Пожаловаться</button>
+      <button type="button" id="chPick">Выбрать сообщения</button>
       <button type="button" id="chDelete" class="ch-del">Удалить чат</button>
     </div>
     <div class="ch-sky" id="chSky" hidden>
@@ -527,7 +544,7 @@
       </div>
     </div>
     <div class="ch-view" id="chView" hidden><img id="chViewImg" alt="Фото из переписки"><button type="button" class="icon-btn" id="chViewClose" aria-label="Закрыть фото"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
-    <div class="ch-react" id="chReact" hidden><div class="ch-react-row" id="chReactRow" role="menu" aria-label="Реакции"></div></div>
+    <div class="ch-react" id="chReact" hidden><div class="ch-react-row" id="chReactRow" role="menu" aria-label="Реакции"></div><div class="ch-act" id="chAct" role="menu" aria-label="Действия с сообщением"></div></div>
     <div class="ch-log" id="chLog" aria-live="polite"></div>
     <p class="ch-note" id="chNote" hidden></p>
     <div class="ch-emoji" id="chEmoji" hidden>
@@ -558,25 +575,25 @@
 
   <div class="toast" id="toast" role="status" hidden></div>
 </div>
-<script src="js/faq.js?v=12162049"></script>
-<script src="js/matcher.js?v=12162049"></script>
-<script src="js/region.js?v=12162049"></script>
-<script src="js/places.js?v=12162049"></script>
-<script src="js/catalog.js?v=12162049"></script>
-<script src="js/vendor/supabase.js?v=12162049"></script>
-<script src="js/config.js?v=12162049"></script>
-<script src="js/server.js?v=12162049"></script>
-<script src="js/app.js?v=12162049"></script>
-<script src="js/deals.js?v=12162049"></script>
-<script src="js/me.js?v=12162049"></script>
-<script src="js/biz.js?v=12162049"></script>
-<script src="js/forms.js?v=12162049"></script>
-<script src="js/geo.js?v=12162049"></script>
-<script src="js/subpics.js?v=12162049"></script>
-<script src="js/comm.js?v=12162049"></script>
-<script src="js/feed.js?v=12162049"></script>
-<script src="js/ads.js?v=12162049"></script>
-<script src="js/chat.js?v=12162049"></script>
-<script src="js/home.js?v=12162049"></script>
+<script src="js/faq.js?v=12162110"></script>
+<script src="js/matcher.js?v=12162110"></script>
+<script src="js/region.js?v=12162110"></script>
+<script src="js/places.js?v=12162110"></script>
+<script src="js/catalog.js?v=12162110"></script>
+<script src="js/vendor/supabase.js?v=12162110"></script>
+<script src="js/config.js?v=12162110"></script>
+<script src="js/server.js?v=12162110"></script>
+<script src="js/app.js?v=12162110"></script>
+<script src="js/deals.js?v=12162110"></script>
+<script src="js/me.js?v=12162110"></script>
+<script src="js/biz.js?v=12162110"></script>
+<script src="js/forms.js?v=12162110"></script>
+<script src="js/geo.js?v=12162110"></script>
+<script src="js/subpics.js?v=12162110"></script>
+<script src="js/comm.js?v=12162110"></script>
+<script src="js/feed.js?v=12162110"></script>
+<script src="js/ads.js?v=12162110"></script>
+<script src="js/chat.js?v=12162110"></script>
+<script src="js/home.js?v=12162110"></script>
 </body>
 </html>

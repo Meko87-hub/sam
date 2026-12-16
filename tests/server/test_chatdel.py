@@ -31,7 +31,7 @@ try:
     # удержание
     r=A.locator('.pe-item .pe-row').nth(0).bounding_box(); x,y=r['x']+r['width']/2,r['y']+r['height']/2
     A.mouse.move(x,y); A.mouse.down(); A.wait_for_timeout(300); ok('во время удержания окно ещё не открыто', A.is_hidden('#peAsk')); A.wait_for_timeout(450); A.mouse.up(); A.wait_for_timeout(200)
-    ok('удержание: спрашивает про этот чат', A.is_visible('#peAsk') and 'Нурлы' in A.inner_text('#peAskTitle') and 'только у вас' in A.inner_text('#peAskText'), A.inner_text('#peAskTitle'))
+    ok('удержание: спрашивает про этот чат', A.is_visible('#peAsk') and '«Нурлы»' in A.inner_text('#peAskTitle') and 'только у вас' in A.inner_text('#peAskText'), A.inner_text('#peAskTitle'))
     ok('текст не выделяется', A.evaluate("String(window.getSelection())")=='' )
     ok('чат не открылся', A.is_hidden('#chat'))
     A.screenshot(path='shots/cd_ask.png')
