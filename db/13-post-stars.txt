@@ -1,0 +1,36 @@
+-- СЭМ: звёзды публикациям в ленте (двойное касание). Только звёзды, без минусов и без комментариев.
+-- Кто именно поставил звезду, не видно никому: таблица закрыта целиком, работа идёт через две функции —
+-- поставить или снять свою звезду и узнать число звёзд у публикаций.
+create table if not exists public.post_stars (
+  post uuid not null references public.posts (id) on delete cascade,
+  who uuid not null references auth.users (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (post, who)
+);
+alter table public.post_stars enable row level security;
+revoke all on public.post_stars from anon, authenticated;
+
+-- Поставить (на = true) или снять (на = false) свою звезду. Звезду ставят только видимой публикации.
+create or replace function public.post_star(p uuid, put boolean) returns integer
+language plpgsql volatile security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'нужен вход'; end if;
+  if put then
+    if not exists (select 1 from public.posts where id = p and not hidden) then raise exception 'публикации нет'; end if;
+    insert into public.post_stars (post, who) values (p, auth.uid()) on conflict do nothing;
+  else
+    delete from public.post_stars where post = p and who = auth.uid();
+  end if;
+  return (select count(*)::integer from public.post_stars where post = p);
+end $$;
+revoke all on function public.post_star(uuid, boolean) from public, anon;
+grant execute on function public.post_star(uuid, boolean) to authenticated;
+
+-- Число звёзд у публикаций и стоит ли там моя звезда (до 200 публикаций за раз).
+create or replace function public.post_stars_of(ids uuid[]) returns table (post uuid, n integer, mine boolean)
+language sql stable security definer set search_path = public as $$
+  select s.post, count(*)::integer, bool_or(s.who = auth.uid())
+  from public.post_stars s where s.post = any (ids[1:200]) group by s.post
+$$;
+revoke all on function public.post_stars_of(uuid[]) from public, anon;
+grant execute on function public.post_stars_of(uuid[]) to authenticated;

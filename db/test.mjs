@@ -225,4 +225,23 @@ ok('плохая валюта отклоняется', !!(await q(A,`insert into
 ok('отрицательная цена отклоняется', !!(await q(A,`insert into public.posts (person,topic,sub,price) values ($1,'auto','x',-5)`,[A])).error);
 ok('ответы не списком отклоняются', !!(await q(A,`insert into public.posts (person,topic,sub,facts) values ($1,'auto','x','{"a":1}'::jsonb)`,[A])).error);
 ok('автор по-прежнему скрыт', !!(await q(C,`select author from public.posts`)).error);
+// ---------- звёзды публикациям ----------
+const pstarSql = fs.readFileSync('13-post-stars.txt','utf8').replace(/notify[^;]*;/,'');
+await db.exec(pstarSql); await db.exec(pstarSql);
+const sp = ad.rows[0].id;
+const star = (who, put) => q(who,`select public.post_star($1,$2) as n`,[sp,put]);
+const of = who => q(who,`select * from public.post_stars_of(array[$1]::uuid[])`,[sp]);
+ok('звезда ставится', !(await star(B,true)).error);
+ok('вторая звезда от того же не прибавляется', (await star(B,true)).rows[0].n === 1);
+await star(C,true);
+let st = (await of(C)).rows[0];
+ok('число звёзд и своя звезда видны', st.n === 2 && st.mine === true);
+ok('таблицу звёзд не прочитать и не изменить напрямую', !!(await q(A,`select * from public.post_stars`)).error && !!(await q(A,`insert into public.post_stars (post,who) values ($1,$2)`,[sp,A])).error && !!(await q(A,`delete from public.post_stars`)).error);
+ok('снять можно только свою: у А её нет, число не меняется', (await star(A,false)).rows[0].n === 2);
+ok('свою звезду можно снять', (await star(B,false)).rows[0].n === 1);
+st = (await of(A)).rows[0];
+ok('у А звезды нет, всего одна', st.n === 1 && st.mine === false);
+ok('скрытой публикации звезду не поставить', !!(await q(A,`select public.post_star($1,true)`,[pid])).error);
+ok('без входа звезду не поставить', !!(await q(null,`select public.post_star($1,true)`,[sp])).error);
+ok('после удаления публикации звёзды уходят', (await q(A,`delete from public.posts where id=$1 returning id`,[sp])).rows.length === 1 && (await db.query(`select count(*)::int as n from public.post_stars`)).rows[0].n === 0);
 console.log('ошибок:', bad); process.exit(bad?1:0);

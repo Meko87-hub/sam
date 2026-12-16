@@ -8,6 +8,8 @@
     client = lib.createClient(cfg.serverUrl, cfg.publicKey, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'sam.session' } });
     return client;
   }
+  /* функции в базе нет: SQL ещё не выполнен */
+  function noFn(e) { return !!e && (e.code === 'PGRST202' || e.code === '42883' || /could not find the function|does not exist/i.test(e.message || '')); }
   function fail(error) { var e = new Error(error && error.message ? error.message : String(error)); e.code = error && error.code; throw e; }
   /* Вход: если устройство уже знакомо серверу, берём прежнюю учётную запись; иначе заводим новую без регистрации. */
   function ready() {
@@ -195,6 +197,20 @@
     removePost: function (p) {
       return ready().then(function () { return rows(client.from('posts').delete().eq('id', p.id).select('id')); })
         .then(function (r) { if (!r.length) { throw new Error('публикация не удалена'); } if (p.photo) { client.storage.from('posts').remove([p.photo]); } });
+    },
+    /* Звёзды публикациям. null — функции в базе ещё нет (не выполнен 13-post-stars.txt). */
+    postStars: function (ids) {
+      if (!ids.length) { return Promise.resolve({}); }
+      return ready().then(function () { return client.rpc('post_stars_of', { ids: ids.slice(0, 200) }); }).then(function (r) {
+        if (r.error) { if (noFn(r.error)) { return null; } fail(r.error); }
+        var out = {}; (r.data || []).forEach(function (x) { out[x.post] = { n: x.n, mine: !!x.mine }; }); return out;
+      });
+    },
+    starPost: function (id, put) {
+      return ready().then(function () { return client.rpc('post_star', { p: id, put: !!put }); }).then(function (r) {
+        if (r.error) { if (noFn(r.error)) { var e = new Error('нужно обновление базы'); e.noFn = true; throw e; } fail(r.error); }
+        return r.data;
+      });
     },
     reportPost: function (id, reason) {
       return ready().then(function () { return client.from('post_reports').insert({ post: id, reason: reason || '' }); })

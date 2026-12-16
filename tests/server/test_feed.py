@@ -25,7 +25,7 @@ try:
     def sph(pg): pg.click('#orbSphere',force=True); pg.wait_for_timeout(550)
     A=user()
     ok('лента открыта первой, нижней панели нет', A.is_visible('#feed') and A.is_hidden('.dock') and A.is_visible('#orbSphere'))
-    ok('в ленте дело и одна карточка людей без фото на весь экран', A.locator('.fd-card').count()==2 and A.locator('.fd-face').count()==1 and A.locator('.fd-people .fd-photo').count()==0 and 'Кафе «Айна»' in A.inner_text('#fdList') and 'Сельби' in A.inner_text('#fdList'))
+    ok('в ленте дело и одна карточка людей без фото на весь экран', A.locator('.fd-card:not(.fd-endcard)').count()==2 and A.locator('.fd-endcard').count()==1 and A.locator('.fd-face').count()==1 and A.locator('.fd-people .fd-photo').count()==0 and 'Кафе «Айна»' in A.inner_text('#fdList') and 'Сельби' in A.inner_text('#fdList'))
     ok('версия видна', 'версия' in A.inner_text('#ver'))
     ok('без касания орбита закрыта', A.evaluate("!document.getElementById('orb').classList.contains('open')"))
     sph(A); ok('первое касание раскрывает разделы', A.evaluate("document.getElementById('orb').classList.contains('open')") and A.is_visible('.orb-say') and A.locator('.orb-pl.cur[data-go=feed]').count()==1)
@@ -53,7 +53,7 @@ try:
     A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(400); ok('«назад» со страницы человека — в ленту', A.is_hidden('#me') and A.is_hidden('#people'))
     A.click('.fd-card >> nth=0 >> .fd-btn.main'); A.wait_for_timeout(500); ok('дело открывается', A.is_visible('#bizView') and A.inner_text('#bvName')=='Кафе «Айна»' and A.is_hidden('#bvOwner'))
     A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(400); ok('«назад» из дела — в ленту', A.is_hidden('#bizView') and A.is_hidden('#me'))
-    A.click('#fdDeals'); A.wait_for_timeout(400); ok('«Мои запросы» открывают дела', A.is_visible('#deals')); A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(300)
+    ok('вкладок «Рядом | Мои запросы» нет, есть категории', A.locator('#fdDeals').count()==0 and A.locator('.fd-cat').first.inner_text()=='Для вас'); A.evaluate("window.APP_FEED.go('me')"); A.wait_for_timeout(400); A.click('#pfRail [data-act=deals]'); A.wait_for_timeout(400); ok('«Мои запросы» теперь в разделе «Я»', A.is_visible('#deals')); A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(300)
     ok('лента не ползёт вбок', side(A)==0); A.screenshot(path='shots/f_feed.png')
     top=A.evaluate("Math.round(document.querySelector('.fd-card .fd-btns').getBoundingClientRect().bottom)"); sp=A.evaluate("Math.round(document.getElementById('orbSphere').getBoundingClientRect().top)")
     ok('кнопки карточки не под сферой', top<sp-6, f'{top} {sp}')
@@ -69,7 +69,7 @@ try:
     O=user(); O.evaluate("localStorage.setItem('fake.offline','1')"); O.reload(); O.wait_for_timeout(1200)
     ok('без связи честная строка', 'Нет связи' in O.inner_text('#fdList'))
     # режим показа
-    D=user(url=U+'?demo',db=None,fake=False); ok('режим показа: примеры с пометкой', D.locator('.fd-card').count()==2 and D.inner_text('#fdList').count('Пример')>=1)
+    D=user(url=U+'?demo',db=None,fake=False); ok('режим показа: примеры с пометкой', D.locator('.fd-card:not(.fd-endcard)').count()==2 and D.inner_text('#fdList').count('Пример')>=1)
     sph(D); sph(D); ok('режим показа: СЭМ открывается', D.is_visible('#assistant'))
     # планшет
     T=user(w=800,h=1280); ok('планшет: вбок не ползёт', side(T)==0); sph(T); T.screenshot(path='shots/f_tab.png')

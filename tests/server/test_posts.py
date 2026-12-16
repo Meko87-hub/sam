@@ -46,7 +46,7 @@ try:
     photo(A); A.fill('#poText','Сегодня плов на углях'); A.click('#poWho .po-opt >> nth=1'); A.wait_for_timeout(150); A.click('#poSend'); A.wait_for_timeout(1500)
     ps=D(A)['posts']; ok('публикация от имени дела', len(ps)==2 and ps[1]['shop'] and not ps[1]['person'] and ps[1]['topic']=='life')
     t=A.locator('.fd-card').first.inner_text(); ok('в ленте от имени дела, с кнопкой', 'Кафе «Айна»' in t and 'Дело' in t and 'Открыть страницу' in t and 'Мерет' not in t, t[:90])
-    ok('отдельной карточки дела нет: оно уже в ленте публикацией', A.locator('.fd-card:not(.fd-post):not(.fd-people)').count()==0)
+    ok('отдельной карточки дела нет: оно уже в ленте публикацией', A.locator('.fd-card:not(.fd-post):not(.fd-people):not(.fd-endcard)').count()==0)
     # другой человек
     B=user(); sync(A,B); page(B,'Айлар','aylar'); B.reload(); B.wait_for_timeout(1200)
     ok('Б видит обе публикации', B.locator('.fd-post').count()==2)

@@ -98,6 +98,19 @@ rows = rows.filter(function (r) { return r.id === u.id; });
       from: function (t) { return new Q(t); },
       rpc: function (name, args) {
         if (name === 'my_posts') { if (localStorage.getItem('fake.noposts') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'no function' } }); } var pd = db(), pu = me(); return Promise.resolve({ data: (pd.posts || []).filter(function (r) { return r.author === pu.id; }).map(function (r) { return r.id; }), error: null }); }
+        if (name === 'post_star' || name === 'post_stars_of') {
+          if (localStorage.getItem('fake.nopstar') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + name } }); }
+          if (localStorage.getItem('fake.offline') === '1') { return Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }); }
+          var sd2 = db(), su = me(); sd2.post_stars = sd2.post_stars || [];
+          if (name === 'post_star') {
+            if (!su) { return Promise.resolve({ data: null, error: { message: 'нужен вход' } }); }
+            sd2.post_stars = sd2.post_stars.filter(function (x) { return !(x.post === args.p && x.who === su.id); });
+            if (args.put) { if (!(sd2.posts || []).some(function (x) { return x.id === args.p; })) { return Promise.resolve({ data: null, error: { message: 'публикации нет' } }); } sd2.post_stars.push({ post: args.p, who: su.id }); }
+            put(sd2); return Promise.resolve({ data: sd2.post_stars.filter(function (x) { return x.post === args.p; }).length, error: null });
+          }
+          var res = (args.ids || []).map(function (id) { var l = sd2.post_stars.filter(function (x) { return x.post === id; }); return { post: id, n: l.length, mine: l.some(function (x) { return su && x.who === su.id; }) }; }).filter(function (x) { return x.n; });
+          return Promise.resolve({ data: res, error: null });
+        }
         if (name === 'my_shops') { if (localStorage.getItem('fake.noshops') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.my_shops' } }); } var sd = db(), su = me(); return Promise.resolve({ data: (sd.shops || []).filter(function (r) { return r.owner === su.id; }).map(function (r) { return r.id; }), error: null }); }
         if (localStorage.getItem('fake.offline') === '1') { return Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }); }
         var d = db(), u = me(); d.chats = d.chats || []; d.blocks = d.blocks || []; d.people = d.people || [];
