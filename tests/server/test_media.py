@@ -14,7 +14,7 @@ def sync(src,dst):
 def page(pg,name,handle):
     pg.evaluate("document.getElementById('meBtn').click()"); pg.wait_for_timeout(200); pg.click('.pf-main'); pg.wait_for_timeout(200)
     pg.fill('#meName',name); pg.fill('#meCity','Ашхабад'); pg.fill('#meHandle',handle)
-    pg.wait_for_timeout(2300); pg.click('#meEditClose'); pg.click('#meClose'); pg.wait_for_timeout(200)
+    pg.wait_for_timeout(2300); pg.click('#meEditClose'); (pg.click('#meClose') if pg.is_visible('#meClose') else pg.evaluate('window.APP_NAV.back()')); pg.wait_for_timeout(200)
 def side(pg): return pg.evaluate("document.documentElement.scrollWidth-document.documentElement.clientWidth")
 def lastgap(pg): return pg.evaluate("(()=>{const m=[...document.querySelectorAll('#chLog .ch-msg')].pop();return Math.round(m.getBoundingClientRect().bottom-document.getElementById('chForm').getBoundingClientRect().top)})()")
 try:

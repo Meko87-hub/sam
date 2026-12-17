@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="СЭМ">
-<link rel="stylesheet" href="css/app.css?v=12170733">
+<link rel="stylesheet" href="css/app.css?v=12171047">
 </head>
 <body>
 <div class="app" id="app">
@@ -68,7 +68,7 @@
   <!-- Лента «Рядом»: главный экран приложения -->
   <section class="feed" id="feed" aria-label="Лента">
     <div class="fd-top">
-      <small class="ver" id="ver">версия 17.12 07:33</small>
+      <small class="ver" id="ver">версия 17.12 10:47</small>
       <button type="button" class="fd-new" id="fdNew" aria-label="Новая публикация" hidden><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
       <div class="fd-tabs2" id="fdTabs" role="tablist" aria-label="Лента">
         <button type="button" role="tab" data-tab="friends">Друзья</button>
@@ -256,7 +256,9 @@
           <span class="pf-pic" id="pfPic">Я</span>
           <span class="pf-on" id="pfOn" hidden title="В сети"></span>
         </div>
-        <h2 class="pf-name" id="pfName"></h2>
+        <button type="button" class="pf-corner left" id="pfInvite" hidden aria-label="Пригласить друга или поделиться страницей"><i><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5M18 8v6M15 11h6"/></svg></i><span>Пригласить</span></button>
+        <button type="button" class="pf-corner right" id="pfLogout" hidden aria-label="Выйти из приложения"><i><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4.5H7.5A2.5 2.5 0 005 7v10a2.5 2.5 0 002.5 2.5H14"/><path d="M11 12h9.5M17 8.5l3.5 3.5-3.5 3.5"/></svg></i><span>Выйти</span></button>
+        <div class="pf-nrow"><h2 class="pf-name" id="pfName"></h2><button type="button" class="pf-edit" id="pfEdit" hidden aria-label="Изменить страницу"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></button></div>
         <p class="pf-sub" id="pfSub"></p>
         <p class="pf-about" id="pfAbout"></p>
         <div class="pf-stats" id="pfStats"></div>
@@ -530,6 +532,15 @@
       <button type="button" class="pe-ask-no" id="chLX">Отмена</button>
     </div>
   </div>
+  <div class="pe-ask" id="outAsk" hidden role="dialog" aria-modal="true" aria-labelledby="outTitle">
+    <div class="pe-ask-box">
+      <strong id="outTitle">Выйти из СЭМ?</strong>
+      <p id="outText"></p>
+      <button type="button" class="big-btn" id="outLink" hidden>Привязать номер или почту</button>
+      <button type="button" class="pe-ask-yes" id="outYes">Выйти</button>
+      <button type="button" class="pe-ask-no" id="outNo">Отмена</button>
+    </div>
+  </div>
   <div class="pe-ask" id="chAsk" hidden role="dialog" aria-modal="true" aria-labelledby="chAskTitle">
     <div class="pe-ask-box">
       <strong id="chAskTitle">Удалить сообщения?</strong>
@@ -664,8 +675,8 @@
   <section class="au inv" id="invite" hidden role="dialog" aria-modal="true" aria-labelledby="invTitle">
     <div class="au-box inv-box">
       <button type="button" class="icon-btn au-x" id="invX" aria-label="Закрыть"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
-      <h2 id="invTitle">Пригласить друга</h2>
-      <p class="au-lead" id="invLead">Покажите код другу: пусть наведёт камеру телефона. Или отправьте ссылку.</p>
+      <h2 id="invTitle">Пригласить и поделиться</h2>
+      <p class="au-lead" id="invLead">Покажите код или отправьте ссылку: у друга откроется ваша страница. Если он новенький в СЭМ — станет вашим приглашённым.</p>
       <div class="inv-qr"><div class="inv-ring" aria-hidden="true"></div><canvas id="invQr" width="560" height="560" aria-label="QR-код приглашения"></canvas></div>
       <strong class="inv-h" id="invH"></strong>
       <div class="inv-acts">
@@ -712,27 +723,27 @@
 
   <div class="toast" id="toast" role="status" hidden></div>
 </div>
-<script src="js/faq.js?v=12170733"></script>
-<script src="js/matcher.js?v=12170733"></script>
-<script src="js/region.js?v=12170733"></script>
-<script src="js/places.js?v=12170733"></script>
-<script src="js/catalog.js?v=12170733"></script>
-<script src="js/vendor/supabase.js?v=12170733"></script>
-<script src="js/config.js?v=12170733"></script>
-<script src="js/server.js?v=12170733"></script>
-<script src="js/app.js?v=12170733"></script>
-<script src="js/deals.js?v=12170733"></script>
-<script src="js/me.js?v=12170733"></script>
-<script src="js/biz.js?v=12170733"></script>
-<script src="js/forms.js?v=12170733"></script>
-<script src="js/geo.js?v=12170733"></script>
-<script src="js/subpics.js?v=12170733"></script>
-<script src="js/comm.js?v=12170733"></script>
-<script src="js/feed.js?v=12170733"></script>
-<script src="js/ads.js?v=12170733"></script>
-<script src="js/chat.js?v=12170733"></script>
-<script src="js/auth.js?v=12170733"></script>
-<script src="js/call.js?v=12170733"></script>
-<script src="js/home.js?v=12170733"></script>
+<script src="js/faq.js?v=12171047"></script>
+<script src="js/matcher.js?v=12171047"></script>
+<script src="js/region.js?v=12171047"></script>
+<script src="js/places.js?v=12171047"></script>
+<script src="js/catalog.js?v=12171047"></script>
+<script src="js/vendor/supabase.js?v=12171047"></script>
+<script src="js/config.js?v=12171047"></script>
+<script src="js/server.js?v=12171047"></script>
+<script src="js/app.js?v=12171047"></script>
+<script src="js/deals.js?v=12171047"></script>
+<script src="js/me.js?v=12171047"></script>
+<script src="js/biz.js?v=12171047"></script>
+<script src="js/forms.js?v=12171047"></script>
+<script src="js/geo.js?v=12171047"></script>
+<script src="js/subpics.js?v=12171047"></script>
+<script src="js/comm.js?v=12171047"></script>
+<script src="js/feed.js?v=12171047"></script>
+<script src="js/ads.js?v=12171047"></script>
+<script src="js/chat.js?v=12171047"></script>
+<script src="js/auth.js?v=12171047"></script>
+<script src="js/call.js?v=12171047"></script>
+<script src="js/home.js?v=12171047"></script>
 </body>
 </html>

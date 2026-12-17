@@ -33,7 +33,7 @@ try:
     B.fill('#meHandle','aylar_photo'); B.wait_for_timeout(2200); ok('Б: страница на сервере', len(json.loads(B.evaluate("localStorage.getItem('fake.db')"))['people'])==2)
     sync(B,A)
     # А ищет Б и пишет
-    A.click('#meEditClose'); A.click('#meClose'); A.evaluate("document.getElementById('dockPeople').click()"); A.wait_for_timeout(300)
+    A.click('#meEditClose'); (A.click('#meClose') if A.is_visible('#meClose') else A.evaluate('window.APP_NAV.back()')); A.evaluate("document.getElementById('dockPeople').click()"); A.wait_for_timeout(300)
     ok('со страницей: поиск открыт, чатов нет', A.is_hidden('#peGate') and 'Чатов пока нет' in A.inner_text('#peEmpty'))
     A.fill('#peQ','@ayl'); A.wait_for_timeout(700); rows=A.locator('.pe-row').all_inner_texts(); ok('поиск по @имени', len(rows)==1 and 'Айлар' in rows[0] and '@aylar_photo' in rows[0], str(rows))
     A.fill('#peQ','айл'); A.wait_for_timeout(700); ok('поиск по имени', A.locator('.pe-row').count()==1)
@@ -51,7 +51,7 @@ try:
     ok('два своих сообщения', A.locator('.ch-msg.mine').count()==2 and A.locator('.ch-msg.pending').count()==0 and A.locator('.ch-tick.read').count()==0 and A.inner_text('.ch-day')=='Сегодня')
     sync(A,B)
     # Б получает
-    B.click('#meEditClose'); B.click('#meClose'); B.wait_for_timeout(200); B.evaluate("document.getElementById('dockPeople').click()"); B.wait_for_timeout(500)
+    B.click('#meEditClose'); (B.click('#meClose') if B.is_visible('#meClose') else B.evaluate('window.APP_NAV.back()')); B.wait_for_timeout(200); B.evaluate("document.getElementById('dockPeople').click()"); B.wait_for_timeout(500)
     r=B.inner_text('.pe-row'); ok('Б: чат в списке с непрочитанными', 'Мерет' in r and 'семейные праздники' in r and B.inner_text('.pe-badge')=='2', r.replace('\n',' | '))
     B.screenshot(path='shots/chat_list.png')
     B.click('.pe-row'); B.wait_for_timeout(600); ok('Б видит сообщения', B.locator('.ch-msg.theirs').count()==2)
@@ -109,8 +109,8 @@ try:
     B.click('#chMenu'); B.click('#chReport'); B.click('#chReport'); B.wait_for_timeout(300); d=json.loads(B.evaluate("localStorage.getItem('fake.db')")); ok('жалоба записана', len(d.get('reports',[]))==1 and 'Жалоба отправлена' in B.inner_text('#toast'))
     B.click('#chMenu'); ok('кнопка меняется на «Разблокировать»', B.inner_text('#chBlock')=='Разблокировать')
     # страница собеседника из чата и вёрстка
-    A.click('#chWho'); A.wait_for_timeout(300); ok('страница из чата', A.is_visible('#me') and A.inner_text('#pfName')=='Айлар'); A.click('#meClose'); A.wait_for_timeout(600); ok('со страницы собеседника назад в тот же чат', A.is_visible('#chat') and A.inner_text('#chName')=='Айлар'); A.click('#chBack'); A.wait_for_timeout(300); ok('из чата к списку', A.is_visible('#people'))
-    A.click('.pe-pin'); A.wait_for_timeout(500); ok('закреплённый открывает страницу', A.is_visible('#me') and A.inner_text('#pfName')=='Айлар'); A.click('#pfRare [data-act=flag]'); A.click('#pfRare [data-act=flag]'); A.wait_for_timeout(300); ok('жалоба со страницы в два касания', 'Жалоба отправлена' in A.inner_text('#toast')); A.click('#meClose'); A.wait_for_timeout(200)
+    A.click('#chWho'); A.wait_for_timeout(300); ok('страница из чата', A.is_visible('#me') and A.inner_text('#pfName')=='Айлар'); (A.click('#meClose') if A.is_visible('#meClose') else A.evaluate('window.APP_NAV.back()')); A.wait_for_timeout(600); ok('со страницы собеседника назад в тот же чат', A.is_visible('#chat') and A.inner_text('#chName')=='Айлар'); A.click('#chBack'); A.wait_for_timeout(300); ok('из чата к списку', A.is_visible('#people'))
+    A.click('.pe-pin'); A.wait_for_timeout(500); ok('закреплённый открывает страницу', A.is_visible('#me') and A.inner_text('#pfName')=='Айлар'); A.click('#pfRare [data-act=flag]'); A.click('#pfRare [data-act=flag]'); A.wait_for_timeout(300); ok('жалоба со страницы в два касания', 'Жалоба отправлена' in A.inner_text('#toast')); (A.click('#meClose') if A.is_visible('#meClose') else A.evaluate('window.APP_NAV.back()')); A.wait_for_timeout(200)
     for nm,pg in (('телефон',A),('планшет',B)):
         ov=pg.evaluate("[...document.querySelectorAll('#chat *, #people *')].filter(e=>{const r=e.getBoundingClientRect();return r.width&&(r.right>innerWidth+1||r.left<-1)&&!e.closest('.pf-sky')}).length"); ok(nm+': ничего не вылезает', ov==0, ov)
     # режим показа

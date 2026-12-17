@@ -22,14 +22,14 @@ try:
         pg.reload(); pg.wait_for_timeout(900); return pg
     def page(pg,name,handle):
         pg.evaluate("document.getElementById('meBtn').click()"); pg.wait_for_timeout(200); pg.click('.pf-main'); pg.wait_for_timeout(200)
-        pg.fill('#meName',name); pg.fill('#meCity','Ашхабад'); pg.fill('#meHandle',handle); pg.wait_for_timeout(2300); pg.click('#meEditClose'); pg.click('#meClose'); pg.wait_for_timeout(300)
+        pg.fill('#meName',name); pg.fill('#meCity','Ашхабад'); pg.fill('#meHandle',handle); pg.wait_for_timeout(2300); pg.click('#meEditClose'); (pg.click('#meClose') if pg.is_visible('#meClose') else pg.evaluate('window.APP_NAV.back()')); pg.wait_for_timeout(300)
     def photo(pg):
         with pg.expect_file_chooser() as fc: pg.click('#poPhoto')
         fc.value.set_files('shots/src.jpg'); pg.wait_for_timeout(1200)
     A=user()
     ok('кнопка «+» видна в ленте', A.is_visible('#fdNew'))
     A.click('#fdNew'); A.wait_for_timeout(500); ok('без страницы публиковать нельзя: открыты настройки', A.is_visible('#meEdit') and A.is_hidden('#post'))
-    A.click('#meEditClose'); A.click('#meClose') if A.is_visible('#meClose') else None; A.wait_for_timeout(200); page(A,'Мерет','meret')
+    A.click('#meEditClose'); (A.click('#meClose') if A.is_visible('#meClose') else A.evaluate('window.APP_NAV.back()')); A.wait_for_timeout(200); page(A,'Мерет','meret')
     A.click('#fdNew'); A.wait_for_timeout(400)
     ok('экран публикации: 23 плитки, сферы нет', A.is_visible('#post') and A.locator('#poA .po-tile').count()==23 and A.is_hidden('#orb')); A.click('#poA .po-tile >> text="Просто фото из жизни города"'); A.wait_for_timeout(200); ok('без фото кнопка выключена', A.is_disabled('#poSend') and A.locator('#poWho').count()==0)
     photo(A); ok('фото выбрано', A.locator('#poPhoto img').count()==1)

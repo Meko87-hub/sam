@@ -284,6 +284,8 @@
     }
     act.hidden = !own;
     drawRail(p, own);
+    /* своя страница: вверху слева «Пригласить» (это же и «Поделиться»), справа «Выйти»; карандаш у имени. Крестика нет: выйти можно взмахом или через сферу. */
+    $('meClose').hidden = own; $('pfEdit').hidden = !own || !!p.demo; $('pfInvite').hidden = !own || !!p.demo; $('pfLogout').hidden = !own || !!p.demo || !window.APP_AUTH;
     var al = $('pfAlbums'); al.textContent = '';
     (p.albums || []).forEach(function (a) {
       var b = btn('', 'pf-album', soon('Альбомы появятся вместе с публикациями.'));
@@ -345,10 +347,6 @@
       main.appendChild(rb('coupons', 'Мои купоны', function () { window.APP_FEED.coupons(); }));
       if (window.APP_BIZ && window.APP_BIZ.pages().length) { main.appendChild(rb('redeem', 'Погасить купон', function () { window.APP_FEED.redeem(); })); }
       var dl = rb('deals', 'Мои запросы', function () { window.APP_DEALS.openList(); }); if (document.getElementById('dockDeals').classList.contains('news')) { dl.classList.add('news'); } main.appendChild(dl);
-      if (window.APP_AUTH && !window.APP_AUTH.registered()) { var lg = rb('login', 'Вход', function () { window.APP_AUTH.open(); }); lg.classList.add('news'); main.insertBefore(lg, main.firstChild); }
-      if (window.APP_AUTH) { main.appendChild(rb('invite', 'Пригласить', function () { window.APP_AUTH.invite(); })); }
-      main.appendChild(rb('share', 'Поделиться', function () { share(p); }));
-      main.appendChild(rb('edit', 'Изменить', openEdit, 'prime'));
       return;
     }
     main.appendChild(rb('share', 'Поделиться', function () { share(p); }));
@@ -406,6 +404,9 @@
   $('pfBody').addEventListener('scroll', function () { space.style.setProperty('--sy', Math.round(this.scrollTop * 0.55) + 'px'); }, { passive: true });
   $('meBtn').addEventListener('click', open);
   $('meClose').addEventListener('click', close);
+  $('pfEdit').addEventListener('click', openEdit);
+  $('pfInvite').addEventListener('click', function () { if (window.APP_AUTH) { window.APP_AUTH.invite(); } else { share(me); } });
+  $('pfLogout').addEventListener('click', function () { if (window.APP_AUTH) { window.APP_AUTH.logout(); } });
   $('meEditClose').addEventListener('click', open);
   drawPhoto();
 

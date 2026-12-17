@@ -299,6 +299,42 @@
     }).catch(function () { toast('Нет связи с сервером.'); });
   }
 
+  /* ---------- выход ---------- */
+  /* На телефоне остаются только настройки устройства; всё личное уходит вместе со входом. */
+  var KEEP = /^(app\.|orb\.|fake\.|auth\.seen$|chat\.(emoji|reacthint|starhint)$|sam\.(voice|wake)$|feed\.tab$)/;
+  function mask(ct) {
+    if (ct && ct.phone) { var d = String(ct.phone).replace(/\D/g, ''); return 'номеру +' + d.slice(0, Math.max(3, d.length - 6)) + '••••' + d.slice(-2); }
+    if (ct && ct.email) { var m = String(ct.email).split('@'); return 'почте ' + m[0].slice(0, 2) + '•••@' + (m[1] || ''); }
+    return 'номеру или почте';
+  }
+  function logout() {
+    if (!ONLINE) { toast('В режиме показа выход не нужен.'); return; }
+    SRV.contact().then(function (ct) {
+      var known = reg && ct && (ct.phone || ct.email);
+      $('outTitle').textContent = known ? 'Выйти из СЭМ?' : 'Сначала сохраните страницу';
+      $('outText').textContent = known ? 'Чтобы вернуться, войдите снова по ' + mask(ct) + '. Страница, переписки и купоны сохранятся.'
+        : 'Вы вошли без номера и почты. После выхода эту страницу, переписки и купоны вернуть будет нельзя. Привяжите номер — это минута.';
+      $('outLink').hidden = !!known; $('outYes').textContent = known ? 'Выйти' : 'Всё равно выйти';
+      $('outAsk').hidden = false; (known ? $('outNo') : $('outLink')).focus();
+    });
+  }
+  function doLogout() {
+    $('outYes').disabled = true; $('outYes').textContent = 'Выходим…';
+    SRV.signOut().then(function () {
+      try {
+        var drop = []; for (var i = 0; i < window.localStorage.length; i += 1) { var k = window.localStorage.key(i); if (!KEEP.test(k)) { drop.push(k); } }
+        drop.forEach(function (k) { window.localStorage.removeItem(k); });
+      } catch (e) { /* хранилище закрыто */ }
+      put('auth.force', true);
+      /* приложение не закрывается: перезапуск открывает первый экран входа */
+      window.location.replace(window.location.pathname);
+    });
+  }
+  $('outNo').addEventListener('click', function () { $('outAsk').hidden = true; });
+  $('outAsk').addEventListener('click', function (e) { if (e.target === $('outAsk')) { $('outAsk').hidden = true; } });
+  $('outLink').addEventListener('click', function () { $('outAsk').hidden = true; open(); });
+  $('outYes').addEventListener('click', doLogout);
+
   /* ---------- кнопки ---------- */
   $('auX').addEventListener('click', close);
   $('auLater').addEventListener('click', close);
@@ -333,15 +369,26 @@
       claim();
       var p = get('auth.pending', null);
       /* Первое открытие: предлагаем войти. Автотесты окно сами не видят — у них свой вызов. */
-      if (!r && !get('auth.seen', false) && !navigator.webdriver) { window.setTimeout(function () { if ($('auth').hidden) { open(); } }, 1200); }
+      if (get('auth.force', false)) { put('auth.force', null); $('auLater').textContent = 'Продолжить без входа'; open(); }
+      else if (!r && !get('auth.seen', false) && !navigator.webdriver) { window.setTimeout(function () { if ($('auth').hidden) { open(); } }, 1200); }
+      /* пришли по ссылке друга: сразу показываем его страницу (один раз) */
+      var inv = get('invite.from', null);
+      if (inv && !inv.shown && window.APP_ME) {
+        inv.shown = true; put('invite.from', inv);
+        SRV.findPeople(inv.h).then(function (list) {
+          var p = (list || []).filter(function (x) { return x.handle === inv.h; })[0], mine = window.APP_ME.card();
+          if (p && p.handle !== mine.handle && $('auth').hidden) { p.remote = true; window.APP_ME.show(p); }
+        }).catch(function () {});
+      }
       else if (!r && p && Date.now() % 3 === 0) { /* изредка напоминаем подтвердить номер, когда сервис уже подключён */ }
     }).catch(function () {});
   }
   window.APP_AUTH = {
-    open: open, close: close, invite: invite, claim: claim, scan: scan,
+    open: open, close: close, invite: invite, claim: claim, scan: scan, logout: logout,
     registered: function () { return reg; },
     place: function () { return get('me.place', null); },
     back: function () {
+      if (!$('outAsk').hidden) { $('outAsk').hidden = true; return true; }
       if (!$('scan').hidden) { stopScan(); return true; }
       if (!$('auCcList').hidden) { $('auCcList').hidden = true; return true; }
       if (!$('invite').hidden) { closeInvite(); return true; }

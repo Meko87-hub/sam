@@ -1,0 +1,37 @@
+from playwright.sync_api import sync_playwright
+import re
+src=open('scripts/test_voice.py',encoding='utf-8').read()
+MOCK=re.search(r'MOCK = """(.*?)"""',src,re.S).group(1) % "[mk('Microsoft Svetlana Online (Natural) - Russian (Russia)','svetlana',false)]"
+REC=re.search(r'REC="""(.*?)"""',open('scripts/tm2.py',encoding='utf-8').read(),re.S).group(1)
+errs=[]
+with sync_playwright() as p:
+    b=p.chromium.launch(channel='chrome',args=['--no-sandbox','--allow-file-access-from-files'])
+    for size in [(390,844),(360,640)]:
+        ctx=b.new_context(viewport={'width':size[0],'height':size[1]},geolocation={'latitude':37.95,'longitude':58.38},permissions=['geolocation'])
+        pg=ctx.new_page(); pg.on('pageerror',lambda e:errs.append(str(e))); pg.on('console',lambda m: m.type=='error' and errs.append(m.text))
+        pg.add_init_script(MOCK); pg.add_init_script(REC); pg.goto('file:///home/claude/sam/index.html')
+        pg.evaluate("document.getElementById('dockDeals').click()"); pg.wait_for_timeout(350); assert pg.is_visible('#dEmpty'); pg.screenshot(path=f'shots/deals_empty_{size[0]}.png')
+        pg.click('#dNew'); pg.wait_for_timeout(350); assert pg.is_disabled('#rSend')
+        pg.click('#rCats button:nth-child(1)')
+        pg.evaluate("()=>{window.__next={text:'течёт кран на кухне',hold:80}}"); pg.click('#rMic'); pg.wait_for_timeout(300)
+        print('dictated:',pg.input_value('#rText'))
+        pg.set_input_files('#rFile',['/home/claude/sam/assets/icon-512.png','/home/claude/sam/assets/earth-day.jpg']); pg.wait_for_timeout(600)
+        print('photos:',pg.locator('.r-photo').count(), pg.inner_text('#rPhotoHint'))
+        pg.click('#rWhen button:nth-child(2)'); pg.fill('#rPlace','Парахат 7'); pg.click('#rGeo'); pg.wait_for_timeout(500)
+        print('geo:',pg.inner_text('#rGeo'),'|',pg.inner_text('#rNote'))
+        pg.evaluate("document.querySelector('#request .page-body').scrollTop=0"); pg.screenshot(path=f'shots/request_{size[0]}.png')
+        assert not pg.is_disabled('#rSend'); pg.click('#rSend'); pg.wait_for_timeout(400)
+        print('cards:',pg.locator('.d-card').count(),'|',pg.inner_text('#dInfo')[:40],'| spoken:',pg.evaluate('window.__spoken.slice(-1)[0].t'))
+        pg.screenshot(path=f'shots/deals_list_{size[0]}.png')
+        over=pg.evaluate("[...document.querySelectorAll('#deals *, #request *')].filter(e=>e.offsetParent&&e.scrollWidth>e.clientWidth+1&&getComputedStyle(e).overflowX==='visible').map(e=>e.id||e.className).slice(0,5)")
+        size_kb=pg.evaluate("Math.round(localStorage.getItem('deals.requests').length/1024)")
+        pg.reload(); pg.evaluate("document.getElementById('dockDeals').click()"); pg.wait_for_timeout(300); print('after reload cards:',pg.locator('.d-card').count(),'storage KB:',size_kb,'overflow:',over)
+        pg.click('#dClose'); pg.evaluate("document.getElementById('openAssistant').click()"); pg.click('#vsDone'); pg.wait_for_timeout(200)
+        pg.evaluate("()=>{window.__next={text:'Сэм, новый запрос',hold:60}}"); pg.click('#micBtn'); pg.wait_for_timeout(350); print('voice cmd -> request visible:',pg.is_visible('#request'), 'assistant hidden:',pg.is_hidden('#assistant'))
+        pg.click('#rClose'); pg.wait_for_timeout(200); print('back to list:',pg.is_visible('#deals'))
+        pg.click('.d-del >> nth=0'); pg.click('.d-del >> nth=0'); pg.wait_for_timeout(200); print('after delete:',pg.locator('.d-card').count())
+        pg.click('#dClose'); pg.evaluate("document.getElementById('openAssistant').click()"); pg.wait_for_timeout(200); pg.fill('#q','как найти мастера'); pg.press('#q','Enter'); pg.wait_for_timeout(300)
+        pg.click('text=Создать запрос'); pg.wait_for_timeout(300); print('button -> request:',pg.is_visible('#request'))
+        ctx.close()
+    b.close()
+print('errors:',errs)

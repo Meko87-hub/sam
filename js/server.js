@@ -143,6 +143,9 @@
         return client.auth.refreshSession().then(function () { return { mode: mode }; }, function () { return { mode: mode }; });
       });
     },
+    /* Выход: закрывает вход на этом телефоне. Номер или почта, к которым привязана запись, нужны, чтобы вернуться. */
+    signOut: function () { userPromise = null; return make() ? client.auth.signOut().then(function () { userPromise = null; }, function () { userPromise = null; }) : Promise.resolve(); },
+    contact: function () { if (!make()) { return Promise.resolve(null); } return client.auth.getSession().then(function (r) { var u = r.data && r.data.session && r.data.session.user; return u ? { phone: u.phone || '', email: u.email || '' } : null; }).catch(function () { return null; }); },
     /* Место и контакт — в закрытую запись. Нет функции в базе — ошибка с noFn. */
     accountSave: function (d) { return rpcN('account_save', { country: d.country || '', region: d.region || '', city: d.city || '', phone: d.phone || '', email: d.email || '' }).then(function (r) { return (r && r[0]) || { phone_ok: false, email_ok: false }; }); },
     inviteAccept: function (handle, via) { return rpcN('invite_accept', { h: handle, via: via || 'link' }); },
