@@ -16,7 +16,7 @@ try:
         ctx.route('**/js/vendor/supabase.js*',lambda r:r.fulfill(body=FAKE,content_type='application/javascript'))
         pg=ctx.new_page(); pg.on('pageerror',lambda e:errs.append(str(e))); pg.goto(U); pg.wait_for_timeout(200)
         pg.evaluate("d=>{localStorage.setItem('fake.db',JSON.stringify(d));localStorage.setItem('orb.told','true');localStorage.setItem('me.profile',JSON.stringify({handle:'meko_dad',name:'Меко',city:'Ашхабад',photo:'',tags:[],synced:''}))}",DB)
-        pg.reload(); pg.wait_for_timeout(900); pg.click('#orbSphere',force=True); pg.wait_for_timeout(500); pg.click('.orb-pl[data-go=comm]'); pg.wait_for_timeout(900); pg.click('#cmTabs button[data-tab=cat]'); pg.wait_for_timeout(200); return pg
+        pg.reload(); pg.wait_for_timeout(900); pg.click('#orbSphere',force=True); pg.wait_for_timeout(500); pg.click('.orb-pl[data-go=new]'); pg.wait_for_timeout(900); pg.click('#cmTabs button[data-tab=cat]'); pg.wait_for_timeout(200); return pg
     A=user()
     A=user(412,915)
     vh=A.evaluate("innerHeight")

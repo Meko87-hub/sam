@@ -1,4 +1,4 @@
-/* Сообщества: каталог города. Группа → сообщество → подсообщество.
+/* Объявления (раньше «Сообщества»): каталог города. Группа → сообщество → подсообщество.
    У каждого объявления и каждой страницы для работы своя полка, поэтому ничего не лежит в куче.
    Сейчас на полках стоят страницы для работы; объявления от людей (жильё, попутчики, работа) откроются следующим шагом. */
 (function () {
@@ -115,7 +115,7 @@
   function count(kinds) { return kinds.length ? shops.filter(function (s) { return kinds.indexOf(s.kind) >= 0; }).length : 0; }
   function gKinds(g) { var k = []; g.s.forEach(function (c) { c.kinds.forEach(function (x) { if (k.indexOf(x) < 0) { k.push(x); } }); }); return k; }
   function pages(n) { var m = n % 100, k = n % 10; return n + ' ' + (m > 10 && m < 20 ? 'страниц' : (k === 1 ? 'страница' : (k > 1 && k < 5 ? 'страницы' : 'страниц'))); }
-  function head(title, sub, back) { $('cmTitle').textContent = title; $('cmSub').textContent = sub || ''; $('cmSub').hidden = !sub; $('cmBack').hidden = !back; $('cmFindBox').hidden = lvl !== 0; $('cmTabs').hidden = lvl !== 0 || $('cmFind').value.trim().length > 1; $('cmBody').scrollTop = 0; }
+  function head(title, sub, back) { $('cmPost').hidden = lvl !== 0; $('cmTitle').textContent = title; $('cmSub').textContent = sub || ''; $('cmSub').hidden = !sub; $('cmBack').hidden = !back; $('cmFindBox').hidden = lvl !== 0; $('cmTabs').hidden = lvl !== 0 || $('cmFind').value.trim().length > 1; $('cmBody').scrollTop = 0; }
   /* Картинки разделов: у раздела несколько вариантов, раз в несколько секунд одна плитка плавно меняет свою. */
   var PICS = { food: 13, grocery: 17, malls: 10, clothes: 15, beauty: 9, health: 8, home: 7, tech: 8, build: 8, masters: 8, auto: 8, realty: 8, gifts: 8, services: 8, sport: 8, fun: 8, kids: 8, jobs: 8, travel: 9, biz: 8, pets: 8, neighbors: 8 }, picAt = {}, live = [], turn = 0;
   function picUrl(g, k) { return 'img/tiles/' + g.id + '-' + (k + 1) + '.webp'; }
@@ -224,11 +224,14 @@
     return b;
   }
   function btn(text, fn, main) { var b = el('button', main ? 'pf-main' : 'pf-ghost', text); b.type = 'button'; b.addEventListener('click', fn); return b; }
+  /* «Подать объявление» — тот же мастер, что и раньше открывался из меню */
+  $('cmPost').addEventListener('click', function () { if (window.APP_FEED) { window.APP_FEED.go('post'); } });
+  $('grToAds') && $('grToAds').addEventListener('click', function () { if (window.APP_FEED) { window.APP_FEED.go('new'); } });
   function draw() {
     var list = $('cmList'), chips = $('cmChips'); list.textContent = ''; list.className = ''; chips.hidden = true; chips.textContent = '';
     if (lvl === 0) {
       var q = $('cmFind').value.trim().toLowerCase().replace(/ё/g, 'е');
-      head('Сообщества', 'Всё, что есть в городе, по полкам. Выберите, что вам нужно.', false);
+      head('Объявления', 'Всё, что есть в городе, по полкам. Выберите, что вам нужно.', false);
       if (q.length > 1) {
         var hit = []; G.forEach(function (g) { g.s.forEach(function (c) { if ((g.n + ' ' + c.n + ' ' + c.u.map(function (x) { return x.n; }).join(' ')).toLowerCase().replace(/ё/g, 'е').indexOf(q) >= 0) { hit.push(c); } }); });
         list.className = 'cm-rows';

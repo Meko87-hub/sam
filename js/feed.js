@@ -49,14 +49,15 @@
   function hideAll() {
     if (window.APP_ME) { window.APP_ME.hide(); }
     if (window.APP_CHAT) { window.APP_CHAT.hide(); }
-    ['deals', 'request', 'flow', 'comm', 'biz', 'bizView', 'assistant', 'post', 'adView'].forEach(function (id) { var n = $(id); if (n) { n.hidden = true; } });
+    ['deals', 'request', 'flow', 'comm', 'groups', 'biz', 'bizView', 'assistant', 'post', 'adView'].forEach(function (id) { var n = $(id); if (n) { n.hidden = true; } });
   }
   function go(where) {
-    if (where === 'new') { close(); if ($('fdNew').hidden) { say('Объявления включатся после обновления базы.'); window.setTimeout(function () { say(''); }, 2600); } else { var onShelf = !$('comm').hidden; hideAll(); $('comm').hidden = !onShelf; cur = onShelf ? 'comm' : 'feed'; window.APP_ADS.open(); } return; }
+    if (where === 'post') { close(); if ($('fdNew').hidden) { say('Объявления включатся после обновления базы.'); window.setTimeout(function () { say(''); }, 2600); } else { var onShelf = !$('comm').hidden; hideAll(); $('comm').hidden = !onShelf; cur = onShelf ? 'new' : 'feed'; window.APP_ADS.open(); } return; }
     close(); cur = where; fromFeed = false; hideAll();
     if (where === 'feed') { if (Date.now() - loadedAt > 60000) { refresh(); } return; }
-    if (where === 'comm') { window.APP_COMM.open(); return; }
-    if (where === 'find') { window.APP_COMM.open(); cur = 'comm'; window.setTimeout(function () { $('cmFind').focus(); }, 80); return; }
+    if (where === 'new') { window.APP_COMM.open(); cur = 'new'; return; }
+    if (where === 'comm') { $('groups').hidden = false; $('groups').querySelector('.page-body').scrollTop = 0; return; }
+    if (where === 'find') { window.APP_COMM.open(); cur = 'new'; window.setTimeout(function () { $('cmFind').focus(); }, 80); return; }
     if (where === 'chats') { $('dockPeople').click(); return; }
     if (where === 'me') { $('meBtn').click(); }
   }
@@ -68,8 +69,8 @@
     var hide = HIDE.some(function (id) { var n = $(id); return n && !n.hidden; });
     orb.hidden = hide; if (hide) { close(); }
     document.documentElement.toggleAttribute('data-orb', !hide);
-    var top = ['people', 'me', 'comm', 'deals'].filter(function (id) { var n = $(id); return n && !n.hidden; })[0];
-    cur = top === 'people' ? 'chats' : (top || 'feed');
+    var top = ['people', 'me', 'comm', 'groups', 'deals'].filter(function (id) { var n = $(id); return n && !n.hidden; })[0];
+    cur = top === 'people' ? 'chats' : (top === 'comm' ? 'new' : (top === 'groups' ? 'comm' : (top || 'feed')));
     sphere.classList.toggle('armed', $('dockMic').classList.contains('armed'));
     var news = $('dockPeople').classList.contains('news');
     planets.forEach(function (p) { if (p.getAttribute('data-go') === 'chats') { p.classList.toggle('news', news); } });
@@ -249,7 +250,7 @@
   /* Честный конец ленты: показали всё новое — так и говорим, без бесконечной прокрутки. */
   function endCard() {
     var c = card({ key: 'end', title: 'Вы посмотрели всё новое', body: 'Загляните позже — здесь появится свежее. А пока можно поделиться своим.',
-      buttons: canPost ? [action('Опубликовать', function () { close(); window.APP_ADS.open(); }, true), action('Сообщества', function () { go('comm'); })] : [action('Сообщества', function () { go('comm'); }, true)] });
+      buttons: canPost ? [action('Опубликовать', function () { close(); window.APP_ADS.open(); }, true), action('Объявления', function () { go('new'); })] : [action('Объявления', function () { go('new'); }, true)] });
     c.classList.add('fd-endcard'); var s = c.querySelector('.fd-side'); if (s) { s.remove(); } return c;
   }
   function loadFriends() {

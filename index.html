@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="СЭМ">
-<link rel="stylesheet" href="css/app.css?v=12162212">
+<link rel="stylesheet" href="css/app.css?v=12170733">
 </head>
 <body>
 <div class="app" id="app">
@@ -68,7 +68,7 @@
   <!-- Лента «Рядом»: главный экран приложения -->
   <section class="feed" id="feed" aria-label="Лента">
     <div class="fd-top">
-      <small class="ver" id="ver">версия 16.12 22:12</small>
+      <small class="ver" id="ver">версия 17.12 07:33</small>
       <button type="button" class="fd-new" id="fdNew" aria-label="Новая публикация" hidden><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
       <div class="fd-tabs2" id="fdTabs" role="tablist" aria-label="Лента">
         <button type="button" role="tab" data-tab="friends">Друзья</button>
@@ -100,7 +100,7 @@
     <svg class="orb-lines" id="orbLines" width="1" height="1" aria-hidden="true"></svg>
     <button type="button" class="orb-pl" data-go="feed" aria-label="Лента"><span class="b"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="6" y="3" width="12" height="18" rx="3"></rect><path d="M10.5 9.5l4 2.5-4 2.5z" fill="currentColor"></path></svg></span>Лента</button>
     <button type="button" class="orb-pl" data-go="comm" aria-label="Сообщества"><span class="b"><svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="14" cy="9.5" r="3.3"></circle><path d="M8.2 21c.7-3.3 3-5.1 5.8-5.1s5.1 1.8 5.8 5.1"></path><circle cx="6.5" cy="12" r="2.4"></circle><path d="M2.5 20.5c.4-2.4 1.9-3.8 3.9-3.8"></path><circle cx="21.5" cy="12" r="2.4"></circle><path d="M25.5 20.5c-.4-2.4-1.9-3.8-3.9-3.8"></path></svg></span>Сообщества</button>
-    <button type="button" class="orb-pl" data-go="new" aria-label="Объявление"><span class="b"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 3.5H8a2 2 0 00-2 2v13a2 2 0 002 2h8a2 2 0 002-2V8z"></path><path d="M13.5 3.5V8H18M12 11.5v5M9.5 14h5"></path></svg></span>Объявление</button>
+    <button type="button" class="orb-pl" data-go="new" aria-label="Объявления"><span class="b"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 3.5H8a2 2 0 00-2 2v13a2 2 0 002 2h8a2 2 0 002-2V8z"></path><path d="M13.5 3.5V8H18M12 11.5v5M9.5 14h5"></path></svg></span>Объявления</button>
     <button type="button" class="orb-pl" data-go="find" aria-label="Поиск"><span class="b"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6"></circle><path d="M15 15l5 5"></path></svg></span>Поиск</button>
     <button type="button" class="orb-pl" data-go="chats" aria-label="Чаты"><span class="b"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M4.5 6.5a2 2 0 012-2h11a2 2 0 012 2v7a2 2 0 01-2 2H11l-4 3.5v-3.5h-.5a2 2 0 01-2-2z"></path></svg></span>Чаты</button>
     <button type="button" class="orb-pl" data-go="me" aria-label="Я"><span class="b orb-me" id="orbMe">Я</span>Я</button>
@@ -426,12 +426,13 @@
   </section>
 
   <!-- Новое объявление или публикация: вопросы по одному, ответы касанием -->
-  <section class="page" id="comm" hidden aria-label="Сообщества">
+  <section class="page" id="comm" hidden aria-label="Объявления">
     <div class="page-body cm-body" id="cmBody">
       <div class="cm-head">
         <button type="button" class="icon-btn" id="cmBack" aria-label="Назад" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"></path></svg></button>
-        <div class="cm-title"><h2 class="cm-h" id="cmTitle">Сообщества</h2><p class="cm-sub" id="cmSub"></p></div>
+        <div class="cm-title"><h2 class="cm-h" id="cmTitle">Объявления</h2><p class="cm-sub" id="cmSub"></p></div>
       </div>
+      <button type="button" class="cm-post" id="cmPost"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Подать объявление</button>
       <label class="cm-find" id="cmFindBox"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4 4"></path></svg><input type="search" id="cmFind" maxlength="30" placeholder="Что ищете? Плитка, такси, аптека…" aria-label="Поиск по сообществам" autocomplete="off"></label>
       <div class="cm-tabs" id="cmTabs" role="tablist"><button type="button" role="tab" data-tab="trend">В тренде</button><button type="button" role="tab" data-tab="cat">Каталог</button></div>
       <div class="cm-chips" id="cmChips" hidden></div>
@@ -466,7 +467,20 @@
     </div>
   </section>
 
-  <!-- Сообщества: скоро -->
+  <!-- Сообщества: скоро здесь будут сообщества по интересам -->
+  <section class="page" id="groups" hidden aria-label="Сообщества">
+    <div class="page-body gr-body">
+      <div class="gr-hero">
+        <div class="gr-orbit" aria-hidden="true"><i></i><i></i><i></i><b></b></div>
+        <span class="gr-soon">Скоро</span>
+        <h2>Сообщества</h2>
+        <p>Здесь появятся сообщества по интересам: соседи, родители, спорт, клубы, земляки. Общайтесь, договаривайтесь и находите своих.</p>
+        <p class="gr-note">Каталог мест, товаров и услуг теперь в разделе «Объявления».</p>
+        <button type="button" class="big-btn" id="grToAds">Открыть «Объявления»</button>
+      </div>
+    </div>
+  </section>
+
   <section class="page" id="people" hidden aria-label="Люди и чаты">
     <div class="a-head" hidden>
       <div class="a-title"><strong>Люди</strong><span id="peSub">Чаты и поиск</span></div>
@@ -698,27 +712,27 @@
 
   <div class="toast" id="toast" role="status" hidden></div>
 </div>
-<script src="js/faq.js?v=12162212"></script>
-<script src="js/matcher.js?v=12162212"></script>
-<script src="js/region.js?v=12162212"></script>
-<script src="js/places.js?v=12162212"></script>
-<script src="js/catalog.js?v=12162212"></script>
-<script src="js/vendor/supabase.js?v=12162212"></script>
-<script src="js/config.js?v=12162212"></script>
-<script src="js/server.js?v=12162212"></script>
-<script src="js/app.js?v=12162212"></script>
-<script src="js/deals.js?v=12162212"></script>
-<script src="js/me.js?v=12162212"></script>
-<script src="js/biz.js?v=12162212"></script>
-<script src="js/forms.js?v=12162212"></script>
-<script src="js/geo.js?v=12162212"></script>
-<script src="js/subpics.js?v=12162212"></script>
-<script src="js/comm.js?v=12162212"></script>
-<script src="js/feed.js?v=12162212"></script>
-<script src="js/ads.js?v=12162212"></script>
-<script src="js/chat.js?v=12162212"></script>
-<script src="js/auth.js?v=12162212"></script>
-<script src="js/call.js?v=12162212"></script>
-<script src="js/home.js?v=12162212"></script>
+<script src="js/faq.js?v=12170733"></script>
+<script src="js/matcher.js?v=12170733"></script>
+<script src="js/region.js?v=12170733"></script>
+<script src="js/places.js?v=12170733"></script>
+<script src="js/catalog.js?v=12170733"></script>
+<script src="js/vendor/supabase.js?v=12170733"></script>
+<script src="js/config.js?v=12170733"></script>
+<script src="js/server.js?v=12170733"></script>
+<script src="js/app.js?v=12170733"></script>
+<script src="js/deals.js?v=12170733"></script>
+<script src="js/me.js?v=12170733"></script>
+<script src="js/biz.js?v=12170733"></script>
+<script src="js/forms.js?v=12170733"></script>
+<script src="js/geo.js?v=12170733"></script>
+<script src="js/subpics.js?v=12170733"></script>
+<script src="js/comm.js?v=12170733"></script>
+<script src="js/feed.js?v=12170733"></script>
+<script src="js/ads.js?v=12170733"></script>
+<script src="js/chat.js?v=12170733"></script>
+<script src="js/auth.js?v=12170733"></script>
+<script src="js/call.js?v=12170733"></script>
+<script src="js/home.js?v=12170733"></script>
 </body>
 </html>

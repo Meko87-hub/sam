@@ -12,7 +12,7 @@ try:
     ctx.route('**/js/vendor/supabase.js*',lambda r:r.fulfill(body=FAKE,content_type='application/javascript'))
     A=ctx.new_page(); A.on('pageerror',lambda e:errs.append(str(e))); A.goto(U); A.wait_for_timeout(200)
     A.evaluate("localStorage.setItem('orb.told','true');localStorage.setItem('me.profile',JSON.stringify({handle:'meret',name:'Мерет',city:'Ашхабад',photo:'',tags:[],synced:''}))"); A.reload(); A.wait_for_timeout(2600)
-    def comm(): A.evaluate("window.APP_FEED.go('comm')"); A.wait_for_timeout(700)
+    def comm(): A.evaluate("window.APP_FEED.go('new')"); A.wait_for_timeout(700)
     def post(sub_topic,comm_,sub,n=1):
         for _ in range(n):
             A.evaluate("([t,c,s])=>window.APP_ADS.open({topic:t,comm:c,sub:s})",[sub_topic,comm_,sub]); A.wait_for_timeout(250)
@@ -33,10 +33,10 @@ try:
     A.click('.cm-chip >> text="Работа"'); A.wait_for_timeout(200); ok('тема оставляет своё', A.locator('.cm-hot').count()==1 and A.locator('.cm-ad').count()==1)
     A.click('.cm-chip >> text="Все"'); A.click('.cm-ad >> nth=0'); A.wait_for_timeout(400); ok('объявление открывается', A.is_visible('#adView')); A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(300)
     A.click('.cm-hot >> nth=0'); A.wait_for_timeout(300); ok('сообщество открывается полкой', A.inner_text('#cmTitle')=='Автосервис' and A.is_hidden('#cmTabs') and A.locator('.cm-ad').count()==3)
-    A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(300); ok('«назад» возвращает в тренд', A.inner_text('#cmTitle')=='Сообщества' and A.locator('.cm-hot').count()==2)
+    A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(300); ok('«назад» возвращает в тренд', A.inner_text('#cmTitle')=='Объявления' and A.locator('.cm-hot').count()==2)
     A.fill('#cmFind','плитка'); A.wait_for_timeout(200); ok('поиск общий, вкладки на время прячутся', A.is_hidden('#cmTabs') and A.locator('.cm-row').count()>=1); A.fill('#cmFind',''); A.wait_for_timeout(200)
     A.click('#cmTabs button >> text="Каталог"'); A.wait_for_timeout(200); ok('каталог на месте', A.locator('.cm-tile').count()==22); A.screenshot(path='shots/trend_cat.png')
-    A.wait_for_timeout(900); ok('у 19 разделов картинка, у остальных иконка', A.locator('.cm-tile.pic').count()==19 and A.evaluate("[...document.querySelectorAll('.cm-tile.pic img')].every(i=>i.complete&&i.naturalWidth===480)"))
+    A.wait_for_timeout(900); ok('у всех 22 разделов картинка', A.locator('.cm-tile.pic').count()==22 and A.evaluate("[...document.querySelectorAll('.cm-tile.pic img')].every(i=>i.complete&&i.naturalWidth===480)"))
     ok('подпись раздела на картинке', A.locator('.cm-tile.pic strong').first.inner_text()=='Еда и рестораны'); A.screenshot(path='shots/tiles.png')
     s0=A.evaluate("[...document.querySelectorAll('.cm-tile.pic')].map(t=>t.querySelector('img:last-child').getAttribute('src')).join()"); A.wait_for_timeout(8000); s1=A.evaluate("[...document.querySelectorAll('.cm-tile.pic')].map(t=>t.querySelector('img:last-child').getAttribute('src')).join()")
     ch=sum(1 for x,z in zip(s0.split(','),s1.split(',')) if x!=z); ok('картинки меняются по одной, не все сразу', 1<=ch<=3 and A.evaluate("[...document.querySelectorAll('.cm-tile.pic')].every(t=>t.querySelectorAll('img').length<=2)"), str(ch)); A.screenshot(path='shots/tiles2.png')
