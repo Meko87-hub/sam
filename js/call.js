@@ -135,7 +135,7 @@
       if (m.t === 'busy') { status('Занято'); finish(true, 'Собеседник сейчас разговаривает.', true); return; }
       if (m.t === 'decline') { status('Отклонено'); finish(true, '', true); return; }
       if (m.t === 'accept' && !c.pc) {
-        window.clearInterval(c.ringer); status('Соединяем…'); peer();
+        window.clearInterval(c.ringer); stopTone(); status('Соединяем…'); c.accepted = true; noLink(); peer();
         c.pc.createOffer().then(function (o) { return c.pc.setLocalDescription(o); }).then(function () { send(c.ch, { t: 'offer', sdp: c.pc.localDescription.sdp }); });
         return;
       }
@@ -147,6 +147,11 @@
     }
   }
 
+  /* Ответили, но голос не пошёл за 25 секунд: прямое соединение между телефонами закрыто (VPN, мобильный оператор). Это не «пропущенный». */
+  function noLink() {
+    window.clearTimeout(c.timeout); var k = c;
+    k.timeout = window.setTimeout(function () { if (c === k && !k.live) { status('Не удалось соединиться'); finish(false, 'Звонок не соединился: телефоны не смогли связаться напрямую. Так бывает через VPN или мобильный интернет — нужен сервер-посредник (TURN).'); } }, 25000);
+  }
   /* ---------- исходящий ---------- */
   function start(chatInfo, video) {
     if (!ONLINE) { toast('В режиме показа звонки выключены.'); return; }
@@ -191,7 +196,7 @@
     stopTone(); $('callIn').hidden = true; $('callBar').hidden = false; status('Соединяем…');
     media(c.video).then(function (stream) {
       if (!c) { stream.getTracks().forEach(function (t) { t.stop(); }); return; }
-      c.local = stream; if (c.video) { $('callSelf').srcObject = stream; }
+      c.local = stream; if (c.video) { $('callSelf').srcObject = stream; } c.accepted = true; noLink();
       var k = c; k.chReady.then(function () { if (c === k) { send(k.ch, { t: 'accept' }); } });
     }).catch(function () { send(c.ch, { t: 'decline' }); finish(false, 'Нет доступа к микрофону. Разрешите его в настройках браузера.'); });
   }
