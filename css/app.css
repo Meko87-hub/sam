@@ -1797,3 +1797,20 @@ html[data-cover] .globe-map > div::before { animation-play-state: paused; }
 .ch-att button { min-width: 0; padding: 8px 2px 6px; font-size: 12px; }
 .ch-att button span, .ch-att button b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (min-width: 560px) { .ch-att { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
+
+/* ---------- мелочи после полной проверки экранов ---------- */
+/* окно «Пригласить»: заголовок не заезжает под крестик */
+.inv-box h2 { padding: 0 34px; }
+/* шторки (кошелёк, купоны, продвижение) на планшете — по центру, а не во всю ширину */
+@media (min-width: 640px) { .fd-sheet-box { left: 0; right: 0; margin: 0 auto; width: min(560px, 100%); } }
+/* переключатели: палец попадает с запасом */
+.switch::after { content: ""; position: absolute; inset: -8px -6px; }
+/* плашка уведомлений на узком телефоне: текст в две строки, кнопка не сжимает его */
+.push-t span { display: block; }
+.push-on { flex: 0 0 auto; }
+@media (max-width: 480px) {
+  .push-bar { flex-wrap: wrap; row-gap: 10px; }
+  .push-t { flex: 1 1 0; min-width: 0; }
+  .push-x { order: 2; align-self: flex-start; }
+  .push-on { order: 3; flex: 1 1 100%; margin-left: 52px; min-height: 40px; }
+}

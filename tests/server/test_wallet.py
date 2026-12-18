@@ -33,6 +33,7 @@ try:
     A.evaluate("window.APP_FEED.go('me')"); A.wait_for_timeout(500)
     ok('в «Я» есть «Кошелёк» первой кнопкой', A.locator('#pfActions [data-act=wallet]').count()==1)
     A.click('#pfActions [data-act=wallet]'); A.wait_for_timeout(700)
+    A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(200); ok('«назад» закрывает шторку кошелька', A.is_hidden('#fdPop')); A.click('#pfActions [data-act=wallet]'); A.wait_for_timeout(700)
     ok('пустой кошелёк: 0 TMT, операций нет', A.inner_text('#wlBalance').startswith('0') and 'Операций пока нет' in A.inner_text('#fdPopBody')); A.screenshot(path='shots/wallet_empty.png')
     A.click('#wlAdd'); A.wait_for_timeout(300)
     ok('пополнение: суммы 20/50/100/200, выбрано 50, способы', A.locator('.wl-amounts .po-opt').count()==4 and A.locator('.wl-amounts .po-opt.on').inner_text()=='50 TMT' and 'Наличными' in A.inner_text('#fdPopBody'))

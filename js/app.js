@@ -823,6 +823,8 @@
       if (window.APP_SETTINGS && window.APP_SETTINGS.back()) { return true; }
       if (shown('diag')) { $('diag').parentNode.removeChild($('diag')); return true; }
       if (shown('voiceSheet')) { tap('vsDone'); return true; }
+      /* шторки ленты: кошелёк, пополнение, купоны, продвижение */
+      if (shown('fdPop')) { $('fdPop').hidden = true; return true; }
       if (shown('chat')) {
         if (shown('chAsk')) { tap('chAskNo'); return true; }
         if (shown('chContacts')) { tap('chContactsX'); return true; }
