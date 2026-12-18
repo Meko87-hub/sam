@@ -17,6 +17,9 @@ for path in sorted(glob.glob(D+'/[0-9][0-9]-*.txt')):
 # смысловые проверки: правило чтения сообщений должно быть из файла 17, виды сообщений — из файла 18
 rows.append(('17','Q','messages_read (новая версия)','messages'))
 rows.append(('18','K','виды сообщений (файл, место, контакт, звонок)','messages'))
+rows.append(('22','G','сторож на сообщениях','messages'))
+rows.append(('22','G','сторож на публикациях','posts'))
+rows.append(('22','G','сторож на кошельке','wallets'))
 vals=',\n'.join("('%s','%s','%s','%s')"%r for r in rows)
 sql="""-- СЭМ: проверка базы. Ничего не меняет, только показывает, какие файлы выполнены.
 with want(f, kind, name, tbl) as (values
@@ -29,6 +32,7 @@ with want(f, kind, name, tbl) as (values
     when 'P' then exists (select 1 from pg_policies po where po.schemaname = 'public' and po.tablename = tbl and po.policyname = name)
     when 'B' then exists (select 1 from storage.buckets b where b.id = name)
     when 'Q' then exists (select 1 from pg_policies po where po.schemaname = 'public' and po.tablename = 'messages' and po.policyname = 'messages_read' and po.qual like '%%msg_hidden%%')
+    when 'G' then exists (select 1 from pg_trigger g where g.tgrelid = to_regclass('public.' || tbl) and g.tgname = 'sam_registered')
     when 'K' then exists (select 1 from pg_constraint k where k.conrelid = to_regclass('public.messages') and k.conname = 'messages_media' and pg_get_constraintdef(k.oid) like '%%call%%')
   end as ok from want
 )

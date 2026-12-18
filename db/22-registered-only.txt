@@ -1,0 +1,77 @@
+-- СЭМ: писать на сервер могут только зарегистрированные.
+-- Зарегистрирован = сохранил номер или почту и место (accounts) и принял условия (terms_log).
+-- Читать можно как раньше. Проверка стоит на самих таблицах, поэтому её не обойти ни прямым запросом, ни через функции.
+-- Оператор и сам сервер (уведомления, вход) проходят без проверки.
+-- Выполнять после 21-terms.txt. Можно запускать повторно.
+
+-- Одна строка с правилами. need_code = true включается, когда подключены почта или SMS:
+-- тогда нужен ещё и подтверждённый кодом номер или почта.
+create table if not exists public.app_rules (
+  id int primary key default 1 check (id = 1),
+  need_code boolean not null default false,
+  updated_at timestamptz not null default now()
+);
+insert into public.app_rules (id) values (1) on conflict (id) do nothing;
+alter table public.app_rules enable row level security;
+revoke all on public.app_rules from anon, authenticated;
+
+create or replace function public.is_registered() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.accounts a where a.id = auth.uid() and (a.phone <> '' or a.email <> ''))
+     and exists (select 1 from public.terms_log t where t.person = auth.uid())
+     and (not coalesce((select need_code from public.app_rules where id = 1), false)
+          or exists (select 1 from auth.users u where u.id = auth.uid()
+                     and ((u.phone_confirmed_at is not null and coalesce(u.phone, '') <> '')
+                       or (u.email_confirmed_at is not null and coalesce(u.email, '') <> ''))))
+$$;
+revoke all on function public.is_registered() from public, anon;
+grant execute on function public.is_registered() to authenticated;
+
+-- Сторож: срабатывает перед любой записью в таблицу
+create or replace function public.need_registered() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then return null; end if;                      -- сам сервер, SQL Editor
+  if public.is_registered() or public.is_operator() then return null; end if;
+  raise exception 'Сначала зарегистрируйтесь: войдите по номеру или почте и примите условия.';
+end $$;
+revoke all on function public.need_registered() from public, anon, authenticated;
+
+-- Ставим сторожа на все таблицы, куда пишут люди. Не трогаем: accounts и terms_log (это сама регистрация),
+-- profiles (создаётся сервером), misses (безымянная статистика поиска), справочники.
+do $$
+declare t text;
+begin
+  foreach t in array array['requests', 'offers', 'people', 'shops', 'posts', 'post_stars', 'post_saves', 'post_shares',
+    'post_comments', 'comment_reports', 'post_reports', 'follows', 'chats', 'messages', 'message_hides', 'chat_clears',
+    'blocks', 'reports', 'promos', 'coupons', 'boost_orders', 'invites', 'push_subs', 'topups', 'wallets', 'wallet_tx']
+  loop
+    if to_regclass('public.' || t) is not null then
+      execute format('drop trigger if exists sam_registered on public.%I', t);
+      execute format('create trigger sam_registered before insert or update or delete on public.%I for each statement execute function public.need_registered()', t);
+    end if;
+  end loop;
+end $$;
+
+-- Файлы (фото объявлений, вложения чата): загружать может только зарегистрированный
+do $$
+begin
+  drop policy if exists sam_registered_upload on storage.objects;
+  create policy sam_registered_upload on storage.objects as restrictive for insert to authenticated
+    with check (public.is_registered() or public.is_operator());
+exception when others then
+  raise notice 'Правило для файлов не поставлено: %', sqlerrm;
+end $$;
+
+-- Оператор: включить или выключить обязательное подтверждение кодом
+create or replace function public.set_need_code(v boolean) returns boolean
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is not null and not public.is_operator() then raise exception 'только оператор'; end if;
+  update public.app_rules set need_code = v, updated_at = now() where id = 1;
+  return v;
+end $$;
+revoke all on function public.set_need_code(boolean) from public, anon;
+grant execute on function public.set_need_code(boolean) to authenticated;
+
+notify pgrst, 'reload schema';

@@ -453,10 +453,46 @@ ok('оператор видит согласия', (await q(OP,`select * from pu
 await q(A,`select public.terms_accept('2027-03-01','')`);
 ok('новая редакция — последняя', (await q(A,`select public.terms_mine() as v`)).rows[0].v === '2027-03-01');
 
+// ---------- 22: писать могут только зарегистрированные ----------
+await db.exec(fs.readFileSync('22-registered-only.txt','utf8').replace(/notify[^;]*;/,''));
+await db.exec(fs.readFileSync('22-registered-only.txt','utf8').replace(/notify[^;]*;/,''));
+const NU = (await db.query(`insert into auth.users (email) values ('c@x') returning id`)).rows[0].id;
+const reNU = /Сначала зарегистрируйтесь/;
+ok('А зарегистрирован, новичок нет', (await q(A,`select public.is_registered() as r`)).rows[0].r === true && (await q(NU,`select public.is_registered() as r`)).rows[0].r === false);
+ok('новичок читает ленту', !(await q(NU,`select id from public.posts limit 1`)).error);
+const nuPost = await q(NU,`insert into public.posts (person,topic,body,photo,city) values ($1,'food','Спам',$2,'Ашхабад')`,[NU,PH]);
+ok('новичок не может публиковать', reNU.test(nuPost.error||''), nuPost.error||'');
+const anyPost = (await db.query(`select id from public.posts order by created_at limit 1`)).rows[0].id;
+const nuSave = await q(NU,`select public.post_save($1, true)`,[anyPost]);
+ok('новичок не может писать через функцию (сохранить публикацию)', reNU.test(nuSave.error||''), nuSave.error||'');
+ok('новичок не может создать страницу', reNU.test((await q(NU,`insert into public.people (handle,name) values ('spam_c','Спам')`)).error||''));
+ok('новичок не может загрузить файл', !!(await q(NU,`insert into storage.objects (bucket_id,name) values ('request-photos',$1)`,[NU+'/x/1.jpg'])).error);
+ok('новичок не может попросить пополнение', reNU.test((await q(NU,`select public.topup_request(50,'cash')`)).error||''));
+await q(NU,`select * from public.account_save('Туркменистан','','Ашхабад','+99365000001','')`);
+ok('место и номер есть, условий нет — всё ещё нельзя', reNU.test((await q(NU,`insert into public.people (handle,name) values ('user_c','Си')`)).error||''));
+await q(NU,`select public.terms_accept('2026-12-18','test')`);
+ok('после условий — зарегистрирован', (await q(NU,`select public.is_registered() as r`)).rows[0].r === true);
+const nuOk = await q(NU,`insert into public.people (handle,name) values ('user_c','Си') returning id`);
+ok('теперь страница создаётся', !nuOk.error, nuOk.error||'');
+ok('и публикация проходит', !(await q(NU,`insert into public.posts (person,topic,body,photo,city) values ($1,'food','Обед',$2,'Ашхабад')`,[NU,PH])).error);
+ok('и файл загружается', !(await q(NU,`insert into storage.objects (bucket_id,name) values ('request-photos',$1)`,[NU+'/x/2.jpg'])).error);
+await db.query(`update public.topups set status='cancel' where status='wait'`);
+const opT = (await q(A,`select public.topup_request(10,'cash') as t`));
+const opPay = await q(OP,`select public.topup_paid($1, true) as r`,[opT.rows?.[0]?.t]);
+ok('оператор пишет без регистрации', (await q(OP,`select public.is_registered() as r`)).rows[0].r === false && !opPay.error && opPay.rows[0].r === true, (opT.error||'')+' '+(opPay.error||''));
+ok('сервер без пользователя пишет', !(await tryq(`update public.posts set body = body where person = $1`,[NU])).error);
+ok('включить код может только оператор', !!(await q(NU,`select public.set_need_code(true)`)).error && (await q(OP,`select public.set_need_code(true) as v`)).rows[0].v === true);
+ok('с обязательным кодом неподтверждённый не пишет', reNU.test((await q(NU,`update public.people set name = 'Си' where id = $1`,[NU])).error||''));
+await db.query(`update auth.users set phone = '+99365000001', phone_confirmed_at = now() where id = $1`,[NU]);
+ok('после подтверждения номера — пишет', !(await q(NU,`update public.people set name = 'Си' where id = $1`,[NU])).error);
+await q(OP,`select public.set_need_code(false)`);
+const aSave = await q(A,`select public.post_save($1, true)`,[anyPost]);
+ok('А по-прежнему пишет', !aSave.error, aSave.error||'');
+
 // ---------- 00: проверочный запрос ----------
 const chkSql = fs.readFileSync('00-check.txt','utf8');
 const c1 = (await db.query(chkSql)).rows;
-ok('проверка: 21 файл, все выполнены', c1.length === 21 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
+ok('проверка: 22 файла, все выполнены', c1.length === 22 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
 await db.exec(`drop function public.terms_mine(); drop function public.wallet_me(); drop function public.wallet_move(uuid,numeric,text,text); drop function public.topup_request(numeric,text); drop function public.topup_cancel(bigint); drop function public.topup_paid(bigint,boolean); drop function public.boost_pay_wallet(uuid); drop function public.wallet_total(); drop table public.topups, public.wallet_tx, public.wallets cascade;`);
 const c2 = (await db.query(chkSql)).rows;
 ok('проверка видит пропуски: 21 не полностью, 20 не выполнен', c2.find(r => r['файл'] === 'файл 21')['итог'].startsWith('⚠️') && c2.find(r => r['файл'] === 'файл 21')['чего не хватает'] === 'terms_mine' && c2.find(r => r['файл'] === 'файл 20')['итог'].startsWith('❌'), JSON.stringify(c2.slice(-2)));

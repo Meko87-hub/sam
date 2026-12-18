@@ -179,8 +179,9 @@
     var contact = sent || pendingOk || {};
     $('auDone').disabled = true;
     SRV.accountSave({ country: country, region: place.region, city: city, phone: contact.kind === 'phone' ? contact.value : '', email: contact.kind === 'email' ? contact.value : '' })
-      .catch(function () { return null; })
-      .then(function () { if (needPerm()) { askPerm(finish); } else { finish(); } });
+      .catch(function (e) { if (e && e.noFn) { return null; } throw e; })
+      .then(function () { if (needPerm()) { askPerm(finish); } else { finish(); } })
+      .catch(function () { $('auDone').disabled = false; toast('Нет связи с сервером. Место не сохранено — попробуйте ещё раз.'); });
   }
   function finish() {
         close(); claim(); window.dispatchEvent(new Event('sam:auth'));
@@ -355,17 +356,41 @@
   }
   function showTerms() { var f = $('tvFrame'); if (f.getAttribute('src') !== 'terms.html') { f.setAttribute('src', 'terms.html'); } $('termsView').hidden = false; }
   function hideTerms() { $('termsView').hidden = true; }
-  function askTerms() { $('taCheck').checked = false; $('taOk').disabled = true; $('taNote').textContent = ''; $('termsAsk').hidden = false; document.documentElement.classList.add('au-open'); }
+  var termsNext = null;
+  function askTerms(next) { termsNext = next || null; $('taCheck').checked = false; $('taOk').disabled = true; $('taNote').textContent = ''; $('termsAsk').hidden = false; document.documentElement.classList.add('au-open'); }
   /* Вход обязателен. Без SMS и почты на сервере (ещё не подключены) пускаем с сохранённым, но не подтверждённым контактом. */
   function gate(r) {
-    if (r) {
-      if (get('terms.ver', '') === TERMS) { if (needPerm()) { askPerm(null); } return; }
-      SRV.termsMine().then(function (v) { if (v === TERMS) { put('terms.ver', TERMS); } else if (v !== undefined) { askTerms(); } }).catch(function () {});
-      return;
-    }
-    if (get('auth.pending', null) && get('terms.ver', '') === TERMS) { return; }
-    open();
+    /* Главное слово — за сервером: он знает, есть ли у человека учётная запись и согласие с условиями. */
+    SRV.isRegistered().then(function (v) {
+      if (v === false) { repair(r); return; }
+      if (r || v === true) {
+        if (get('terms.ver', '') === TERMS) { if (needPerm()) { askPerm(null); } return; }
+        SRV.termsMine().then(function (t) { if (t === TERMS) { put('terms.ver', TERMS); } else if (t !== undefined) { askTerms(); } }).catch(function () {});
+        return;
+      }
+      /* база ещё без проверки (до файла 22): верим отметкам на устройстве */
+      if (get('auth.pending', null) && get('terms.ver', '') === TERMS) { return; }
+      open();
+    });
   }
+  /* Сервер не считает человека зарегистрированным: доводим регистрацию до конца */
+  function repair(r) {
+    if (!r) { put('auth.pending', null); pendingOk = null; open(); return; }
+    /* номер или почта уже подтверждены: не хватает согласия с условиями или места */
+    SRV.contact().then(function (c) {
+      if (c && c.phone) { pendingOk = { kind: 'phone', value: (c.phone.charAt(0) === '+' ? '' : '+') + c.phone }; } else if (c && c.email) { pendingOk = { kind: 'email', value: c.email }; }
+      if (pendingOk && pendingOk.kind === 'phone' && !place.country) { var dc = (detect(pendingOk.value.slice(1)) || {}).n || ''; place.country = dc === 'Другая страна' ? '' : dc; }
+      return SRV.termsMine();
+    }).then(function (t) {
+      function toPlace() { open({ place: true }); }
+      if (t === TERMS) { put('terms.ver', TERMS); toPlace(); } else { askTerms(toPlace); }
+    }).catch(function () { open(); });
+  }
+  var needAt = 0;
+  window.addEventListener('sam:needreg', function () {
+    var now = Date.now(); if (now - needAt < 4000 || !$('auth').hidden || !$('termsAsk').hidden) { return; } needAt = now;
+    toast('Сначала завершите регистрацию.'); refresh().then(repair);
+  });
 
   /* ---------- выход ---------- */
   /* На телефоне остаются только настройки устройства; всё личное уходит вместе со входом. */
@@ -410,7 +435,7 @@
   $('taCheck').addEventListener('change', function () { $('taOk').disabled = !this.checked; });
   $('taOk').addEventListener('click', function () {
     $('taOk').disabled = true; $('taNote').textContent = 'Сохраняем…';
-    accept().then(function () { $('termsAsk').hidden = true; document.documentElement.classList.remove('au-open'); })
+    accept().then(function () { $('termsAsk').hidden = true; document.documentElement.classList.remove('au-open'); var n = termsNext; termsNext = null; if (n) { n(); } })
       .catch(function () { $('taOk').disabled = false; $('taNote').textContent = 'Нет связи с сервером. Попробуйте ещё раз.'; });
   });
   $('tvBack').addEventListener('click', hideTerms);

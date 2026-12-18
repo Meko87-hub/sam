@@ -12,7 +12,16 @@
   function noFn(e) { return !!e && (e.code === 'PGRST202' || e.code === '42883' || /could not find the function|does not exist/i.test(e.message || '')); }
   /* вызов функции базы: число в ответ; нет функции — ошибка с пометкой noFn */
   function rpcN(name, args) { return ready().then(function () { return client.rpc(name, args); }).then(function (r) { if (r.error) { if (noFn(r.error)) { var e = new Error('нужно обновление базы'); e.noFn = true; throw e; } fail(r.error); } return r.data; }); }
-  function fail(error) { var e = new Error(error && error.message ? error.message : String(error)); e.code = error && error.code; throw e; }
+  /* сервер пускает писать только зарегистрированных: ловим его отказ в одном месте и зовём окно входа */
+  function needReg(error) {
+    var m = String((error && error.message) || '');
+    function call() { try { window.dispatchEvent(new Event('sam:needreg')); } catch (x) { /* старый браузер */ } }
+    if (/Сначала зарегистрируйтесь/.test(m)) { call(); return true; }
+    /* загрузка файла отклонена правилом: проверяем, не в регистрации ли дело */
+    if (/row-level security/i.test(m) && api && api.isRegistered) { api.isRegistered().then(function (v) { if (v === false) { call(); } }); }
+    return false;
+  }
+  function fail(error) { needReg(error); var e = new Error(error && error.message ? error.message : String(error)); e.code = error && error.code; throw e; }
   /* Вход: если устройство уже знакомо серверу, берём прежнюю учётную запись; иначе заводим новую без регистрации. */
   function ready() {
     if (!make()) { return Promise.reject(new Error('Сервер не настроен')); }
@@ -144,7 +153,7 @@
       });
     },
     /* ---------- уведомления ---------- */
-    pushKey: function () { return ready().then(function () { return client.functions.invoke('notify', { body: { op: 'key' } }); }).then(function (r) { if (r.error || !r.data || !r.data.key) { var x = new Error((r.error && r.error.message) || 'нет ключа'); x.noFn = true; throw x; } return r.data.key; }); },
+    pushKey: function () { return ready().then(function () { return client.functions.invoke('notify', { body: { op: 'key' } }); }).then(function (r) { if (r.error || !r.data || !r.data.key) { var x = new Error((r.error && r.error.message) || 'нет ключа'); x.noNotify = true; throw x; } return r.data.key; }); },
     pushSave: function (endpoint, p256dh, auth) { return rpcN('push_save', { endpoint: endpoint, p256dh: p256dh, auth: auth }); },
     pushDrop: function (endpoint) { return rpcN('push_drop', { endpoint: endpoint }); },
     /* Сигнал собеседнику: «новое сообщение» (с задержкой 1,5 с, чтобы серия сообщений дала одно уведомление) или «звонок». Ошибки молча. */
@@ -161,6 +170,8 @@
     signOut: function () { userPromise = null; return make() ? client.auth.signOut().then(function () { userPromise = null; }, function () { userPromise = null; }) : Promise.resolve(); },
     contact: function () { if (!make()) { return Promise.resolve(null); } return client.auth.getSession().then(function (r) { var u = r.data && r.data.session && r.data.session.user; return u ? { phone: u.phone || '', email: u.email || '' } : null; }).catch(function () { return null; }); },
     /* Место и контакт — в закрытую запись. Нет функции в базе — ошибка с noFn. */
+    /* true/false — ответ сервера; undefined — база ещё без этой проверки или нет связи */
+    isRegistered: function () { return rpcN('is_registered', {}).then(function (v) { return v === true; }).catch(function () { return undefined; }); },
     termsAccept: function (v, dev) { return rpcN('terms_accept', { v: v, dev: dev || '' }); },
     termsMine: function () { return rpcN('terms_mine', {}).catch(function (e) { if (e && e.noFn) { return undefined; } throw e; }); },
     accountSave: function (d) { return rpcN('account_save', { country: d.country || '', region: d.region || '', city: d.city || '', phone: d.phone || '', email: d.email || '' }).then(function (r) { return (r && r[0]) || { phone_ok: false, email_ok: false }; }); },

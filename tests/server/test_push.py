@@ -66,6 +66,10 @@ try:
     ok('нажатие на уведомление открывает этот чат', B.is_visible('#chat') and 'Мерет' in B.inner_text('#chName') and 'chat=' not in B.url, B.url)
     # выход отписывает телефон
     B.evaluate("APP_PUSH.off()"); B.wait_for_timeout(500); ok('при выходе подписка удаляется', not any(s['endpoint']=='https://fcm.example/send/xyz' for s in db(B).get('push_subs',[])))
+    # функция notify ещё не подключена на сервере: понятное сообщение, а не «файл 19»
+    B.evaluate("localStorage.setItem('fake.nofn','1')"); r=B.evaluate("APP_PUSH.enable()"); B.wait_for_timeout(400)
+    ok('без функции notify — сообщение про неё', r is False and 'функция notify' in B.inner_text('#toast') and 'файл 19' not in B.inner_text('#toast'), B.inner_text('#toast'))
+    B.evaluate("localStorage.removeItem('fake.nofn')")
     ok('ошибок нет', not errs, errs)
 finally:
   srv.terminate(); print('ошибок:',bad)

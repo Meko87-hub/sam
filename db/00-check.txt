@@ -152,8 +152,15 @@ with want(f, kind, name, tbl) as (values
 ('21','F','terms_accept',''),
 ('21','F','terms_mine',''),
 ('21','P','terms_log_read','terms_log'),
+('22','T','app_rules',''),
+('22','F','is_registered',''),
+('22','F','need_registered',''),
+('22','F','set_need_code',''),
 ('17','Q','messages_read (новая версия)','messages'),
-('18','K','виды сообщений (файл, место, контакт, звонок)','messages')
+('18','K','виды сообщений (файл, место, контакт, звонок)','messages'),
+('22','G','сторож на сообщениях','messages'),
+('22','G','сторож на публикациях','posts'),
+('22','G','сторож на кошельке','wallets')
 ), chk as (
   select f, name, case kind
     when 'T' then to_regclass('public.' || name) is not null
@@ -162,6 +169,7 @@ with want(f, kind, name, tbl) as (values
     when 'P' then exists (select 1 from pg_policies po where po.schemaname = 'public' and po.tablename = tbl and po.policyname = name)
     when 'B' then exists (select 1 from storage.buckets b where b.id = name)
     when 'Q' then exists (select 1 from pg_policies po where po.schemaname = 'public' and po.tablename = 'messages' and po.policyname = 'messages_read' and po.qual like '%msg_hidden%')
+    when 'G' then exists (select 1 from pg_trigger g where g.tgrelid = to_regclass('public.' || tbl) and g.tgname = 'sam_registered')
     when 'K' then exists (select 1 from pg_constraint k where k.conrelid = to_regclass('public.messages') and k.conname = 'messages_media' and pg_get_constraintdef(k.oid) like '%call%')
   end as ok from want
 )

@@ -6,6 +6,10 @@
   function client(opts) {
     var key = opts.auth.storageKey;
     function me() { return JSON.parse(localStorage.getItem(key) || 'null'); }
+    /* как база 22: писать может только тот, у кого есть учётная запись и согласие с условиями (проверка включается флагом fake.needreg) */
+    function isReg() { var d0 = db(), u0 = me(); if (!u0) { return false; } if (u0.id === 'op') { return true; } var a0 = (d0.accounts || {})[u0.id]; return !!(a0 && (a0.phone || a0.email)) && (d0.terms_log || []).some(function (x) { return x.person === u0.id; }); }
+    function regd() { return localStorage.getItem('fake.needreg') !== '1' || isReg(); }
+    var READS = /^(is_registered|terms_accept|terms_mine|account_save|my_|post_boosts$|post_counts$|post_stars_of$|promo_info$|wallet_me$|wallet_total$)/;
     function Q(t) { this.t = t; this.f = []; this.op = 'select'; }
     Q.prototype.select = function (c) { if (c) { this.cols = c; } return this; };
     Q.prototype.insert = function (o) { this.op = 'insert'; this.p = o; return this; };
@@ -23,6 +27,7 @@
     Q.prototype.limit = function (n) { this.lim = n; return this; };
     Q.prototype.run = function () {
       if (localStorage.getItem('fake.offline') === '1') { return { data: null, error: { message: 'Failed to fetch' } }; }
+      if (this.op !== 'select' && this.t !== 'misses' && !regd()) { return { data: null, error: { code: 'P0001', message: 'Сначала зарегистрируйтесь: войдите по номеру или почте и примите условия.' } }; }
       var d = db(); d[this.t] = d[this.t] || []; var rows = d[this.t], u = me(), self = this, hit = function (r) { return self.f.every(function (f) { return f(r); }); };
       var op = u && u.id === 'op';
       if (this.t === 'boost_prices') { if (localStorage.getItem('fake.nopromo') === '1') { return { data: null, error: { code: 'PGRST205', message: "Could not find the table" } }; } return { data: [{ kind: 'up', price: 5, cur: 'TMT', days: 1 }, { kind: 'color', price: 3, cur: 'TMT', days: 7 }, { kind: 'urgent', price: 3, cur: 'TMT', days: 7 }], error: null }; }
@@ -112,6 +117,8 @@ rows = rows.filter(function (r) { return r.id === u.id; });
     return {
       from: function (t) { return new Q(t); },
       rpc: function (name, args) {
+        if (name === 'is_registered') { if (localStorage.getItem('fake.noterms') === '1' || localStorage.getItem('fake.needreg') !== '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.is_registered' } }); } return Promise.resolve({ data: isReg(), error: null }); }
+        if (!READS.test(name) && !regd()) { return Promise.resolve({ data: null, error: { code: 'P0001', message: 'Сначала зарегистрируйтесь: войдите по номеру или почте и примите условия.' } }); }
         if (name === 'my_posts') { if (localStorage.getItem('fake.noposts') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'no function' } }); } var pd = db(), pu = me(); return Promise.resolve({ data: (pd.posts || []).filter(function (r) { return r.author === pu.id; }).map(function (r) { return r.id; }), error: null }); }
         if (['promo_info', 'create_promo', 'take_coupon', 'my_coupons', 'redeem_coupon', 'order_boost', 'post_boosts', 'boost_paid', 'wallet_me', 'topup_request', 'topup_cancel', 'topup_paid', 'boost_pay_wallet', 'wallet_total'].indexOf(name) >= 0) {
           if (localStorage.getItem('fake.nopromo') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + name } }); }
@@ -211,6 +218,7 @@ rows = rows.filter(function (r) { return r.id === u.id; });
           if (name === 'terms_accept') { var had2 = tdb.terms_log.filter(function (x) { return x.person === tu.id && x.ver === args.v; })[0]; if (!had2) { had2 = { person: tu.id, ver: args.v, device: args.dev, accepted_at: new Date().toISOString() }; tdb.terms_log.push(had2); put(tdb); } return Promise.resolve({ data: had2.accepted_at, error: null }); }
           var mine2 = tdb.terms_log.filter(function (x) { return x.person === tu.id; }).map(function (x) { return x.ver; }).sort().pop() || null; return Promise.resolve({ data: mine2, error: null });
         }
+        if (name === 'account_save' && localStorage.getItem('fake.offline') === '1') { return Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }); }
         if (['account_save', 'invite_accept', 'my_invites', 'list_toggle'].indexOf(name) >= 0) {
           if (localStorage.getItem('fake.noreg') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + name } }); }
           var rd = db(), ru = me(); rd.accounts = rd.accounts || {}; rd.invites = rd.invites || []; rd.people = rd.people || [];
