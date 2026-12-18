@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="СЭМ">
-<link rel="stylesheet" href="css/app.css?v=12181234">
+<link rel="stylesheet" href="css/app.css?v=12181243">
 </head>
 <body>
 <div class="app" id="app">
@@ -68,7 +68,7 @@
   <!-- Лента «Рядом»: главный экран приложения -->
   <section class="feed" id="feed" aria-label="Лента">
     <div class="fd-top">
-      <small class="ver" id="ver">версия 18.12 12:34</small>
+      <small class="ver" id="ver">версия 18.12 12:43</small>
       <button type="button" class="fd-new" id="fdNew" aria-label="Новая публикация" hidden><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
       <div class="fd-tabs2" id="fdTabs" role="tablist" aria-label="Лента">
         <button type="button" role="tab" data-tab="friends">Друзья</button>
@@ -545,6 +545,17 @@
       <button type="button" class="big-btn" id="outLink" hidden>Привязать номер или почту</button>
       <button type="button" class="pe-ask-yes" id="outYes">Выйти</button>
       <button type="button" class="pe-ask-no" id="outNo">Отмена</button>
+      <button type="button" class="out-del" id="outDel">Удалить учётную запись</button>
+    </div>
+  </div>
+  <div class="pe-ask" id="delAsk" hidden role="dialog" aria-modal="true" aria-labelledby="delTitle">
+    <div class="pe-ask-box">
+      <strong id="delTitle">Удалить учётную запись?</strong>
+      <p>Удалятся навсегда: страница, публикации и объявления, переписки, купоны, страницы дела, подписки. Вернуть их будет нельзя. У собеседников ваши сообщения тоже исчезнут.</p>
+      <label class="ch-both"><input type="checkbox" id="delSure"><span>Я понимаю, что это нельзя отменить</span></label>
+      <small class="au-note" id="delNote"></small>
+      <button type="button" class="pe-ask-yes" id="delYes" disabled>Удалить навсегда</button>
+      <button type="button" class="pe-ask-no" id="delNo">Отмена</button>
     </div>
   </div>
   <div class="pe-ask" id="chAsk" hidden role="dialog" aria-modal="true" aria-labelledby="chAskTitle">
@@ -759,29 +770,29 @@
 
   <div class="toast" id="toast" role="status" hidden></div>
 </div>
-<script src="js/faq.js?v=12181234"></script>
-<script src="js/matcher.js?v=12181234"></script>
-<script src="js/region.js?v=12181234"></script>
-<script src="js/places.js?v=12181234"></script>
-<script src="js/catalog.js?v=12181234"></script>
-<script src="js/vendor/supabase.js?v=12181234"></script>
-<script src="js/config.js?v=12181234"></script>
-<script src="js/server.js?v=12181234"></script>
-<script src="js/app.js?v=12181234"></script>
-<script src="js/deals.js?v=12181234"></script>
-<script src="js/me.js?v=12181234"></script>
-<script src="js/biz.js?v=12181234"></script>
-<script src="js/forms.js?v=12181234"></script>
-<script src="js/geo.js?v=12181234"></script>
-<script src="js/subpics.js?v=12181234"></script>
-<script src="js/comm.js?v=12181234"></script>
-<script src="js/feed.js?v=12181234"></script>
-<script src="js/tell.js?v=12181234"></script>
-<script src="js/ads.js?v=12181234"></script>
-<script src="js/chat.js?v=12181234"></script>
-<script src="js/auth.js?v=12181234"></script>
-<script src="js/call.js?v=12181234"></script>
-<script src="js/push.js?v=12181234"></script>
-<script src="js/home.js?v=12181234"></script>
+<script src="js/faq.js?v=12181243"></script>
+<script src="js/matcher.js?v=12181243"></script>
+<script src="js/region.js?v=12181243"></script>
+<script src="js/places.js?v=12181243"></script>
+<script src="js/catalog.js?v=12181243"></script>
+<script src="js/vendor/supabase.js?v=12181243"></script>
+<script src="js/config.js?v=12181243"></script>
+<script src="js/server.js?v=12181243"></script>
+<script src="js/app.js?v=12181243"></script>
+<script src="js/deals.js?v=12181243"></script>
+<script src="js/me.js?v=12181243"></script>
+<script src="js/biz.js?v=12181243"></script>
+<script src="js/forms.js?v=12181243"></script>
+<script src="js/geo.js?v=12181243"></script>
+<script src="js/subpics.js?v=12181243"></script>
+<script src="js/comm.js?v=12181243"></script>
+<script src="js/feed.js?v=12181243"></script>
+<script src="js/tell.js?v=12181243"></script>
+<script src="js/ads.js?v=12181243"></script>
+<script src="js/chat.js?v=12181243"></script>
+<script src="js/auth.js?v=12181243"></script>
+<script src="js/call.js?v=12181243"></script>
+<script src="js/push.js?v=12181243"></script>
+<script src="js/home.js?v=12181243"></script>
 </body>
 </html>

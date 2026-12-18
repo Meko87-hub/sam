@@ -1,0 +1,53 @@
+-- СЭМ: человек сам удаляет свою учётную запись.
+-- Удаляется всё: страница, публикации, переписки, купоны, подписки, страницы дела.
+-- Остаётся только короткая запись «удалён тогда-то, принимал такие редакции условий» — для споров (условия, ч. 1, п. 14.2).
+-- Если в кошельке есть деньги, удаление не проходит: сначала возврат через оператора (условия, ч. 3, п. 2.4).
+-- Выполнять после 22-registered-only.txt. Можно запускать повторно.
+
+create table if not exists public.deleted_accounts (
+  id uuid primary key,
+  deleted_at timestamptz not null default now(),
+  terms text[] not null default '{}',
+  reason text not null default '' check (char_length(reason) <= 300)
+);
+alter table public.deleted_accounts enable row level security;
+revoke all on public.deleted_accounts from anon, authenticated;
+grant select on public.deleted_accounts to authenticated;
+drop policy if exists deleted_accounts_read on public.deleted_accounts;
+create policy deleted_accounts_read on public.deleted_accounts for select to authenticated using (public.is_operator());
+
+-- Сторож из файла 22 пропускает каскадное удаление: на время удаления ставится метка sam.deleting
+create or replace function public.need_registered() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then return null; end if;
+  if current_setting('sam.deleting', true) = '1' then return null; end if;
+  if public.is_registered() or public.is_operator() then return null; end if;
+  raise exception 'Сначала зарегистрируйтесь: войдите по номеру или почте и примите условия.';
+end $$;
+revoke all on function public.need_registered() from public, anon, authenticated;
+
+create or replace function public.account_delete(reason text default '') returns boolean
+language plpgsql security definer set search_path = public, auth as $$
+declare me uuid := auth.uid(); bal numeric;
+begin
+  if me is null then raise exception 'нужен вход'; end if;
+  if public.is_operator() then raise exception 'Учётную запись оператора удалить отсюда нельзя.'; end if;
+  if to_regclass('public.wallets') is not null then
+    execute 'select balance from public.wallets where person = $1' into bal using me;
+    if coalesce(bal, 0) > 0 then
+      raise exception 'В кошельке % TMT. Сначала напишите оператору о возврате денег, потом удаляйте учётную запись.', bal;
+    end if;
+  end if;
+  insert into public.deleted_accounts (id, terms, reason)
+  values (me, coalesce((select array_agg(distinct ver order by ver) from public.terms_log where person = me), '{}'), left(coalesce(reason, ''), 300))
+  on conflict (id) do update set deleted_at = now();
+  perform set_config('sam.deleting', '1', true);
+  delete from auth.users where id = me;
+  perform set_config('sam.deleting', '', true);
+  return true;
+end $$;
+revoke all on function public.account_delete(text) from public, anon;
+grant execute on function public.account_delete(text) to authenticated;
+
+notify pgrst, 'reload schema';

@@ -424,6 +424,26 @@
     });
   }
   $('outNo').addEventListener('click', function () { $('outAsk').hidden = true; });
+  /* ---------- удаление учётной записи ---------- */
+  $('outDel').addEventListener('click', function () {
+    $('outAsk').hidden = true; $('delSure').checked = false; $('delYes').disabled = true; $('delYes').textContent = 'Удалить навсегда'; $('delNote').textContent = '';
+    $('delAsk').hidden = false; $('delNo').focus();
+  });
+  $('delSure').addEventListener('change', function () { $('delYes').disabled = !this.checked; });
+  $('delNo').addEventListener('click', function () { $('delAsk').hidden = true; });
+  $('delAsk').addEventListener('click', function (e) { if (e.target === $('delAsk')) { $('delAsk').hidden = true; } });
+  $('delYes').addEventListener('click', function () {
+    $('delYes').disabled = true; $('delYes').textContent = 'Удаляем…'; $('delNote').classList.remove('warn'); $('delNote').textContent = '';
+    (window.APP_PUSH ? window.APP_PUSH.off() : Promise.resolve()).then(function () { return SRV.accountDelete(); }).then(function () {
+      try { var drop = []; for (var i = 0; i < window.localStorage.length; i += 1) { var k = window.localStorage.key(i); if (!KEEP.test(k)) { drop.push(k); } } drop.forEach(function (k) { window.localStorage.removeItem(k); }); } catch (e) { /* хранилище закрыто */ }
+      return SRV.signOut();
+    }).then(function () { put('auth.force', true); put('auth.deleted', true); window.location.replace(window.location.pathname); })
+      .catch(function (e) {
+        $('delYes').disabled = !$('delSure').checked; $('delYes').textContent = 'Удалить навсегда'; $('delNote').classList.add('warn');
+        var m = String((e && e.message) || '');
+        $('delNote').textContent = e && e.noFn ? 'Удаление включится после обновления базы (файл 24).' : (/кошельке|оператора/.test(m) ? m : 'Нет связи с сервером. Ничего не удалено — попробуйте ещё раз.');
+      });
+  });
   $('outAsk').addEventListener('click', function (e) { if (e.target === $('outAsk')) { $('outAsk').hidden = true; } });
   $('outLink').addEventListener('click', function () { $('outAsk').hidden = true; open(); });
   $('outYes').addEventListener('click', doLogout);
@@ -471,7 +491,7 @@
       var p = get('auth.pending', null);
       /* Первое открытие: предлагаем войти. Автотесты окно сами не видят — у них свой вызов. */
       /* Без входа приложением пользоваться нельзя. Автотесты проверяют это отдельно (auth.test). */
-      if (get('auth.force', false)) { put('auth.force', null); open(); }
+      if (get('auth.force', false)) { put('auth.force', null); open(); if (get('auth.deleted', false)) { put('auth.deleted', null); toast('Учётная запись удалена. Спасибо, что были с СЭМ.'); } }
       else if (!navigator.webdriver || get('auth.test', false)) { gate(r); }
       /* пришли по ссылке друга: сразу показываем его страницу (один раз) */
       var inv = get('invite.from', null);
@@ -490,6 +510,7 @@
     registered: function () { return reg; },
     place: function () { return get('me.place', null); },
     back: function () {
+      if (!$('delAsk').hidden) { $('delAsk').hidden = true; return true; }
       if (!$('outAsk').hidden) { $('outAsk').hidden = true; return true; }
       if (!$('scan').hidden) { stopScan(); return true; }
       if (!$('auCcList').hidden) { $('auCcList').hidden = true; return true; }

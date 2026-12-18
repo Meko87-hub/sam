@@ -174,6 +174,7 @@
     contact: function () { if (!make()) { return Promise.resolve(null); } return client.auth.getSession().then(function (r) { var u = r.data && r.data.session && r.data.session.user; return u ? { phone: u.phone || '', email: u.email || '' } : null; }).catch(function () { return null; }); },
     /* Место и контакт — в закрытую запись. Нет функции в базе — ошибка с noFn. */
     /* true/false — ответ сервера; undefined — база ещё без этой проверки или нет связи */
+    accountDelete: function () { return rpcN('account_delete', { reason: '' }); },
     isRegistered: function () { return rpcN('is_registered', {}).then(function (v) { return v === true; }).catch(function () { return undefined; }); },
     termsAccept: function (v, dev) { return rpcN('terms_accept', { v: v, dev: dev || '' }); },
     termsMine: function () { return rpcN('terms_mine', {}).catch(function (e) { if (e && e.noFn) { return undefined; } throw e; }); },

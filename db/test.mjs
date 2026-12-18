@@ -500,10 +500,37 @@ ok('сервер читает подписки, чаты, сообщения', !
 ok('сервер удаляет мёртвую подписку (сторож не мешает)', !(await srvTry(`delete from public.push_subs where endpoint = 'https://none'`)).error);
 ok('человеку ключи по-прежнему закрыты', !!(await q(A,`select * from public.push_keys`)).error);
 
+// ---------- 24: удаление учётной записи ----------
+await db.exec(fs.readFileSync('24-account-delete.txt','utf8').replace(/notify[^;]*;/,''));
+await db.exec(fs.readFileSync('24-account-delete.txt','utf8').replace(/notify[^;]*;/,''));
+const DU = (await db.query(`insert into auth.users (email) values ('del@x') returning id`)).rows[0].id;
+await q(DU,`select * from public.account_save('Туркменистан','','Ашхабад','+99365000099','')`);
+await q(DU,`select public.terms_accept('2026-12-18','test')`);
+await q(DU,`insert into public.people (handle,name) values ('del_user','Удалю')`);
+await q(DU,`insert into public.posts (person,topic,body,photo,city) values ($1,'food','Моё',$2,'Ашхабад')`,[DU,PH]);
+const duChat = await q(DU,`select public.open_chat($1) as c`,[A]);
+const duMsg = duChat.error ? duChat : await q(DU,`insert into public.messages (chat_id, text) values ($1,'Привет')`,[duChat.rows[0].c]);
+ok('у удаляемого есть переписка', !duMsg.error, duMsg.error||'');
+await db.query(`insert into public.wallets (person, balance) values ($1, 15)`,[DU]);
+const dw = await q(DU,`select public.account_delete('')`);
+ok('с деньгами в кошельке удалить нельзя — понятная причина', /В кошельке 15/.test(dw.error||''), dw.error||'');
+await db.query(`update public.wallets set balance = 0 where person = $1`,[DU]);
+ok('чужую запись удалить нельзя: функция без параметра «кого»', !!(await q(A,`select public.account_delete('', $1)`,[DU])).error);
+const dd = await q(DU,`select public.account_delete('не пользуюсь') as r`);
+ok('удаление прошло', !dd.error && dd.rows[0].r === true, dd.error||'');
+const left = (await db.query(`select (select count(*) from auth.users where id=$1)::int u, (select count(*) from public.people where id=$1)::int p, (select count(*) from public.posts where person=$1)::int po, (select count(*) from public.accounts where id=$1)::int a, (select count(*) from public.messages where sender=$1)::int m, (select count(*) from public.wallets where person=$1)::int w`,[DU])).rows[0];
+ok('всё личное удалено: вход, страница, публикации, учётка, сообщения, кошелёк', Object.values(left).every(v => v === 0), JSON.stringify(left));
+const dl = (await db.query(`select * from public.deleted_accounts where id=$1`,[DU])).rows[0];
+ok('осталась только отметка: когда и какие условия принимал', dl && dl.terms.join() === '2026-12-18' && dl.reason === 'не пользуюсь');
+ok('отметку видит только оператор', (await q(A,`select * from public.deleted_accounts`)).rows.length === 0 && (await q(OP,`select * from public.deleted_accounts`)).rows.length === 1);
+ok('оператор себя не удаляет', /оператора/.test((await q(OP,`select public.account_delete('')`)).error||''));
+const NU2 = (await db.query(`insert into auth.users (email) values ('nu2@x') returning id`)).rows[0].id;
+ok('сторож после удаления снова работает', /Сначала зарегистрируйтесь/.test((await q(NU2,`insert into public.people (handle,name) values ('nu_two','Ну')`)).error||''));
+
 // ---------- 00: проверочный запрос ----------
 const chkSql = fs.readFileSync('00-check.txt','utf8');
 const c1 = (await db.query(chkSql)).rows;
-ok('проверка: 23 файла, все выполнены', c1.length === 23 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
+ok('проверка: 24 файла, все выполнены', c1.length === 24 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
 await db.exec(`drop function public.terms_mine(); drop function public.wallet_me(); drop function public.wallet_move(uuid,numeric,text,text); drop function public.topup_request(numeric,text); drop function public.topup_cancel(bigint); drop function public.topup_paid(bigint,boolean); drop function public.boost_pay_wallet(uuid); drop function public.wallet_total(); drop table public.topups, public.wallet_tx, public.wallets cascade;`);
 const c2 = (await db.query(chkSql)).rows;
 ok('проверка видит пропуски: 21 не полностью, 20 не выполнен', c2.find(r => r['файл'] === 'файл 21')['итог'].startsWith('⚠️') && c2.find(r => r['файл'] === 'файл 21')['чего не хватает'] === 'terms_mine' && c2.find(r => r['файл'] === 'файл 20')['итог'].startsWith('❌'), JSON.stringify(c2.slice(-2)));

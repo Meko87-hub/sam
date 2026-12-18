@@ -1711,3 +1711,7 @@ html.in-call .orb { display: none; }
 .au-pm.denied em { color: #FCA5A5; }
 .au-pm.wait em { color: #FDE68A; }
 .au-pm.none { opacity: 0.55; }
+
+/* ---------- удаление учётной записи ---------- */
+.out-del { display: block; margin: 14px auto 0; padding: 6px 10px; border: 0; background: none; color: #F87171; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; opacity: 0.85; }
+#delAsk .ch-both { margin: 6px 0 2px; }

@@ -117,6 +117,14 @@ rows = rows.filter(function (r) { return r.id === u.id; });
     return {
       from: function (t) { return new Q(t); },
       rpc: function (name, args) {
+        if (name === 'account_delete') {
+          if (localStorage.getItem('fake.nodel') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.account_delete' } }); }
+          var xd = db(), xu = me(); if (!xu) { return Promise.resolve({ data: null, error: { message: 'нужен вход' } }); }
+          var bal = +((xd.wallets || {})[xu.id] || 0); if (bal > 0) { return Promise.resolve({ data: null, error: { message: 'В кошельке ' + bal + ' TMT. Сначала напишите оператору о возврате денег, потом удаляйте учётную запись.' } }); }
+          ['people', 'posts', 'shops', 'messages', 'chats', 'requests', 'push_subs', 'coupons', 'promos', 'terms_log'].forEach(function (t) { if (Array.isArray(xd[t])) { xd[t] = xd[t].filter(function (r) { return r.id !== xu.id && r.person !== xu.id && r.sender !== xu.id && r.user_id !== xu.id && r.a !== xu.id && r.b !== xu.id && r.owner !== xu.id; }); } });
+          if (xd.accounts) { delete xd.accounts[xu.id]; } xd.deleted_accounts = (xd.deleted_accounts || []).concat([{ id: xu.id }]); put(xd);
+          return Promise.resolve({ data: true, error: null });
+        }
         if (name === 'is_registered') { if (localStorage.getItem('fake.noterms') === '1' || localStorage.getItem('fake.needreg') !== '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.is_registered' } }); } return Promise.resolve({ data: isReg(), error: null }); }
         if (!READS.test(name) && !regd()) { return Promise.resolve({ data: null, error: { code: 'P0001', message: 'Сначала зарегистрируйтесь: войдите по номеру или почте и примите условия.' } }); }
         if (name === 'my_posts') { if (localStorage.getItem('fake.noposts') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'no function' } }); } var pd = db(), pu = me(); return Promise.resolve({ data: (pd.posts || []).filter(function (r) { return r.author === pu.id; }).map(function (r) { return r.id; }), error: null }); }
