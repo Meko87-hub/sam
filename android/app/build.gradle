@@ -152,7 +152,10 @@ android {
     }
     buildTypes {
         release {
-            minifyEnabled true
+            /* Без сжатия кода: сжатие R8 без правил выкидывало нужные части библиотеки,
+               и приложение падало при запуске. Размер вырастет на пару мегабайт — это не страшно. */
+            minifyEnabled false
+            shrinkResources false
         }
     }
     compileOptions {
