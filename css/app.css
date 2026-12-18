@@ -1715,3 +1715,37 @@ html.in-call .orb { display: none; }
 /* ---------- удаление учётной записи ---------- */
 .out-del { display: block; margin: 14px auto 0; padding: 6px 10px; border: 0; background: none; color: #F87171; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; opacity: 0.85; }
 #delAsk .ch-both { margin: 6px 0 2px; }
+
+/* ---------- настройки (как в Telegram: строки с цветными значками) ---------- */
+.page.st { padding: 0; overflow: hidden; background: linear-gradient(180deg, #070B1C, #0A1030 60%, #070B1C); }
+.st-head { flex: 0 0 auto; position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 6px; min-height: 56px; padding: max(8px, env(safe-area-inset-top)) 8px 6px; background: rgba(7,11,28,0.88); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-bottom: 1px solid rgba(148,163,184,0.12); }
+.st-head h2 { margin: 0; font-size: 19px; font-weight: 700; color: #F8FAFC; }
+.st-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding: 14px max(14px, calc(50% - 306px)) calc(130px + env(safe-area-inset-bottom)); width: 100%; box-sizing: border-box; }
+.st-prof { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 0 20px; text-align: center; }
+.st-av { position: relative; width: 112px; height: 112px; border-radius: 50%; border: 0; display: grid; place-items: center; background: linear-gradient(135deg, #38BDF8, #6366F1) center/cover; font-size: 44px; font-weight: 700; color: #fff; box-shadow: 0 0 0 3px rgba(186,230,253,0.35), 0 12px 40px rgba(56,189,248,0.25); margin-bottom: 6px; }
+.st-cam { position: absolute; right: -2px; bottom: 2px; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: #2AABEE; box-shadow: 0 0 0 3px #0A1030; }
+.st-cam svg { width: 19px; height: 19px; fill: none; stroke: #fff; stroke-width: 2; stroke-linejoin: round; }
+.st-name { font-size: 26px; font-weight: 700; color: #F8FAFC; max-width: 90%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-line { font-size: 15px; color: #94A3B8; }
+.st-gh { margin: 0; padding: 14px 14px 2px; font-size: 15px; font-weight: 600; color: #60A5FA; }
+.st-tt { display: block; }
+.st-ts { display: block; margin-top: 2px; font-size: 13.5px; color: #94A3B8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-ts.ok { color: #86EFAC; } .st-ts.bad { color: #FCA5A5; }
+.st-ver { margin: 6px 0 0; text-align: center; font-size: 13px; color: #64748B; }
+.st-block { margin-bottom: 18px; }
+.st-group { border-radius: 16px; overflow: hidden; background: rgba(15,23,52,0.72); border: 1px solid rgba(148,163,184,0.14); }
+.st-row { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 60px; padding: 9px 14px; border: 0; background: transparent; color: #F1F5F9; font-size: 16px; text-align: left; position: relative; }
+.st-row + .st-row::before { content: ''; position: absolute; top: 0; left: 64px; right: 0; height: 1px; background: rgba(148,163,184,0.14); }
+.st-row:active { background: rgba(148,163,184,0.1); }
+.st-ic { flex: 0 0 34px; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; }
+.st-ic svg { width: 19px; height: 19px; fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.st-t { flex: 1 1 auto; min-width: 0; }
+.st-v { flex: 0 0 auto; font-size: 14.5px; color: #94A3B8; }
+.st-v.ok { color: #86EFAC; } .st-v.bad { color: #FCA5A5; }
+.st-chev svg { width: 18px; height: 18px; fill: none; stroke: #64748B; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; display: block; }
+.st-row.danger .st-t { color: #F87171; }
+.st-sw { flex: 0 0 auto; width: 50px; height: 30px; border-radius: 15px; background: rgba(100,116,139,0.55); position: relative; transition: background .2s; }
+.st-sw b { position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,0.35); transition: transform .2s; }
+.st-row.on .st-sw { background: #22C55E; } .st-row.on .st-sw b { transform: translateX(20px); }
+.st-row.busy { opacity: 0.6; pointer-events: none; }
+.st-note { margin: 7px 14px 0; font-size: 12.5px; line-height: 1.35; color: #64748B; }

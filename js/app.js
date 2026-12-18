@@ -815,6 +815,7 @@
     function back() {
       if (window.APP_AUTH && window.APP_AUTH.back()) { return true; }
       if (window.APP_CALL && window.APP_CALL.back()) { return true; }
+      if (window.APP_SETTINGS && window.APP_SETTINGS.back()) { return true; }
       if (shown('diag')) { $('diag').parentNode.removeChild($('diag')); return true; }
       if (shown('voiceSheet')) { tap('vsDone'); return true; }
       if (shown('chat')) {
@@ -968,7 +969,7 @@
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { v.textContent += ' · движение выключено телефоном'; }
   })();
 
-  window.APP_SAM = { speak: speak, stop: stopSpeaking, toast: showToast, notify: notify, newRequest: startRequest, busy: function (on) { wakeBusy = Math.max(0, wakeBusy + (on ? 1 : -1)); window.setTimeout(wakeSync, on ? 0 : 400); } };
+  window.APP_SAM = { voice: function () { openSheet(null); }, speak: speak, stop: stopSpeaking, toast: showToast, notify: notify, newRequest: startRequest, busy: function (on) { wakeBusy = Math.max(0, wakeBusy + (on ? 1 : -1)); window.setTimeout(wakeSync, on ? 0 : 400); } };
   wakeSync();
   /* Экран не должен сдвигаться: фон шире окна, и фокус на кнопке мог прокрутить его. */
   var appBox = $('app');

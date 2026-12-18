@@ -354,7 +354,7 @@
     return SRV.termsAccept(TERMS, device()).then(function () { put('terms.ver', TERMS); })
       .catch(function (e) { if (e && e.noFn) { put('terms.ver', TERMS); return; } throw e; });
   }
-  function showTerms() { var f = $('tvFrame'); if (f.getAttribute('src') !== 'terms.html') { f.setAttribute('src', 'terms.html'); } $('termsView').hidden = false; }
+  function showTerms(part) { var f = $('tvFrame'), want = 'terms.html' + (typeof part === 'string' && part ? '#' + part : ''); if (f.getAttribute('src') !== want) { f.setAttribute('src', want); } $('termsView').hidden = false; }
   function hideTerms() { $('termsView').hidden = true; }
   var termsNext = null;
   function askTerms(next) { termsNext = next || null; $('taCheck').checked = false; $('taOk').disabled = true; $('taNote').textContent = ''; $('termsAsk').hidden = false; document.documentElement.classList.add('au-open'); }
@@ -425,10 +425,10 @@
   }
   $('outNo').addEventListener('click', function () { $('outAsk').hidden = true; });
   /* ---------- удаление учётной записи ---------- */
-  $('outDel').addEventListener('click', function () {
+  function del() {
     $('outAsk').hidden = true; $('delSure').checked = false; $('delYes').disabled = true; $('delYes').textContent = 'Удалить навсегда'; $('delNote').textContent = '';
     $('delAsk').hidden = false; $('delNo').focus();
-  });
+  }
   $('delSure').addEventListener('change', function () { $('delYes').disabled = !this.checked; });
   $('delNo').addEventListener('click', function () { $('delAsk').hidden = true; });
   $('delAsk').addEventListener('click', function (e) { if (e.target === $('delAsk')) { $('delAsk').hidden = true; } });
@@ -450,8 +450,8 @@
 
   /* ---------- кнопки ---------- */
   $('auTerms').addEventListener('change', function () { note(''); check(); });
-  $('auTermsOpen').addEventListener('click', function (e) { e.preventDefault(); showTerms(); });
-  $('taOpen').addEventListener('click', function (e) { e.preventDefault(); showTerms(); });
+  $('auTermsOpen').addEventListener('click', function (e) { e.preventDefault(); showTerms(''); });
+  $('taOpen').addEventListener('click', function (e) { e.preventDefault(); showTerms(''); });
   $('taCheck').addEventListener('change', function () { $('taOk').disabled = !this.checked; });
   $('taOk').addEventListener('click', function () {
     $('taOk').disabled = true; $('taNote').textContent = 'Сохраняем…';
@@ -506,7 +506,7 @@
     }).catch(function () {});
   }
   window.APP_AUTH = {
-    open: open, close: close, terms: showTerms, invite: invite, claim: claim, scan: scan, logout: logout,
+    open: open, close: close, terms: showTerms, del: del, invite: invite, claim: claim, scan: scan, logout: logout,
     registered: function () { return reg; },
     place: function () { return get('me.place', null); },
     back: function () {

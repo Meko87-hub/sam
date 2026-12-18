@@ -285,7 +285,7 @@
     act.hidden = !own;
     drawRail(p, own);
     /* своя страница: вверху слева «Пригласить» (это же и «Поделиться»), справа «Выйти»; карандаш у имени. Крестика нет: выйти можно взмахом или через сферу. */
-    $('meClose').hidden = own; $('pfEdit').hidden = !own || !!p.demo; $('pfInvite').hidden = !own || !!p.demo; $('pfLogout').hidden = !own || !!p.demo || !window.APP_AUTH;
+    $('meClose').hidden = own; $('pfEdit').hidden = !own || !!p.demo; $('pfInvite').hidden = !own || !!p.demo; $('pfSettings').hidden = !own || !!p.demo;
     var al = $('pfAlbums'); al.textContent = '';
     (p.albums || []).forEach(function (a) {
       var b = btn('', 'pf-album', soon('Альбомы появятся вместе с публикациями.'));
@@ -407,7 +407,7 @@
   $('meClose').addEventListener('click', close);
   $('pfEdit').addEventListener('click', openEdit);
   $('pfInvite').addEventListener('click', function () { if (window.APP_AUTH) { window.APP_AUTH.invite(); } else { share(me); } });
-  $('pfLogout').addEventListener('click', function () { if (window.APP_AUTH) { window.APP_AUTH.logout(); } });
+  $('pfSettings').addEventListener('click', function () { if (window.APP_SETTINGS) { window.APP_SETTINGS.open(); } });
   $('meEditClose').addEventListener('click', open);
   drawPhoto();
 

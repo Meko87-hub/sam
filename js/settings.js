@@ -1,0 +1,144 @@
+/* Настройки (шестерёнка в «Я»): всё техническое в одном месте, как в Telegram — строки с цветными значками.
+   Тексты короткие: одна строка — одно действие. */
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var box = $('settings'); if (!box) { return; }
+  function toast(t) { if (window.APP_SAM && window.APP_SAM.toast) { window.APP_SAM.toast(t); } }
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) { e.className = cls; } if (text !== undefined) { e.textContent = text; } return e; }
+  var IC = {
+    user: '<circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/>',
+    shield: '<path d="M12 3l7 3v5.5c0 4.4-3 8.2-7 9.5-4-1.3-7-5.1-7-9.5V6z"/><path d="M9 12l2 2 4-4"/>',
+    bell: '<path d="M6 16V11a6 6 0 0112 0v5l1.5 2h-15zM10 20a2 2 0 004 0"/>',
+    voice: '<path d="M4 10v4h4l5 4V6L8 10H4z"/><path d="M16.5 8.5a5 5 0 010 7M19 6a8.5 8.5 0 010 12"/>',
+    mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0013 0M12 17.5V21"/>',
+    cam: '<rect x="3" y="7" width="13" height="10" rx="2.5"/><path d="M16 11l5-3v8l-5-3"/>',
+    geo: '<path d="M12 21s-6.5-5.6-6.5-10.5a6.5 6.5 0 0113 0C18.5 15.4 12 21 12 21z"/><circle cx="12" cy="10.5" r="2.3"/>',
+    invite: '<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5M18 8v6M15 11h6"/>',
+    wallet: '<path d="M4 7.5A2.5 2.5 0 016.5 5H18v3"/><path d="M4 7.5V17a2 2 0 002 2h13a1 1 0 001-1V9a1 1 0 00-1-1H6.5A2.5 2.5 0 014 5.5"/><circle cx="16" cy="13.5" r="1.2"/>',
+    doc: '<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/>',
+    info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
+    out: '<path d="M14 4.5H7.5A2.5 2.5 0 005 7v10a2.5 2.5 0 002.5 2.5H14"/><path d="M11 12h9.5M17 8.5l3.5 3.5-3.5 3.5"/>',
+    trash: '<path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13"/>'
+  };
+  function svg(k) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + IC[k] + '</svg>'; }
+  /* строка: значок в цветном квадрате, название, справа значение или переключатель */
+  function row(o) {
+    var r = el('button', 'st-row' + (o.danger ? ' danger' : '')); r.type = 'button'; if (o.id) { r.id = o.id; }
+    var i = el('span', 'st-ic'); i.style.background = o.color; i.innerHTML = svg(o.icon); r.appendChild(i);
+    var tw = el('span', 'st-t'); tw.appendChild(el('span', 'st-tt', o.title)); var subl = el('span', 'st-ts', o.sub || ''); if (!o.sub) { subl.hidden = true; } tw.appendChild(subl); r.appendChild(tw);
+    r.sub = function (t, cls) { subl.textContent = t || ''; subl.hidden = !t; subl.className = 'st-ts' + (cls ? ' ' + cls : ''); };
+    var v = el('span', 'st-v'); r.appendChild(v);
+    if (o.toggle) { var sw = el('i', 'st-sw'); sw.setAttribute('aria-hidden', 'true'); sw.appendChild(el('b')); r.appendChild(sw); r.setAttribute('role', 'switch'); }
+    else if (!o.danger && !o.plain) { var ch = el('span', 'st-chev'); ch.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>'; r.appendChild(ch); }
+    if (o.click) { r.addEventListener('click', o.click); }
+    r.val = function (t, cls) { v.textContent = t || ''; v.className = 'st-v' + (cls ? ' ' + cls : ''); };
+    r.on = function (on) { r.classList.toggle('on', !!on); r.setAttribute('aria-checked', on ? 'true' : 'false'); };
+    return r;
+  }
+  function group(rows, note, head) {
+    var g = el('div', 'st-group'); if (head) { g.appendChild(el('h3', 'st-gh', head)); } rows.forEach(function (r) { g.appendChild(r); });
+    var w = el('div', 'st-block'); w.appendChild(g); if (note) { w.appendChild(el('p', 'st-note', note)); }
+    return w;
+  }
+
+  /* ---------- разрешения устройства ---------- */
+  var PERM = { mic: 'microphone', cam: 'camera', geo: 'geolocation' };
+  var WORD = { granted: ['Разрешено', 'ok'], denied: ['Выключено', 'bad'], prompt: ['Спросит', ''], none: ['Нет', ''] };
+  function permState(k) {
+    if (k === 'geo' && !navigator.geolocation) { return Promise.resolve('none'); }
+    if (k !== 'geo' && !(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { return Promise.resolve('none'); }
+    if (!navigator.permissions || !navigator.permissions.query) { return Promise.resolve('prompt'); }
+    return navigator.permissions.query({ name: PERM[k] }).then(function (r) { return r.state; }).catch(function () { return 'prompt'; });
+  }
+  function permAsk(k) {
+    if (k === 'geo') { return new Promise(function (ok) { navigator.geolocation.getCurrentPosition(function () { ok('granted'); }, function (e) { ok(e && e.code === 1 ? 'denied' : 'granted'); }, { timeout: 12000, maximumAge: 600000 }); }); }
+    return navigator.mediaDevices.getUserMedia(k === 'mic' ? { audio: true } : { video: true })
+      .then(function (s) { s.getTracks().forEach(function (t) { t.stop(); }); return 'granted'; }, function () { return 'denied'; });
+  }
+  var HOW = 'Включите в настройках телефона: Приложения → СЭМ (или Chrome) → Разрешения.';
+  function permRow(k, title, icon, color) {
+    var r = row({ title: title, icon: icon, color: color, id: 'st-' + k, click: function () {
+      permState(k).then(function (st) {
+        if (st === 'granted') { toast(title + ': уже разрешено. Выключить можно в настройках телефона.'); return; }
+        if (st === 'denied') { toast(title + ' выключен. ' + HOW); return; }
+        if (st === 'none') { toast('На этом устройстве нет: ' + title.toLowerCase() + '.'); return; }
+        r.sub('Спрашиваем…'); permAsk(k).then(function (s2) { paintPerm(r, k, s2); if (s2 === 'denied') { toast(HOW); } });
+      });
+    } });
+    return r;
+  }
+  function paintPerm(r, k, st) { var w = WORD[st] || WORD.prompt; r.sub(w[0], w[1]); }
+
+  /* ---------- экран ---------- */
+  var rows = {};
+  function draw() {
+    var body = $('stBody'); body.textContent = '';
+    /* шапка как в Telegram: большое фото, имя, номер и @имя */
+    var me = (window.APP_ME && window.APP_ME.card) ? window.APP_ME.card() : {};
+    var prof = el('div', 'st-prof'); prof.id = 'stProfile';
+    var av = el('button', 'st-av'); av.type = 'button'; av.setAttribute('aria-label', 'Изменить фото и страницу');
+    if (me.photo) { av.style.backgroundImage = 'url("' + me.photo + '")'; } else { av.textContent = (me.name || 'С').trim().charAt(0).toUpperCase(); }
+    var cam = el('span', 'st-cam'); cam.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5A2.5 2.5 0 016.5 6h1.8l1.4-2h4.6l1.4 2h1.8A2.5 2.5 0 0120 8.5v8a2.5 2.5 0 01-2.5 2.5h-11A2.5 2.5 0 014 16.5z"/><circle cx="12" cy="12.5" r="3.4"/></svg>'; av.appendChild(cam);
+    av.addEventListener('click', edit); prof.appendChild(av);
+    prof.appendChild(el('strong', 'st-name', me.name || 'Ваше имя'));
+    var sub = el('span', 'st-line', me.handle ? '@' + me.handle : ''); prof.appendChild(sub);
+    body.appendChild(prof);
+    if (window.APP_SERVER && window.APP_SERVER.contact) { window.APP_SERVER.contact().then(function (c) { if (c && (c.phone || c.email)) { sub.textContent = pretty(c) + (me.handle ? ' • @' + me.handle : ''); } }); }
+
+    body.appendChild(group([
+      row({ title: 'Мой профиль', sub: 'Имя, @имя, фото, «О себе»', icon: 'user', color: '#3B82F6', id: 'stMe', click: edit }),
+      row({ title: 'Кошелёк', sub: 'Баланс, пополнение, история', icon: 'wallet', color: '#D4A017', id: 'stWallet', click: function () { close(); if (window.APP_FEED) { window.APP_FEED.wallet(); } } }),
+      row({ title: 'Пригласить друзей', sub: 'Ссылка, QR-код, СМС', icon: 'invite', color: '#0EA5E9', id: 'stInvite', click: function () { close(); if (window.APP_AUTH) { window.APP_AUTH.invite(); } } })
+    ]));
+
+    rows.push = row({ title: 'Уведомления', sub: 'Звонки и сообщения в фоне', icon: 'bell', color: '#EF4444', toggle: true, id: 'stPush', click: togglePush });
+    rows.voice = row({ title: 'Голос СЭМа', sub: '', icon: 'voice', color: '#8B5CF6', id: 'stVoice', click: function () { close(); if (window.APP_SAM && window.APP_SAM.voice) { window.APP_SAM.voice(); } } });
+    body.appendChild(group([rows.push, rows.voice]));
+
+    rows.mic = permRow('mic', 'Микрофон', 'mic', '#F97316');
+    rows.cam = permRow('cam', 'Камера', 'cam', '#22C55E');
+    rows.geo = permRow('geo', 'Геопозиция', 'geo', '#14B8A6');
+    body.appendChild(group([rows.mic, rows.cam, rows.geo], 'Нажмите, чтобы разрешить. Выключить — в настройках телефона.', 'Доступ'));
+
+    body.appendChild(group([
+      row({ title: 'Условия и правила', sub: 'Соглашение, данные, оплата', icon: 'doc', color: '#64748B', id: 'stTerms', click: function () { if (window.APP_AUTH) { window.APP_AUTH.terms(); } } }),
+      row({ title: 'Безопасные сделки', sub: 'Как не попасть на мошенников', icon: 'shield', color: '#22C55E', id: 'stSafe', click: function () { if (window.APP_AUTH) { window.APP_AUTH.terms('safe'); } } })
+    ], '', 'Помощь'));
+
+    body.appendChild(group([
+      row({ title: 'Выйти', icon: 'out', color: '#475569', danger: true, id: 'stLogout', click: function () { if (window.APP_AUTH) { window.APP_AUTH.logout(); } } }),
+      row({ title: 'Удалить учётную запись', icon: 'trash', color: '#DC2626', danger: true, id: 'stDelete', click: function () { if (window.APP_AUTH) { window.APP_AUTH.del(); } } })
+    ]));
+    var ver = document.getElementById('ver'), vt = el('p', 'st-ver'); vt.id = 'stVer';
+    vt.textContent = 'СЭМ' + (/Android/i.test(navigator.userAgent) ? ' для Android' : '') + ' · версия ' + (ver ? ver.textContent.replace(/^версия\s*/, '') : '');
+    body.appendChild(vt);
+    paint();
+  }
+  function edit() { close(); if (window.APP_ME) { window.APP_ME.edit(); } }
+  function pretty(c) {
+    if (c.phone) { var d = String(c.phone).replace(/\D/g, ''); return '+' + d.slice(0, Math.max(3, d.length - 6)) + ' •••• ' + d.slice(-2); }
+    var m = String(c.email).split('@'); return m[0].slice(0, 2) + '•••@' + (m[1] || '');
+  }
+  function paint() {
+    var P = window.APP_PUSH, st = P ? P.state() : 'unsupported';
+    rows.push.on(st === 'on'); rows.push.sub(st === 'denied' ? 'Запрещены в настройках телефона' : (st === 'unsupported' ? 'Этот браузер не умеет' : 'Звонки и сообщения в фоне'), st === 'denied' ? 'bad' : '');
+    var vk = ''; try { var v = JSON.parse(window.localStorage.getItem('sam.voice') || 'null'); vk = v && v.kind === 'm' ? 'Мужской' : (v && v.kind === 'f' ? 'Женский' : ''); } catch (e) { /* нет */ }
+    var wake = false; try { wake = JSON.parse(window.localStorage.getItem('sam.wake') || 'false') === true; } catch (e) { /* нет */ }
+    rows.voice.sub([vk ? vk + ' голос' : 'Выбрать голос', wake ? '«Привет, Сэм»' : ''].filter(Boolean).join(' · '));
+    ['mic', 'cam', 'geo'].forEach(function (k) { permState(k).then(function (s) { paintPerm(rows[k], k, s); }); });
+  }
+  function togglePush() {
+    var P = window.APP_PUSH; if (!P) { return; }
+    var st = P.state();
+    if (st === 'unsupported') { toast('Этот браузер не присылает уведомления. Откройте СЭМ в Chrome или установите приложение.'); return; }
+    if (st === 'denied') { toast('Уведомления запрещены. ' + HOW); return; }
+    rows.push.classList.add('busy');
+    (st === 'on' ? P.off().then(function () { toast('Уведомления выключены.'); }) : P.enable()).then(function () { rows.push.classList.remove('busy'); paint(); }, function () { rows.push.classList.remove('busy'); paint(); });
+  }
+  function open() { draw(); box.hidden = false; $('stBody').scrollTop = 0; document.documentElement.classList.add('st-open'); }
+  function close() { box.hidden = true; document.documentElement.classList.remove('st-open'); }
+  $('stBack').addEventListener('click', close);
+  document.addEventListener('visibilitychange', function () { if (!box.hidden && document.visibilityState === 'visible') { paint(); } });
+  window.APP_SETTINGS = { open: open, close: close, back: function () { if (box.hidden) { return false; } close(); return true; } };
+}());

@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="СЭМ">
-<link rel="stylesheet" href="css/app.css?v=12181243">
+<link rel="stylesheet" href="css/app.css?v=12181301">
 </head>
 <body>
 <div class="app" id="app">
@@ -68,7 +68,7 @@
   <!-- Лента «Рядом»: главный экран приложения -->
   <section class="feed" id="feed" aria-label="Лента">
     <div class="fd-top">
-      <small class="ver" id="ver">версия 18.12 12:43</small>
+      <small class="ver" id="ver">версия 18.12 13:01</small>
       <button type="button" class="fd-new" id="fdNew" aria-label="Новая публикация" hidden><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
       <div class="fd-tabs2" id="fdTabs" role="tablist" aria-label="Лента">
         <button type="button" role="tab" data-tab="friends">Друзья</button>
@@ -257,7 +257,7 @@
           <span class="pf-on" id="pfOn" hidden title="В сети"></span>
         </div>
         <button type="button" class="pf-corner left" id="pfInvite" hidden aria-label="Пригласить друга или поделиться страницей"><i><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5M18 8v6M15 11h6"/></svg></i><span>Пригласить</span></button>
-        <button type="button" class="pf-corner right" id="pfLogout" hidden aria-label="Выйти из приложения"><i><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4.5H7.5A2.5 2.5 0 005 7v10a2.5 2.5 0 002.5 2.5H14"/><path d="M11 12h9.5M17 8.5l3.5 3.5-3.5 3.5"/></svg></i><span>Выйти</span></button>
+        <button type="button" class="pf-corner right" id="pfSettings" hidden aria-label="Настройки"><i><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06A1.65 1.65 0 004.6 15a1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06A1.65 1.65 0 009 4.6a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg></i><span>Настройки</span></button>
         <div class="pf-nrow"><h2 class="pf-name" id="pfName"></h2><button type="button" class="pf-edit" id="pfEdit" hidden aria-label="Изменить страницу"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></button></div>
         <p class="pf-sub" id="pfSub"></p>
         <p class="pf-about" id="pfAbout"></p>
@@ -278,6 +278,12 @@
       <div class="me-pins" id="pfPins" hidden></div>
       <p class="d-empty" id="pfEmpty" hidden></p>
     </div>
+  </section>
+
+  <!-- Настройки: всё техническое в одном месте -->
+  <section class="page st" id="settings" hidden aria-label="Настройки">
+    <div class="st-head"><button type="button" class="icon-btn" id="stBack" aria-label="Назад"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><h2>Настройки</h2></div>
+    <div class="st-body" id="stBody"></div>
   </section>
 
   <!-- Настройка своей страницы -->
@@ -545,7 +551,6 @@
       <button type="button" class="big-btn" id="outLink" hidden>Привязать номер или почту</button>
       <button type="button" class="pe-ask-yes" id="outYes">Выйти</button>
       <button type="button" class="pe-ask-no" id="outNo">Отмена</button>
-      <button type="button" class="out-del" id="outDel">Удалить учётную запись</button>
     </div>
   </div>
   <div class="pe-ask" id="delAsk" hidden role="dialog" aria-modal="true" aria-labelledby="delTitle">
@@ -770,29 +775,30 @@
 
   <div class="toast" id="toast" role="status" hidden></div>
 </div>
-<script src="js/faq.js?v=12181243"></script>
-<script src="js/matcher.js?v=12181243"></script>
-<script src="js/region.js?v=12181243"></script>
-<script src="js/places.js?v=12181243"></script>
-<script src="js/catalog.js?v=12181243"></script>
-<script src="js/vendor/supabase.js?v=12181243"></script>
-<script src="js/config.js?v=12181243"></script>
-<script src="js/server.js?v=12181243"></script>
-<script src="js/app.js?v=12181243"></script>
-<script src="js/deals.js?v=12181243"></script>
-<script src="js/me.js?v=12181243"></script>
-<script src="js/biz.js?v=12181243"></script>
-<script src="js/forms.js?v=12181243"></script>
-<script src="js/geo.js?v=12181243"></script>
-<script src="js/subpics.js?v=12181243"></script>
-<script src="js/comm.js?v=12181243"></script>
-<script src="js/feed.js?v=12181243"></script>
-<script src="js/tell.js?v=12181243"></script>
-<script src="js/ads.js?v=12181243"></script>
-<script src="js/chat.js?v=12181243"></script>
-<script src="js/auth.js?v=12181243"></script>
-<script src="js/call.js?v=12181243"></script>
-<script src="js/push.js?v=12181243"></script>
-<script src="js/home.js?v=12181243"></script>
+<script src="js/faq.js?v=12181301"></script>
+<script src="js/matcher.js?v=12181301"></script>
+<script src="js/region.js?v=12181301"></script>
+<script src="js/places.js?v=12181301"></script>
+<script src="js/catalog.js?v=12181301"></script>
+<script src="js/vendor/supabase.js?v=12181301"></script>
+<script src="js/config.js?v=12181301"></script>
+<script src="js/server.js?v=12181301"></script>
+<script src="js/app.js?v=12181301"></script>
+<script src="js/deals.js?v=12181301"></script>
+<script src="js/me.js?v=12181301"></script>
+<script src="js/biz.js?v=12181301"></script>
+<script src="js/forms.js?v=12181301"></script>
+<script src="js/geo.js?v=12181301"></script>
+<script src="js/subpics.js?v=12181301"></script>
+<script src="js/comm.js?v=12181301"></script>
+<script src="js/feed.js?v=12181301"></script>
+<script src="js/tell.js?v=12181301"></script>
+<script src="js/ads.js?v=12181301"></script>
+<script src="js/chat.js?v=12181301"></script>
+<script src="js/auth.js?v=12181301"></script>
+<script src="js/call.js?v=12181301"></script>
+<script src="js/push.js?v=12181301"></script>
+<script src="js/settings.js?v=12181301"></script>
+<script src="js/home.js?v=12181301"></script>
 </body>
 </html>
