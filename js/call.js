@@ -169,6 +169,7 @@
       return joinCall(c.id, onCallMsg).then(function (ch) {
         if (!c) { SRV.unchannel(ch); return; }
         c.ch = ch;
+        SRV.notify(c.chat, 'call', { video: c.video });   // если у собеседника СЭМ закрыт — телефон зазвонит уведомлением
         var box = SRV.channel('ring-' + other.id); c.box = box;
         return SRV.myId().then(function (me) {
           var card = window.APP_ME ? window.APP_ME.card() : {};

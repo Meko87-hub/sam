@@ -978,6 +978,11 @@
   window.APP_CHAT = { open: openPeople, back: back, openWith: openWith, hide: function () { recEnd(false); stopPlay(); people.hidden = true; chat.hidden = true; stopPolling(); }, online: ONLINE,
     unread: function () { return chats.reduce(function (s, c) { return s + c.unread; }, 0); },
     /* для звонков: есть ли переписка с человеком, текущий открытый чат, записать звонок в переписку */
+    /* открыть чат по номеру (из уведомления): если списка ещё нет — загрузить */
+    openById: function (chatId) {
+      function go() { var c = chats.filter(function (x) { return x.id === chatId; })[0]; if (c) { if (window.APP_FEED) { window.APP_FEED.close(); } openChat(c.id, c.other); return true; } return false; }
+      if (!go()) { loadChats(true).then(go).catch(function () {}); }
+    },
     chatWith: function (personId) { return chats.filter(function (c) { return c.other && c.other.id === personId; })[0] || null; },
     current: function () { return cur && !chat.hidden ? cur : null; },
     reload: function () { return loadChats(true); },

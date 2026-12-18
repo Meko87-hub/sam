@@ -1,0 +1,73 @@
+/* Уведомления: звонки и сообщения доходят, даже когда СЭМ закрыт.
+   Телефон подписывается один раз (с разрешения человека), сервер шлёт короткий сигнал, фоновый помощник sw.js показывает его. */
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var SRV = window.APP_SERVER;
+  var ONLINE = !!(SRV && SRV.available && SRV.available()) && !/[?&]demo(?:[=&]|$)/.test(window.location.search);
+  var SUP = ONLINE && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  var reg = null, on = false;
+  function toast(t) { if (window.APP_SAM && window.APP_SAM.toast) { window.APP_SAM.toast(t); } }
+  function get(k, d) { try { var v = window.localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }
+  function put(k, v) { try { window.localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* нет места */ } }
+  function bytes(b64) { var s = (b64 + '='.repeat((4 - b64.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/'), raw = window.atob(s), out = new Uint8Array(raw.length); for (var i = 0; i < raw.length; i += 1) { out[i] = raw.charCodeAt(i); } return out; }
+
+  function state() { if (!SUP) { return 'unsupported'; } if (Notification.permission === 'denied') { return 'denied'; } return on ? 'on' : 'off'; }
+  function save(sub) { var j = sub.toJSON(); return SRV.pushSave(j.endpoint, j.keys.p256dh, j.keys.auth).then(function () { put('push.saved', j.endpoint); }); }
+  function refresh() {
+    if (!reg) { paint(); return; }
+    reg.pushManager.getSubscription().then(function (s) {
+      on = !!s && Notification.permission === 'granted';
+      if (on && get('push.saved', '') !== s.endpoint) { save(s).catch(function () {}); }
+      paint();
+    }).catch(paint);
+  }
+  function enable() {
+    if (!SUP) { toast('Этот браузер не умеет присылать уведомления. Откройте СЭМ в Chrome.'); return Promise.resolve(false); }
+    return Notification.requestPermission().then(function (p) {
+      if (p !== 'granted') { throw new Error(p === 'denied' ? 'denied' : 'later'); }
+      return (reg ? Promise.resolve(reg) : navigator.serviceWorker.ready).then(function (r) { reg = r; return SRV.pushKey(); });
+    }).then(function (key) { return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes(key) }); })
+      .then(save).then(function () { on = true; paint(); toast('Уведомления включены. Звонки и сообщения дойдут, даже когда СЭМ закрыт.'); return true; })
+      .catch(function (e) {
+        paint();
+        var m = String(e && e.message || '');
+        toast(m === 'denied' ? 'Уведомления запрещены. Разрешите их в настройках браузера: значок замка у адреса → Уведомления.' : (m === 'later' ? 'Хорошо, включим позже.' : (e && e.noFn ? 'Уведомления включатся после обновления базы (файл 19).' : 'Не получилось включить уведомления. Проверьте связь и попробуйте ещё раз.')));
+        return false;
+      });
+  }
+  /* при выходе телефон перестаёт получать уведомления этого человека */
+  function off() {
+    put('push.saved', null);
+    if (!reg) { return Promise.resolve(); }
+    return reg.pushManager.getSubscription().then(function (s) { if (!s) { return null; } var ep = s.endpoint; return SRV.pushDrop(ep).catch(function () {}).then(function () { return s.unsubscribe(); }); }).catch(function () {});
+  }
+  /* плашка над списком чатов */
+  function paint() {
+    var bar = $('pushBar'); if (!bar) { return; }
+    var later = get('push.later', 0);
+    bar.hidden = !(state() === 'off' && Date.now() - later > 3 * 86400000);
+  }
+  /* открыть нужный чат по нажатию на уведомление */
+  function route(url) {
+    var m = /[?&](chat|call)=([\w-]{6,40})/.exec(url || ''); if (!m || !window.APP_CHAT || !window.APP_CHAT.openById) { return; }
+    window.APP_CHAT.openById(m[2]);
+  }
+  if (SUP) {
+    navigator.serviceWorker.register('sw.js').then(function (r) { reg = r; refresh(); }).catch(function () { SUP = false; paint(); });
+    navigator.serviceWorker.addEventListener('message', function (e) { if (e.data && e.data.open) { route(e.data.open); } });
+    window.addEventListener('sam:auth', function () { put('push.saved', null); refresh(); });
+  }
+  (function fromUrl() {
+    if (!/[?&](chat|call)=/.test(window.location.search)) { return; }
+    var url = window.location.search;
+    try { var u = new URL(window.location.href); u.searchParams.delete('chat'); u.searchParams.delete('call'); window.history.replaceState(null, '', u.pathname + (u.search || '') + u.hash); } catch (e) { /* адрес остался */ }
+    window.setTimeout(function () { route(url); }, 900);
+  }());
+  if ($('pushOn')) {
+    $('pushOn').addEventListener('click', function () { enable(); });
+    $('pushLater').addEventListener('click', function () { put('push.later', Date.now()); paint(); });
+  }
+  paint();
+  window.APP_PUSH = { state: state, enable: enable, off: off, refresh: refresh };
+}());

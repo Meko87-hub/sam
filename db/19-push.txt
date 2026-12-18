@@ -1,0 +1,47 @@
+-- СЭМ: уведомления (звонки и сообщения, когда приложение закрыто).
+-- Выполнять после 18. Можно запускать повторно.
+-- Ключи для уведомлений серверная функция уведомлений создаёт сама и хранит здесь. Людям их видеть не нужно.
+
+create table if not exists public.push_subs (
+  endpoint text primary key check (endpoint ~ '^https://' and char_length(endpoint) <= 800),
+  person uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  p256dh text not null check (char_length(p256dh) between 20 and 200),
+  auth text not null check (char_length(auth) between 8 and 100),
+  created_at timestamptz not null default now()
+);
+create index if not exists push_subs_person on public.push_subs (person);
+alter table public.push_subs enable row level security;
+revoke all on public.push_subs from anon, authenticated;
+
+create table if not exists public.push_keys (
+  id integer primary key check (id = 1),
+  public_key text not null,
+  private_key text not null,
+  created_at timestamptz not null default now()
+);
+alter table public.push_keys enable row level security;
+revoke all on public.push_keys from anon, authenticated;
+
+-- Этот телефон хочет получать уведомления. Не больше 10 телефонов на человека.
+create or replace function public.push_save(endpoint text, p256dh text, auth text) returns boolean
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid();
+begin
+  if me is null then raise exception 'нужен вход'; end if;
+  delete from public.push_subs s where s.endpoint = push_save.endpoint;
+  insert into public.push_subs (endpoint, person, p256dh, auth) values (push_save.endpoint, me, push_save.p256dh, push_save.auth);
+  delete from public.push_subs s where s.person = me and s.endpoint in (
+    select x.endpoint from public.push_subs x where x.person = me order by x.created_at desc offset 10);
+  return true;
+end $$;
+revoke all on function public.push_save(text, text, text) from public, anon;
+grant execute on function public.push_save(text, text, text) to authenticated;
+
+create or replace function public.push_drop(endpoint text) returns boolean
+language sql security definer set search_path = public as $$
+  delete from public.push_subs s where s.endpoint = push_drop.endpoint and s.person = auth.uid() returning true
+$$;
+revoke all on function public.push_drop(text) from public, anon;
+grant execute on function public.push_drop(text) to authenticated;
+
+notify pgrst, 'reload schema';

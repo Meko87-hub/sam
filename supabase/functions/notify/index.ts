@@ -1,0 +1,97 @@
+// СЭМ: серверная функция уведомлений «notify».
+// Работает внутри Supabase. Ключ доступа к базе (service_role) Supabase подставляет сюда сам —
+// он никогда не попадает ни в приложение, ни в чат.
+// Ключи для уведомлений функция создаёт при первом запуске и хранит в закрытой таблице push_keys.
+//
+// Запросы из приложения:
+//   { op: 'key' }                                  → открытый ключ для подписки телефона
+//   { op: 'send', chat, kind: 'msg' }              → «новое сообщение» собеседнику
+//   { op: 'send', chat, kind: 'call', id, video }  → «входящий звонок» собеседнику
+import webpush from 'npm:web-push@3.6.7';
+import { createClient } from 'npm:@supabase/supabase-js@2';
+
+const URL_ = Deno.env.get('SUPABASE_URL') ?? '';
+const SERVICE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
+const SITE = Deno.env.get('SAM_SITE') ?? 'https://meko87-hub.github.io/sam/';
+const db = createClient(URL_, SERVICE, { auth: { persistSession: false, autoRefreshToken: false } });
+
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+function reply(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
+}
+
+let cached: { public_key: string; private_key: string } | null = null;
+async function keys() {
+  if (cached) return cached;
+  let { data } = await db.from('push_keys').select('public_key, private_key').eq('id', 1).maybeSingle();
+  if (!data) {
+    const k = webpush.generateVAPIDKeys();
+    await db.from('push_keys').upsert({ id: 1, public_key: k.publicKey, private_key: k.privateKey }, { onConflict: 'id', ignoreDuplicates: true });
+    ({ data } = await db.from('push_keys').select('public_key, private_key').eq('id', 1).maybeSingle());
+  }
+  if (!data) throw new Error('нет таблицы push_keys: выполните 19-push.txt');
+  cached = data;
+  return data;
+}
+
+function preview(kind: string, text: string) {
+  if (kind === 'photo') return '📷 Фото';
+  if (kind === 'voice') return '🎤 Голосовое сообщение';
+  return (text || '').replace(/\s+/g, ' ').slice(0, 120);
+}
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
+  try {
+    const body = await req.json().catch(() => ({}));
+    const k = await keys();
+    if (body.op === 'key') return reply({ key: k.public_key });
+
+    // кто просит: проверяем вход по его ключу
+    const jwt = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
+    const { data: who } = await db.auth.getUser(jwt);
+    const me = who?.user;
+    if (!me) return reply({ error: 'нужен вход' }, 401);
+
+    // только своему собеседнику
+    const { data: chat } = await db.from('chats').select('id, a, b').eq('id', body.chat).maybeSingle();
+    if (!chat || (chat.a !== me.id && chat.b !== me.id)) return reply({ error: 'нет такого чата' }, 403);
+    const to = chat.a === me.id ? chat.b : chat.a;
+    const { data: block } = await db.from('blocks').select('blocker').eq('blocker', to).eq('blocked', me.id).maybeSingle();
+    if (block) return reply({ sent: 0 });
+
+    const { data: person } = await db.from('people').select('name, handle').eq('id', me.id).maybeSingle();
+    const name = person?.name || (person?.handle ? '@' + person.handle : 'Кто-то');
+
+    let payload: Record<string, unknown>;
+    let ttl = 86400;
+    if (body.kind === 'call') {
+      payload = { type: 'call', title: (body.video ? '📹 Видеозвонок' : '📞 Звонок') + ' — ' + name, body: 'Нажмите, чтобы ответить',
+        tag: 'call-' + chat.id, url: SITE + '?call=' + chat.id, video: !!body.video };
+      ttl = 40;
+    } else {
+      const { data: last } = await db.from('messages').select('text, kind').eq('chat_id', chat.id).eq('sender', me.id).order('id', { ascending: false }).limit(1).maybeSingle();
+      payload = { type: 'msg', title: name, body: preview(last?.kind || 'text', last?.text || 'Новое сообщение'), tag: 'chat-' + chat.id, url: SITE + '?chat=' + chat.id };
+    }
+
+    const { data: subs } = await db.from('push_subs').select('endpoint, p256dh, auth').eq('person', to);
+    webpush.setVapidDetails(SITE, k.public_key, k.private_key);
+    let sent = 0;
+    for (const s of subs || []) {
+      try {
+        await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(payload), { TTL: ttl, urgency: 'high' });
+        sent += 1;
+      } catch (e) {
+        const code = (e as { statusCode?: number }).statusCode;
+        if (code === 404 || code === 410) await db.from('push_subs').delete().eq('endpoint', s.endpoint); // телефон отписался
+      }
+    }
+    return reply({ sent });
+  } catch (e) {
+    return reply({ error: String((e as Error).message || e) }, 500);
+  }
+});

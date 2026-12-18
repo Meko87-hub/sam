@@ -190,6 +190,11 @@ rows = rows.filter(function (r) { return r.id === u.id; });
           var res = (args.ids || []).map(function (id) { var l = sd2.post_stars.filter(function (x) { return x.post === id; }); return { post: id, n: l.length, mine: l.some(function (x) { return su && x.who === su.id; }) }; }).filter(function (x) { return x.n; });
           return Promise.resolve({ data: res, error: null });
         }
+        if (name === 'push_save' || name === 'push_drop') {
+          var pd = db(), pu = me(); pd.push_subs = (pd.push_subs || []).filter(function (x) { return x.endpoint !== args.endpoint; });
+          if (name === 'push_save') { pd.push_subs.push({ endpoint: args.endpoint, person: pu.id }); }
+          put(pd); return Promise.resolve({ data: true, error: null });
+        }
         if (['account_save', 'invite_accept', 'my_invites', 'list_toggle'].indexOf(name) >= 0) {
           if (localStorage.getItem('fake.noreg') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + name } }); }
           var rd = db(), ru = me(); rd.accounts = rd.accounts || {}; rd.invites = rd.invites || []; rd.people = rd.people || [];
@@ -276,6 +281,14 @@ rows = rows.filter(function (r) { return r.id === u.id; });
         };
         return ch;
       },
+      /* серверные функции: notify — ключ и сигналы собеседнику */
+      functions: { invoke: function (name, o) {
+        var b = (o && o.body) || {}, d = db();
+        if (localStorage.getItem('fake.nofn') === '1') { return Promise.resolve({ data: null, error: { message: 'Function not found' } }); }
+        if (b.op === 'key') { return Promise.resolve({ data: { key: 'BEVeY3VYd8BL5cvWzKH3U28Pp1MBAIIFqViRwFfEz8dG_8zpnPvRZTRnbpNRqYuH0jtLAZ0D5-GY8-X3qvdNONg' }, error: null }); }
+        d.notifies = d.notifies || []; d.notifies.push({ from: me().id, chat: b.chat, kind: b.kind, video: !!b.video }); put(d);
+        return Promise.resolve({ data: { sent: 1 }, error: null });
+      } },
       removeChannel: function (ch) { if (ch && ch._close) { ch._close(); } return Promise.resolve('ok'); },
       auth: {
         getSession: function () { var u = me(); return Promise.resolve({ data: { session: u ? { user: u } : null }, error: null }); },

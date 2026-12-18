@@ -396,4 +396,17 @@ ok('чужой не отметит', !!(await q(OP,`select public.list_toggle($1
 ok('пустой список не проходит', !!(await q(A,`insert into public.messages (chat_id,text,kind,meta) values ($1,'☑','list','{"items":[]}')`,[lc])).error);
 ok('журнал звонка', !(await q(A,`insert into public.messages (chat_id,text,kind,meta) values ($1,'📞 Звонок','call','{"video":false,"dur":75}')`,[lc])).error);
 ok('лимит файлов 20 МБ', (await db.query(`select file_size_limit from storage.buckets where id='chat-files'`)).rows[0].file_size_limit == 20971520);
+
+// ---------- 19: уведомления ----------
+await db.exec(fs.readFileSync('19-push.txt','utf8').replace(/notify[^;]*;/,''));
+await db.exec(fs.readFileSync('19-push.txt','utf8').replace(/notify[^;]*;/,''));
+const ep = 'https://fcm.googleapis.com/fcm/send/abc123';
+ok('подписка сохраняется', (await q(A,`select public.push_save($1,$2,$3) as r`,[ep,'B'.repeat(87),'x'.repeat(22)])).rows[0]?.r === true);
+ok('тот же телефон у другого человека переходит к нему', (await q(B,`select public.push_save($1,$2,$3) as r`,[ep,'B'.repeat(87),'x'.repeat(22)])).rows[0]?.r === true && (await db.query(`select person from public.push_subs where endpoint=$1`,[ep])).rows[0].person === B);
+ok('не https не принимается', !!(await q(A,`select public.push_save('http://evil','${'B'.repeat(87)}','${'x'.repeat(22)}')`)).error);
+ok('подписки закрыты от людей', !!(await q(A,`select * from public.push_subs`)).error && !!(await q(A,`select * from public.push_keys`)).error);
+for (let i=0;i<12;i++) { await q(A,`select public.push_save($1,$2,$3)`,['https://p.example/'+i,'B'.repeat(87),'x'.repeat(22)]); }
+ok('не больше 10 телефонов', (await db.query(`select count(*)::int n from public.push_subs where person=$1`,[A])).rows[0].n === 10);
+ok('чужую подписку не удалить', (await q(A,`select public.push_drop($1) as r`,[ep])).rows.length === 0 || (await db.query(`select 1 from public.push_subs where endpoint=$1`,[ep])).rows.length === 1);
+ok('свою удалить можно', (await q(B,`select public.push_drop($1) as r`,[ep])).rows[0]?.r === true);
 console.log('ошибок:', bad); process.exit(bad?1:0);

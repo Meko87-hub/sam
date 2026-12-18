@@ -320,7 +320,7 @@
   }
   function doLogout() {
     $('outYes').disabled = true; $('outYes').textContent = 'Выходим…';
-    SRV.signOut().then(function () {
+    (window.APP_PUSH ? window.APP_PUSH.off() : Promise.resolve()).then(function () { return SRV.signOut(); }).then(function () {
       try {
         var drop = []; for (var i = 0; i < window.localStorage.length; i += 1) { var k = window.localStorage.key(i); if (!KEEP.test(k)) { drop.push(k); } }
         drop.forEach(function (k) { window.localStorage.removeItem(k); });

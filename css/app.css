@@ -1635,3 +1635,14 @@ html.in-call .orb { display: none; }
 .pf-edit { flex: 0 0 32px; width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; border: 1px solid rgba(255,255,255,0.22); background: rgba(255,255,255,0.08); color: rgba(255,255,255,0.72); }
 .pf-edit[hidden] { display: none; }
 .pf-edit:active { background: rgba(255,255,255,0.18); }
+
+/* Плашка «Включите уведомления» над чатами */
+.push-bar { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; padding: 12px 10px 12px 14px; border-radius: 18px; border: 1px solid rgba(125,211,252,0.35); background: linear-gradient(135deg, rgba(14,165,233,0.18), rgba(99,102,241,0.16)); animation: rise 0.3s ease-out both; }
+.push-bar[hidden] { display: none; }
+.push-ic { flex: 0 0 40px; width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: rgba(56,189,248,0.22); color: #BAE6FD; animation: bell 2.4s ease-in-out infinite; }
+@keyframes bell { 0%, 70%, 100% { transform: rotate(0); } 75% { transform: rotate(-14deg); } 80% { transform: rotate(12deg); } 85% { transform: rotate(-8deg); } 90% { transform: rotate(5deg); } }
+.push-t { flex: 1 1 auto; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.push-t strong { font-size: 15px; }
+.push-t span { font-size: 13px; line-height: 1.35; color: #B8C4DC; }
+.push-on { flex: 0 0 auto; min-height: 40px; padding: 0 14px; border: 0; border-radius: 20px; background: linear-gradient(135deg, #38BDF8, #6366F1); color: #fff; font-size: 14px; font-weight: 700; }
+.push-x { flex: 0 0 auto; width: 32px; height: 32px; border: 0; border-radius: 50%; background: transparent; color: #94A3B8; display: flex; align-items: center; justify-content: center; }

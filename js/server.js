@@ -40,7 +40,7 @@
     ['in', 'order', 'limit', 'eq'].forEach(function (m) { api[m] = function () { steps.push([m, arguments]); return api; }; });
     return api;
   }
-  window.APP_SERVER = {
+  var api = window.APP_SERVER = {
     available: function () { return !!make(); },
     ready: ready,
     client: function () { return make(); },
@@ -143,6 +143,20 @@
         return client.auth.refreshSession().then(function () { return { mode: mode }; }, function () { return { mode: mode }; });
       });
     },
+    /* ---------- уведомления ---------- */
+    pushKey: function () { return ready().then(function () { return client.functions.invoke('notify', { body: { op: 'key' } }); }).then(function (r) { if (r.error || !r.data || !r.data.key) { var x = new Error((r.error && r.error.message) || 'нет ключа'); x.noFn = true; throw x; } return r.data.key; }); },
+    pushSave: function (endpoint, p256dh, auth) { return rpcN('push_save', { endpoint: endpoint, p256dh: p256dh, auth: auth }); },
+    pushDrop: function (endpoint) { return rpcN('push_drop', { endpoint: endpoint }); },
+    /* Сигнал собеседнику: «новое сообщение» (с задержкой 1,5 с, чтобы серия сообщений дала одно уведомление) или «звонок». Ошибки молча. */
+    notify: (function () {
+      var wait = {};
+      function go(body) { ready().then(function () { return client.functions.invoke('notify', { body: body }); }).catch(function () {}); }
+      return function (chatId, kind, extra) {
+        if (!make() || !chatId) { return; }
+        if (kind === 'call') { go({ op: 'send', chat: chatId, kind: 'call', video: !!(extra && extra.video) }); return; }
+        window.clearTimeout(wait[chatId]); wait[chatId] = window.setTimeout(function () { delete wait[chatId]; go({ op: 'send', chat: chatId, kind: 'msg' }); }, 1500);
+      };
+    }()),
     /* Выход: закрывает вход на этом телефоне. Номер или почта, к которым привязана запись, нужны, чтобы вернуться. */
     signOut: function () { userPromise = null; return make() ? client.auth.signOut().then(function () { userPromise = null; }, function () { userPromise = null; }) : Promise.resolve(); },
     contact: function () { if (!make()) { return Promise.resolve(null); } return client.auth.getSession().then(function (r) { var u = r.data && r.data.session && r.data.session.user; return u ? { phone: u.phone || '', email: u.email || '' } : null; }).catch(function () { return null; }); },
@@ -184,7 +198,7 @@
       var row = { chat_id: chatId, text: text };
       if (media) { row.kind = media.kind; if (media.file) { row.file = media.file; } if (media.dur) { row.dur = media.dur; } if (media.meta) { row.meta = media.meta; } }
       return ready().then(function () { return one(client.from('messages').insert(row).select()); })
-        .then(function (m) { return { id: m.id, text: m.text, at: m.created_at, mine: true, read: false, kind: m.kind || 'text', file: m.file || '', dur: m.dur || 0, meta: m.meta || null }; });
+        .then(function (m) { if (m.kind !== 'call') { api.notify(chatId, 'msg'); } return { id: m.id, text: m.text, at: m.created_at, mine: true, read: false, kind: m.kind || 'text', file: m.file || '', dur: m.dur || 0, meta: m.meta || null }; });
     },
     /* Файл чата: лежит в закрытом хранилище в папке «чат/отправитель». Открыть его могут только двое собеседников. */
     uploadChatFile: function (chatId, blob, name, mime) {
