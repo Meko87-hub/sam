@@ -489,10 +489,21 @@ await q(OP,`select public.set_need_code(false)`);
 const aSave = await q(A,`select public.post_save($1, true)`,[anyPost]);
 ok('А по-прежнему пишет', !aSave.error, aSave.error||'');
 
+// ---------- 23: доступ сервера ----------
+await db.exec(`create role service_role nologin bypassrls;`);
+const srvTry = async (sql) => { await db.exec(`set role service_role`); try { return await tryq(sql); } finally { await db.exec(`reset role`); } };
+ok('до файла 23 сервер не читает ключи', !!(await srvTry(`select * from public.push_keys`)).error);
+await db.exec(fs.readFileSync('23-server-access.txt','utf8').replace(/notify[^;]*;/,''));
+await db.exec(fs.readFileSync('23-server-access.txt','utf8').replace(/notify[^;]*;/,''));
+ok('сервер читает и пишет ключи', !(await srvTry(`select * from public.push_keys`)).error && !(await srvTry(`insert into public.push_keys (id, public_key, private_key) values (1,'pub','priv') on conflict (id) do nothing`)).error);
+ok('сервер читает подписки, чаты, сообщения', !(await srvTry(`select * from public.push_subs`)).error && !(await srvTry(`select id from public.chats limit 1`)).error && !(await srvTry(`select id from public.messages limit 1`)).error && !(await srvTry(`select id from public.people limit 1`)).error && !(await srvTry(`select * from public.blocks limit 1`)).error);
+ok('сервер удаляет мёртвую подписку (сторож не мешает)', !(await srvTry(`delete from public.push_subs where endpoint = 'https://none'`)).error);
+ok('человеку ключи по-прежнему закрыты', !!(await q(A,`select * from public.push_keys`)).error);
+
 // ---------- 00: проверочный запрос ----------
 const chkSql = fs.readFileSync('00-check.txt','utf8');
 const c1 = (await db.query(chkSql)).rows;
-ok('проверка: 22 файла, все выполнены', c1.length === 22 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
+ok('проверка: 23 файла, все выполнены', c1.length === 23 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
 await db.exec(`drop function public.terms_mine(); drop function public.wallet_me(); drop function public.wallet_move(uuid,numeric,text,text); drop function public.topup_request(numeric,text); drop function public.topup_cancel(bigint); drop function public.topup_paid(bigint,boolean); drop function public.boost_pay_wallet(uuid); drop function public.wallet_total(); drop table public.topups, public.wallet_tx, public.wallets cascade;`);
 const c2 = (await db.query(chkSql)).rows;
 ok('проверка видит пропуски: 21 не полностью, 20 не выполнен', c2.find(r => r['файл'] === 'файл 21')['итог'].startsWith('⚠️') && c2.find(r => r['файл'] === 'файл 21')['чего не хватает'] === 'terms_mine' && c2.find(r => r['файл'] === 'файл 20')['итог'].startsWith('❌'), JSON.stringify(c2.slice(-2)));

@@ -20,6 +20,9 @@ rows.append(('18','K','виды сообщений (файл, место, кон
 rows.append(('22','G','сторож на сообщениях','messages'))
 rows.append(('22','G','сторож на публикациях','posts'))
 rows.append(('22','G','сторож на кошельке','wallets'))
+rows.append(('23','S','доступ сервера к ключам уведомлений','push_keys'))
+rows.append(('23','S','доступ сервера к подпискам','push_subs'))
+rows.append(('23','S','доступ сервера к чатам','chats'))
 vals=',\n'.join("('%s','%s','%s','%s')"%r for r in rows)
 sql="""-- СЭМ: проверка базы. Ничего не меняет, только показывает, какие файлы выполнены.
 with want(f, kind, name, tbl) as (values
@@ -32,6 +35,7 @@ with want(f, kind, name, tbl) as (values
     when 'P' then exists (select 1 from pg_policies po where po.schemaname = 'public' and po.tablename = tbl and po.policyname = name)
     when 'B' then exists (select 1 from storage.buckets b where b.id = name)
     when 'Q' then exists (select 1 from pg_policies po where po.schemaname = 'public' and po.tablename = 'messages' and po.policyname = 'messages_read' and po.qual like '%%msg_hidden%%')
+    when 'S' then exists (select 1 from information_schema.role_table_grants g where g.grantee = 'service_role' and g.table_schema = 'public' and g.table_name = tbl and g.privilege_type = 'SELECT')
     when 'G' then exists (select 1 from pg_trigger g where g.tgrelid = to_regclass('public.' || tbl) and g.tgname = 'sam_registered')
     when 'K' then exists (select 1 from pg_constraint k where k.conrelid = to_regclass('public.messages') and k.conname = 'messages_media' and pg_get_constraintdef(k.oid) like '%%call%%')
   end as ok from want

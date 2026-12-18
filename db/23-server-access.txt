@@ -1,0 +1,10 @@
+-- СЭМ: доступ серверной функции уведомлений к её таблицам.
+-- В новых проектах Supabase сервер не получает доступ к новым таблицам сам, поэтому выдаём его явно.
+-- Это доступ только для самого сервера (роль service_role). Для людей и приложения ничего не меняется.
+-- Выполнять после 19-push.txt. Можно запускать повторно.
+
+grant usage on schema public to service_role;
+grant select, insert, update, delete on public.push_keys, public.push_subs to service_role;
+grant select on public.chats, public.messages, public.blocks, public.people to service_role;
+
+notify pgrst, 'reload schema';
