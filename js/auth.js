@@ -201,30 +201,19 @@
     navigator.permissions.query({ name: name }).then(function (r) { if (r.state !== 'prompt') { pmark(k, r.state); } }).catch(function () { /* браузер не сообщает */ });
   }
   function askPerm(next) {
-    permNext = next || null; PST = {}; ['mic', 'cam', 'geo', 'push'].forEach(function (k) { pmark(k, ''); });
-    pquery('microphone', 'mic'); pquery('camera', 'cam'); pquery('geolocation', 'geo'); if (window.Notification) { pmark('push', Notification.permission === 'granted' ? 'granted' : (Notification.permission === 'denied' ? 'denied' : '')); } else { pmark('push', 'none'); }
+    permNext = next || null; PST = {}; ['mic', 'push'].forEach(function (k) { pmark(k, ''); });
+    pquery('microphone', 'mic'); if (window.Notification) { pmark('push', Notification.permission === 'granted' ? 'granted' : (Notification.permission === 'denied' ? 'denied' : '')); } else { pmark('push', 'none'); }
     $('auPermNote').textContent = ''; $('auPermGo').disabled = false; $('auPermGo').textContent = 'Разрешить'; $('auPermSkip').hidden = false;
     if ($('auth').hidden) { $('auth').hidden = false; document.documentElement.classList.add('au-open'); }
     step('auPerm');
   }
+  /* Камеру и место здесь не спрашиваем: телефон спросит их в момент, когда они понадобятся. */
   function media() {
-    if (PST.mic === 'granted' && PST.cam === 'granted') { return Promise.resolve(); }
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { pmark('mic', 'none'); pmark('cam', 'none'); return Promise.resolve(); }
-    pmark('mic', 'wait'); pmark('cam', 'wait');
-    function stop(s) { s.getTracks().forEach(function (t) { t.stop(); }); }
-    return navigator.mediaDevices.getUserMedia({ audio: true, video: true }).then(function (s) { stop(s); pmark('mic', 'granted'); pmark('cam', 'granted'); })
-      .catch(function () {
-        /* камеры может не быть: спрашиваем микрофон отдельно */
-        return navigator.mediaDevices.getUserMedia({ audio: true }).then(function (s) { stop(s); pmark('mic', 'granted'); pmark('cam', 'denied'); })
-          .catch(function () { pmark('mic', 'denied'); pmark('cam', 'denied'); });
-      });
-  }
-  function geo() {
-    if (PST.geo === 'granted') { return Promise.resolve(); }
-    if (!navigator.geolocation) { pmark('geo', 'none'); return Promise.resolve(); }
-    pmark('geo', 'wait');
-    /* только разрешение: место не сохраняем и никуда не отправляем */
-    return new Promise(function (ok) { navigator.geolocation.getCurrentPosition(function () { pmark('geo', 'granted'); ok(); }, function (e) { pmark('geo', e && e.code === 1 ? 'denied' : 'granted'); ok(); }, { timeout: 12000, maximumAge: 600000 }); });
+    if (PST.mic === 'granted') { return Promise.resolve(); }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { pmark('mic', 'none'); return Promise.resolve(); }
+    pmark('mic', 'wait');
+    return navigator.mediaDevices.getUserMedia({ audio: true }).then(function (s) { s.getTracks().forEach(function (t) { t.stop(); }); pmark('mic', 'granted'); })
+      .catch(function () { pmark('mic', 'denied'); });
   }
   function notif() {
     if (PST.push === 'granted' || PST.push === 'none' || !window.APP_PUSH) { return Promise.resolve(); }
@@ -235,8 +224,8 @@
   $('auPermGo').addEventListener('click', function () {
     if ($('auPermGo').textContent === 'Готово') { permDone(); return; }
     $('auPermGo').disabled = true; $('auPermSkip').hidden = true; $('auPermNote').textContent = 'Отвечайте на вопросы телефона…';
-    media().then(geo).then(notif).then(function () {
-      var off = ['mic', 'cam', 'geo', 'push'].filter(function (k) { return PST[k] === 'denied'; }).length;
+    media().then(notif).then(function () {
+      var off = ['mic', 'push'].filter(function (k) { return PST[k] === 'denied'; }).length;
       $('auPermNote').textContent = off ? 'Часть разрешений выключена. Включить их можно в настройках телефона: Приложения → СЭМ → Разрешения.' : 'Всё готово.';
       $('auPermGo').disabled = false; $('auPermGo').textContent = 'Готово';
     });

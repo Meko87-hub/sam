@@ -657,6 +657,7 @@
   function sendGeo() {
     if (!navigator.geolocation) { toast('Этот браузер не умеет определять место.'); return; }
     toast('Определяем место по GPS…');
+    try { navigator.permissions.query({ name: 'geolocation' }).then(function (r) { if (r.state === 'prompt') { toast('Телефон спросит доступ к месту — только чтобы отправить точку собеседнику. Выключить можно в настройках.'); } }).catch(function () {}); } catch (e) { /* браузер не сообщает */ }
     navigator.geolocation.getCurrentPosition(function (p) {
       var lat = Math.round(p.coords.latitude * 1e6) / 1e6, lng = Math.round(p.coords.longitude * 1e6) / 1e6, acc = Math.round(p.coords.accuracy || 0);
       postMeta('geo', '📍 Геопозиция', { lat: lat, lng: lng, acc: acc });

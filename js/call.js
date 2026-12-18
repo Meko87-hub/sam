@@ -95,7 +95,10 @@
   }
 
   /* ---------- соединение ---------- */
+  /* камеру телефон спрашивает при первом видеозвонке: заранее объясняем зачем */
+  function camHint() { try { navigator.permissions.query({ name: 'camera' }).then(function (r) { if (r.state === 'prompt') { toast('Телефон спросит доступ к камере — чтобы собеседник вас видел. Выключить можно в настройках.'); } }).catch(function () {}); } catch (e) { /* браузер не сообщает */ } }
   function media(video) {
+    if (video) { camHint(); }
     return navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: video ? { facingMode: c && c.facing || 'user', width: { ideal: 1280 }, height: { ideal: 720 } } : false });
   }
   function peer() {
