@@ -452,4 +452,12 @@ ok('изменить или удалить нельзя', !!(await q(A,`delete f
 ok('оператор видит согласия', (await q(OP,`select * from public.terms_log`)).rows.length === 1);
 await q(A,`select public.terms_accept('2027-03-01','')`);
 ok('новая редакция — последняя', (await q(A,`select public.terms_mine() as v`)).rows[0].v === '2027-03-01');
+
+// ---------- 00: проверочный запрос ----------
+const chkSql = fs.readFileSync('00-check.txt','utf8');
+const c1 = (await db.query(chkSql)).rows;
+ok('проверка: 21 файл, все выполнены', c1.length === 21 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
+await db.exec(`drop function public.terms_mine(); drop function public.wallet_me(); drop function public.wallet_move(uuid,numeric,text,text); drop function public.topup_request(numeric,text); drop function public.topup_cancel(bigint); drop function public.topup_paid(bigint,boolean); drop function public.boost_pay_wallet(uuid); drop function public.wallet_total(); drop table public.topups, public.wallet_tx, public.wallets cascade;`);
+const c2 = (await db.query(chkSql)).rows;
+ok('проверка видит пропуски: 21 не полностью, 20 не выполнен', c2.find(r => r['файл'] === 'файл 21')['итог'].startsWith('⚠️') && c2.find(r => r['файл'] === 'файл 21')['чего не хватает'] === 'terms_mine' && c2.find(r => r['файл'] === 'файл 20')['итог'].startsWith('❌'), JSON.stringify(c2.slice(-2)));
 console.log('ошибок:', bad); process.exit(bad?1:0);
