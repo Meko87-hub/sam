@@ -1,0 +1,125 @@
+-- СЭМ: кошелёк. Баланс в манатах, пополнение через оператора, оплата продвижения из кошелька.
+-- Деньги меняются только внутри функций сервера; каждое движение записывается в историю.
+-- Выполнять после 15-promo.txt. Можно запускать повторно.
+
+create table if not exists public.wallets (
+  person uuid primary key references auth.users (id) on delete cascade,
+  balance numeric(12,2) not null default 0 check (balance >= 0),
+  updated_at timestamptz not null default now()
+);
+alter table public.wallets enable row level security;
+revoke all on public.wallets from anon, authenticated;
+
+create table if not exists public.wallet_tx (
+  id bigserial primary key,
+  person uuid not null references auth.users (id) on delete cascade,
+  amount numeric(12,2) not null check (amount <> 0),
+  kind text not null check (kind in ('topup', 'boost', 'refund', 'bonus')),
+  note text not null default '' check (char_length(note) <= 120),
+  balance_after numeric(12,2) not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists wallet_tx_person on public.wallet_tx (person, id desc);
+alter table public.wallet_tx enable row level security;
+revoke all on public.wallet_tx from anon, authenticated;
+
+create table if not exists public.topups (
+  id bigserial primary key,
+  person uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  amount numeric(10,2) not null check (amount >= 5 and amount <= 10000),
+  method text not null check (method in ('cash', 'bank')),
+  status text not null default 'wait' check (status in ('wait', 'paid', 'cancel')),
+  created_at timestamptz not null default now(),
+  done_at timestamptz
+);
+alter table public.topups enable row level security;
+revoke all on public.topups from anon, authenticated;
+grant select on public.topups to authenticated;
+drop policy if exists topups_read on public.topups;
+create policy topups_read on public.topups for select to authenticated using (person = auth.uid() or public.is_operator());
+
+-- внутреннее: изменить баланс и записать в историю (не вызывается людьми напрямую)
+create or replace function public.wallet_move(who uuid, amount numeric, kind text, note text) returns numeric
+language plpgsql security definer set search_path = public as $$
+declare b numeric;
+begin
+  insert into public.wallets (person) values (who) on conflict (person) do nothing;
+  select balance into b from public.wallets where person = who for update;
+  if b + amount < 0 then raise exception 'Не хватает денег в кошельке.'; end if;
+  update public.wallets set balance = balance + amount, updated_at = now() where person = who returning balance into b;
+  insert into public.wallet_tx (person, amount, kind, note, balance_after) values (who, amount, kind, left(coalesce(note, ''), 120), b);
+  return b;
+end $$;
+revoke all on function public.wallet_move(uuid, numeric, text, text) from public, anon, authenticated;
+
+-- Мой кошелёк: баланс, последние операции, ожидающие пополнения
+create or replace function public.wallet_me() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object(
+    'balance', coalesce((select balance from public.wallets where person = auth.uid()), 0),
+    'tx', coalesce((select jsonb_agg(t order by t.id desc) from (select id, amount, kind, note, balance_after, created_at from public.wallet_tx where person = auth.uid() order by id desc limit 50) t), '[]'::jsonb),
+    'wait', coalesce((select jsonb_agg(w order by w.id desc) from (select id, amount, method, created_at from public.topups where person = auth.uid() and status = 'wait') w), '[]'::jsonb))
+$$;
+revoke all on function public.wallet_me() from public, anon;
+grant execute on function public.wallet_me() to authenticated;
+
+-- Заявка на пополнение: деньги человек отдаёт оператору, оператор подтверждает. Не больше 3 ожидающих.
+create or replace function public.topup_request(amount numeric, method text) returns bigint
+language plpgsql security definer set search_path = public as $$
+declare nid bigint;
+begin
+  if auth.uid() is null then raise exception 'нужен вход'; end if;
+  if (select count(*) from public.topups where person = auth.uid() and status = 'wait') >= 3 then raise exception 'У вас уже 3 заявки ждут подтверждения.'; end if;
+  insert into public.topups (person, amount, method) values (auth.uid(), round(topup_request.amount, 2), topup_request.method) returning topups.id into nid;
+  return nid;
+end $$;
+revoke all on function public.topup_request(numeric, text) from public, anon;
+grant execute on function public.topup_request(numeric, text) to authenticated;
+
+create or replace function public.topup_cancel(t bigint) returns boolean
+language sql security definer set search_path = public as $$
+  update public.topups set status = 'cancel', done_at = now() where id = t and person = auth.uid() and status = 'wait' returning true
+$$;
+revoke all on function public.topup_cancel(bigint) from public, anon;
+grant execute on function public.topup_cancel(bigint) to authenticated;
+
+-- Оператор: деньги получены — зачислить (или отменить заявку)
+create or replace function public.topup_paid(t bigint, ok boolean) returns boolean
+language plpgsql security definer set search_path = public as $$
+declare r public.topups;
+begin
+  if not public.is_operator() then raise exception 'только оператор'; end if;
+  update public.topups set status = case when ok then 'paid' else 'cancel' end, done_at = now() where id = t and status = 'wait' returning * into r;
+  if r.id is null then return false; end if;
+  if ok then perform public.wallet_move(r.person, r.amount, 'topup', case when r.method = 'cash' then 'Пополнение наличными' else 'Пополнение переводом' end); end if;
+  return true;
+end $$;
+revoke all on function public.topup_paid(bigint, boolean) from public, anon;
+grant execute on function public.topup_paid(bigint, boolean) to authenticated;
+
+-- Оплатить продвижение из кошелька: сразу включается, оператор не нужен
+create or replace function public.boost_pay_wallet(o uuid) returns numeric
+language plpgsql security definer set search_path = public as $$
+declare r public.boost_orders; b numeric;
+begin
+  select * into r from public.boost_orders where id = o and who = auth.uid() and status = 'wait' for update;
+  if r.id is null then raise exception 'Заявка не найдена или уже оплачена.'; end if;
+  if r.cur <> 'TMT' then raise exception 'Кошелёк в манатах: эту заявку оплатите через оператора.'; end if;
+  b := public.wallet_move(auth.uid(), -r.price, 'boost', 'Продвижение публикации');
+  update public.boost_orders set status = 'paid', paid_by = 'wallet', paid_at = now(), until = now() + make_interval(days => r.days) where id = o;
+  return b;
+end $$;
+revoke all on function public.boost_pay_wallet(uuid) from public, anon;
+grant execute on function public.boost_pay_wallet(uuid) to authenticated;
+
+-- Оператор: деньги в кошельках (сколько всего лежит у людей)
+create or replace function public.wallet_total() returns numeric
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.is_operator() then raise exception 'только оператор'; end if;
+  return coalesce((select sum(balance) from public.wallets), 0);
+end $$;
+revoke all on function public.wallet_total() from public, anon;
+grant execute on function public.wallet_total() to authenticated;
+
+notify pgrst, 'reload schema';

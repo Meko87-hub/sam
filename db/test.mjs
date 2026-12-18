@@ -409,4 +409,32 @@ for (let i=0;i<12;i++) { await q(A,`select public.push_save($1,$2,$3)`,['https:/
 ok('не больше 10 телефонов', (await db.query(`select count(*)::int n from public.push_subs where person=$1`,[A])).rows[0].n === 10);
 ok('чужую подписку не удалить', (await q(A,`select public.push_drop($1) as r`,[ep])).rows.length === 0 || (await db.query(`select 1 from public.push_subs where endpoint=$1`,[ep])).rows.length === 1);
 ok('свою удалить можно', (await q(B,`select public.push_drop($1) as r`,[ep])).rows[0]?.r === true);
+
+// ---------- 20: кошелёк ----------
+await db.exec(fs.readFileSync('20-wallet.txt','utf8').replace(/notify[^;]*;/,''));
+await db.exec(fs.readFileSync('20-wallet.txt','utf8').replace(/notify[^;]*;/,''));
+const w0 = (await q(A,`select public.wallet_me() as w`)).rows[0].w;
+ok('новый кошелёк пуст', Number(w0.balance) === 0 && w0.tx.length === 0);
+const t1 = (await q(A,`select public.topup_request(50,'cash') as t`)).rows[0]?.t;
+ok('заявка на пополнение', !!t1 && (await q(A,`select public.wallet_me() as w`)).rows[0].w.wait.length === 1);
+ok('слишком мало не принимается', !!(await q(A,`select public.topup_request(1,'cash')`)).error);
+ok('сам себе не зачислить', !!(await q(A,`select public.topup_paid($1,true)`,[t1])).error);
+ok('напрямую баланс не поменять', !!(await q(A,`select public.wallet_move($1,1000,'bonus','')`,[A])).error && !!(await q(A,`select * from public.wallets`)).error);
+ok('оператор зачисляет', (await q(OP,`select public.topup_paid($1,true) as r`,[t1])).rows[0].r === true);
+const w1 = (await q(A,`select public.wallet_me() as w`)).rows[0].w;
+ok('баланс 50 и запись в истории', Number(w1.balance) === 50 && w1.tx.length === 1 && w1.tx[0].kind === 'topup' && w1.wait.length === 0, JSON.stringify(w1));
+ok('второй раз не зачислить', (await q(OP,`select public.topup_paid($1,true) as r`,[t1])).rows[0].r === false);
+await q(A,`select public.topup_request(20,'bank')`); await q(A,`select public.topup_request(20,'bank')`); await q(A,`select public.topup_request(20,'bank')`);
+ok('не больше 3 ожидающих', !!(await q(A,`select public.topup_request(20,'bank')`)).error);
+const ord2 = (await q(A,`select public.order_boost($1,'color') as o`,[ap])).rows[0]?.o;
+const pr = Number((await db.query(`select price from public.boost_orders where id=$1`,[ord2])).rows[0].price);
+const wpay = (await q(A,`select public.boost_pay_wallet($1) as b`,[ord2]));
+ok("продвижение из кошелька: списано и включено", !wpay.error && Number(wpay.rows[0].b) === 50 - pr && (await db.query(`select status, paid_by from public.boost_orders where id=$1`,[ord2])).rows[0].paid_by === "wallet", wpay.error||"");
+ok('второй раз не списать', !!(await q(A,`select public.boost_pay_wallet($1)`,[ord2])).error);
+ok('чужую заявку не оплатить', !!(await q(B,`select public.boost_pay_wallet($1)`,[ord2])).error);
+await db.query(`update public.boost_prices set price=1000 where kind='up'`);
+const ord3 = (await q(A,`select public.order_boost($1,'up') as o`,[ap])).rows[0]?.o;
+const poor = await q(A,`select public.boost_pay_wallet($1)`,[ord3]);
+ok('не хватает денег — понятная ошибка, баланс цел', !!poor.error && /Не хватает/.test(poor.error) && Number((await q(A,`select public.wallet_me() as w`)).rows[0].w.balance) === 50 - pr, poor.error);
+ok('оператор видит сумму в кошельках', Number((await q(OP,`select public.wallet_total() as s`)).rows[0].s) === 50 - pr && !!(await q(A,`select public.wallet_total()`)).error);
 console.log('ошибок:', bad); process.exit(bad?1:0);
