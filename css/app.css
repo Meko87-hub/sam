@@ -1787,3 +1787,6 @@ html[data-cover] .globe-map > div::before { animation-play-state: paused; }
 .pf-actions.row .pf-rb { flex: 1 1 0; width: auto; max-width: 110px; }
 .pf-actions.row .pf-ric { width: 50px; height: 50px; background: rgba(8,14,38,0.78); border-color: rgba(186,230,253,0.28); }
 .pf-actions.row .pf-rl { font-size: 12px; text-shadow: none; color: #E2E8F0; }
+
+/* Скрепка: панель не сжимается, даже когда в чате много сообщений (раньше её сплющивало в полоску) */
+.ch-att, .ch-form, .ch-sel, .ch-rec, .ch-emoji { flex-shrink: 0; }
