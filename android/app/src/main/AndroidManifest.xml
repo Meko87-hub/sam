@@ -61,6 +61,15 @@
 
         
 
+        <!-- Нужна библиотеке: при запуске она включает ярлык «Настройки сайта».
+             Без этой записи Android отвечал «нет такого компонента», и приложение падало. -->
+        <activity android:name="com.google.androidbrowserhelper.trusted.ManageDataLauncherActivity"
+            android:exported="false">
+            <meta-data
+                android:name="android.support.customtabs.trusted.MANAGE_SPACE_URL"
+                android:value="@string/launchUrl" />
+        </activity>
+
         <activity android:name="LauncherActivity"
             android:alwaysRetainTaskState="true"
             android:label="@string/launcherName"
