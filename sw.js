@@ -11,16 +11,23 @@ self.addEventListener('push', function (e) {
     if (list.some(function (c) { return c.visibilityState === 'visible' && c.focused; })) { return null; }
     return self.registration.showNotification(d.title || 'СЭМ', {
       body: d.body || '', tag: d.tag || undefined, renotify: true,
-      icon: 'assets/icon-192.png', badge: 'assets/icon-192.png',
+      icon: 'assets/icon-192.png', badge: 'assets/badge-96.png',
       data: { url: d.url || './' }, requireInteraction: call,
       vibrate: call ? [600, 300, 600, 300, 600, 300, 600] : [120, 60, 120],
       actions: call ? [{ action: 'answer', title: 'Ответить' }, { action: 'decline', title: 'Отклонить' }] : []
-    });
+    }).then(badge);
   }));
 });
 
+/* число на значке приложения = сколько непрочитанных уведомлений (где телефон это умеет) */
+function badge() {
+  if (!self.navigator || !self.navigator.setAppBadge) { return null; }
+  return self.registration.getNotifications().then(function (n) { return n.length ? self.navigator.setAppBadge(n.length) : self.navigator.clearAppBadge(); }).catch(function () {});
+}
+self.addEventListener('notificationclose', function (e) { e.waitUntil(Promise.resolve(badge())); });
+
 self.addEventListener('notificationclick', function (e) {
-  e.notification.close();
+  e.notification.close(); badge();
   if (e.action === 'decline') { return; }
   var url = (e.notification.data && e.notification.data.url) || './';
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (list) {

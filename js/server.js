@@ -163,7 +163,10 @@
       return function (chatId, kind, extra) {
         if (!make() || !chatId) { return; }
         if (kind === 'call') { go({ op: 'send', chat: chatId, kind: 'call', video: !!(extra && extra.video) }); return; }
-        window.clearTimeout(wait[chatId]); wait[chatId] = window.setTimeout(function () { delete wait[chatId]; go({ op: 'send', chat: chatId, kind: 'msg' }); }, 1500);
+        /* первое сообщение — сразу; если человек пишет подряд, следующие собираем в одно уведомление */
+        var w = wait[chatId] || (wait[chatId] = { last: 0, t: 0 }), now = Date.now();
+        if (now - w.last > 4000 && !w.t) { w.last = now; go({ op: 'send', chat: chatId, kind: 'msg' }); return; }
+        window.clearTimeout(w.t); w.t = window.setTimeout(function () { w.t = 0; w.last = Date.now(); go({ op: 'send', chat: chatId, kind: 'msg' }); }, 1200);
       };
     }()),
     /* Выход: закрывает вход на этом телефоне. Номер или почта, к которым привязана запись, нужны, чтобы вернуться. */

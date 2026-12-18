@@ -44,10 +44,12 @@ try:
     B.screenshot(path='shots/push_bar.png')
     B.click('#pushOn'); B.wait_for_timeout(800)
     ok('включили: подписка на сервере, плашка исчезла', any(s['endpoint']=='https://fcm.example/send/xyz' for s in db(B).get('push_subs',[])) and B.is_hidden('#pushBar') and B.evaluate("APP_PUSH.state()")=='on')
-    sync(B,A); write(A,'ayka','Первое'); people(A); A.click('.pe-item .pe-row'); A.wait_for_timeout(500)
+    sync(B,A); write(A,'ayka','Первое'); A.wait_for_timeout(300)
+    ok('первое сообщение — сигнал сразу, без ожидания', len([x for x in db(A).get('notifies',[]) if x['kind']=='msg'])==1)
+    people(A); A.click('.pe-item .pe-row'); A.wait_for_timeout(500)
     A.fill('#chText','Второе'); A.click('#chSend'); A.fill('#chText','Третье'); A.click('#chSend'); A.wait_for_timeout(2200)
     n=[x for x in db(A).get('notifies',[]) if x['kind']=='msg']
-    ok('сообщения: сигнал собеседнику, серия — одним уведомлением', 1<=len(n)<=2, n)
+    ok('сообщения: серия после первого — одним уведомлением', len(n)==2, n)
     chat_id=n[-1]['chat'] if n else ''
     A.evaluate("APP_CONFIG.ice=[]"); A.click('#chCall'); A.wait_for_timeout(2500)
     ok('звонок: сигнал «звонок» сразу', any(x['kind']=='call' for x in db(A).get('notifies',[])))

@@ -69,5 +69,14 @@
     $('pushLater').addEventListener('click', function () { put('push.later', Date.now()); paint(); });
   }
   paint();
+  /* открыли СЭМ — уведомления прочитаны: убираем их из шторки и число со значка */
+  function seen() {
+    if (document.visibilityState !== 'visible') { return; }
+    try { if (navigator.clearAppBadge) { navigator.clearAppBadge().catch(function () {}); } } catch (e) { /* не умеет */ }
+    if (navigator.serviceWorker && navigator.serviceWorker.getRegistration) {
+      navigator.serviceWorker.getRegistration().then(function (r) { if (r && r.getNotifications) { return r.getNotifications().then(function (list) { list.forEach(function (n) { if (!/^call-/.test(n.tag || '')) { n.close(); } }); }); } }).catch(function () {});
+    }
+  }
+  document.addEventListener('visibilitychange', seen); window.addEventListener('focus', seen); seen();
   window.APP_PUSH = { state: state, enable: enable, off: off, refresh: refresh };
 }());
