@@ -340,6 +340,9 @@
   /* Порядок сверху вниз: чем ниже кнопка, тем легче до неё достать, поэтому самая частая стоит последней. */
   function drawRail(p, own) {
     var main = $('pfRail'), rare = $('pfRare'); main.textContent = ''; rare.textContent = '';
+    var act = $('pfActions'); act.classList.toggle('row', !!own);
+    /* своя страница: кнопки стоят рядом под цифрами, а не плавают поверх альбома и вкладок */
+    if (own) { act.hidden = false; act.textContent = ''; main = act; }
     if (own) {
       main.appendChild(rb('wallet', 'Кошелёк', function () { window.APP_FEED.wallet(); }));
       main.appendChild(rb('coupons', 'Мои купоны', function () { window.APP_FEED.coupons(); }));

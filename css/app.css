@@ -1767,8 +1767,8 @@ html.in-call .orb { display: none; }
 /* 2) Земля на странице «Я» стоит неподвижно: три слоя вдвое шире огромного круга занимали сотни мегабайт видеопамяти.
       Поворот за 4 минуты глазом всё равно не был заметен. */
 .pf-l i { animation: none !important; will-change: auto !important; width: 100%; background-size: 100% 100%; }
-/* 3) Где у экрана своё небо или сплошной фон, общее живое небо под ним не рисуется вовсе */
-html[data-top="me"] .cosmos, html[data-top="settings"] .cosmos { display: none !important; }
+/* 3) Где у экрана своё небо, общее живое небо под ним не рисуется — остаётся только тёмная подложка, которая закрывает главный экран */
+html[data-top="me"] .cosmos > .pf-sky, html[data-top="settings"] .cosmos > .pf-sky { display: none !important; }
 /* 4) Земля на главном экране крутится сдвигом слоя (считает видеочип), а не перерисовкой картинки каждый кадр */
 .globe-map > div { animation: none !important; background-image: none !important; overflow: hidden; }
 .globe-map > div::before { content: ""; position: absolute; top: 0; left: 0; width: 400%; height: 100%; background-image: var(--img); background-size: 50% 100%; background-repeat: repeat-x; animation: pfdrift 60s linear infinite; will-change: transform; }
@@ -1781,3 +1781,9 @@ html[data-cover] .globe-map > div::before { animation-play-state: paused; }
 /* «Я»: слева шестерёнка «Настройки», справа «Пригласить» */
 #pfSettings i { color: #E2E8F0; border-color: rgba(186,230,253,0.28); box-shadow: 0 6px 18px rgba(0,0,0,0.4); }
 #pfInvite i { color: #BAE6FD; border-color: rgba(186,230,253,0.28); box-shadow: 0 0 16px rgba(56,189,248,0.35), 0 6px 18px rgba(0,0,0,0.4); }
+
+/* «Я»: Кошелёк, купоны, запросы — ряд под цифрами */
+.pf-actions.row { display: flex; justify-content: center; gap: 6px; max-width: 460px; margin-top: 14px; }
+.pf-actions.row .pf-rb { flex: 1 1 0; width: auto; max-width: 110px; }
+.pf-actions.row .pf-ric { width: 50px; height: 50px; background: rgba(8,14,38,0.78); border-color: rgba(186,230,253,0.28); }
+.pf-actions.row .pf-rl { font-size: 12px; text-shadow: none; color: #E2E8F0; }

@@ -30,6 +30,7 @@ try:
     ok('в «Я» справа вверху шестерёнка «Настройки»', A.is_visible('#pfSettings') and 'Настройки' in A.inner_text('#pfSettings'))
     A.click('#pfSettings'); A.wait_for_timeout(500)
     ok('экран настроек открыт: фото, имя и @имя сверху', A.is_visible('#settings') and 'Мерет' in A.inner_text('#stProfile') and '@meret' in A.inner_text('#stProfile'))
+    ok('под настройками ничего не просвечивает', A.evaluate("getComputedStyle(document.querySelector('.cosmos')).display")!='none')
     rows=A.locator('#settings .st-row .st-tt').all_inner_texts()
     ok('строки по группам', rows==['Мой профиль','Кошелёк','Пригласить друзей','Уведомления','Голос СЭМа','Микрофон','Камера','Геопозиция','Условия и правила','Безопасные сделки','Выйти','Удалить учётную запись'] and 'Доступ' in A.inner_text('#settings') and 'Помощь' in A.inner_text('#settings'), rows)
     ok('разрешения с состоянием', A.inner_text('#st-mic .st-ts')=='Разрешено' and A.inner_text('#st-cam .st-ts')=='Выключено' and A.inner_text('#st-geo .st-ts')=='Спросит')

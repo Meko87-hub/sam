@@ -13,7 +13,7 @@ with sync_playwright() as p:
         pg.add_init_script(MOCK); pg.add_init_script(REC); pg.goto('file:///home/claude/sam/index.html?demo'); pg.wait_for_timeout(400)
         pg.screenshot(path=f'shots/me_{name}_home.png')
         pg.evaluate("document.getElementById('meBtn').click()"); pg.wait_for_timeout(400)
-        ok(name+' своя страница пустая', pg.is_visible('#me') and pg.inner_text('#pfName')=='Ваше имя' and pg.is_visible('#pfEdit') and pg.is_hidden('#pfActions'))
+        ok(name+' своя страница пустая', pg.is_visible('#me') and pg.inner_text('#pfName')=='Ваше имя' and pg.is_visible('#pfEdit') and pg.locator('#pfActions [data-act=wallet]').count()==1)
         pg.click('#pfEdit'); pg.wait_for_timeout(300)
         ok(name+' открылась настройка', pg.is_visible('#meEdit') and pg.is_hidden('#me') and pg.inner_text('#meFill')=='Заполнено на 0%')
         pg.screenshot(path=f'shots/me_{name}_empty.png')

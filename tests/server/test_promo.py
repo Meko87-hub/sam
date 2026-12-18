@@ -52,8 +52,8 @@ try:
     B.evaluate("window.APP_FEED.coupons()"); B.wait_for_timeout(800); ok('«Мои купоны»: код, копилка 0', k['code'] in B.inner_text('#fdPopBody') and 'Вы сэкономили' in B.inner_text('#fdPopBody')); B.screenshot(path='shots/promo_mine.png'); B.click('#fdPopClose')
     # магазин гасит
     sync(B,A); A.reload(); A.wait_for_timeout(2200); A.evaluate("window.APP_FEED.go('me')"); A.wait_for_timeout(500)
-    ok('в «Я» у владельца есть «Погасить купон»', A.locator('#pfRail [data-act=redeem]').count()==1 and A.locator('#pfRail [data-act=coupons]').count()==1)
-    A.click('#pfRail [data-act=redeem]'); A.wait_for_timeout(300); A.fill('#cpCode','ZZZZZZ'); A.click('#fdPopBody button[type=submit]'); A.wait_for_timeout(600); ok('чужой код — понятная ошибка', 'нет' in A.inner_text('.cp-res').lower())
+    ok('в «Я» у владельца есть «Погасить купон»', A.locator('#pfActions [data-act=redeem]').count()==1 and A.locator('#pfActions [data-act=coupons]').count()==1)
+    A.click('#pfActions [data-act=redeem]'); A.wait_for_timeout(300); A.fill('#cpCode','ZZZZZZ'); A.click('#fdPopBody button[type=submit]'); A.wait_for_timeout(600); ok('чужой код — понятная ошибка', 'нет' in A.inner_text('.cp-res').lower())
     A.fill('#cpCode',k['code'].lower()); A.click('#fdPopBody button[type=submit]'); A.wait_for_timeout(700); ok('купон погашен, скидка 60', 'погашен' in A.inner_text('.cp-res') and '60' in A.inner_text('.cp-res'), A.inner_text('.cp-res')); A.screenshot(path='shots/promo_redeem.png')
     A.fill('#cpCode',k['code']); A.click('#fdPopBody button[type=submit]'); A.wait_for_timeout(600); ok('повторно не гасится', 'уже использован' in A.inner_text('.cp-res'))
     d=D(A); rw=[x for x in d['coupons'] if x['reward']]; ok('Сельби получила −10% за друга', len(rw)==1 and rw[0]['who']==sel and rw[0]['pct']==10)
