@@ -882,6 +882,8 @@
         if (!n.tagName) { continue; }
         if (/^(INPUT|TEXTAREA|SELECT)$/.test(n.tagName) || n.isContentEditable) { return true; }
         if (n.classList && (n.classList.contains('pf-albums') || n.classList.contains('pe-pins') || n.classList.contains('r-chips') || n.classList.contains('me-pins') || n.classList.contains('chips'))) { return n.scrollWidth > n.clientWidth + 4; }
+        /* любая полоса, которая листается вбок (панель скрепки, смайлики, подборки), — палец листает её, а не уходит назад */
+        if (n.scrollWidth > n.clientWidth + 4) { var ox = window.getComputedStyle(n).overflowX; if (ox === 'auto' || ox === 'scroll') { return true; } }
       }
       return false;
     }

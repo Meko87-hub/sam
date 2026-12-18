@@ -1790,3 +1790,10 @@ html[data-cover] .globe-map > div::before { animation-play-state: paused; }
 
 /* Скрепка: панель не сжимается, даже когда в чате много сообщений (раньше её сплющивало в полоску) */
 .ch-att, .ch-form, .ch-sel, .ch-rec, .ch-emoji { flex-shrink: 0; }
+
+/* Скрепка: все 7 действий видны сразу — 4 в ряд, без прокрутки вбок (как в WhatsApp) */
+.ch-att { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px 4px; overflow: visible; scroll-snap-type: none; padding: 8px 6px; }
+.ch-att[hidden] { display: none; }
+.ch-att button { min-width: 0; padding: 8px 2px 6px; font-size: 12px; }
+.ch-att button span, .ch-att button b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (min-width: 560px) { .ch-att { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
