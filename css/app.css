@@ -1671,3 +1671,18 @@ html.in-call .orb { display: none; }
 .po-opts.wl-amounts .po-opt { justify-content: center; padding: 0 4px; }
 .wl-in { width: 100%; min-height: 46px; margin-top: 8px; padding: 0 14px; border-radius: 14px; border: 1px solid rgba(148,163,184,0.3); background: #111833; color: #F8FAFC; font-size: 16px; }
 .wl-pay { margin: 8px 0; }
+
+/* ---------- «Расскажи СЭМу» ---------- */
+.po-tile.po-tell { grid-column: 1 / -1; min-height: 84px; padding: 10px 14px 10px 10px; --c: #7DD3FC; border-color: rgba(125,211,252,0.6); background: radial-gradient(120% 160% at 0% 0%, rgba(56,189,248,0.28), transparent 60%), linear-gradient(135deg, rgba(99,102,241,0.22), rgba(14,165,233,0.12)); box-shadow: 0 0 24px rgba(56,189,248,0.18); }
+.po-tell .cm-ic { flex-basis: 54px; width: 54px; height: 54px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #BAE6FD, #38BDF8 55%, #6366F1); color: #0B1024; }
+.po-tell-t { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.po-tell-t strong { font-size: 17px; }
+.po-tell-t span { font-size: 12.5px; color: #BAE6FD; line-height: 1.3; }
+.po-tellbox { display: flex; flex-direction: column; gap: 14px; }
+.po-micw { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 8px 0 4px; }
+.po-mic { width: 96px; height: 96px; border-radius: 50%; border: 0; display: grid; place-items: center; color: #0B1024; background: radial-gradient(circle at 35% 30%, #E0F2FE, #38BDF8 55%, #6366F1); box-shadow: 0 0 0 0 rgba(56,189,248,0.5), 0 10px 30px rgba(56,189,248,0.3); }
+.po-mic svg { width: 40px; height: 40px; }
+.po-mic.on { animation: poMicPulse 1.4s ease-out infinite; background: radial-gradient(circle at 35% 30%, #FECACA, #F87171 55%, #DB2777); }
+@keyframes poMicPulse { 0% { box-shadow: 0 0 0 0 rgba(248,113,113,0.55), 0 10px 30px rgba(248,113,113,0.3); } 100% { box-shadow: 0 0 0 26px rgba(248,113,113,0), 0 10px 30px rgba(248,113,113,0.3); } }
+@media (prefers-reduced-motion: reduce) { .po-mic.on { animation: none; } }
+.po-mic-l { font-size: 14px; color: #CBD5E1; }

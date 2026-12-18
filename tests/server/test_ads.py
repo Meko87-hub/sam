@@ -32,7 +32,7 @@ try:
     A.click('#meEditClose'); A.wait_for_timeout(200); A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(200); page(A,'Мерет','meret')
     # ---- автомобиль: вопросы и ответы касанием ----
     A.click('#fdNew'); A.wait_for_timeout(400)
-    ok('шаг 1: разделы плитками', Q(A)=='О чём объявление?' and A.locator('#poA .po-tile').count()==23 and A.is_hidden('#poFoot') and A.is_hidden('#orb')); A.screenshot(path='shots/ad_1.png')
+    ok('шаг 1: «Расскажи СЭМу» и разделы плитками', Q(A)=='О чём объявление?' and A.locator('#poA .po-tile').count()==24 and A.locator('#poA .po-tile').first.get_attribute('id')=='poTell' and A.is_hidden('#poFoot') and A.is_hidden('#orb')); A.screenshot(path='shots/ad_1.png')
     A.click('#poA .po-tile >> text="Авто и транспорт"'); A.wait_for_timeout(200); A.click('#poA .cm-row >> text="Продажа автомобилей"'); A.wait_for_timeout(200)
     ok('шаг 3: полки', 'какая полка' in Q(A) and A.locator('#poA .po-opt').count()==4); tap(A,'Легковые')
     ok('вопрос о кузове', Q(A)=='Какой кузов?'); tap(A,'Седан')

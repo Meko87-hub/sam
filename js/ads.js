@@ -5,7 +5,7 @@
   function $(id) { return document.getElementById(id); }
   function el(tag, cls, text) { var n = document.createElement(tag); if (cls) { n.className = cls; } if (text !== undefined) { n.textContent = text; } return n; }
   var SRV = window.APP_SERVER, F = window.APP_FORMS;
-  var IC = { car: '<path d="M4 15l1.500-5a2 2 0 012-1.500h9a2 2 0 012 1.500L20 15v3h-2.500v-1.500h-11V18H4z"/>', tag: '<path d="M4 4h7l9 9-7 7-9-9z"/><circle cx="8" cy="8" r="1.300"/>', cal: '<rect x="4" y="5" width="16" height="15" rx="2.500"/><path d="M4 10h16M8 3v4M16 3v4"/>',
+  var IC = { mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11a6.500 6.500 0 0013 0M12 17.500V21M8.500 21h7"/>', car: '<path d="M4 15l1.500-5a2 2 0 012-1.500h9a2 2 0 012 1.500L20 15v3h-2.500v-1.500h-11V18H4z"/>', tag: '<path d="M4 4h7l9 9-7 7-9-9z"/><circle cx="8" cy="8" r="1.300"/>', cal: '<rect x="4" y="5" width="16" height="15" rx="2.500"/><path d="M4 10h16M8 3v4M16 3v4"/>',
     drop: '<path d="M12 3s6 6.500 6 11a6 6 0 01-12 0c0-4.500 6-11 6-11z"/>', gauge: '<path d="M4 16a8 8 0 0116 0M12 16l4-5"/>', gear: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2 2M16.400 16.400l2 2M18.400 5.600l-2 2M7.600 16.400l-2 2"/>',
     fuel: '<path d="M6 20V6a2 2 0 012-2h5a2 2 0 012 2v14M5 20h11M15 10h2.500l1.500 2v5a1.500 1.500 0 01-3 0"/>', check: '<circle cx="12" cy="12" r="8.500"/><path d="M8 12.500l3 3 5-6"/>', coin: '<circle cx="12" cy="12" r="8.500"/><path d="M12 7v10M14.500 9.500c-.500-1-1.500-1.300-2.500-1.300-1.500 0-2.500.800-2.500 1.900 0 2.600 5 1.200 5 3.900 0 1.100-1 1.900-2.500 1.900-1.200 0-2.200-.500-2.700-1.500"/>',
     pin: '<path d="M12 21s-6.500-5.600-6.500-10.500a6.500 6.500 0 0113 0C18.500 15.400 12 21 12 21z"/><circle cx="12" cy="10.500" r="2.300"/>', home: '<path d="M4 11l8-6.500 8 6.500M6 9.500V19h12V9.500"/>', user: '<circle cx="12" cy="8.500" r="3.500"/><path d="M5 20c.800-3.500 3.700-5.500 7-5.500s6.200 2 7 5.500"/>',
@@ -21,10 +21,12 @@
   function groups() { return window.APP_COMM.groups(); }
   function qs() { return st.form ? st.form.q : []; }
   function total() { return 3 + qs().length + 1; }
-  function pos() { return st.ph === 'topic' ? 0 : (st.ph === 'comm' ? 1 : (st.ph === 'sub' ? 2 : (st.ph === 'q' ? 3 + st.qi : total() - 1))); }
+  function pos() { return st.ph === 'topic' || st.ph === 'tell' ? 0 : (st.ph === 'comm' ? 1 : (st.ph === 'sub' ? 2 : (st.ph === 'q' ? 3 + st.qi : total() - 1))); }
   function opt(text, on, fn, extra) { var b = el('button', 'po-opt' + (on ? ' on' : '') + (extra ? ' ' + extra : ''), text); b.type = 'button'; b.addEventListener('click', fn); return b; }
   function go(ph, qi) { st.ph = ph; st.qi = qi || 0; info(''); draw(); $('poBody').scrollTop = 0; }
-  function nextQ() { if (st.qi + 1 < qs().length) { go('q', st.qi + 1); } else { go('final'); } }
+  function answered(q) { return q.t === 'price' ? (st.deal || typeof st.price === 'number') : !!st.ans[q.k]; }
+  /* после «Расскажи СЭМу» уже понятые ответы не переспрашиваем: они видны вверху и правятся касанием */
+  function nextQ() { var i = st.qi + 1; if (st.voice) { while (i < qs().length && answered(qs()[i])) { i += 1; } } if (i < qs().length) { go('q', i); } else { go('final'); } }
   function answer(k, v) { if (v === '' || v === null || v === undefined) { delete st.ans[k]; } else { st.ans[k] = String(v); } }
   function head(ic, q, hint) { $('poIc').innerHTML = icon(ic); $('poQ').textContent = q; $('poHint').textContent = hint || ''; $('poHint').hidden = !hint; }
   function foot(skip, send, label, off) { $('poSkip').hidden = !skip; $('poSend').hidden = !send; $('poFoot').hidden = !skip && !send; $('poSend').textContent = label || 'Дальше'; $('poSend').disabled = !!off; }
@@ -45,12 +47,18 @@
     $('poTitle').textContent = st.plain ? 'Новая публикация' : 'Новое объявление';
     sum();
     if (st.ph === 'place') { place(A); return; }
+    if (st.ph === 'tell') { tell(A); return; }
     if (st.ph === 'topic') {
       head('grid', 'О чём объявление?', 'Выберите раздел. Объявление встанет на свою полку, и его легко найдут.'); foot(false, false); A.className = 'po-tiles';
       if (st.from.some(function (f) { return f.id; })) {
         var pt = el('button', 'po-tile po-promo'); pt.type = 'button'; pt.style.setProperty('--c', '#FDE68A'); var pic = el('span', 'cm-ic'); pic.innerHTML = icon('tag'); pt.appendChild(pic); pt.appendChild(el('strong', '', 'Акция или скидка')); pt.appendChild(el('span', 'po-tile-n', 'Купоны для покупателей'));
         pt.addEventListener('click', function () { st.promo = true; st.plain = false; st.topic = { id: 'promo', n: 'Акция' }; st.comm = { n: 'Акция', u: [] }; st.sub = { n: 'Акция' }; st.form = PROMO; st.ans = {}; st.from = st.from.filter(function (f) { return f.id; }); st.who = st.from[0].id; go('q', 0); });
         A.appendChild(pt);
+      }
+      if (!st.promo) {
+        var tt = el('button', 'po-tile po-tell'); tt.type = 'button'; tt.id = 'poTell'; var tic = el('span', 'cm-ic'); tic.innerHTML = icon('mic'); tt.appendChild(tic);
+        var ttx = el('span', 'po-tell-t'); ttx.appendChild(el('strong', '', 'Расскажи СЭМу')); ttx.appendChild(el('span', '', 'Скажите одной фразой — СЭМ сам найдёт полку и заполнит ответы')); tt.appendChild(ttx);
+        tt.addEventListener('click', function () { go('tell'); }); A.appendChild(tt);
       }
       groups().forEach(function (g) { var b = el('button', 'po-tile'); b.type = 'button'; b.style.setProperty('--c', g.c); var ic = el('span', 'cm-ic'); ic.innerHTML = g.i; b.appendChild(ic); b.appendChild(el('strong', '', g.n)); b.addEventListener('click', function () { st.topic = g; st.comm = st.sub = st.form = null; st.plain = false; st.ans = {}; go('comm'); }); A.appendChild(b); });
       var l = el('button', 'po-tile'); l.type = 'button'; l.style.setProperty('--c', '#CBD5E1'); var li = el('span', 'cm-ic'); li.innerHTML = icon('pic'); l.appendChild(li); l.appendChild(el('strong', '', 'Просто фото из жизни города'));
@@ -65,11 +73,11 @@
     }
     if (st.ph === 'sub') {
       head('grid', st.comm.n + ': какая полка?', 'Чем точнее полка, тем быстрее объявление найдут.'); foot(false, false); A.className = 'po-opts';
-      st.comm.u.forEach(function (u) { A.appendChild(opt(u.n, st.sub === u, function () { st.sub = u; st.form = F.pick(st.topic.id, st.comm.n, u.n); go('q', 0); })); });
+      st.comm.u.forEach(function (u) { A.appendChild(opt(u.n, st.sub === u, function () { st.sub = u; st.form = F.pick(st.topic.id, st.comm.n, u.n); if (st.voice) { useVoice(); } else { go('q', 0); } })); });
       return;
     }
     if (st.ph === 'final') { final(A); return; }
-    var q = qs()[st.qi], cur = st.ans[q.k] || '';
+    var q = qs()[st.qi], cur = st.ans[q.k] || (q.t === 'text' && st.guess && st.guess[q.k]) || '';
     head(q.i, q.q, q.hint || '');
     function done(v) { answer(q.k, v); nextQ(); }
     function typed(ph, mode) { var i = input(ph || q.ph, cur, mode); A.appendChild(i); foot(true, true, 'Дальше'); st.read = function () { answer(q.k, i.value.trim()); return true; }; window.setTimeout(function () { i.focus(); }, 60); return i; }
@@ -135,6 +143,52 @@
       return;
     }
     typed();
+  }
+  /* ---------- «Расскажи СЭМу»: голосом или текстом, одной фразой ---------- */
+  var Rec = window.SpeechRecognition || window.webkitSpeechRecognition || null, rec = null, hearing = false;
+  var MIC_ERR = { 'not-allowed': 'Микрофон закрыт. Разрешите доступ к микрофону в настройках браузера или напишите текстом.', 'service-not-allowed': 'Микрофон закрыт. Разрешите доступ к микрофону или напишите текстом.', 'audio-capture': 'Микрофон не найден. Напишите текстом.', network: 'Для распознавания речи нужен интернет. Напишите текстом.', 'no-speech': 'Ничего не слышно. Нажмите микрофон и скажите ещё раз.', 'language-not-supported': 'Браузер не распознаёт русскую речь. Напишите текстом.' };
+  function micStop() { if (rec && hearing) { try { rec.stop(); } catch (e) { /* уже остановлено */ } } }
+  function tell(A) {
+    head('mic', 'Расскажите, что хотите опубликовать', 'Например: «Продаю Тойоту Камри 2015 года, белая, автомат, 150 тысяч манат». Или: «Сдаю двухкомнатную квартиру надолго, с мебелью».');
+    var box = el('div', 'po-tellbox'), ta = el('textarea', 'bz-in'); ta.id = 'poTellText'; ta.rows = 4; ta.maxLength = 500; ta.placeholder = Rec ? 'Нажмите микрофон и говорите, или напишите здесь' : 'Напишите одним сообщением. На телефоне можно нажать микрофон на клавиатуре.'; ta.value = st.voice || '';
+    ta.addEventListener('input', function () { $('poSend').disabled = !ta.value.trim(); });
+    if (Rec) {
+      var mic = el('button', 'po-mic'); mic.type = 'button'; mic.id = 'poMic'; mic.innerHTML = icon('mic'); mic.setAttribute('aria-label', 'Говорить'); var lab = el('span', 'po-mic-l', 'Нажмите и говорите');
+      var base = '';
+      function mark() { mic.classList.toggle('on', hearing); lab.textContent = hearing ? 'Слушаю… нажмите, чтобы закончить' : 'Нажмите и говорите'; }
+      mic.addEventListener('click', function () {
+        if (hearing) { micStop(); return; }
+        base = ta.value.trim(); rec = new Rec(); rec.lang = 'ru-RU'; rec.interimResults = true; rec.continuous = true; rec.maxAlternatives = 1;
+        rec.onstart = function () { hearing = true; mark(); if (window.APP_SAM && window.APP_SAM.busy) { window.APP_SAM.busy(true); } };
+        rec.onresult = function (ev) { var all = ''; for (var i = 0; i < ev.results.length; i += 1) { all += ev.results[i][0].transcript + ' '; } ta.value = (base ? base + ' ' : '') + all.replace(/\s+/g, ' ').trim(); $('poSend').disabled = !ta.value.trim(); };
+        rec.onerror = function (e) { if (e && MIC_ERR[e.error]) { info(MIC_ERR[e.error], true); } };
+        rec.onend = function () { var was = hearing; hearing = false; mark(); if (was && window.APP_SAM && window.APP_SAM.busy) { window.APP_SAM.busy(false); } };
+        info(''); try { rec.start(); } catch (e) { info('Микрофон не включился. Напишите текстом.', true); }
+      });
+      var mw = el('div', 'po-micw'); mw.appendChild(mic); mw.appendChild(lab); box.appendChild(mw);
+    }
+    box.appendChild(ta); A.appendChild(box);
+    foot(false, true, 'Готово', !ta.value.trim());
+    st.read = function () { micStop(); var v = ta.value.replace(/\s+/g, ' ').trim(); if (!v) { return false; } st.voice = v; heard(); return false; };
+    if (!Rec) { window.setTimeout(function () { ta.focus(); }, 60); }
+  }
+  /* разбор фразы: полка → ответы → первый вопрос, на который нет ответа */
+  function heard() {
+    var T = window.APP_TELL, v = st.voice; st.text = v.charAt(0).toUpperCase() + v.slice(1);
+    var g = T ? T.shelf(v, groups()) : null;
+    if (!g) { st.topic = null; go('topic'); info('Не понял, в какой раздел. Выберите его, остальное СЭМ заполнит сам.'); return; }
+    st.topic = g.g; st.comm = g.c; st.plain = false; st.promo = false;
+    if (!g.u) { st.sub = null; go('sub'); info('Раздел: ' + g.c.n + '. Выберите полку.'); return; }
+    st.sub = g.u; st.form = F.pick(g.g.id, g.c.n, g.u.n); useVoice();
+  }
+  function useVoice() {
+    var r = window.APP_TELL.fill(st.voice, st.form, F);
+    Object.keys(r.ans).forEach(function (k) { if (!st.ans[k]) { st.ans[k] = r.ans[k]; } });
+    if (r.deal) { st.deal = true; st.price = null; } else if (typeof r.price === 'number') { st.price = r.price; st.deal = false; if (r.cur) { st.cur = r.cur; } }
+    st.guess = r.guess;
+    var first = -1; qs().forEach(function (q, i) { if (first < 0 && !answered(q)) { first = i; } });
+    if (first < 0) { go('final'); } else { go('q', first); }
+    info(r.n ? 'СЭМ понял: ' + st.comm.n + ' › ' + st.sub.n + '. Заполнено ответов: ' + r.n + ' — проверьте их вверху.' : 'Полка: ' + st.sub.n + '. Ответьте на пару вопросов.');
   }
   function final(A) {
     var ad = !st.plain;
@@ -209,7 +263,7 @@
   $('poSkip').addEventListener('click', function () { if (st.ph !== 'q') { return; } var q = qs()[st.qi]; if (q.t === 'price') { st.price = null; st.deal = false; } else { answer(q.k, ''); } nextQ(); });
   $('poSend').addEventListener('click', function () {
     if (!st || sending) { return; }
-    if (st.ph === 'place') { if (st.read) { st.read(); } return; }
+    if (st.ph === 'place' || st.ph === 'tell') { if (st.read) { st.read(); } return; }
     if (st.ph === 'q') { if (st.read && st.read()) { nextQ(); } return; }
     if (st.ph !== 'final') { return; }
     var ad = !st.plain; if (!ad && !st.blob) { return; }
@@ -242,6 +296,7 @@
   });
   $('poBack').addEventListener('click', function () {
     if (!st) { shut(); return; }
+    if (st.ph === 'tell') { micStop(); go('topic'); return; }
     if (st.ph === 'place') { if (st.pp === 't' && st.pd.country) { st.pp = window.APP_PLACE.regions(st.pd.country).length ? 'r' : 'c'; info(''); draw(); } else if (st.pp === 'r') { st.pp = 'c'; info(''); draw(); } else { go('final'); } return; }
     if (st.ph === 'final') { if (st.plain) { go(st.topic.id === 'life' ? 'topic' : 'comm'); } else { go('q', qs().length - 1); } return; }
     if (st.ph === 'q') { if (st.qi > 0) { go('q', st.qi - 1); } else if (st.pre) { shut(); } else if (st.promo) { st.promo = false; reopen(); } else { go('sub'); } return; }
@@ -252,7 +307,7 @@
   /* назад с первого вопроса акции — снова к выбору раздела, с полным списком «от кого» */
   function reopen() { var u = under; open(); under = u; }
   var under = false;
-  function shut(keep) { $('post').hidden = true; st = null; if (under && !keep) { $('comm').hidden = false; } under = false; }
+  function shut(keep) { micStop(); $('post').hidden = true; st = null; if (under && !keep) { $('comm').hidden = false; } under = false; }
   function open(pre) {
     var hasPage = !!(window.APP_ME && window.APP_ME.ready && window.APP_ME.ready()), shops = window.APP_BIZ ? window.APP_BIZ.pages() : [];
     if (!hasPage && !shops.length) { toast('Сначала заполните свою страницу: имя и @имя. Так люди увидят, кто автор.'); $('comm').hidden = true; window.APP_ME.edit(); return; }

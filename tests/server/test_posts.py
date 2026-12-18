@@ -31,7 +31,7 @@ try:
     A.click('#fdNew'); A.wait_for_timeout(500); ok('без страницы публиковать нельзя: открыты настройки', A.is_visible('#meEdit') and A.is_hidden('#post'))
     A.click('#meEditClose'); (A.click('#meClose') if A.is_visible('#meClose') else A.evaluate('window.APP_NAV.back()')); A.wait_for_timeout(200); page(A,'Мерет','meret')
     A.click('#fdNew'); A.wait_for_timeout(400)
-    ok('экран публикации: 23 плитки, сферы нет', A.is_visible('#post') and A.locator('#poA .po-tile').count()==23 and A.is_hidden('#orb')); A.click('#poA .po-tile >> text="Просто фото из жизни города"'); A.wait_for_timeout(200); ok('без фото кнопка выключена', A.is_disabled('#poSend') and A.locator('#poWho').count()==0)
+    ok('экран публикации: 24 плитки (с «Расскажи СЭМу»), сферы нет', A.is_visible('#post') and A.locator('#poA .po-tile').count()==24 and A.is_hidden('#orb')); A.click('#poA .po-tile >> text="Просто фото из жизни города"'); A.wait_for_timeout(200); ok('без фото кнопка выключена', A.is_disabled('#poSend') and A.locator('#poWho').count()==0)
     photo(A); ok('фото выбрано', A.locator('#poPhoto img').count()==1)
     A.fill('#poText','Закат над Копетдагом'); A.screenshot(path='shots/po_new.png')
     ok('теперь можно публиковать', A.is_enabled('#poSend')); A.click('#poSend'); A.wait_for_timeout(1500)
