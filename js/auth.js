@@ -62,7 +62,7 @@
   }
   function emailOk() { return /^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test($('auEmail').value.trim()); }
   function value() { return method === 'phone' ? fullPhone() : (emailOk() ? $('auEmail').value.trim().toLowerCase() : ''); }
-  function check() { $('auGo').disabled = !value(); }
+  function check() { $('auGo').disabled = !value() || !$('auTerms').checked; }
   function note(t, bad) { $('auNote').textContent = t || ''; $('auNote').classList.toggle('warn', !!bad); }
   function open(opts) {
     if (!ONLINE) { toast('В режиме показа вход выключен.'); return; }
@@ -95,7 +95,7 @@
   function startCode() {
     var v = value(); if (!v) { return; }
     $('auGo').disabled = true; note('Отправляем код…');
-    SRV.authStart(method, v).then(function (r) {
+    accept().then(function () { return SRV.authStart(method, v); }).then(function (r) {
       sent = { kind: method, value: v, mode: r.mode };
       $('auSent').textContent = (method === 'phone' ? 'Код отправлен в СМС на ' + pretty(v) : 'Код отправлен на почту ' + v) + (r.mode === 'login' ? '. Этот ' + (method === 'phone' ? 'номер' : 'адрес') + ' уже зарегистрирован: войдём в ту же страницу.' : '.');
       $('auBack').textContent = method === 'phone' ? 'Изменить номер' : 'Изменить почту';
@@ -299,6 +299,29 @@
     }).catch(function () { toast('Нет связи с сервером.'); });
   }
 
+  /* ---------- условия использования ---------- */
+  /* Номер редакции = дата. Новая редакция: поменять здесь и в terms.html — при входе все примут её заново. */
+  var TERMS = '2026-12-18';
+  function device() { return String(navigator.userAgent || '').replace(/\s+/g, ' ').slice(0, 200); }
+  /* согласие записывается на сервере (кто, редакция, когда, устройство); без записи дальше не идём */
+  function accept() {
+    return SRV.termsAccept(TERMS, device()).then(function () { put('terms.ver', TERMS); })
+      .catch(function (e) { if (e && e.noFn) { put('terms.ver', TERMS); return; } throw e; });
+  }
+  function showTerms() { var f = $('tvFrame'); if (f.getAttribute('src') !== 'terms.html') { f.setAttribute('src', 'terms.html'); } $('termsView').hidden = false; }
+  function hideTerms() { $('termsView').hidden = true; }
+  function askTerms() { $('taCheck').checked = false; $('taOk').disabled = true; $('taNote').textContent = ''; $('termsAsk').hidden = false; document.documentElement.classList.add('au-open'); }
+  /* Вход обязателен. Без SMS и почты на сервере (ещё не подключены) пускаем с сохранённым, но не подтверждённым контактом. */
+  function gate(r) {
+    if (r) {
+      if (get('terms.ver', '') === TERMS) { return; }
+      SRV.termsMine().then(function (v) { if (v === TERMS) { put('terms.ver', TERMS); } else if (v !== undefined) { askTerms(); } }).catch(function () {});
+      return;
+    }
+    if (get('auth.pending', null) && get('terms.ver', '') === TERMS) { return; }
+    open();
+  }
+
   /* ---------- выход ---------- */
   /* На телефоне остаются только настройки устройства; всё личное уходит вместе со входом. */
   var KEEP = /^(app\.|orb\.|fake\.|auth\.seen$|chat\.(emoji|reacthint|starhint)$|sam\.(voice|wake)$|feed\.tab$)/;
@@ -336,8 +359,16 @@
   $('outYes').addEventListener('click', doLogout);
 
   /* ---------- кнопки ---------- */
-  $('auX').addEventListener('click', close);
-  $('auLater').addEventListener('click', close);
+  $('auTerms').addEventListener('change', function () { note(''); check(); });
+  $('auTermsOpen').addEventListener('click', function (e) { e.preventDefault(); showTerms(); });
+  $('taOpen').addEventListener('click', function (e) { e.preventDefault(); showTerms(); });
+  $('taCheck').addEventListener('change', function () { $('taOk').disabled = !this.checked; });
+  $('taOk').addEventListener('click', function () {
+    $('taOk').disabled = true; $('taNote').textContent = 'Сохраняем…';
+    accept().then(function () { $('termsAsk').hidden = true; document.documentElement.classList.remove('au-open'); })
+      .catch(function () { $('taOk').disabled = false; $('taNote').textContent = 'Нет связи с сервером. Попробуйте ещё раз.'; });
+  });
+  $('tvBack').addEventListener('click', hideTerms);
   $('auTabs').addEventListener('click', function (e) { var b = e.target.closest('[data-m]'); if (b) { setMethod(b.getAttribute('data-m')); } });
   $('auCc').addEventListener('click', openCc);
   $('auCcList').addEventListener('click', function (e) { if (e.target === $('auCcList')) { $('auCcList').hidden = true; } });
@@ -369,8 +400,9 @@
       claim();
       var p = get('auth.pending', null);
       /* Первое открытие: предлагаем войти. Автотесты окно сами не видят — у них свой вызов. */
-      if (get('auth.force', false)) { put('auth.force', null); $('auLater').textContent = 'Продолжить без входа'; open(); }
-      else if (!r && !get('auth.seen', false) && !navigator.webdriver) { window.setTimeout(function () { if ($('auth').hidden) { open(); } }, 1200); }
+      /* Без входа приложением пользоваться нельзя. Автотесты проверяют это отдельно (auth.test). */
+      if (get('auth.force', false)) { put('auth.force', null); open(); }
+      else if (!navigator.webdriver || get('auth.test', false)) { gate(r); }
       /* пришли по ссылке друга: сразу показываем его страницу (один раз) */
       var inv = get('invite.from', null);
       if (inv && !inv.shown && window.APP_ME) {
@@ -384,7 +416,7 @@
     }).catch(function () {});
   }
   window.APP_AUTH = {
-    open: open, close: close, invite: invite, claim: claim, scan: scan, logout: logout,
+    open: open, close: close, terms: showTerms, invite: invite, claim: claim, scan: scan, logout: logout,
     registered: function () { return reg; },
     place: function () { return get('me.place', null); },
     back: function () {
@@ -392,7 +424,9 @@
       if (!$('scan').hidden) { stopScan(); return true; }
       if (!$('auCcList').hidden) { $('auCcList').hidden = true; return true; }
       if (!$('invite').hidden) { closeInvite(); return true; }
-      if (!$('auth').hidden) { if (!$('auCode').hidden) { step('auStart'); return true; } close(); return true; }
+      if (!$('termsView').hidden) { hideTerms(); return true; }
+      if (!$('termsAsk').hidden) { return true; }
+      if (!$('auth').hidden) { if (!$('auCode').hidden) { step('auStart'); return true; } if (!$('auPlace').hidden && reg) { return true; } if (reg || (navigator.webdriver && !get('auth.test', false))) { close(); } return true; }
       return false;
     }
   };

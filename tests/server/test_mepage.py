@@ -42,7 +42,7 @@ try:
     A.screenshot(path='shots/me_out_guest.png')
     A.click('#outNo'); A.wait_for_timeout(200); ok('«Отмена» ничего не делает', A.is_hidden('#outAsk') and A.is_visible('#me'))
     # регистрируемся и выходим
-    A.evaluate("APP_AUTH.open()"); A.wait_for_timeout(200); A.fill('#auPhone','65123456'); A.click('#auGo'); A.wait_for_timeout(400); A.fill('#auOtp','123456'); A.wait_for_timeout(600)
+    A.evaluate("APP_AUTH.open()"); A.wait_for_timeout(200); A.fill('#auPhone','65123456'); (A.is_checked('#auTerms') or A.check('#auTerms')); A.click('#auGo'); A.wait_for_timeout(400); A.fill('#auOtp','123456'); A.wait_for_timeout(600)
     A.click('#auRegion .au-chip >> text=Ашхабад'); A.wait_for_timeout(100)
     if A.locator('#auCity .au-chip').count(): A.click('#auCity .au-chip >> nth=0')
     A.click('#auDone'); A.wait_for_timeout(600)
@@ -51,9 +51,9 @@ try:
     A.screenshot(path='shots/me_out.png')
     oldid=lst(A,'sam.session')['id']
     A.click('#outYes'); A.wait_for_timeout(2500)
-    ok('после выхода — первый экран входа, приложение не закрылось', A.is_visible('#auth') and A.is_visible('#auStart') and 'Продолжить без входа' in A.inner_text('#auLater'))
+    ok('после выхода — первый экран входа, приложение не закрылось', A.is_visible('#auth') and A.is_visible('#auStart') and A.locator('#auLater').count()==0)
     ok('личное стёрто, настройки остались', lst(A,'me.profile') is None and A.evaluate("localStorage.getItem('app.hand')")=='left')
-    A.fill('#auPhone','65123456'); A.click('#auGo'); A.wait_for_timeout(400); A.fill('#auOtp','123456'); A.wait_for_timeout(2500)
+    A.fill('#auPhone','65123456'); (A.is_checked('#auTerms') or A.check('#auTerms')); A.click('#auGo'); A.wait_for_timeout(400); A.fill('#auOtp','123456'); A.wait_for_timeout(2500)
     ok('вошли снова по номеру — та же запись', lst(A,'sam.session')['id']==oldid)
     # ссылка друга открывает его страницу
     F=user(); sync(A,F); F.goto(U+'?invite=meret'); F.wait_for_timeout(1500)

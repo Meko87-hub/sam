@@ -437,4 +437,19 @@ const ord3 = (await q(A,`select public.order_boost($1,'up') as o`,[ap])).rows[0]
 const poor = await q(A,`select public.boost_pay_wallet($1)`,[ord3]);
 ok('не хватает денег — понятная ошибка, баланс цел', !!poor.error && /Не хватает/.test(poor.error) && Number((await q(A,`select public.wallet_me() as w`)).rows[0].w.balance) === 50 - pr, poor.error);
 ok('оператор видит сумму в кошельках', Number((await q(OP,`select public.wallet_total() as s`)).rows[0].s) === 50 - pr && !!(await q(A,`select public.wallet_total()`)).error);
+
+// ---------- 21: условия ----------
+await db.exec(fs.readFileSync('21-terms.txt','utf8').replace(/notify[^;]*;/,''));
+await db.exec(fs.readFileSync('21-terms.txt','utf8').replace(/notify[^;]*;/,''));
+ok('до согласия редакции нет', (await q(A,`select public.terms_mine() as v`)).rows[0].v === null);
+const ta = await q(A,`select public.terms_accept('2026-12-18','Android Chrome') as t`);
+ok('согласие записано', !ta.error && !!ta.rows[0].t, ta.error||'');
+await q(A,`select public.terms_accept('2026-12-18','')`);
+ok('повтор не дублируется', (await db.query(`select count(*)::int n from public.terms_log where person=$1`,[A])).rows[0].n === 1);
+ok('плохая редакция отклоняется', !!(await q(A,`select public.terms_accept('любая','')`)).error);
+ok('своё видно, чужое нет', (await q(A,`select * from public.terms_log`)).rows.length === 1 && (await q(B,`select * from public.terms_log`)).rows.length === 0);
+ok('изменить или удалить нельзя', !!(await q(A,`delete from public.terms_log`)).error && !!(await q(A,`update public.terms_log set ver='2020-01-01'`)).error);
+ok('оператор видит согласия', (await q(OP,`select * from public.terms_log`)).rows.length === 1);
+await q(A,`select public.terms_accept('2027-03-01','')`);
+ok('новая редакция — последняя', (await q(A,`select public.terms_mine() as v`)).rows[0].v === '2027-03-01');
 console.log('ошибок:', bad); process.exit(bad?1:0);

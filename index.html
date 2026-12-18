@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="СЭМ">
-<link rel="stylesheet" href="css/app.css?v=12180712">
+<link rel="stylesheet" href="css/app.css?v=12180727">
 </head>
 <body>
 <div class="app" id="app">
@@ -68,7 +68,7 @@
   <!-- Лента «Рядом»: главный экран приложения -->
   <section class="feed" id="feed" aria-label="Лента">
     <div class="fd-top">
-      <small class="ver" id="ver">версия 18.12 07:12</small>
+      <small class="ver" id="ver">версия 18.12 07:27</small>
       <button type="button" class="fd-new" id="fdNew" aria-label="Новая публикация" hidden><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
       <div class="fd-tabs2" id="fdTabs" role="tablist" aria-label="Лента">
         <button type="button" role="tab" data-tab="friends">Друзья</button>
@@ -639,7 +639,6 @@
   <!-- Вход и регистрация -->
   <section class="au" id="auth" hidden role="dialog" aria-modal="true" aria-labelledby="auTitle">
     <div class="au-box">
-      <button type="button" class="icon-btn au-x" id="auX" aria-label="Закрыть"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
       <div class="au-orb" aria-hidden="true"><i></i><b>С</b></div>
       <div class="au-step" id="auStart">
         <h2 id="auTitle">Добро пожаловать в СЭМ</h2>
@@ -649,8 +648,9 @@
         <div class="au-phone" id="auPhoneBox"><button type="button" class="au-cc" id="auCc" aria-label="Код страны"></button><input type="tel" id="auPhone" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="Номер телефона" aria-label="Номер телефона"></div>
         <input type="email" class="au-in" id="auEmail" inputmode="email" autocomplete="email" maxlength="120" placeholder="Электронная почта" aria-label="Электронная почта" hidden>
         <small class="au-note" id="auNote"></small>
+        <label class="au-terms"><input type="checkbox" id="auTerms"><span>Я принимаю <button type="button" class="au-tlink" id="auTermsOpen">условия использования и политику конфиденциальности</button></span></label>
+        <small class="au-tsmall">Отмечая галочку и нажимая «Получить код», вы подтверждаете, что вам есть 18 лет и вы принимаете все условия приложения СЭМ.</small>
         <button type="button" class="big-btn" id="auGo" disabled>Получить код</button>
-        <button type="button" class="au-link" id="auLater">Позже</button>
         <small class="au-safe">Номер и почту видите только вы. Мы не показываем их другим людям.</small>
       </div>
       <div class="au-step" id="auCode" hidden>
@@ -675,6 +675,24 @@
       </div>
     </div>
     <div class="au-cclist" id="auCcList" hidden role="listbox" aria-label="Выберите страну"></div>
+  </section>
+
+  <!-- Условия использования: полный текст -->
+  <section class="tv" id="termsView" hidden role="dialog" aria-modal="true" aria-label="Условия использования">
+    <div class="tv-head"><button type="button" class="icon-btn" id="tvBack" aria-label="Назад"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><strong>Условия использования</strong></div>
+    <iframe id="tvFrame" title="Условия использования" src="about:blank"></iframe>
+  </section>
+  <!-- Новая редакция условий: принять, чтобы продолжить -->
+  <section class="au tv-ask" id="termsAsk" hidden role="dialog" aria-modal="true" aria-labelledby="taTitle">
+    <div class="au-box">
+      <div class="au-orb" aria-hidden="true"><i></i><b>С</b></div>
+      <h2 id="taTitle">Мы обновили условия</h2>
+      <p class="au-lead">Чтобы продолжить пользоваться СЭМ, прочитайте и примите новую редакцию.</p>
+      <label class="au-terms"><input type="checkbox" id="taCheck"><span>Я принимаю <button type="button" class="au-tlink" id="taOpen">условия использования и политику конфиденциальности</button></span></label>
+      <small class="au-tsmall">Отмечая галочку, вы подтверждаете, что вам есть 18 лет и вы принимаете все условия приложения СЭМ.</small>
+      <small class="au-note" id="taNote"></small>
+      <button type="button" class="big-btn" id="taOk" disabled>Принимаю</button>
+    </div>
   </section>
 
   <!-- Пригласить друга -->
@@ -729,29 +747,29 @@
 
   <div class="toast" id="toast" role="status" hidden></div>
 </div>
-<script src="js/faq.js?v=12180712"></script>
-<script src="js/matcher.js?v=12180712"></script>
-<script src="js/region.js?v=12180712"></script>
-<script src="js/places.js?v=12180712"></script>
-<script src="js/catalog.js?v=12180712"></script>
-<script src="js/vendor/supabase.js?v=12180712"></script>
-<script src="js/config.js?v=12180712"></script>
-<script src="js/server.js?v=12180712"></script>
-<script src="js/app.js?v=12180712"></script>
-<script src="js/deals.js?v=12180712"></script>
-<script src="js/me.js?v=12180712"></script>
-<script src="js/biz.js?v=12180712"></script>
-<script src="js/forms.js?v=12180712"></script>
-<script src="js/geo.js?v=12180712"></script>
-<script src="js/subpics.js?v=12180712"></script>
-<script src="js/comm.js?v=12180712"></script>
-<script src="js/feed.js?v=12180712"></script>
-<script src="js/tell.js?v=12180712"></script>
-<script src="js/ads.js?v=12180712"></script>
-<script src="js/chat.js?v=12180712"></script>
-<script src="js/auth.js?v=12180712"></script>
-<script src="js/call.js?v=12180712"></script>
-<script src="js/push.js?v=12180712"></script>
-<script src="js/home.js?v=12180712"></script>
+<script src="js/faq.js?v=12180727"></script>
+<script src="js/matcher.js?v=12180727"></script>
+<script src="js/region.js?v=12180727"></script>
+<script src="js/places.js?v=12180727"></script>
+<script src="js/catalog.js?v=12180727"></script>
+<script src="js/vendor/supabase.js?v=12180727"></script>
+<script src="js/config.js?v=12180727"></script>
+<script src="js/server.js?v=12180727"></script>
+<script src="js/app.js?v=12180727"></script>
+<script src="js/deals.js?v=12180727"></script>
+<script src="js/me.js?v=12180727"></script>
+<script src="js/biz.js?v=12180727"></script>
+<script src="js/forms.js?v=12180727"></script>
+<script src="js/geo.js?v=12180727"></script>
+<script src="js/subpics.js?v=12180727"></script>
+<script src="js/comm.js?v=12180727"></script>
+<script src="js/feed.js?v=12180727"></script>
+<script src="js/tell.js?v=12180727"></script>
+<script src="js/ads.js?v=12180727"></script>
+<script src="js/chat.js?v=12180727"></script>
+<script src="js/auth.js?v=12180727"></script>
+<script src="js/call.js?v=12180727"></script>
+<script src="js/push.js?v=12180727"></script>
+<script src="js/home.js?v=12180727"></script>
 </body>
 </html>

@@ -1,0 +1,41 @@
+-- СЭМ: согласие с условиями использования. Каждое принятие записывается навсегда:
+-- кто, какую редакцию, когда и с какого устройства. Изменить или удалить запись нельзя никому из приложения.
+-- Выполнять после 18-register-invite-attach.txt. Можно запускать повторно.
+
+create table if not exists public.terms_log (
+  id bigserial primary key,
+  person uuid not null references auth.users (id) on delete cascade,
+  ver text not null check (ver ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'),
+  device text not null default '' check (char_length(device) <= 200),
+  accepted_at timestamptz not null default now()
+);
+create index if not exists terms_log_person on public.terms_log (person, accepted_at desc);
+alter table public.terms_log enable row level security;
+revoke all on public.terms_log from anon, authenticated;
+grant select on public.terms_log to authenticated;
+drop policy if exists terms_log_read on public.terms_log;
+create policy terms_log_read on public.terms_log for select to authenticated using (person = auth.uid() or public.is_operator());
+
+-- Принять редакцию условий (повторное принятие той же редакции не дублируется)
+create or replace function public.terms_accept(v text, dev text default '') returns timestamptz
+language plpgsql security definer set search_path = public as $$
+declare t timestamptz;
+begin
+  if auth.uid() is null then raise exception 'нужен вход'; end if;
+  select accepted_at into t from public.terms_log where person = auth.uid() and ver = v order by accepted_at desc limit 1;
+  if t is not null then return t; end if;
+  insert into public.terms_log (person, ver, device) values (auth.uid(), v, left(coalesce(dev, ''), 200)) returning accepted_at into t;
+  return t;
+end $$;
+revoke all on function public.terms_accept(text, text) from public, anon;
+grant execute on function public.terms_accept(text, text) to authenticated;
+
+-- Последняя принятая редакция
+create or replace function public.terms_mine() returns text
+language sql stable security definer set search_path = public as $$
+  select ver from public.terms_log where person = auth.uid() order by ver desc, accepted_at desc limit 1
+$$;
+revoke all on function public.terms_mine() from public, anon;
+grant execute on function public.terms_mine() to authenticated;
+
+notify pgrst, 'reload schema';

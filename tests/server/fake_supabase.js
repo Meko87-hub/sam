@@ -204,6 +204,13 @@ rows = rows.filter(function (r) { return r.id === u.id; });
           if (name === 'push_save') { pd.push_subs.push({ endpoint: args.endpoint, person: pu.id }); }
           put(pd); return Promise.resolve({ data: true, error: null });
         }
+        if (name === 'terms_accept' || name === 'terms_mine') {
+          if (localStorage.getItem('fake.noterms') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + name } }); }
+          if (localStorage.getItem('fake.offline') === '1') { return Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }); }
+          var tdb = db(), tu = me(); tdb.terms_log = tdb.terms_log || [];
+          if (name === 'terms_accept') { var had2 = tdb.terms_log.filter(function (x) { return x.person === tu.id && x.ver === args.v; })[0]; if (!had2) { had2 = { person: tu.id, ver: args.v, device: args.dev, accepted_at: new Date().toISOString() }; tdb.terms_log.push(had2); put(tdb); } return Promise.resolve({ data: had2.accepted_at, error: null }); }
+          var mine2 = tdb.terms_log.filter(function (x) { return x.person === tu.id; }).map(function (x) { return x.ver; }).sort().pop() || null; return Promise.resolve({ data: mine2, error: null });
+        }
         if (['account_save', 'invite_accept', 'my_invites', 'list_toggle'].indexOf(name) >= 0) {
           if (localStorage.getItem('fake.noreg') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + name } }); }
           var rd = db(), ru = me(); rd.accounts = rd.accounts || {}; rd.invites = rd.invites || []; rd.people = rd.people || [];
