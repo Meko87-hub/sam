@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>СЭМ для Android</title>
+<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:radial-gradient(120% 70% at 50% 0%,rgba(56,189,248,.25),transparent 60%),#03050F;color:#E2E8F0;font:16px/1.5 system-ui,sans-serif}
+main{max-width:420px;padding:28px 22px;text-align:center}img{width:96px;height:96px;border-radius:24px;box-shadow:0 0 40px rgba(56,189,248,.5)}h1{margin:18px 0 6px;font-size:28px}
+a.b{display:block;margin:22px 0 8px;padding:16px;border-radius:18px;background:linear-gradient(135deg,#38BDF8,#6366F1);color:#fff;font-weight:700;font-size:18px;text-decoration:none}
+ol{text-align:left;color:#B8C4DC;font-size:15px;padding-left:20px}small{color:#64748B}</style></head>
+<body><main><img src="../assets/icon-192.png" alt=""><h1>СЭМ для Android</h1>
+<p>Приложение со своим значком: открывается сразу, звонки и сообщения приходят уведомлениями.</p>
+<a class="b" href="sam.apk" download>Скачать СЭМ (APK)</a><small id="v"></small>
+<ol><li>Нажмите «Скачать» и откройте файл.</li><li>Телефон спросит разрешение «Установка из этого источника» — разрешите.</li><li>Нажмите «Установить». Значок СЭМ появится на экране.</li></ol>
+<small>Для работы нужен Google Chrome на телефоне (он есть почти на всех Android).</small></main>
+<script>fetch('version.txt').then(r=>r.ok?r.text():'').then(t=>{document.getElementById('v').textContent=t});</script></body></html>

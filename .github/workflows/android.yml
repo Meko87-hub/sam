@@ -1,0 +1,58 @@
+# СЭМ: сборка приложения для Android (APK).
+# Запускается сама, когда меняется папка android/. Готовый файл кладётся на сайт: download/sam.apk
+name: Android APK
+on:
+  push:
+    branches: [main]
+    paths: ['android/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: android-apk
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      # Ключ подписи создаётся один раз и хранится в закрытом кэше сборок: все версии подписаны одним ключом,
+      # поэтому новая версия ставится поверх старой без удаления.
+      - name: Ключ подписи
+        id: key
+        uses: actions/cache@v4
+        with:
+          path: ~/.sam-key
+          key: sam-signing-key-v1
+      - name: Создать ключ (только в первый раз)
+        if: steps.key.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/.sam-key
+          openssl rand -hex 24 > ~/.sam-key/pass
+          keytool -genkeypair -keystore ~/.sam-key/sam.keystore -alias sam -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass "$(cat ~/.sam-key/pass)" -keypass "$(cat ~/.sam-key/pass)" -dname "CN=SAM, O=SAM, C=TM"
+      - name: Сборка
+        working-directory: android
+        run: |
+          mkdir -p ../download
+          chmod +x gradlew
+          set -o pipefail
+          ./gradlew assembleRelease --no-daemon --stacktrace -PversionCode=${{ github.run_number }} 2>&1 | tail -150 > ../download/build.log
+      - name: Подпись
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/zipalign" -f -p 4 android/app/build/outputs/apk/release/app-release-unsigned.apk /tmp/aligned.apk
+          "$BT/apksigner" sign --ks ~/.sam-key/sam.keystore --ks-pass file:$HOME/.sam-key/pass --ks-key-alias sam --out download/sam.apk /tmp/aligned.apk
+          "$BT/apksigner" verify download/sam.apk
+          keytool -list -v -keystore ~/.sam-key/sam.keystore -storepass "$(cat ~/.sam-key/pass)" | grep 'SHA256:' | sed 's/^[[:space:]]*SHA256: //' > download/fingerprint.txt
+          echo "версия ${{ github.run_number }} · $(date -u '+%Y-%m-%d %H:%M UTC') · $(du -k download/sam.apk | cut -f1) КБ" > download/version.txt
+      - name: Положить на сайт (и журнал сборки, даже если она упала)
+        if: always()
+        run: |
+          git config user.name "SAM build"
+          git config user.email "noreply@github.com"
+          git add -f download || true
+          git commit -m "APK: сборка ${{ github.run_number }} (${{ job.status }})" || exit 0
+          git pull --rebase -q origin main && git push -q origin main
