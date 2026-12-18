@@ -21,7 +21,7 @@ try:
         if extra: pg.evaluate(extra)
         pg.reload(); pg.wait_for_timeout(900); return pg
     def page(pg,name,handle):
-        pg.evaluate("document.getElementById('meBtn').click()"); pg.wait_for_timeout(200); pg.click('.pf-main'); pg.wait_for_timeout(200)
+        pg.evaluate("document.getElementById('meBtn').click()"); pg.wait_for_timeout(200); pg.click('#pfEdit'); pg.wait_for_timeout(200)
         pg.fill('#meName',name); pg.fill('#meCity','Ашхабад'); pg.fill('#meHandle',handle); pg.wait_for_timeout(2300); pg.click('#meEditClose'); (pg.click('#meClose') if pg.is_visible('#meClose') else pg.evaluate('window.APP_NAV.back()')); pg.wait_for_timeout(300)
     MOCK="""window.__tracksStopped=0;
       Object.defineProperty(navigator,'mediaDevices',{value:{getUserMedia:function(c){return Promise.resolve({getTracks:function(){var t=[];if(c.audio)t.push({stop:function(){window.__tracksStopped++;}});if(c.video)t.push({stop:function(){window.__tracksStopped++;}});return t;}});}},configurable:true});

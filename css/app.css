@@ -1749,3 +1749,35 @@ html.in-call .orb { display: none; }
 .st-row.on .st-sw { background: #22C55E; } .st-row.on .st-sw b { transform: translateX(20px); }
 .st-row.busy { opacity: 0.6; pointer-events: none; }
 .st-note { margin: 7px 14px 0; font-size: 12.5px; line-height: 1.35; color: #64748B; }
+
+
+/* ================= СКОРОСТЬ =================
+   1) Размытие фона (backdrop-filter) выключено везде. Оно пересчитывало каждый кадр живое небо под каждым экраном,
+      сообщением и кнопкой; на большом экране планшета видеочип не успевал, и часть элементов просто не рисовалась.
+      Фоны взамен чуть плотнее — на тёмной теме разница почти не видна. */
+*, *::before, *::after { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+.ask { background: rgba(13,22,54,0.86); }
+.dock { background: rgba(6,10,28,0.9); }
+.pf-stats { background: rgba(4,9,28,0.72); }
+.pf-ghost { background: rgba(8,14,38,0.78); }
+.pf-chip { background: rgba(6,11,32,0.8); }
+.pf-ric { background: rgba(4,9,28,0.62); }
+.pf-close { background: rgba(6,10,28,0.88); }
+.chip { background: rgba(10,30,60,0.82); }
+/* 2) Земля на странице «Я» стоит неподвижно: три слоя вдвое шире огромного круга занимали сотни мегабайт видеопамяти.
+      Поворот за 4 минуты глазом всё равно не был заметен. */
+.pf-l i { animation: none !important; will-change: auto !important; width: 100%; background-size: 100% 100%; }
+/* 3) Где у экрана своё небо или сплошной фон, общее живое небо под ним не рисуется вовсе */
+html[data-top="me"] .cosmos, html[data-top="settings"] .cosmos { display: none !important; }
+/* 4) Земля на главном экране крутится сдвигом слоя (считает видеочип), а не перерисовкой картинки каждый кадр */
+.globe-map > div { animation: none !important; background-image: none !important; overflow: hidden; }
+.globe-map > div::before { content: ""; position: absolute; top: 0; left: 0; width: 400%; height: 100%; background-image: var(--img); background-size: 50% 100%; background-repeat: repeat-x; animation: pfdrift 60s linear infinite; will-change: transform; }
+.globe-map > .earth-night { --img: url(../assets/earth-night-gold.jpg); }
+.globe-map > .earth-day { --img: url(../assets/earth-day.jpg); }
+.globe-map > .earth-clouds { --img: url(../assets/clouds.jpg); }
+.globe-map > .earth-clouds::before { animation-duration: 47s; }
+html[data-cover] .globe-map > div::before { animation-play-state: paused; }
+
+/* «Я»: слева шестерёнка «Настройки», справа «Пригласить» */
+#pfSettings i { color: #E2E8F0; border-color: rgba(186,230,253,0.28); box-shadow: 0 6px 18px rgba(0,0,0,0.4); }
+#pfInvite i { color: #BAE6FD; border-color: rgba(186,230,253,0.28); box-shadow: 0 0 16px rgba(56,189,248,0.35), 0 6px 18px rgba(0,0,0,0.4); }

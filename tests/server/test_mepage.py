@@ -10,7 +10,7 @@ def sync(src,dst):
         v=src.evaluate(f"localStorage.getItem('{k}')")
         if v is not None: dst.evaluate("([k,v])=>localStorage.setItem(k,v)",[k,v])
 def page(pg,name,handle):
-    pg.evaluate("document.getElementById('meBtn').click()"); pg.wait_for_timeout(200); pg.click('.pf-main'); pg.wait_for_timeout(200)
+    pg.evaluate("document.getElementById('meBtn').click()"); pg.wait_for_timeout(200); pg.click('#pfEdit'); pg.wait_for_timeout(200)
     pg.fill('#meName',name); pg.fill('#meCity','Ашхабад'); pg.fill('#meHandle',handle); pg.wait_for_timeout(2300); pg.click('#meEditClose'); (pg.click('#meClose') if pg.is_visible('#meClose') else pg.evaluate('window.APP_NAV.back()')); pg.wait_for_timeout(200)
 def write(pg,handle,text):
     pg.evaluate("document.getElementById('dockPeople').click()"); pg.wait_for_timeout(300); pg.fill('#peQ',handle); pg.wait_for_timeout(700); pg.click('.pe-row'); pg.wait_for_timeout(300)
@@ -32,7 +32,7 @@ try:
     r_n=A.locator('#pfName').bounding_box(); r_e=A.locator('#pfEdit').bounding_box()
     ok('карандаш справа от имени, маленький', A.is_visible('#pfEdit') and r_e['x']>r_n['x']+r_n['width']-2 and abs((r_e['y']+r_e['height']/2)-(r_n['y']+r_n['height']/2))<10 and r_e['width']<=34)
     ri=A.locator('#pfInvite').bounding_box(); ro=A.locator('#pfSettings').bounding_box()
-    ok('«Пригласить» слева вверху, шестерёнка справа вверху', ri['x']<60 and ro['x']>300 and ri['y']<120 and ro['y']<120, (ri,ro))
+    ok('шестерёнка слева вверху, «Пригласить» справа вверху', ro['x']<60 and ri['x']>300 and ri['y']<120 and ro['y']<120, (ri,ro))
     A.screenshot(path='shots/me_top.png')
     A.click('#pfEdit'); A.wait_for_timeout(300); ok('карандаш открывает настройку страницы', A.is_visible('#meEdit')); A.click('#meEditClose'); A.wait_for_timeout(300)
     A.click('#pfInvite'); A.wait_for_timeout(700); ok('«Пригласить» = приглашение и «поделиться»', A.is_visible('#invite') and 'поделиться' in A.inner_text('#invTitle').lower()); A.click('#invX'); A.wait_for_timeout(200)

@@ -16,7 +16,7 @@ try:
     meas('без сферы', "document.getElementById('orbSphere').style.animation='none'")
     meas('и без космоса', "document.querySelectorAll('.cosmos *').forEach(e=>e.style.animation='none');document.styleSheets[0].insertRule('.cosmos *::after,.cosmos *::before{animation:none!important}',0)")
     A.evaluate("location.reload()"); A.wait_for_timeout(2500)
-    meas('сообщества', "window.APP_FEED.go('new')")
+    meas('сообщества', "window.APP_FEED.go('comm')")
     meas('без движения неба', "document.querySelector('.cosmos > .pf-sky').style.animation='none'")
     meas('и без кометы', "document.querySelectorAll('.cosmos .pf-sky b').forEach(e=>e.style.animation='none')")
     meas('сообщества без космоса', "document.querySelectorAll('.cosmos *').forEach(e=>e.style.animation='none');document.styleSheets[0].insertRule('.cosmos *::after,.cosmos *::before{animation:none!important}',0)")

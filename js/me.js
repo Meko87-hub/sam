@@ -278,11 +278,8 @@
       var c = el('div', 'pf-stat'); c.appendChild(el('strong', '', num(x[1]))); c.appendChild(el('span', '', x[0])); st.appendChild(c);
     });
     var act = $('pfActions'); act.textContent = '';
-    if (own) {
-      act.appendChild(btn(p.name ? 'Изменить страницу' : 'Заполнить страницу', 'pf-main', openEdit));
-      act.appendChild(btn('Пример страницы', 'pf-ghost', function () { tab = 'posts'; drawView(DEMO); $('pfBody').scrollTop = 0; }));
-    }
-    act.hidden = !own;
+    /* под именем кнопок нет: изменить страницу — карандаш у имени или «Настройки» → «Мой профиль» */
+    act.hidden = true;
     drawRail(p, own);
     /* своя страница: вверху слева «Пригласить» (это же и «Поделиться»), справа «Выйти»; карандаш у имени. Крестика нет: выйти можно взмахом или через сферу. */
     $('meClose').hidden = own; $('pfEdit').hidden = !own || !!p.demo; $('pfInvite').hidden = !own || !!p.demo; $('pfSettings').hidden = !own || !!p.demo;

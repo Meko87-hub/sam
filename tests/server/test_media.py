@@ -12,7 +12,7 @@ def sync(src,dst):
         v=src.evaluate(f"localStorage.getItem('{k}')")
         if v is not None: dst.evaluate("([k,v])=>localStorage.setItem(k,v)",[k,v])
 def page(pg,name,handle):
-    pg.evaluate("document.getElementById('meBtn').click()"); pg.wait_for_timeout(200); pg.click('.pf-main'); pg.wait_for_timeout(200)
+    pg.evaluate("document.getElementById('meBtn').click()"); pg.wait_for_timeout(200); pg.click('#pfEdit'); pg.wait_for_timeout(200)
     pg.fill('#meName',name); pg.fill('#meCity','Ашхабад'); pg.fill('#meHandle',handle)
     pg.wait_for_timeout(2300); pg.click('#meEditClose'); (pg.click('#meClose') if pg.is_visible('#meClose') else pg.evaluate('window.APP_NAV.back()')); pg.wait_for_timeout(200)
 def side(pg): return pg.evaluate("document.documentElement.scrollWidth-document.documentElement.clientWidth")
@@ -31,7 +31,8 @@ try:
     A.fill('#chText','Привет'); ok('с текстом кнопка становится стрелкой', 'mic' not in (A.get_attribute('#chSend','class') or '') and A.get_attribute('#chSend','aria-label')=='Отправить')
     A.click('#chSend'); A.wait_for_timeout(500); ok('текст уходит как раньше', A.locator('.ch-msg.mine').count()==1 and 'mic' in A.get_attribute('#chSend','class'))
     # ---- фото ----
-    with A.expect_file_chooser() as fc: A.click('#chPic')
+    A.click('#chPic'); A.wait_for_timeout(200)
+    with A.expect_file_chooser() as fc: A.click('#chAtt [data-a=gallery]')
     fc.value.set_files('shots/src.jpg'); A.wait_for_timeout(1500)
     db=json.loads(A.evaluate("localStorage.getItem('fake.db')")); files=json.loads(A.evaluate("localStorage.getItem('fake.files')") or '{}')
     pm=[m for m in db['messages'] if m.get('kind')=='photo']
@@ -75,14 +76,16 @@ try:
     ok('уход из чата обрывает запись', B.is_hidden('#chRec') and B.is_visible('#chText') and B.locator('.ch-msg.mine').count()==0)
     # ---- нет связи: повтор ----
     B.evaluate("localStorage.setItem('fake.offline','1')")
-    with B.expect_file_chooser() as fc: B.click('#chPic')
+    B.click('#chPic'); B.wait_for_timeout(200)
+    with B.expect_file_chooser() as fc: B.click('#chAtt [data-a=gallery]')
     fc.value.set_files('shots/src.jpg'); B.wait_for_timeout(1500); ok('без связи: фото помечено «не отправлено»', B.locator('.ch-msg.pic.failed .ch-again').count()==1)
     B.evaluate("localStorage.removeItem('fake.offline')"); B.click('.ch-again'); B.wait_for_timeout(1500)
     ok('повтор отправляет то же фото', B.locator('.ch-msg.pic.mine').count()==1 and B.locator('.ch-msg.failed').count()==0 and len([m for m in json.loads(B.evaluate("localStorage.getItem('fake.db')"))['messages'] if m.get('kind')=='photo'])==2)
     # ---- база без обновления ----
     B.evaluate("localStorage.setItem('fake.nomedia','1')")
-    with B.expect_file_chooser() as fc: B.click('#chPic')
-    fc.value.set_files('shots/src.jpg'); B.wait_for_timeout(1500)
+    B.click('#chPic'); B.wait_for_timeout(200)
+    with B.expect_file_chooser() as fc: B.click('#chAtt [data-a=gallery]')
+    fc.value.set_files('shots/src.jpg'); B.wait_for_timeout(700)
     ok('без обновления базы: понятная строка, пузырь убран', 'после обновления базы' in B.inner_text('#chNote') and B.locator('.ch-msg.pic.mine').count()==1 and B.locator('.ch-msg.failed').count()==0, B.inner_text('#chNote'))
     B.fill('#chText','а текст идёт'); B.click('#chSend'); B.wait_for_timeout(600); ok('без обновления базы текст идёт', B.locator('.ch-msg.mine').count()==2 and B.locator('.ch-msg.failed').count()==0)
     ok('ошибок в консоли нет', not errs, str(errs[:3]))

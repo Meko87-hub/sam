@@ -19,7 +19,7 @@ try:
         pg=ctx.new_page(); pg.on('pageerror',lambda e:errs.append(str(e))); pg.goto(U); pg.wait_for_timeout(200)
         pg.evaluate("localStorage.setItem('orb.told','true')"+(';'+extra if extra else '')); pg.reload(); pg.wait_for_timeout(1500); return pg
     def page(pg,name,handle):
-        pg.evaluate("document.getElementById('meBtn').click()"); pg.wait_for_timeout(200); pg.click('.pf-main'); pg.wait_for_timeout(200)
+        pg.evaluate("document.getElementById('meBtn').click()"); pg.wait_for_timeout(200); pg.click('#pfEdit'); pg.wait_for_timeout(200)
         pg.fill('#meName',name); pg.fill('#meCity','Ашхабад'); pg.fill('#meHandle',handle); pg.wait_for_timeout(2300); pg.click('#meEditClose'); (pg.click('#meClose') if pg.is_visible('#meClose') else pg.evaluate('window.APP_NAV.back()')); pg.wait_for_timeout(300)
     A=user(); page(A,'Мерет','meret')
     A.evaluate("window.APP_ADS.open({topic:'auto',comm:'Автосервис',sub:'Автоэлектрика'})"); A.wait_for_timeout(250)

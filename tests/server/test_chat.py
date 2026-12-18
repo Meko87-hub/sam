@@ -12,7 +12,7 @@ def sync(src,dst):
         v=src.evaluate(f"localStorage.getItem('{k}')")
         if v is not None: dst.evaluate("([k,v])=>localStorage.setItem(k,v)",[k,v])
 def fillpage(pg,name,handle,city):
-    pg.evaluate("document.getElementById('meBtn').click()"); pg.wait_for_timeout(200); pg.click('.pf-main'); pg.wait_for_timeout(200)
+    pg.evaluate("document.getElementById('meBtn').click()"); pg.wait_for_timeout(200); pg.click('#pfEdit'); pg.wait_for_timeout(200)
     pg.fill('#meName',name); pg.fill('#meCity',city); pg.fill('#meHandle',handle); pg.wait_for_timeout(2000)
 try:
   with sync_playwright() as p:
@@ -28,7 +28,7 @@ try:
     A.fill('#meName','Мерет'); A.fill('#meCity','Ашхабад'); A.fill('#meHandle','meret'); A.wait_for_timeout(2200)
     ok('А: страница на сервере', 'найти как @meret' in A.inner_text('#meHandleNote') and len(json.loads(A.evaluate("localStorage.getItem('fake.db')"))['people'])==1, A.inner_text('#meHandleNote'))
     sync(A,B)
-    B.evaluate("document.getElementById('meBtn').click()"); B.wait_for_timeout(200); B.click('.pf-main'); B.fill('#meName','Айлар'); B.fill('#meHandle','meret'); B.wait_for_timeout(900)
+    B.evaluate("document.getElementById('meBtn').click()"); B.wait_for_timeout(200); B.click('#pfEdit'); B.fill('#meName','Айлар'); B.fill('#meHandle','meret'); B.wait_for_timeout(900)
     ok('Б: занятое имя', 'занято' in B.inner_text('#meHandleNote'), B.inner_text('#meHandleNote'))
     B.fill('#meHandle','aylar_photo'); B.wait_for_timeout(2200); ok('Б: страница на сервере', len(json.loads(B.evaluate("localStorage.getItem('fake.db')"))['people'])==2)
     sync(B,A)
@@ -62,7 +62,7 @@ try:
     ok('А: свои сообщения прочитаны', A.locator('.ch-tick.read').count()==2)
     A.screenshot(path='shots/chat_phone.png')
     # эффекты и смайлики
-    ok('главный экран на паузе под чатом', A.evaluate("document.documentElement.hasAttribute('data-cover') && getComputedStyle(document.querySelector('.globe-map > div')).animationPlayState")=='paused')
+    ok('главный экран на паузе под чатом', A.evaluate("document.documentElement.hasAttribute('data-cover') && getComputedStyle(document.querySelector('.globe-map > div'),'::before').animationPlayState")=='paused')
     ok('эффекты появления закончились и не повторяются', A.evaluate("[...document.querySelectorAll('.ch-msg.new')].every(e=>e.getAnimations().every(a=>a.playState==='finished'))"))
     A.click('#chEbtn'); A.wait_for_timeout(250); ok('панель смайликов', A.is_visible('#chEmoji') and A.locator('#chEgrid button').count()>=40 and A.locator('#chEtabs button').count()==4)
     A.locator('#chEgrid button').nth(0).click(); A.locator('#chEgrid button').nth(11).click(); ok('смайлики попали в поле', A.input_value('#chText')=='😀😍', A.input_value('#chText'))
@@ -92,7 +92,7 @@ try:
     sync(A,B); B.wait_for_timeout(3400); ok('Б: новые сообщения с эффектом, крупный смайлик', B.locator('.ch-msg.theirs.big').count()==6 and B.locator('.ch-msg.theirs').count()==15, str(B.locator('.ch-msg.theirs').count()))
     B.screenshot(path='shots/chat_emoji_tablet.png')
     sz=B.evaluate("(()=>{const t=getComputedStyle(document.querySelector('.ch-msg.theirs.big')),m=getComputedStyle(document.querySelector('.ch-msg.theirs.big'));return [t.fontSize,t.backgroundColor,t.borderTopWidth]})()"); ok('у получателя смайлик того же размера и без рамки', sz==['54px','rgba(0, 0, 0, 0)','0px'], str(sz))
-    sky=B.evaluate("(()=>{const r=document.querySelector('.cosmos > .pf-sky').getBoundingClientRect();return [Math.round(r.width),Math.round(r.height),getComputedStyle(document.querySelector('.cosmos > .pf-sky')).animationName]})()"); ok('небо в чате на весь экран и движется', sz and sky[0]>=B.viewport_size['width'] and sky[1]>=B.viewport_size['height'] and sky[2]=='chatsky', str(sky))
+    sky=B.evaluate("(()=>{const r=document.querySelector('.cosmos > .pf-sky').getBoundingClientRect();return [Math.round(r.width),Math.round(r.height),getComputedStyle(document.querySelector('.cosmos > .pf-sky')).animationName]})()"); ok('небо в чате на весь экран и движется', sz and sky[0]>=B.viewport_size['width'] and sky[1]>=B.viewport_size['height'] and sky[2] in ('chatsky','chatdrift'), str(sky))
     # сообщение приходит, когда А не в чате
     A.click('#chBack'); A.wait_for_timeout(300); A.evaluate("window.APP_NAV.back()"); sync(A,B)
     B.fill('#chText','Напишите дату, я посмотрю календарь.'); B.click('#chSend'); B.wait_for_timeout(400); sync(B,A)

@@ -21,7 +21,7 @@ try:
         if extra: pg.evaluate(extra)
         pg.reload(); pg.wait_for_timeout(900); return pg
     def page(pg,name,handle):
-        pg.evaluate("document.getElementById('meBtn').click()"); pg.wait_for_timeout(200); pg.click('.pf-main'); pg.wait_for_timeout(200)
+        pg.evaluate("document.getElementById('meBtn').click()"); pg.wait_for_timeout(200); pg.click('#pfEdit'); pg.wait_for_timeout(200)
         pg.fill('#meName',name); pg.fill('#meCity','Ашхабад'); pg.fill('#meHandle',handle); pg.wait_for_timeout(2300); pg.click('#meEditClose'); (pg.click('#meClose') if pg.is_visible('#meClose') else pg.evaluate('window.APP_NAV.back()')); pg.wait_for_timeout(300)
     REC="""window.SpeechRecognition=window.webkitSpeechRecognition=function(){var s=this;s.start=function(){setTimeout(function(){s.onstart&&s.onstart();setTimeout(function(){s.onresult&&s.onresult({results:[[{transcript:'Продаю Тойоту Камри 2015 года белая автомат'}],[{transcript:'пробег 120 тысяч км цена 150 тысяч манат'}]]});},100);},50);};s.stop=function(){setTimeout(function(){s.onend&&s.onend();},20);};s.abort=s.stop;};"""
     A=user(); A.add_init_script(REC); A.reload(); A.wait_for_timeout(1500); page(A,'Мерет','meret')

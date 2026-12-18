@@ -12,7 +12,7 @@ def sync(src,dst):
         v=src.evaluate(f"localStorage.getItem('{k}')")
         if v is not None: dst.evaluate("([k,v])=>localStorage.setItem(k,v)",[k,v])
 def page(pg,name,handle,tags):
-    pg.evaluate("document.getElementById('meBtn').click()"); pg.wait_for_timeout(200); pg.click('.pf-main'); pg.wait_for_timeout(200)
+    pg.evaluate("document.getElementById('meBtn').click()"); pg.wait_for_timeout(200); pg.click('#pfEdit'); pg.wait_for_timeout(200)
     pg.fill('#meName',name); pg.fill('#meCity','Ашхабад'); pg.fill('#meHandle',handle)
     for t in tags: pg.click(f'#meTags button >> text="{t}"')
     pg.wait_for_timeout(2300); pg.click('#meEditClose'); (pg.click('#meClose') if pg.is_visible('#meClose') else pg.evaluate('window.APP_NAV.back()')); pg.wait_for_timeout(200)
@@ -26,7 +26,7 @@ try:
         if fake: ctx.route('**/js/vendor/supabase.js*',lambda r:r.fulfill(body=FAKE,content_type='application/javascript'))
         pg=ctx.new_page(); pg.on('pageerror',lambda e:errs.append(str(e))); pg.add_init_script(MOCK); pg.add_init_script(REC); pg.goto(url); pg.wait_for_timeout(400); return pg
     A=user(390,844); B=user(390,844)
-    tags=A.evaluate("(()=>{document.getElementById('meBtn').click();document.querySelector('.pf-main').click();const t=[...document.querySelectorAll('#meTags button')].map(x=>x.textContent);document.getElementById('meEditClose').click();document.getElementById('meClose').click();return t})()")
+    tags=A.evaluate("(()=>{document.getElementById('meBtn').click();document.getElementById('pfEdit').click();const t=[...document.querySelectorAll('#meTags button')].map(x=>x.textContent);document.getElementById('meEditClose').click();document.getElementById('meClose').click();return t})()")
     print('теги:',tags[:8])
     page(A,'Мерет','meret',tags[:2]); sync(A,B); page(B,'Айлар','aylar_photo',[tags[1],tags[2],tags[3]]); sync(B,A)
     # ---- страница человека: общие интересы ----

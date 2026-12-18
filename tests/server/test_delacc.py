@@ -21,7 +21,7 @@ try:
         if extra: pg.evaluate(extra)
         pg.reload(); pg.wait_for_timeout(900); return pg
     def page(pg,name,handle):
-        pg.evaluate("document.getElementById('meBtn').click()"); pg.wait_for_timeout(200); pg.click('.pf-main'); pg.wait_for_timeout(200)
+        pg.evaluate("document.getElementById('meBtn').click()"); pg.wait_for_timeout(200); pg.click('#pfEdit'); pg.wait_for_timeout(200)
         pg.fill('#meName',name); pg.fill('#meCity','Ашхабад'); pg.fill('#meHandle',handle); pg.wait_for_timeout(2300); pg.click('#meEditClose'); (pg.click('#meClose') if pg.is_visible('#meClose') else pg.evaluate('window.APP_NAV.back()')); pg.wait_for_timeout(300)
     A=user(extra="localStorage.setItem('auth.test','true');localStorage.setItem('fake.sms','off');localStorage.setItem('fake.needreg','1');"); A.wait_for_timeout(700)
     A.fill('#auPhone','65123456'); A.check('#auTerms'); A.click('#auGo'); A.wait_for_timeout(700)

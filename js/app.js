@@ -790,7 +790,12 @@
      Их всё равно не видно, а телефон тратил на них силы и грелся. */
   (function () {
     var layers = Array.prototype.slice.call(document.querySelectorAll('.page, .assistant'));
-    function sync() { var covered = layers.some(function (n) { return !n.hidden; }); if (covered) { document.documentElement.setAttribute('data-cover', '1'); } else { document.documentElement.removeAttribute('data-cover'); } }
+    function sync() {
+      var open = layers.filter(function (n) { return !n.hidden; }), top = open[open.length - 1];
+      if (open.length) { document.documentElement.setAttribute('data-cover', '1'); } else { document.documentElement.removeAttribute('data-cover'); }
+      /* верхний экран: если у него своё небо, общее под ним не рисуем */
+      if (top && top.id) { document.documentElement.setAttribute('data-top', top.id); } else { document.documentElement.removeAttribute('data-top'); }
+    }
     if (window.MutationObserver) { var mo = new MutationObserver(sync); layers.forEach(function (n) { mo.observe(n, { attributes: true, attributeFilter: ['hidden'] }); }); }
     sync();
   })();

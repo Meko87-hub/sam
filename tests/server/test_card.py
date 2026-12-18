@@ -14,7 +14,7 @@ try:
         ctx.route('**/js/vendor/supabase.js*',lambda r:r.fulfill(body=FAKE,content_type='application/javascript'))
         pg=ctx.new_page(); pg.on('pageerror',lambda e:errs.append(str(e))); pg.goto(U); pg.wait_for_timeout(400); return pg
     # 1. подробное фото: сжимается и страница уходит
-    A=user(); A.evaluate("document.getElementById('meBtn').click()"); A.wait_for_timeout(200); A.click('.pf-main'); A.wait_for_timeout(200)
+    A=user(); A.evaluate("document.getElementById('meBtn').click()"); A.wait_for_timeout(200); A.click('#pfEdit'); A.wait_for_timeout(200)
     with A.expect_file_chooser() as fc: A.click('#meAva')
     fc.value.set_files('shots/noise.jpg'); A.wait_for_timeout(900)
     n=A.evaluate("JSON.parse(localStorage.getItem('me.profile')).photo.length"); ok('подробное фото сжато до предела сервера', 1000<n<=60000, str(n))
@@ -33,7 +33,7 @@ try:
     B.fill('#peQ','slbi'); B.wait_for_timeout(800); ok('находит по началу имени с подчёркиванием', B.locator('.pe-row').count()==1 and 'Сельби' in B.inner_text('.pe-row'))
     B.fill('#peQ','@slbi_xm'); B.wait_for_timeout(800); ok('находит по полному @имени', B.locator('.pe-row').count()==1)
     # 3. сервер недоступен: честная строка и повтор
-    C=user(); C.evaluate("localStorage.setItem('fake.offline','1')"); C.evaluate("document.getElementById('meBtn').click()"); C.wait_for_timeout(200); C.click('.pf-main'); C.fill('#meName','Айка'); C.fill('#meHandle','ayka_test'); C.wait_for_timeout(2600)
+    C=user(); C.evaluate("localStorage.setItem('fake.offline','1')"); C.evaluate("document.getElementById('meBtn').click()"); C.wait_for_timeout(200); C.click('#pfEdit'); C.fill('#meName','Айка'); C.fill('#meHandle','ayka_test'); C.wait_for_timeout(2600)
     print('  строки:', C.inner_text('#meHandleNote'), '|', C.inner_text('#meInfo'))
     ok('без связи: человеку сказано, что страница не ушла', 'связ' in (C.inner_text('#meHandleNote')+C.inner_text('#meInfo')).lower())
     ok('ошибок в консоли нет', not errs, str(errs[:3]))

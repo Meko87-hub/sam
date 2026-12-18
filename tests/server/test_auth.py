@@ -10,7 +10,7 @@ def sync(src,dst):
         v=src.evaluate(f"localStorage.getItem('{k}')")
         if v is not None: dst.evaluate("([k,v])=>localStorage.setItem(k,v)",[k,v])
 def page(pg,name,handle):
-    pg.evaluate("document.getElementById('meBtn').click()"); pg.wait_for_timeout(200); pg.click('.pf-main'); pg.wait_for_timeout(200)
+    pg.evaluate("document.getElementById('meBtn').click()"); pg.wait_for_timeout(200); pg.click('#pfEdit'); pg.wait_for_timeout(200)
     pg.fill('#meName',name); pg.fill('#meCity','Ашхабад'); pg.fill('#meHandle',handle); pg.wait_for_timeout(2300); pg.click('#meEditClose'); (pg.click('#meClose') if pg.is_visible('#meClose') else pg.evaluate('window.APP_NAV.back()')); pg.wait_for_timeout(200)
 def write(pg,handle,text):
     pg.evaluate("document.getElementById('dockPeople').click()"); pg.wait_for_timeout(300); pg.fill('#peQ',handle); pg.wait_for_timeout(700); pg.click('.pe-row'); pg.wait_for_timeout(300)
@@ -77,7 +77,7 @@ try:
     F=user(); sync(A,F); F.goto(U+'?invite=meret&via=qr'); F.wait_for_timeout(600)
     ok('ссылка приглашения запомнена и убрана из адреса', lst(F,'invite.from')['h']=='meret' and 'invite' not in F.url)
     F.evaluate("APP_AUTH.open()"); F.wait_for_timeout(200); ok('в окне видно, кто пригласил', '@meret' in F.inner_text('#auInv'))
-    F.evaluate('APP_AUTH.close()'); F.evaluate("document.getElementById('meBtn').click()"); F.wait_for_timeout(200); F.click('.pf-main'); F.fill('#meName','Нурлы'); F.fill('#meCity','Мары'); F.fill('#meHandle','nurly'); F.wait_for_timeout(2600)
+    F.evaluate('APP_AUTH.close()'); F.evaluate("document.getElementById('meBtn').click()"); F.wait_for_timeout(200); F.click('#pfEdit'); F.fill('#meName','Нурлы'); F.fill('#meCity','Мары'); F.fill('#meHandle','nurly'); F.wait_for_timeout(2600)
     d=json.loads(F.evaluate("localStorage.getItem('fake.db')")); ok('приглашение засчитано, через QR', any(x['via']=='qr' for x in d.get('invites',[])), d.get('invites'))
     sync(F,A); A.click('#invX'); A.evaluate("APP_AUTH.invite()"); A.wait_for_timeout(700)
     ok('у пригласившего: 1 друг', 'Вы пригласили: 1' in A.inner_text('#invCount') and 'Нурлы' in A.inner_text('#invPeople'), A.inner_text('#invCount'))
