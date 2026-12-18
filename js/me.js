@@ -309,7 +309,7 @@
     drawTab();
   }
   /* ---------- быстрые кнопки ---------- */
-  var ICON = { coupons: '<path d="M4 7h16v3a2 2 0 000 4v3H4v-3a2 2 0 000-4z"></path><path d="M10 7v10" stroke-dasharray="2 2"></path>', redeem: '<path d="M5 12l4 4 10-10"></path>', deals: '<path d="M8 6h11M8 12h11M8 18h7"></path><path d="M4 6h.01M4 12h.01M4 18h.01"></path>',
+  var ICON = { wallet: '<path d="M4 7.5A2.5 2.5 0 016.5 5H18v3"/><path d="M4 7.5V17a2 2 0 002 2h13a1 1 0 001-1V9a1 1 0 00-1-1H6.5A2.5 2.5 0 014 5.5"/><circle cx="16" cy="13.5" r="1.2"/>', coupons: '<path d="M4 7h16v3a2 2 0 000 4v3H4v-3a2 2 0 000-4z"></path><path d="M10 7v10" stroke-dasharray="2 2"></path>', redeem: '<path d="M5 12l4 4 10-10"></path>', deals: '<path d="M8 6h11M8 12h11M8 18h7"></path><path d="M4 6h.01M4 12h.01M4 18h.01"></path>',
     write: '<path d="M4 5.5h16v10.5H9.5L5 20v-4H4z"/>',
     save: '<path d="M7 4h10v16l-5-4-5 4z"/>',
     share: '<path d="M12 15V4M7.5 8.5L12 4l4.5 4.5M5 13v6h14v-6"/>',
@@ -344,6 +344,7 @@
   function drawRail(p, own) {
     var main = $('pfRail'), rare = $('pfRare'); main.textContent = ''; rare.textContent = '';
     if (own) {
+      main.appendChild(rb('wallet', 'Кошелёк', function () { window.APP_FEED.wallet(); }));
       main.appendChild(rb('coupons', 'Мои купоны', function () { window.APP_FEED.coupons(); }));
       if (window.APP_BIZ && window.APP_BIZ.pages().length) { main.appendChild(rb('redeem', 'Погасить купон', function () { window.APP_FEED.redeem(); })); }
       var dl = rb('deals', 'Мои запросы', function () { window.APP_DEALS.openList(); }); if (document.getElementById('dockDeals').classList.contains('news')) { dl.classList.add('news'); } main.appendChild(dl);

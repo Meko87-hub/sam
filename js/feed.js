@@ -489,12 +489,83 @@
         var r = el('button', 'bo-row'); r.type = 'button'; var t = el('span', 'bo-t'); t.appendChild(el('strong', '', NAMES[k][0])); t.appendChild(el('span', '', NAMES[k][1] + ' · ' + x.days + ' ' + (x.days === 1 ? 'день' : (x.days < 5 ? 'дня' : 'дней')))); r.appendChild(t); r.appendChild(el('em', '', money(x.price, x.cur)));
         r.addEventListener('click', function () {
           r.disabled = true;
-          SRV.orderBoost(p.id, k).then(function () { b.textContent = ''; b.appendChild(el('p', 'bo-done', 'Заявка принята: «' + NAMES[k][0] + '», ' + money(x.price, x.cur) + '.')); b.appendChild(el('p', 'fd-sheet-rule', PAY + ' После оплаты публикация продвинется сама.')); })
+          SRV.orderBoost(p.id, k).then(function (oid) { payBoost(b, oid, NAMES[k][0], x); })
             .catch(function (e) { r.disabled = false; toast(e && e.noFn ? 'Продвижение включится после обновления базы.' : 'Заявка не отправилась: нет связи.'); });
         });
         b.appendChild(r);
       });
-      b.appendChild(el('p', 'fd-sheet-rule', 'Платите только за выбранное. Скоро — оплата из своего кошелька в приложении.'));
+      b.appendChild(el('p', 'fd-sheet-rule', 'Платите только за выбранное: из кошелька сразу или через оператора.'));
+    });
+  }
+  /* ---------- кошелёк: баланс в манатах, пополнение через оператора, оплата продвижения ---------- */
+  var WICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5A2.5 2.5 0 016.5 5H18v3"/><path d="M4 7.5V17a2 2 0 002 2h13a1 1 0 001-1V9a1 1 0 00-1-1H6.5A2.5 2.5 0 014 5.5"/><circle cx="16" cy="13.5" r="1.2"/></svg>';
+  function txName(t) { return { topup: 'Пополнение', boost: 'Продвижение', refund: 'Возврат', bonus: 'Подарок' }[t.kind] || 'Операция'; }
+  function payBoost(b, oid, name, x) {
+    b.textContent = '';
+    b.appendChild(el('p', 'bo-done', 'Заявка: «' + name + '», ' + money(x.price, x.cur) + '.'));
+    var box = el('div', 'wl-pay'); box.appendChild(el('p', 'fd-sheet-empty', 'Проверяю кошелёк…')); b.appendChild(box);
+    var viaOp = el('p', 'fd-sheet-rule', 'Или через оператора: ' + PAY + ' После оплаты публикация продвинется сама.'); b.appendChild(viaOp);
+    if (x.cur !== 'TMT' || !SRV.walletMe) { box.textContent = ''; return; }
+    SRV.walletMe().then(function (w) {
+      box.textContent = ''; var bal = +w.balance;
+      if (bal >= +x.price) {
+        var go = el('button', 'wl-main', 'Оплатить из кошелька · ' + money(x.price, 'TMT')); go.type = 'button'; go.id = 'wlPayBoost';
+        box.appendChild(go); box.appendChild(el('p', 'wl-note', 'На счету ' + money(bal, 'TMT') + '. Включится сразу.'));
+        go.addEventListener('click', function () {
+          go.disabled = true; go.textContent = 'Оплачиваю…';
+          SRV.boostPayWallet(oid).then(function (left) {
+            b.textContent = ''; b.appendChild(el('p', 'bo-done', 'Готово: «' + name + '» включено на ' + x.days + ' ' + (x.days === 1 ? 'день' : (x.days < 5 ? 'дня' : 'дней')) + '.'));
+            b.appendChild(el('p', 'wl-note', 'В кошельке осталось ' + money(left, 'TMT') + '.')); loadedAt = 0; refresh();
+          }).catch(function (e) { go.disabled = false; go.textContent = 'Оплатить из кошелька · ' + money(x.price, 'TMT'); toast(e && /Не хватает|оплачена|оператора/.test(e.message) ? e.message : 'Оплата не прошла: нет связи. Деньги не списаны.'); });
+        });
+      } else {
+        box.appendChild(el('p', 'wl-note', 'В кошельке ' + money(bal, 'TMT') + ' — не хватает ' + money(+x.price - bal, 'TMT') + '.'));
+        var up = el('button', 'wl-main ghost', 'Пополнить кошелёк'); up.type = 'button'; up.addEventListener('click', function () { topup(Math.max(20, Math.ceil(+x.price - bal))); }); box.appendChild(up);
+      }
+    }).catch(function () { box.textContent = ''; });
+  }
+  function wallet() {
+    var b = pop('Кошелёк'); b.appendChild(el('p', 'fd-sheet-empty', 'Загружаю…'));
+    SRV.walletMe().then(function (w) {
+      b.textContent = '';
+      var top = el('div', 'wl-top'), ic = el('span', 'wl-ic'); ic.innerHTML = WICON; top.appendChild(ic);
+      var sum = el('div', 'wl-sum'); sum.appendChild(el('span', '', 'На счету')); var big = el('strong', '', money(w.balance, 'TMT')); big.id = 'wlBalance'; sum.appendChild(big); top.appendChild(sum); b.appendChild(top);
+      var add = el('button', 'wl-main', 'Пополнить'); add.type = 'button'; add.id = 'wlAdd'; add.addEventListener('click', function () { topup(); }); b.appendChild(add);
+      (w.wait || []).forEach(function (t) {
+        var r = el('div', 'wl-wait'), tt = el('div', 'wl-t'); tt.appendChild(el('strong', '', '+' + money(t.amount, 'TMT') + ' · ждёт оператора')); tt.appendChild(el('span', '', (t.method === 'cash' ? 'Наличными' : 'Переводом') + ' · ' + dayText(t.created_at))); r.appendChild(tt);
+        var c = el('button', 'wl-x', 'Отменить'); c.type = 'button'; c.addEventListener('click', function () { if (!c.dataset.sure) { c.dataset.sure = '1'; c.textContent = 'Точно?'; return; } c.disabled = true; SRV.topupCancel(t.id).then(function () { wallet(); }).catch(function () { c.disabled = false; toast('Нет связи.'); }); }); r.appendChild(c);
+        b.appendChild(r);
+      });
+      b.appendChild(el('h3', 'wl-h', 'История'));
+      if (!(w.tx || []).length) { b.appendChild(el('p', 'fd-sheet-empty', 'Операций пока нет.')); }
+      (w.tx || []).forEach(function (t) {
+        var r = el('div', 'wl-tx'), tt = el('div', 'wl-t'); tt.appendChild(el('strong', '', txName(t))); tt.appendChild(el('span', '', (t.note ? t.note + ' · ' : '') + dayText(t.created_at))); r.appendChild(tt);
+        r.appendChild(el('em', +t.amount > 0 ? 'plus' : 'minus', (+t.amount > 0 ? '+' : '−') + money(Math.abs(+t.amount), ''))); b.appendChild(r);
+      });
+      b.appendChild(el('p', 'fd-sheet-rule', 'Кошелёк — для продвижения публикаций. Баланс меняется только при пополнении и оплате; всё видно в истории.'));
+    }).catch(function (e) { b.textContent = ''; b.appendChild(el('p', 'fd-sheet-empty', e && e.noFn ? 'Кошелёк включится после обновления базы.' : 'Нет связи. Попробуйте позже.')); });
+  }
+  function topup(want) {
+    var b = pop('Пополнить кошелёк'), amount = want || 50, method = 'cash';
+    var opts = el('div', 'po-opts tight wl-amounts'), inp = el('input', 'wl-in'); inp.id = 'wlAmount'; inp.type = 'number'; inp.inputMode = 'decimal'; inp.min = '5'; inp.max = '10000'; inp.placeholder = 'Своя сумма'; 
+    var res = el('div', 'cp-res');
+    function mark() { res.textContent = ''; Array.prototype.forEach.call(opts.children, function (o) { o.classList.toggle('on', +o.dataset.v === amount); }); }
+    [20, 50, 100, 200].forEach(function (v) { var o = el('button', 'po-opt', v + ' TMT'); o.type = 'button'; o.dataset.v = v; o.addEventListener('click', function () { amount = v; inp.value = ''; mark(); }); opts.appendChild(o); });
+    if ([20, 50, 100, 200].indexOf(amount) < 0) { inp.value = amount; }
+    inp.addEventListener('input', function () { amount = +inp.value || 0; mark(); });
+    b.appendChild(el('p', 'wl-lbl', 'Сумма')); b.appendChild(opts); b.appendChild(inp); mark();
+    var ms = el('div', 'po-opts tight'); [['cash', 'Наличными'], ['bank', 'Переводом']].forEach(function (m) { var o = el('button', 'po-opt' + (m[0] === method ? ' on' : ''), m[1]); o.type = 'button'; o.addEventListener('click', function () { method = m[0]; Array.prototype.forEach.call(ms.children, function (z) { z.classList.toggle('on', z === o); }); }); ms.appendChild(o); });
+    b.appendChild(el('p', 'wl-lbl', 'Как отдадите деньги')); b.appendChild(ms);
+    var go = el('button', 'wl-main', 'Отправить заявку'); go.type = 'button'; go.id = 'wlSend'; b.appendChild(go); b.appendChild(res);
+    b.appendChild(el('p', 'fd-sheet-rule', PAY + ' Баланс пополнится, когда оператор подтвердит, что деньги получены.'));
+    go.addEventListener('click', function () {
+      if (!(amount >= 5 && amount <= 10000)) { res.className = 'cp-res bad'; res.textContent = 'Сумма от 5 до 10 000 TMT.'; return; }
+      go.disabled = true; res.className = 'cp-res'; res.textContent = 'Отправляю…';
+      SRV.topupRequest(amount, method).then(function () {
+        b.textContent = ''; b.appendChild(el('p', 'bo-done', 'Заявка на ' + money(amount, 'TMT') + ' отправлена.'));
+        b.appendChild(el('p', 'fd-sheet-rule', PAY + ' Как только оператор подтвердит, деньги появятся в кошельке.'));
+        var back = el('button', 'wl-main ghost', 'К кошельку'); back.type = 'button'; back.addEventListener('click', wallet); b.appendChild(back);
+      }).catch(function (e) { go.disabled = false; res.className = 'cp-res bad'; res.textContent = e && e.noFn ? 'Кошелёк включится после обновления базы.' : (e && /заявки|Сумма|сумм/.test(e.message) ? e.message : 'Нет связи. Заявка не отправлена.'); });
     });
   }
   var postsById = {};
@@ -525,7 +596,7 @@
   window.APP_FEED = { place: placeOf, refresh: refresh, go: go, open: open, close: close,
     /* после публикации: лента сверху и свежая */
     fresh: function (t) { hideAll(); cur = 'feed'; if (t) { tab = t; save('feed.tab', t); savedMode = false; tabs(); } loadedAt = 0; refresh(); list.scrollTop = 0; },
-    coupons: coupons, redeem: redeem,
+    coupons: coupons, redeem: redeem, wallet: wallet, topup: topup,
     /* объявление, открытое с полки сообщества */
     view: function (p, data) { (data.people || []).forEach(function (x) { peopleById[x.id] = x; }); (data.shops || []).forEach(function (x) { shopsById[x.id] = x; }); if (data.me) { peopleById[data.me.id] = data.me; } mine = data.mine || mine; var c = postCard(p); if (!c) { return; } var b = $('adBody'); b.textContent = ''; b.appendChild(c); $('adView').hidden = false; },
     price: function (p) { var u = ((p.facts || []).filter(function (x) { return x && x[0] === '_unit'; })[0] || [])[1] || ''; return typeof p.price === 'number' ? ((u === 'от' ? 'от ' : '') + String(p.price).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' ' + (p.cur || '') + (u && u !== 'от' ? ' ' + u : '')) : ''; },

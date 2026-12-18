@@ -28,7 +28,7 @@ try:
     A=user(); page(A,'Мерет','meret'); A.evaluate("localStorage.setItem('app.hand','left')")
     A.evaluate("document.getElementById('meBtn').click()"); A.wait_for_timeout(500)
     ok('крестика на своей странице нет', A.is_hidden('#meClose'))
-    rail=A.locator('#pfRail .pf-rl').all_inner_texts(); ok('сбоку только купоны и запросы', rail==['Мои купоны','Мои запросы'], rail)
+    rail=A.locator('#pfRail .pf-rl').all_inner_texts(); ok('сбоку кошелёк, купоны и запросы', rail==['Кошелёк','Мои купоны','Мои запросы'], rail)
     r_n=A.locator('#pfName').bounding_box(); r_e=A.locator('#pfEdit').bounding_box()
     ok('карандаш справа от имени, маленький', A.is_visible('#pfEdit') and r_e['x']>r_n['x']+r_n['width']-2 and abs((r_e['y']+r_e['height']/2)-(r_n['y']+r_n['height']/2))<10 and r_e['width']<=34)
     ri=A.locator('#pfInvite').bounding_box(); ro=A.locator('#pfLogout').bounding_box()

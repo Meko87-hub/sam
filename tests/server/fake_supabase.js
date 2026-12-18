@@ -113,7 +113,7 @@ rows = rows.filter(function (r) { return r.id === u.id; });
       from: function (t) { return new Q(t); },
       rpc: function (name, args) {
         if (name === 'my_posts') { if (localStorage.getItem('fake.noposts') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'no function' } }); } var pd = db(), pu = me(); return Promise.resolve({ data: (pd.posts || []).filter(function (r) { return r.author === pu.id; }).map(function (r) { return r.id; }), error: null }); }
-        if (['promo_info', 'create_promo', 'take_coupon', 'my_coupons', 'redeem_coupon', 'order_boost', 'post_boosts', 'boost_paid'].indexOf(name) >= 0) {
+        if (['promo_info', 'create_promo', 'take_coupon', 'my_coupons', 'redeem_coupon', 'order_boost', 'post_boosts', 'boost_paid', 'wallet_me', 'topup_request', 'topup_cancel', 'topup_paid', 'boost_pay_wallet', 'wallet_total'].indexOf(name) >= 0) {
           if (localStorage.getItem('fake.nopromo') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + name } }); }
           if (localStorage.getItem('fake.offline') === '1') { return Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }); }
           var pd2 = db(), pu2 = me(); ['promos', 'coupons', 'boost_orders'].forEach(function (k) { pd2[k] = pd2[k] || []; });
@@ -150,6 +150,15 @@ rows = rows.filter(function (r) { return r.id === u.id; });
             var p3 = (pd2.posts || []).filter(function (x) { return x.id === k.post; })[0] || {};
             return OK([{ saved: k.saved, cur: m3.cur, title: p3.title, reward: k.reward, pct: k.pct }]);
           }
+          if (/^(wallet_me|topup_|boost_pay_wallet)/.test(name) && localStorage.getItem('fake.nowallet') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + name } }); }
+          pd2.wallets = pd2.wallets || {}; pd2.wallet_tx = pd2.wallet_tx || []; pd2.topups = pd2.topups || [];
+          var move = function (who, amt, kind, note) { var b0 = +(pd2.wallets[who] || 0); if (b0 + amt < 0) { return null; } pd2.wallets[who] = Math.round((b0 + amt) * 100) / 100; pd2.wallet_tx.push({ id: pd2.wallet_tx.length + 1, person: who, amount: amt, kind: kind, note: note, balance_after: pd2.wallets[who], created_at: new Date().toISOString() }); return pd2.wallets[who]; };
+          if (name === 'wallet_total') { var sm = 0; for (var wk in pd2.wallets) { sm += +pd2.wallets[wk]; } return OK(sm); }
+          if (name === 'wallet_me') { return OK({ balance: +(pd2.wallets[pu2.id] || 0), tx: pd2.wallet_tx.filter(function (t) { return t.person === pu2.id; }).reverse(), wait: pd2.topups.filter(function (t) { return t.person === pu2.id && t.status === 'wait'; }).reverse() }); }
+          if (name === 'topup_request') { if (!(args.amount >= 5 && args.amount <= 10000)) { return NO('check'); } if (pd2.topups.filter(function (t) { return t.person === pu2.id && t.status === 'wait'; }).length >= 3) { return NO('У вас уже 3 заявки ждут подтверждения.'); } var tp = { id: pd2.topups.length + 1, person: pu2.id, amount: args.amount, method: args.method, status: 'wait', created_at: new Date().toISOString() }; pd2.topups.push(tp); return OK(tp.id); }
+          if (name === 'topup_cancel') { var tc = pd2.topups.filter(function (t) { return t.id === args.t && t.person === pu2.id && t.status === 'wait'; })[0]; if (tc) { tc.status = 'cancel'; } return OK(!!tc || null); }
+          if (name === 'topup_paid') { var tq = pd2.topups.filter(function (t) { return t.id === args.t && t.status === 'wait'; })[0]; if (!tq) { return OK(false); } tq.status = args.ok ? 'paid' : 'cancel'; if (args.ok) { move(tq.person, +tq.amount, 'topup', tq.method === 'cash' ? 'Пополнение наличными' : 'Пополнение переводом'); } return OK(true); }
+          if (name === 'boost_pay_wallet') { var ow = pd2.boost_orders.filter(function (o) { return o.id === args.o && o.who === pu2.id && o.status === 'wait'; })[0]; if (!ow) { return NO('Заявка не найдена или уже оплачена.'); } var left = move(pu2.id, -ow.price, 'boost', 'Продвижение публикации'); if (left === null) { return NO('Не хватает денег в кошельке.'); } ow.status = 'paid'; ow.paid_by = 'wallet'; ow.paid_at = new Date().toISOString(); ow.until = new Date(Date.now() + ow.days * 86400000).toISOString(); return OK(left); }
           if (name === 'order_boost') {
             var p4 = (pd2.posts || []).filter(function (x) { return x.id === args.p && x.author === pu2.id; })[0]; if (!p4) { return NO('поднять можно только свою публикацию'); }
             var pr = { up: [5, 1], color: [3, 7], urgent: [3, 7] }[args.k]; if (!pr) { return NO('нет такой услуги'); }

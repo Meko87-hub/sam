@@ -319,6 +319,10 @@
     redeemCoupon: function (code, shop) { return ready().then(function () { return client.rpc('redeem_coupon', { c: code, s: shop }); }).then(function (r) { if (r.error) { if (noFn(r.error)) { var e = new Error('нужно обновление базы'); e.noFn = true; throw e; } fail(r.error); } return (r.data || [])[0] || null; }); },
     boostPrices: function () { return ready().then(function () { return client.from('boost_prices').select('kind, price, cur, days'); }).then(function (r) { return r.error ? null : (r.data || []); }); },
     orderBoost: function (post, kind) { return rpcN('order_boost', { p: post, k: kind }); },
+    walletMe: function () { return rpcN('wallet_me', {}).then(function (w) { return w || { balance: 0, tx: [], wait: [] }; }); },
+    topupRequest: function (amount, method) { return rpcN('topup_request', { amount: amount, method: method }); },
+    topupCancel: function (id) { return rpcN('topup_cancel', { t: id }); },
+    boostPayWallet: function (order) { return rpcN('boost_pay_wallet', { o: order }); },
     myOrders: function () { return ready().then(function () { return client.from('boost_orders').select('id, post, kind, price, cur, days, status, created_at, until').order('created_at', { ascending: false }).limit(50); }).then(function (r) { return r.error ? [] : (r.data || []); }); },
     postBoosts: function (ids) {
       if (!ids.length) { return Promise.resolve({}); }

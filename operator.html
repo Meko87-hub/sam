@@ -126,9 +126,32 @@
     var mstr = month.getFullYear() + '-' + (month.getMonth() < 9 ? '0' : '') + (month.getMonth() + 1) + '-01';
     return Promise.all([
       db.from('boost_orders').select('id, post, kind, price, cur, days, status, created_at').eq('status', 'wait').order('created_at').limit(200),
-      db.rpc('shop_fees', { month_start: mstr })
+      db.rpc('shop_fees', { month_start: mstr }),
+      db.from('topups').select('id, amount, method, created_at').eq('status', 'wait').order('created_at').limit(200),
+      db.rpc('wallet_total')
     ]).then(function (r) {
       box.textContent = '';
+      if (!r[2].error) {
+        var tops = r[2].data || [];
+        box.appendChild(el('h2', '', 'Пополнения кошельков — ждут подтверждения: ' + tops.length));
+        if (!r[3].error) { box.appendChild(el('small', '', 'Всего денег в кошельках людей: ' + (r[3].data || 0) + ' TMT')); }
+        if (!tops.length) { box.appendChild(el('p', 'card', 'Новых заявок на пополнение нет.')); }
+        tops.forEach(function (t) {
+          var c = el('div', 'card new');
+          c.appendChild(el('div', '', '+' + t.amount + ' TMT · ' + (t.method === 'cash' ? 'наличными' : 'переводом') + ' · ' + when(t.created_at)));
+          c.appendChild(el('small', '', 'Заявка №' + t.id + '. Зачисляйте, только когда деньги у вас.'));
+          var row = el('div', 'bar');
+          [['Деньги получены', true], ['Отменить', false]].forEach(function (x) {
+            var b = el('button', x[1] ? 'small' : 'ghost small', x[0]); b.type = 'button';
+            b.addEventListener('click', function () {
+              if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = x[1] ? 'Точно получены?' : 'Точно отменить?'; return; }
+              b.disabled = true; db.rpc('topup_paid', { t: t.id, ok: x[1] }).then(function (rr) { check(rr); msg(x[1] ? 'Зачислено: +' + t.amount + ' TMT в кошелёк.' : 'Заявка отменена.'); loadMoney(); }).catch(function (e) { b.disabled = false; msg('Не получилось: ' + e.message); });
+            });
+            row.appendChild(b);
+          });
+          c.appendChild(row); box.appendChild(c);
+        });
+      } else if (!/topups|schema cache|does not exist/i.test(r[2].error.message)) { box.appendChild(el('p', 'card', 'Пополнения не загрузились: ' + r[2].error.message)); }
       if (r[0].error && /boost_orders|schema cache|does not exist/i.test(r[0].error.message)) { box.appendChild(el('p', 'card', 'Оплаты включатся после выполнения 15-promo.txt в Supabase.')); return; }
       var orders = check(r[0]) || [];
       box.appendChild(el('h2', '', 'Заявки на продвижение — ждут оплаты: ' + orders.length));

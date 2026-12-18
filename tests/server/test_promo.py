@@ -63,7 +63,7 @@ try:
     A.click('#fdPopClose'); A.evaluate("window.APP_FEED.go('feed')"); A.wait_for_timeout(500)
     A.locator('.fd-post').first.locator('[aria-label="Поднять"]').click(); A.wait_for_timeout(700)
     ok('продвижение: три услуги с ценами', A.locator('.bo-row').count()==3 and '5 TMT' in A.inner_text('#fdPopBody')); A.screenshot(path='shots/promo_boost.png')
-    A.click('.bo-row >> nth=1'); A.wait_for_timeout(700); ok('заявка принята, ждёт оплаты', 'Заявка принята' in A.inner_text('#fdPopBody') and D(A)['boost_orders'][0]['status']=='wait')
+    A.click('.bo-row >> nth=1'); A.wait_for_timeout(700); ok('заявка принята, ждёт оплаты', 'Заявка:' in A.inner_text('#fdPopBody') and D(A)['boost_orders'][0]['status']=='wait')
     A.click('#fdPopClose'); A.evaluate("window.APP_SAM && 0"); A.evaluate("window.supabase && 0")
     A.evaluate("(()=>{const d=JSON.parse(localStorage.getItem('fake.db'));const o=d.boost_orders[0];o.status='paid';o.paid_at=new Date().toISOString();o.until=new Date(Date.now()+7*864e5).toISOString();localStorage.setItem('fake.db',JSON.stringify(d))})()")
     A.reload(); A.wait_for_timeout(2500); ok('после оплаты оператором — золотая рамка', A.locator('.fd-post.fd-color').count()==1)
