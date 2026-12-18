@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="СЭМ">
-<link rel="stylesheet" href="css/app.css?v=12180727">
+<link rel="stylesheet" href="css/app.css?v=12180737">
 </head>
 <body>
 <div class="app" id="app">
@@ -68,7 +68,7 @@
   <!-- Лента «Рядом»: главный экран приложения -->
   <section class="feed" id="feed" aria-label="Лента">
     <div class="fd-top">
-      <small class="ver" id="ver">версия 18.12 07:27</small>
+      <small class="ver" id="ver">версия 18.12 07:37</small>
       <button type="button" class="fd-new" id="fdNew" aria-label="Новая публикация" hidden><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
       <div class="fd-tabs2" id="fdTabs" role="tablist" aria-label="Лента">
         <button type="button" role="tab" data-tab="friends">Друзья</button>
@@ -673,6 +673,19 @@
         <input type="text" class="au-in" id="auCityOther" maxlength="60" placeholder="Другой город или посёлок" hidden>
         <button type="button" class="big-btn" id="auDone" disabled>Готово</button>
       </div>
+      <div class="au-step" id="auPerm" hidden>
+        <h2>Разрешения СЭМ</h2>
+        <p class="au-lead">Это стандартные настройки приложения. Телефон спросит разрешение для каждого пункта. Отключить любое можно потом в настройках телефона или браузера.</p>
+        <div class="au-perms" id="auPerms">
+          <div class="au-pm" data-p="mic"><span class="au-pm-ic"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0013 0M12 17.5V21"/></svg></span><span class="au-pm-t"><strong>Микрофон</strong><small>Звонки, голосовые сообщения, «Расскажи СЭМу»</small></span><em></em></div>
+          <div class="au-pm" data-p="cam"><span class="au-pm-ic"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="13" height="10" rx="2.5"/><path d="M16 11l5-3v8l-5-3"/></svg></span><span class="au-pm-t"><strong>Камера</strong><small>Видеозвонки, фото, сканер QR-кода</small></span><em></em></div>
+          <div class="au-pm" data-p="geo"><span class="au-pm-ic"><svg viewBox="0 0 24 24"><path d="M12 21s-6.5-5.6-6.5-10.5a6.5 6.5 0 0113 0C18.5 15.4 12 21 12 21z"/><circle cx="12" cy="10.5" r="2.3"/></svg></span><span class="au-pm-t"><strong>Геолокация</strong><small>Отправить место в чате, найти, что рядом. Только когда вы сами нажмёте</small></span><em></em></div>
+          <div class="au-pm" data-p="push"><span class="au-pm-ic"><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0112 0v5l1.5 2h-15zM10 20a2 2 0 004 0"/></svg></span><span class="au-pm-t"><strong>Уведомления</strong><small>Звонки и сообщения, когда СЭМ закрыт</small></span><em></em></div>
+        </div>
+        <small class="au-note" id="auPermNote"></small>
+        <button type="button" class="big-btn" id="auPermGo">Разрешить</button>
+        <button type="button" class="au-link" id="auPermSkip">Пропустить</button>
+      </div>
     </div>
     <div class="au-cclist" id="auCcList" hidden role="listbox" aria-label="Выберите страну"></div>
   </section>
@@ -747,29 +760,29 @@
 
   <div class="toast" id="toast" role="status" hidden></div>
 </div>
-<script src="js/faq.js?v=12180727"></script>
-<script src="js/matcher.js?v=12180727"></script>
-<script src="js/region.js?v=12180727"></script>
-<script src="js/places.js?v=12180727"></script>
-<script src="js/catalog.js?v=12180727"></script>
-<script src="js/vendor/supabase.js?v=12180727"></script>
-<script src="js/config.js?v=12180727"></script>
-<script src="js/server.js?v=12180727"></script>
-<script src="js/app.js?v=12180727"></script>
-<script src="js/deals.js?v=12180727"></script>
-<script src="js/me.js?v=12180727"></script>
-<script src="js/biz.js?v=12180727"></script>
-<script src="js/forms.js?v=12180727"></script>
-<script src="js/geo.js?v=12180727"></script>
-<script src="js/subpics.js?v=12180727"></script>
-<script src="js/comm.js?v=12180727"></script>
-<script src="js/feed.js?v=12180727"></script>
-<script src="js/tell.js?v=12180727"></script>
-<script src="js/ads.js?v=12180727"></script>
-<script src="js/chat.js?v=12180727"></script>
-<script src="js/auth.js?v=12180727"></script>
-<script src="js/call.js?v=12180727"></script>
-<script src="js/push.js?v=12180727"></script>
-<script src="js/home.js?v=12180727"></script>
+<script src="js/faq.js?v=12180737"></script>
+<script src="js/matcher.js?v=12180737"></script>
+<script src="js/region.js?v=12180737"></script>
+<script src="js/places.js?v=12180737"></script>
+<script src="js/catalog.js?v=12180737"></script>
+<script src="js/vendor/supabase.js?v=12180737"></script>
+<script src="js/config.js?v=12180737"></script>
+<script src="js/server.js?v=12180737"></script>
+<script src="js/app.js?v=12180737"></script>
+<script src="js/deals.js?v=12180737"></script>
+<script src="js/me.js?v=12180737"></script>
+<script src="js/biz.js?v=12180737"></script>
+<script src="js/forms.js?v=12180737"></script>
+<script src="js/geo.js?v=12180737"></script>
+<script src="js/subpics.js?v=12180737"></script>
+<script src="js/comm.js?v=12180737"></script>
+<script src="js/feed.js?v=12180737"></script>
+<script src="js/tell.js?v=12180737"></script>
+<script src="js/ads.js?v=12180737"></script>
+<script src="js/chat.js?v=12180737"></script>
+<script src="js/auth.js?v=12180737"></script>
+<script src="js/call.js?v=12180737"></script>
+<script src="js/push.js?v=12180737"></script>
+<script src="js/home.js?v=12180737"></script>
 </body>
 </html>

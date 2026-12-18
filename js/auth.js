@@ -53,7 +53,7 @@
   function refresh() { if (!ONLINE) { return Promise.resolve(false); } return SRV.registered().then(function (r) { reg = r; return r; }); }
 
   /* ---------- окно входа ---------- */
-  function step(id) { ['auStart', 'auCode', 'auPlace'].forEach(function (s) { $(s).hidden = s !== id; }); $('auth').scrollTop = 0; }
+  function step(id) { ['auStart', 'auCode', 'auPlace', 'auPerm'].forEach(function (s) { $(s).hidden = s !== id; }); $('auth').scrollTop = 0; }
   function drawCc() { $('auCc').textContent = cc.f + (cc.c ? ' +' + cc.c : ' +'); $('auPhone').placeholder = cc.other ? cc.ex : cc.ex; check(); }
   function setMethod(m) {
     method = m; Array.prototype.forEach.call($('auTabs').children, function (b) { var on = b.getAttribute('data-m') === m; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
@@ -180,12 +180,68 @@
     $('auDone').disabled = true;
     SRV.accountSave({ country: country, region: place.region, city: city, phone: contact.kind === 'phone' ? contact.value : '', email: contact.kind === 'email' ? contact.value : '' })
       .catch(function () { return null; })
-      .then(function () {
+      .then(function () { if (needPerm()) { askPerm(finish); } else { finish(); } });
+  }
+  function finish() {
         close(); claim(); window.dispatchEvent(new Event('sam:auth'));
         if (window.APP_ME && !window.APP_ME.ready()) { toast('Последний шаг: имя и @имя, по которому вас найдут друзья.'); window.APP_ME.edit(); }
         else { toast(reg ? 'Готово! Ваша страница защищена.' : 'Готово! Место сохранено.'); }
+  }
+
+  /* ---------- разрешения устройства: один раз после регистрации ----------
+     Каждое разрешение даёт сам телефон. Отказ ничего не ломает: функция попросит снова, когда понадобится. */
+  function needPerm() { return !get('perm.asked', false) && (!navigator.webdriver || get('auth.test', false)); }
+  var permNext = null, PERM_ON = { granted: 1 }, PST = {};
+  function pmark(k, st) {
+    PST[k] = st; var row = document.querySelector('.au-pm[data-p="' + k + '"]'); if (!row) { return; }
+    row.className = 'au-pm ' + (st || ''); row.querySelector('em').textContent = st === 'granted' ? 'Разрешено' : (st === 'denied' ? 'Выключено' : (st === 'wait' ? 'Спрашиваем…' : (st === 'none' ? 'Нет на устройстве' : '')));
+  }
+  function pquery(name, k) {
+    if (!navigator.permissions || !navigator.permissions.query) { return; }
+    navigator.permissions.query({ name: name }).then(function (r) { if (r.state !== 'prompt') { pmark(k, r.state); } }).catch(function () { /* браузер не сообщает */ });
+  }
+  function askPerm(next) {
+    permNext = next || null; PST = {}; ['mic', 'cam', 'geo', 'push'].forEach(function (k) { pmark(k, ''); });
+    pquery('microphone', 'mic'); pquery('camera', 'cam'); pquery('geolocation', 'geo'); if (window.Notification) { pmark('push', Notification.permission === 'granted' ? 'granted' : (Notification.permission === 'denied' ? 'denied' : '')); } else { pmark('push', 'none'); }
+    $('auPermNote').textContent = ''; $('auPermGo').disabled = false; $('auPermGo').textContent = 'Разрешить'; $('auPermSkip').hidden = false;
+    if ($('auth').hidden) { $('auth').hidden = false; document.documentElement.classList.add('au-open'); }
+    step('auPerm');
+  }
+  function media() {
+    if (PST.mic === 'granted' && PST.cam === 'granted') { return Promise.resolve(); }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { pmark('mic', 'none'); pmark('cam', 'none'); return Promise.resolve(); }
+    pmark('mic', 'wait'); pmark('cam', 'wait');
+    function stop(s) { s.getTracks().forEach(function (t) { t.stop(); }); }
+    return navigator.mediaDevices.getUserMedia({ audio: true, video: true }).then(function (s) { stop(s); pmark('mic', 'granted'); pmark('cam', 'granted'); })
+      .catch(function () {
+        /* камеры может не быть: спрашиваем микрофон отдельно */
+        return navigator.mediaDevices.getUserMedia({ audio: true }).then(function (s) { stop(s); pmark('mic', 'granted'); pmark('cam', 'denied'); })
+          .catch(function () { pmark('mic', 'denied'); pmark('cam', 'denied'); });
       });
   }
+  function geo() {
+    if (PST.geo === 'granted') { return Promise.resolve(); }
+    if (!navigator.geolocation) { pmark('geo', 'none'); return Promise.resolve(); }
+    pmark('geo', 'wait');
+    /* только разрешение: место не сохраняем и никуда не отправляем */
+    return new Promise(function (ok) { navigator.geolocation.getCurrentPosition(function () { pmark('geo', 'granted'); ok(); }, function (e) { pmark('geo', e && e.code === 1 ? 'denied' : 'granted'); ok(); }, { timeout: 12000, maximumAge: 600000 }); });
+  }
+  function notif() {
+    if (PST.push === 'granted' || PST.push === 'none' || !window.APP_PUSH) { return Promise.resolve(); }
+    pmark('push', 'wait');
+    return window.APP_PUSH.enable().then(function (on) { pmark('push', on ? 'granted' : (window.Notification && Notification.permission === 'denied' ? 'denied' : '')); }).catch(function () { pmark('push', ''); });
+  }
+  function permDone() { put('perm.asked', true); var n = permNext; permNext = null; if (n) { n(); } else { close(); } }
+  $('auPermGo').addEventListener('click', function () {
+    if ($('auPermGo').textContent === 'Готово') { permDone(); return; }
+    $('auPermGo').disabled = true; $('auPermSkip').hidden = true; $('auPermNote').textContent = 'Отвечайте на вопросы телефона…';
+    media().then(geo).then(notif).then(function () {
+      var off = ['mic', 'cam', 'geo', 'push'].filter(function (k) { return PST[k] === 'denied'; }).length;
+      $('auPermNote').textContent = off ? 'Часть разрешений выключена. Включить их можно в настройках телефона: Приложения → СЭМ → Разрешения.' : 'Всё готово.';
+      $('auPermGo').disabled = false; $('auPermGo').textContent = 'Готово';
+    });
+  });
+  $('auPermSkip').addEventListener('click', permDone);
 
   /* ---------- приглашения ---------- */
   /* Ссылка ?invite=имя запоминается на неделю и засчитывается, когда у новичка появится учётная запись со страницей */
@@ -314,7 +370,7 @@
   /* Вход обязателен. Без SMS и почты на сервере (ещё не подключены) пускаем с сохранённым, но не подтверждённым контактом. */
   function gate(r) {
     if (r) {
-      if (get('terms.ver', '') === TERMS) { return; }
+      if (get('terms.ver', '') === TERMS) { if (needPerm()) { askPerm(null); } return; }
       SRV.termsMine().then(function (v) { if (v === TERMS) { put('terms.ver', TERMS); } else if (v !== undefined) { askTerms(); } }).catch(function () {});
       return;
     }
@@ -426,7 +482,7 @@
       if (!$('invite').hidden) { closeInvite(); return true; }
       if (!$('termsView').hidden) { hideTerms(); return true; }
       if (!$('termsAsk').hidden) { return true; }
-      if (!$('auth').hidden) { if (!$('auCode').hidden) { step('auStart'); return true; } if (!$('auPlace').hidden && reg) { return true; } if (reg || (navigator.webdriver && !get('auth.test', false))) { close(); } return true; }
+      if (!$('auth').hidden) { if (!$('auPerm').hidden) { return true; } if (!$('auCode').hidden) { step('auStart'); return true; } if (!$('auPlace').hidden && reg) { return true; } if (reg || (navigator.webdriver && !get('auth.test', false))) { close(); } return true; }
       return false;
     }
   };

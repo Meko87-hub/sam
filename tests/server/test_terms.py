@@ -23,7 +23,11 @@ try:
     def page(pg,name,handle):
         pg.evaluate("document.getElementById('meBtn').click()"); pg.wait_for_timeout(200); pg.click('.pf-main'); pg.wait_for_timeout(200)
         pg.fill('#meName',name); pg.fill('#meCity','Ашхабад'); pg.fill('#meHandle',handle); pg.wait_for_timeout(2300); pg.click('#meEditClose'); (pg.click('#meClose') if pg.is_visible('#meClose') else pg.evaluate('window.APP_NAV.back()')); pg.wait_for_timeout(300)
-    A=user(extra="localStorage.setItem('auth.test','true')"); A.wait_for_timeout(600)
+    MOCK="""window.__tracksStopped=0;
+      Object.defineProperty(navigator,'mediaDevices',{value:{getUserMedia:function(c){return Promise.resolve({getTracks:function(){var t=[];if(c.audio)t.push({stop:function(){window.__tracksStopped++;}});if(c.video)t.push({stop:function(){window.__tracksStopped++;}});return t;}});}},configurable:true});
+      Object.defineProperty(navigator,'geolocation',{value:{getCurrentPosition:function(ok){setTimeout(function(){ok({coords:{latitude:37.9,longitude:58.4}});},30);}},configurable:true});
+      window.addEventListener('load',function(){ if(window.APP_PUSH){ window.APP_PUSH.enable=function(){return Promise.resolve(true);}; } });"""
+    A=user(extra="localStorage.setItem('auth.test','true')"); A.add_init_script(MOCK); A.reload(); A.wait_for_timeout(1500)
     ok('без входа сразу окно входа, крестика и «Позже» нет', A.is_visible('#auth') and A.locator('#auX').count()==0 and A.locator('#auLater').count()==0)
     A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(200); ok('кнопка «назад» не закрывает вход', A.is_visible('#auth'))
     A.fill('#auPhone','65123456'); A.wait_for_timeout(100)
@@ -42,7 +46,13 @@ try:
         ch=A.locator('#auRegion .au-chip, #auCity .au-chip')
         if A.is_enabled('#auDone'): break
         if ch.count(): ch.first.click(); A.wait_for_timeout(200)
-    A.click('#auDone'); A.wait_for_timeout(900); ok('после регистрации вход закрыт', A.is_hidden('#auth'))
+    A.click('#auDone'); A.wait_for_timeout(900)
+    ok('после регистрации — шаг «Разрешения»: 4 пункта и пояснение', A.is_visible('#auPerm') and A.locator('.au-pm').count()==4 and 'стандартные настройки' in A.inner_text('#auPerm') and 'в настройках' in A.inner_text('#auPerm'))
+    A.evaluate("window.APP_NAV.back()"); ok('назад не закрывает разрешения', A.is_visible('#auPerm')); A.screenshot(path='shots/perm_ask.png')
+    A.click('#auPermGo'); A.wait_for_timeout(900)
+    ok('после ответов: микрофон, камера, место, уведомления разрешены', A.locator('.au-pm.granted').count()==4 and A.inner_text('#auPermGo')=='Готово', A.inner_text('#auPerms').replace('\n',' | '))
+    ok('камера выключена сразу после проверки', A.evaluate("window.__tracksStopped")==2); A.screenshot(path='shots/perm_done.png')
+    A.click('#auPermGo'); A.wait_for_timeout(600); ok('после регистрации вход закрыт', A.is_hidden('#auth'))
     A.reload(); A.wait_for_timeout(1500); ok('повторный запуск: вход не просит, условия не спрашивает', A.is_hidden('#auth') and A.is_hidden('#termsAsk'))
     # новая редакция
     A.evaluate("localStorage.setItem('terms.ver','\"2026-01-01\"'); (()=>{const d=JSON.parse(localStorage.getItem('fake.db'));d.terms_log.forEach(x=>x.ver='2026-01-01');localStorage.setItem('fake.db',JSON.stringify(d))})()")
@@ -60,7 +70,9 @@ try:
         if B.is_enabled('#auDone'): break
         ch=B.locator('#auRegion .au-chip, #auCity .au-chip')
         if ch.count(): ch.first.click(); B.wait_for_timeout(200)
-    B.click('#auDone'); B.wait_for_timeout(900); B.reload(); B.wait_for_timeout(1500)
+    B.click('#auDone'); B.wait_for_timeout(900)
+    ok('разрешения можно пропустить', B.is_visible('#auPermSkip')); B.click('#auPermSkip'); B.wait_for_timeout(500)
+    B.reload(); B.wait_for_timeout(1500)
     ok('после этого приложение открывается', B.is_hidden('#auth'))
     ok('ошибок нет', not errs, errs[:3])
 finally:
