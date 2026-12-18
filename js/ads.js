@@ -318,6 +318,8 @@
       if (c) { st.topic = g; st.comm = c; st.pre = true; if (u) { st.sub = u; st.form = F.pick(g.id, c.n, u.n); st.ph = 'q'; } else { st.ph = 'sub'; } }
     }
     info(''); draw(); under = !$('comm').hidden; if (under) { $('comm').hidden = true; } $('post').hidden = false; $('poBody').scrollTop = 0;
+    /* фраза из разговора со СЭМом: «продам кроссовки 42 размер, 300 манат» — ответы заполняются сами */
+    if (pre && pre.voice) { st.voice = String(pre.voice).replace(/^\s*((сэм|сем|сам)[\s,!.]+)/i, '').trim(); st.text = st.voice.charAt(0).toUpperCase() + st.voice.slice(1); if (st.sub) { useVoice(); } else if (!st.comm) { heard(); } }
   }
   window.APP_ADS = { open: open };
 }());

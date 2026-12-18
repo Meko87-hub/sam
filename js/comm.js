@@ -234,6 +234,8 @@
       head('Объявления', 'Всё, что есть в городе, по полкам. Выберите, что вам нужно.', false);
       if (q.length > 1) {
         var hit = []; G.forEach(function (g) { g.s.forEach(function (c) { if ((g.n + ' ' + c.n + ' ' + c.u.map(function (x) { return x.n; }).join(' ')).toLowerCase().replace(/ё/g, 'е').indexOf(q) >= 0) { hit.push(c); } }); });
+        /* «кеды», «кастрюля», «шаурма»: такого слова нет в названиях, но СЭМ знает, где это лежит */
+        if (window.APP_FIND) { window.APP_FIND.list(q, 4).reverse().forEach(function (p) { if (hit.indexOf(p.c) < 0) { hit.unshift(p.c); } }); }
         list.className = 'cm-rows';
         if (!hit.length) { list.appendChild(el('p', 'cm-none', 'Такого сообщества пока нет. Попробуйте другое слово или скажите СЭМу, что вам нужно.')); }
         hit.forEach(function (c) { list.appendChild(comRow(c, true)); });
@@ -320,7 +322,7 @@
     claim: function () { if (!away) { return false; } away = false; at = 0; $('comm').hidden = false; refresh(); draw(); return true; },
     groups: function () { return G; },
     /* после нового объявления полка обновляется и открывается */
-    shelf: function (topic, commName, subName) { all.at = 0; via = false; var g = G.filter(function (x) { return x.id === topic; })[0]; if (!g) { return false; } var c = g.s.filter(function (x) { return x.n === commName; })[0]; if (!c) { return false; } grp = g; com = c; sb = c.u.filter(function (x) { return x.n === subName; })[0] || null; lvl = 2; away = false; loadAds(topic, true); draw(); $('comm').hidden = false; return true; },
+    shelf: function (topic, commName, subName) { all.at = 0; via = false; var g = G.filter(function (x) { return x.id === topic; })[0]; if (!g) { return false; } if (!commName) { grp = g; com = sb = null; lvl = 1; away = false; draw(); $('comm').hidden = false; return true; } var c = g.s.filter(function (x) { return x.n === commName; })[0]; if (!c) { return false; } grp = g; com = c; sb = c.u.filter(function (x) { return x.n === subName; })[0] || null; lvl = 2; away = false; loadAds(topic, true); draw(); $('comm').hidden = false; return true; },
     /* темы публикаций — те же группы, что и полки сообществ */
     topics: function () { return G.map(function (g) { return { id: g.id, name: g.n, color: g.c }; }).concat([{ id: 'life', name: 'Жизнь города', color: '#CBD5E1' }]); }
   };

@@ -470,6 +470,18 @@
     }
   }
 
+  /* Найденная полка: «Открываю: Кроссовки». Кто продаёт («продам кроссовки»), тому сразу подача объявления с уже разобранной фразой. */
+  function openShelf(p, said, selling) {
+    var F = window.APP_FIND, name = F.label(p), go = window.APP_FEED, C = window.APP_COMM;
+    if (selling && window.APP_ADS) {
+      reply('Помогу подать объявление: ' + name + '.', true);
+      window.setTimeout(function () { panel.hidden = true; if (go) { go.go('new'); } window.APP_ADS.open({ topic: p.g.id, comm: p.c ? p.c.n : '', sub: p.u ? p.u.n : '', voice: said }); }, 350);
+      return;
+    }
+    reply('Открываю: ' + name + '.', true);
+    window.setTimeout(function () { panel.hidden = true; if (go) { go.go('new'); } if (C) { C.shelf(p.g.id, p.c ? p.c.n : '', p.u ? p.u.n : ''); } }, 350);
+  }
+
   /* Фраза похожа на задачу для мастера («течёт кран», «сломалась стиральная машина»), а не на вопрос. */
   function isTask(t) {
     if (/^(как|что|кто|где|когда|почему|зачем|сколько|можно|можно ли|а если|если|есть ли|какой|какая|какие)(?=\s|$)/.test(t)) { return false; }
@@ -517,6 +529,9 @@
         reply('Если пахнет газом: откройте окна, не включайте свет и электроприборы, выйдите из помещения и сразу звоните в аварийную газовую службу. Мастера ищите только после этого.', true);
         return;
       }
+      /* Товар, еда, место: СЭМ открывает нужную полку. Точный ответ из справки важнее («как подать объявление»). */
+      var shelfHit = !(r.entry && r.score >= 99) && window.APP_FIND ? window.APP_FIND.find(text, prof) : null;
+      if (shelfHit) { openShelf(shelfHit, said, CAT.direction(text) === 'offer'); return; }
       if (CAT.direction(text) === 'offer') {
         var mine = load('sam.offers', []);
         if (mine.length < 50) { mine.push({ text: said, prof: prof ? prof.item.name : '', at: new Date().toISOString() }); save('sam.offers', mine); }
@@ -525,7 +540,7 @@
         return;
       }
       if (CAT.isJob(text)) { reply('Вакансии и поиск сотрудников появятся на одном из следующих этапов. Сейчас я помогаю найти мастера или специалиста для разовой работы.', true); return; }
-      if (!prof && CAT.isBuy(text)) { remember(text, 'buy'); reply('Поиск товаров и объявлений появится на одном из следующих этапов. Сейчас я помогаю найти мастера или специалиста. Ваш запрос записан: по таким записям мы решаем, что добавить первым.', true); return; }
+      if (!prof && CAT.isBuy(text)) { remember(text, 'buy'); reply('Такой полки я не нашёл. Открываю Объявления: там поиск по всем разделам.', true); window.setTimeout(function () { if (window.APP_FEED) { window.APP_FEED.go('find'); } }, 400); return; }
     }
     /* Если фраза дословно совпала с известным вопросом, это вопрос, даже когда в ней есть слово из справочника профессий. */
     if (!known && !r.crisis && !(r.entry && r.score >= 99) && isTask(text)) {
