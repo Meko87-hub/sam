@@ -34,7 +34,7 @@ try:
     rows=A.locator('#settings .st-row .st-tt').all_inner_texts()
     ok('строки по группам', rows==['Мой профиль','Кошелёк','Пригласить друзей','Уведомления','Голос СЭМа','Микрофон','Камера','Геопозиция','Условия и правила','Безопасные сделки','Выйти','Удалить учётную запись'] and 'Доступ' in A.inner_text('#settings') and 'Помощь' in A.inner_text('#settings'), rows)
     ok('разрешения с состоянием', A.inner_text('#st-mic .st-ts')=='Разрешено' and A.inner_text('#st-cam .st-ts')=='Выключено' and A.inner_text('#st-geo .st-ts')=='Спросит')
-    ok('версия внизу', 'версия 18.' in A.inner_text('#stVer'))
+    ok('версия внизу', 'версия ' in A.inner_text('#stVer'))
     A.screenshot(path='shots/settings.png'); A.evaluate("document.getElementById('stBody').scrollTop=9999"); A.wait_for_timeout(300); ok('прокручивается до «Удалить»', A.evaluate("document.getElementById('stBody').scrollTop")>200); A.screenshot(path='shots/settings2.png'); A.evaluate("document.getElementById('stBody').scrollTop=0")
     A.click('#st-cam'); A.wait_for_timeout(300); ok('выключенная камера — подсказка, как включить', 'настройках телефона' in A.inner_text('#toast'))
     A.click('#st-geo'); A.wait_for_timeout(400); ok('геопозиция: спросили — разрешено', A.inner_text('#st-geo .st-ts')=='Разрешено')

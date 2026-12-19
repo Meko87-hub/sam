@@ -1837,3 +1837,7 @@ body:has(.sheet:not([hidden])) .wake-line { display: none; }
 .globe3d.live::before { opacity: 0; }
 .fd-globe .fd-text { z-index: 2; }
 .fd-globe .fd-side { z-index: 2; }
+
+/* ================= чёткое звёздное небо (рисуется кодом, см. js/stars.js) ================= */
+html[data-stars] .pf-sky, html[data-stars] .sky { inset: 0; width: auto; height: auto; background: #02040C var(--stars) center / 100% 100% no-repeat; animation: none; }
+html[data-stars] .fd-card.fd-globe { background: #02040C var(--stars) center / 100% 100% no-repeat !important; }
