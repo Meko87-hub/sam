@@ -132,9 +132,7 @@
     t.appendChild(row); c.appendChild(t); return c;
   }
   function emptyCard() {
-    var c = emptyBase(); c.classList.add('fd-globe');
-    var g = el('div', 'globe3d'); c.insertBefore(g, c.firstChild);
-    if (window.APP_GLOBE) { window.APP_GLOBE.mount(g); } else { g.classList.add('flat'); }
+    var c = emptyBase(); c.classList.add('fd-sky');
     return c;
   }
   function emptyBase() {
