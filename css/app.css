@@ -1824,3 +1824,16 @@ html[data-cover] .globe-map > div::before { animation-play-state: paused; }
 }
 /* строка «СЭМ слушает» не налезает на открытую шторку настроек */
 body:has(.sheet:not([hidden])) .wake-line { display: none; }
+
+/* ================= живая Земля (WebGL) на первом экране ================= */
+.fd-card.fd-globe { background: #02040C url(../assets/space.jpg) center / cover no-repeat !important; }
+.fd-card.fd-globe::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 46%; background: linear-gradient(rgba(2,4,12,0), rgba(2,4,12,0.86) 62%); pointer-events: none; }
+.globe3d { position: absolute; top: max(64px, 8%); left: 50%; width: min(104vw, 50vh, 620px); aspect-ratio: 1; transform: translateX(-50%); touch-action: pan-y; cursor: grab; }
+.globe3d.grab { cursor: grabbing; }
+.globe3d-cv { position: relative; z-index: 1; display: block; width: 100%; height: 100%; opacity: 0; transition: opacity 0.6s ease; touch-action: pan-y; -webkit-tap-highlight-color: transparent; }
+.globe3d.live .globe3d-cv { opacity: 1; }
+/* пока снимки грузятся или если телефон не умеет 3D: обычная картинка Земли */
+.globe3d::before { content: ""; pointer-events: none; position: absolute; inset: 8%; border-radius: 50%; background: #03102E url(../assets/earth-day.jpg) 66% 50% / 200% 100%; box-shadow: inset -40px -30px 70px rgba(0,1,8,0.9), inset 10px 6px 24px rgba(186,230,253,0.35), 0 0 60px rgba(56,189,248,0.45); transition: opacity 0.6s ease; }
+.globe3d.live::before { opacity: 0; }
+.fd-globe .fd-text { z-index: 2; }
+.fd-globe .fd-side { z-index: 2; }

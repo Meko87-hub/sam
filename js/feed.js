@@ -132,6 +132,12 @@
     t.appendChild(row); c.appendChild(t); return c;
   }
   function emptyCard() {
+    var c = emptyBase(); c.classList.add('fd-globe');
+    var g = el('div', 'globe3d'); c.insertBefore(g, c.firstChild);
+    if (window.APP_GLOBE) { window.APP_GLOBE.mount(g); } else { g.classList.add('flat'); }
+    return c;
+  }
+  function emptyBase() {
     return card({ key: 'empty', title: 'Здесь будет лента вашего города', sub: 'Дела, люди и новости рядом с вами',
       body: 'Пока здесь тихо. Станьте первым: расскажите о себе или о своём деле, и вас увидят все, кто откроет приложение.',
       buttons: [action('Страница для работы', function () { fromFeed = true; window.APP_BIZ.start(); }, true), action('Моя страница', function () { $('meBtn').click(); })] });
