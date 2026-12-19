@@ -587,6 +587,15 @@ ok('чужой не удаляет', !!(await q(R2,`select public.room_delete($1
 ok('владелец удаляет группу со всем содержимым', !(await q(R1,`select public.room_delete($1)`,[GR])).error && (await db.query(`select count(*)::int n from public.room_posts where room=$1`,[GR])).rows[0].n === 0);
 for (let i = 0; i < 9; i++) { await q(R3,`select public.room_create('group',$1)`,['Группа номер ' + i]); }
 ok('не больше 10 своих', !(await q(R3,`select public.room_create('group','Десятая')`)).error && /не больше 10/.test((await q(R3,`select public.room_create('group','Одиннадцатая')`)).error||''));
+await db.exec(fs.readFileSync('26-room-photo.txt','utf8'));
+await db.exec(fs.readFileSync('26-room-photo.txt','utf8'));
+const PIC = 'data:image/jpeg;base64,' + 'A'.repeat(2000);
+ok('чужой не ставит фото', /владелец/.test((await q(R2,`select public.room_photo($1,$2)`,[CH,PIC])).error||''));
+ok('владелец ставит фото', !(await q(R1,`select public.room_photo($1,$2)`,[CH,PIC])).error);
+ok('не картинку и слишком большое не принять', !!(await q(R1,`select public.room_photo($1,'http://x')`,[CH])).error && !!(await q(R1,`select public.room_photo($1,$2)`,[CH,'data:image/jpeg;base64,'+'A'.repeat(31000)])).error);
+ok('фото приходит в поиске и в «моих»', (await find(R3,'channel',['turkmenistan'])).rows[0].photo === PIC && (await q(R1,`select * from public.room_mine('channel')`)).rows.find(r=>r.id===CH).photo === PIC);
+ok('фото читается из таблицы', (await q(R3,`select photo from public.rooms where id=$1`,[CH])).rows[0].photo === PIC);
+ok('убрать фото', !(await q(R1,`select public.room_photo($1,'')`,[CH])).error && (await find(R3,'channel',['turkmenistan'])).rows[0].photo === '');
 await db.query(`insert into public.wallets (person, balance) values ($1, 0) on conflict do nothing`,[R1]);
 ok('удаление учётной записи убирает и каналы человека', !(await q(R1,`select public.account_delete('')`)).error && (await db.query(`select count(*)::int n from public.rooms where id=$1`,[CH])).rows[0].n === 0);
 
@@ -594,7 +603,7 @@ ok('удаление учётной записи убирает и каналы 
 // ---------- 00: проверочный запрос ----------
 const chkSql = fs.readFileSync('00-check.txt','utf8');
 const c1 = (await db.query(chkSql)).rows;
-ok('проверка: 25 файлов, все выполнены', c1.length === 25 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
+ok('проверка: 26 файлов, все выполнены', c1.length === 26 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
 await db.exec(`drop function public.terms_mine(); drop function public.wallet_me(); drop function public.wallet_move(uuid,numeric,text,text); drop function public.topup_request(numeric,text); drop function public.topup_cancel(bigint); drop function public.topup_paid(bigint,boolean); drop function public.boost_pay_wallet(uuid); drop function public.wallet_total(); drop table public.topups, public.wallet_tx, public.wallets cascade;`);
 const c2 = (await db.query(chkSql)).rows;
 ok('проверка видит пропуски: 21 не полностью, 20 не выполнен', c2.find(r => r['файл'] === 'файл 21')['итог'].startsWith('⚠️') && c2.find(r => r['файл'] === 'файл 21')['чего не хватает'] === 'terms_mine' && c2.find(r => r['файл'] === 'файл 20')['итог'].startsWith('❌'), JSON.stringify(c2.slice(-2)));

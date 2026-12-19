@@ -1,0 +1,56 @@
+-- СЭМ: фото канала и группы. Фото маленькое (квадрат до 192 точек), хранится прямо в записи: карточки в поиске грузятся быстро.
+-- Выполнять после 25-rooms.txt. Можно запускать повторно.
+
+alter table public.rooms add column if not exists photo text not null default '';
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'rooms_photo_size') then
+    alter table public.rooms add constraint rooms_photo_size check (char_length(photo) <= 30000 and (photo = '' or photo like 'data:image/%'));
+  end if;
+end $$;
+grant select (photo) on public.rooms to authenticated;
+
+-- Поставить или убрать фото: владелец и администраторы
+create or replace function public.room_photo(r uuid, p text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if public.room_role(r) not in ('owner', 'admin') then raise exception 'Фото меняет владелец или администратор.'; end if;
+  if coalesce(p, '') <> '' and (p not like 'data:image/%' or char_length(p) > 30000) then raise exception 'Фото слишком большое.'; end if;
+  update public.rooms set photo = coalesce(p, '') where id = r;
+end $$;
+revoke all on function public.room_photo(uuid, text) from public, anon;
+grant execute on function public.room_photo(uuid, text) to authenticated;
+
+-- Поиск и «мои» теперь отдают и фото. Состав ответа меняется, поэтому старые функции сначала убираем.
+drop function if exists public.room_search(text, text[], text, text);
+create function public.room_search(k text, qs text[], tp text default '', c text default '')
+returns table (id uuid, kind text, title text, about text, topic text, city text, members integer, last_at timestamptz, last_text text, live integer, mine boolean, photo text)
+language sql stable security definer set search_path = public as $$
+  with v as (
+    select distinct regexp_replace(lower(x), '[^a-z0-9 ]', '', 'g') as q from unnest(coalesce(qs, '{}'::text[])) x
+  ), w as (select q from v where char_length(q) >= 1 limit 12)
+  select r.id, r.kind, r.title, r.about, r.topic, r.city, r.members, r.last_at, r.last_text,
+    (select count(*)::integer from public.room_members m where m.room = r.id and m.seen_at > now() - interval '5 minutes'),
+    exists (select 1 from public.room_members m where m.room = r.id and m.person = auth.uid()),
+    r.photo
+  from public.rooms r
+  where r.kind = k and r.open and not r.closed
+    and (exists (select 1 from w where r.fold like '%' || w.q || '%') or (coalesce(tp, '') <> '' and r.topic = tp))
+  order by (coalesce(c, '') <> '' and lower(r.city) = lower(c)) desc,
+    exists (select 1 from w where r.fold like w.q || '%') desc, r.members desc, r.created_at
+  limit 30;
+$$;
+
+drop function if exists public.room_mine(text);
+create function public.room_mine(k text)
+returns table (id uuid, kind text, title text, about text, topic text, city text, open boolean, members integer, last_at timestamptz, last_text text, role text, muted boolean, unread integer, photo text)
+language sql stable security definer set search_path = public as $$
+  select r.id, r.kind, r.title, r.about, r.topic, r.city, r.open, r.members, r.last_at, r.last_text, m.role, m.muted,
+    (select count(*)::integer from public.room_posts p where p.room = r.id and p.created_at > m.seen_at and p.author is distinct from auth.uid()),
+    r.photo
+  from public.room_members m join public.rooms r on r.id = m.room
+  where m.person = auth.uid() and r.kind = k and not r.closed
+  order by coalesce(r.last_at, r.created_at) desc
+  limit 200;
+$$;
+revoke all on function public.room_search(text, text[], text, text), public.room_mine(text) from public, anon;
+grant execute on function public.room_search(text, text[], text, text), public.room_mine(text) to authenticated;
