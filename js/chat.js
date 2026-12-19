@@ -473,6 +473,17 @@
       /* старая переписка появляется сразу, без эффектов: они только для новых сообщений */
       list.forEach(function (m) { drawn[m.id] = true; });
       drawLog(true); loadStars(id);
+      /* Незнакомый человек написал первым: показываем, давно ли он в приложении и менял ли имя и фото */
+      var seenKey = 'chat.known.' + id, known = false; try { known = window.localStorage.getItem(seenKey) === '1'; } catch (e) { /* без памяти */ }
+      var old = document.getElementById('chTrust'); if (old) { old.parentNode.removeChild(old); }
+      if (!known && window.APP_TRUST && list.length && !list.some(function (m) { return m.mine; })) {
+        var tw = el('div', 'tr-first'); tw.id = 'chTrust'; tw.appendChild(el('p', 'tr-q', 'Этот человек пишет вам впервые. Продолжить общение?'));
+        tw.appendChild(window.APP_TRUST.card(other.id, 'Кто это', true));   // страница человека открывается касанием шапки чата
+        var tr = el('div', 'tr-btns'), go = el('button', 'tr-yes', 'Продолжить'), bl = el('button', 'tr-no', 'Заблокировать'); go.type = bl.type = 'button';
+        var done = function () { try { window.localStorage.setItem(seenKey, '1'); } catch (e) { /* без памяти */ } if (tw.parentNode) { tw.parentNode.removeChild(tw); } };
+        go.addEventListener('click', done); bl.addEventListener('click', function () { done(); if (!cur.blocked) { $('chBlock').click(); } });
+        tr.appendChild(bl); tr.appendChild(go); tw.appendChild(tr); $('chLog').parentNode.insertBefore(tw, $('chLog'));
+      }
       if (list.some(function (m) { return !m.mine && !m.read; })) { SRV.markRead(id).then(function () { loadChats(true); }).catch(function () {}); }
     }).catch(function () { $('chLog').textContent = ''; note('Не получилось загрузить переписку: нет связи.'); });
     SRV.isBlocked(other.id).then(function (b) { if (cur && cur.id === id) { cur.blocked = b; drawBlock(); } }).catch(function () {});

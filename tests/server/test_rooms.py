@@ -14,6 +14,7 @@ d.rooms=[R('aa000000-0000-4000-8000-000000000001','channel','Футбол Ашх
  R('aa000000-0000-4000-8000-000000000005','group','Закрытый клуб','','Ашхабад',7,false),
  R('aa000000-0000-4000-8000-000000000006','channel','Тайный канал','','Ашхабад',9,false,{last_text:'секрет'})];
 d.room_members=[]; d.room_posts=[{id:1,room:'aa000000-0000-4000-8000-000000000001',author:'other',name:'Админ',body:'Матч сегодня в 19:00',created_at:t},{id:2,room:'aa000000-0000-4000-8000-000000000004',author:'other',name:'Айна',body:'Добрый вечер, соседи',created_at:t}];
+var day=86400000; d.people=(d.people||[]).filter(function(x){return x.id!=='other'}); d.people.push({id:'other',handle:'admin_tm',name:'Сердар Админов',city:'Ашхабад',about:'',photo:'',tags:[],seen_at:t,created_at:new Date(Date.now()-5*day).toISOString(),name_at:new Date(Date.now()-2*day).toISOString(),photo_at:null});
 localStorage.setItem('fake.db',JSON.stringify(d)); return 'ok'})()"""
 try:
   with sync_playwright() as p:
@@ -44,7 +45,13 @@ try:
     ok('последняя запись закрытого чужому не показана', 'секрет' not in cardt)
     pg.click('#rmBody .rm-card'); pg.wait_for_timeout(700)
     ok('внутри: замок, записей нет, кнопка заявки', 'Закрытый канал' in pg.inner_text('#rrFeed') and pg.inner_text('#rrAsk')=='Подать заявку' and not pg.locator('#rrText').count())
-    pg.click('#rrAsk'); pg.wait_for_timeout(700); ok('заявка отправлена, её можно отозвать', 'Отозвать' in pg.inner_text('#rrAsk') and 'Заявка отправлена' in pg.inner_text('#rrFeed'))
+    tb=pg.inner_text('#rrFeed .tr-box'); ok('до заявки видно владельца: имя, с какого времени, менял ли имя и фото', all(x in tb for x in ['ВЛАДЕЛЕЦ','Сердар Админов','@admin_tm','В приложении','Имя','менял(а) 2 дн. назад','Фото','не менялось']), tb.replace('\n',' | '))
+    ok('свежий профиль с новым именем: предупреждение', 'Осторожно' in tb and 'профиль создан недавно' in tb and 'имя изменено недавно' in tb and 'Не переводите деньги' in tb)
+    pg.screenshot(path='shots/rooms_trust.png')
+    pg.click('#rrFeed .tr-open'); pg.wait_for_timeout(700); ok('«Открыть страницу» показывает профиль владельца', pg.is_visible('#me') and 'Сердар Админов' in pg.inner_text('#me'), pg.inner_text('#me')[:80].replace('\n',' | '))
+    pg.evaluate("APP_NAV.back()"); pg.wait_for_timeout(500); ok('назад со страницы владельца → канал', pg.is_visible('#room'))
+    pg.click('#rrAsk'); pg.wait_for_timeout(700); ok('владельцу ушло уведомление о заявке', pg.evaluate("(JSON.parse(localStorage.getItem('fake.db')).notifies||[]).filter(n=>n.ask).length")==1)
+    ok('заявка отправлена, её можно отозвать', 'Отозвать' in pg.inner_text('#rrAsk') and 'Заявка отправлена' in pg.inner_text('#rrFeed'))
     pg.screenshot(path='shots/rooms_ask.png')
     pg.evaluate("APP_NAV.back()"); pg.wait_for_timeout(700); ok('в поиске: «Заявка отправлена»', 'Заявка отправлена' in pg.inner_text('#rmBody .rm-card'))
     pg.evaluate("(()=>{var d=JSON.parse(localStorage.getItem('fake.db')),a=d.room_asks[0];d.room_asks=[];d.room_members.push({room:a.room,person:a.person,role:'member',muted:false,seen_at:new Date().toISOString()});d.room_posts.push({id:77,room:a.room,author:'other',name:'Админ',body:'Добро пожаловать',created_at:new Date().toISOString()});localStorage.setItem('fake.db',JSON.stringify(d))})()")
@@ -69,7 +76,7 @@ try:
     r=find('sosedi'); ok('группы латиницей', r==['Соседи Парахат'], r)
     ok('в группе — «участников»', 'участник' in pg.inner_text('#rmBody .rm-card .rm-cnt'), pg.inner_text('#rmBody .rm-card .rm-cnt'))
     pg.click('#rmBody .rm-card'); pg.wait_for_timeout(700)
-    ok('группа открылась, видно сообщение и автора', pg.is_visible('#room') and 'Добрый вечер' in pg.inner_text('#rrFeed') and 'Айна' in pg.inner_text('#rrFeed'))
+    ok('группа открылась, видно сообщение и автора', pg.is_visible('#room') and 'Добрый вечер' in pg.inner_text('#rrFeed') and 'Сердар Админов' in pg.inner_text('#rrFeed'))
     ok('не участник: кнопка «Вступить»', pg.is_visible('#rrJoin')); pg.click('#rrJoin'); pg.wait_for_timeout(800)
     ok('после вступления можно писать', pg.is_visible('#rrText'))
     pg.fill('#rrText','Всем привет'); pg.click('#rrSend'); pg.wait_for_timeout(800)
@@ -85,7 +92,7 @@ try:
     pg.click('#rrBell'); pg.wait_for_timeout(600); ok('колокольчик выключает уведомления только этого канала', pg.inner_text('#rrMute')=='Включить уведомления' and 'выключены' in pg.get_attribute('#rrBell','aria-label') and pg.evaluate("JSON.parse(localStorage.getItem('fake.db')).room_members.filter(m=>m.muted).length")==1)
     pg.click('#rrMute'); pg.wait_for_timeout(500); ok('кнопка внизу включает обратно', pg.inner_text('#rrMute')=='Выключить уведомления')
     pg.click('#rrMute'); pg.wait_for_timeout(500); ok('звук выключен', pg.inner_text('#rrMute')=='Включить уведомления')
-    pg.click('#rrMenu'); pg.wait_for_timeout(300); mt=pg.inner_text('#rmSheetBox'); ok('меню читателя: пригласить, пожаловаться, выйти; без «Изменить»', all(x in mt for x in ['Пригласить','Пожаловаться','Выйти']) and 'Изменить' not in mt and 'Удалить' not in mt, mt.replace('\n',' | '))
+    pg.click('#rrMenu'); pg.wait_for_timeout(600); mt=pg.inner_text('#rmSheetBox'); ok('в меню канала видно владельца', 'Сердар Админов' in mt and 'В приложении' in mt, mt.replace('\n',' | ')[:200]); ok('меню читателя: пригласить, пожаловаться, выйти; без «Изменить»', all(x in mt for x in ['Пригласить','Пожаловаться','Выйти']) and 'Изменить' not in mt and 'Удалить' not in mt, mt.replace('\n',' | '))
     pg.click('#rrLeave'); pg.wait_for_timeout(200); ok('выход просит второе касание', pg.is_visible('#room')); pg.click('#rrLeave'); pg.wait_for_timeout(700)
     ok('вышел → список', not pg.is_visible('#room'))
     # создать канал
@@ -139,6 +146,7 @@ try:
     ok('список заявок: имена и две кнопки', pg.locator('.rm-ask').count()==2 and 'Айна' in pg.inner_text('#rmSheetBox') and pg.locator('.rm-ask-yes').count()==2); pg.screenshot(path='shots/rooms_asks.png')
     pg.locator('.rm-ask-yes').first.click(); pg.wait_for_timeout(600); pg.locator('.rm-ask-no').first.click(); pg.wait_for_timeout(600)
     st=pg.evaluate("(()=>{var d=JSON.parse(localStorage.getItem('fake.db')),r=d.rooms.filter(x=>x.title==='Мой магазин 24')[0];return [d.room_asks.length,d.room_members.filter(m=>m.room===r.id).map(m=>m.person).sort().join()]})()")
+    ac=pg.evaluate("(JSON.parse(localStorage.getItem('fake.db')).notifies||[]).filter(n=>n.accepted)"); ok('принятому ушло уведомление, отклонённому нет', len(ac)==1 and ac[0]['person']=='u-ayna', ac)
     ok('принятый стал участником, отклонённый нет, заявок не осталось', st[0]==0 and 'u-ayna' in st[1] and 'u-dovlet' not in st[1] and 'Новых заявок нет' in pg.inner_text('#rmSheetBox'), st)
     pg.evaluate("APP_NAV.back()"); pg.wait_for_timeout(300)
     code=pg.evaluate("JSON.parse(localStorage.getItem('fake.db')).rooms.filter(r=>r.title==='Закрытый клуб')[0].code")
@@ -162,6 +170,8 @@ try:
     say('нужен сантехник'); ok('мастер по-прежнему запрос, не канал', pg.is_visible('#assistant') and 'Сантехник' in pg.inner_text('#log'))
     say('отмена'); pg.evaluate("document.getElementById('closeAssistant') && document.getElementById('closeAssistant').click()")
     ok('телефон: левой колонки и её кнопок нет', not pg.is_visible('#rrSide') and not pg.is_visible('#rrSideShow'))
+    f=pg.evaluate("[APP_TRUST.facts({since:new Date(Date.now()-400*86400000).toISOString(),name_at:null,photo_at:null}), APP_TRUST.facts({since:new Date(Date.now()-3*86400000).toISOString(),name_at:null,photo_at:new Date().toISOString()})]")
+    ok('старый неизменённый профиль — без предупреждения; новый с новым фото — с предупреждением', f[0]['warn']=='' and 'фото изменено недавно' in f[1]['warn'] and 'сегодня' in f[1]['rows'][2][1], f)
     # база ещё не обновлена
     pg.evaluate("localStorage.setItem('fake.norooms','1')"); pg.goto(U); pg.wait_for_timeout(1200); pg.evaluate("APP_FEED.go('comm')"); pg.wait_for_timeout(600); pg.fill('#rmQ','фут'); pg.wait_for_timeout(700)
     ok('без файла 25: понятная подсказка', 'файл 25' in pg.inner_text('#rmBody'), pg.inner_text('#rmBody')[:80])

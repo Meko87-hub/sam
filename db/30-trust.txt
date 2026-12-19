@@ -1,0 +1,33 @@
+-- СЭМ: защита от мошенников. У каждого человека видно: когда он появился в приложении,
+-- когда последний раз менял имя и фото. Свежий или только что переименованный профиль — повод насторожиться.
+-- Заодно: серверная функция уведомлений получает доступ к заявкам (сообщить владельцу о заявке и человеку об одобрении).
+-- Выполнять после файла 29. Можно запускать повторно.
+
+alter table public.people add column if not exists name_at timestamptz;
+alter table public.people add column if not exists photo_at timestamptz;
+
+-- Даты ставит сама база: подделать их из приложения нельзя
+create or replace function public.people_changes() returns trigger
+language plpgsql as $$
+begin
+  if tg_op = 'INSERT' then new.name_at := null; new.photo_at := null; return new; end if;
+  new.name_at := case when new.name is distinct from old.name then now() else old.name_at end;
+  new.photo_at := case when new.photo is distinct from old.photo then now() else old.photo_at end;
+  return new;
+end $$;
+drop trigger if exists people_changes on public.people;
+create trigger people_changes before insert or update on public.people for each row execute function public.people_changes();
+
+-- Сведения для доверия: с какого времени в приложении, когда менял имя и фото, сколько каналов и групп ведёт
+create or replace function public.person_trust(p uuid) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('since', pe.created_at, 'name_at', pe.name_at, 'photo_at', pe.photo_at,
+    'rooms', (select count(*) from public.rooms r where r.owner = p and not r.closed))
+  from public.people pe where pe.id = p;
+$$;
+revoke all on function public.person_trust(uuid) from public, anon;
+grant execute on function public.person_trust(uuid) to authenticated;
+
+grant select on public.room_asks to service_role;
+
+notify pgrst, 'reload schema';

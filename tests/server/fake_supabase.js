@@ -9,7 +9,7 @@
     /* как база 22: писать может только тот, у кого есть учётная запись и согласие с условиями (проверка включается флагом fake.needreg) */
     function isReg() { var d0 = db(), u0 = me(); if (!u0) { return false; } if (u0.id === 'op') { return true; } var a0 = (d0.accounts || {})[u0.id]; return !!(a0 && (a0.phone || a0.email)) && (d0.terms_log || []).some(function (x) { return x.person === u0.id; }); }
     function regd() { return localStorage.getItem('fake.needreg') !== '1' || isReg(); }
-    var READS = /^(is_registered|terms_accept|terms_mine|account_save|my_|post_boosts$|post_counts$|post_stars_of$|promo_info$|wallet_me$|wallet_total$|room_search$|room_mine$|room_feed$|room_seen$|room_state$)/;
+    var READS = /^(is_registered|terms_accept|terms_mine|account_save|my_|post_boosts$|post_counts$|post_stars_of$|promo_info$|wallet_me$|wallet_total$|room_search$|room_mine$|room_feed$|room_seen$|room_state$|person_trust$)/;
     function Q(t) { this.t = t; this.f = []; this.op = 'select'; }
     Q.prototype.select = function (c) { if (c) { this.cols = c; } return this; };
     Q.prototype.insert = function (o) { this.op = 'insert'; this.p = o; return this; };
@@ -128,6 +128,7 @@ rows = rows.filter(function (r) { return r.id === u.id; });
         if (name === 'is_registered') { if (localStorage.getItem('fake.noterms') === '1' || localStorage.getItem('fake.needreg') !== '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.is_registered' } }); } return Promise.resolve({ data: isReg(), error: null }); }
         if (!READS.test(name) && !regd()) { return Promise.resolve({ data: null, error: { code: 'P0001', message: 'Сначала зарегистрируйтесь: войдите по номеру или почте и примите условия.' } }); }
         if (name === 'my_posts') { if (localStorage.getItem('fake.noposts') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'no function' } }); } var pd = db(), pu = me(); return Promise.resolve({ data: (pd.posts || []).filter(function (r) { return r.author === pu.id; }).map(function (r) { return r.id; }), error: null }); }
+        if (name === 'person_trust') { if (localStorage.getItem('fake.notrust') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.person_trust' } }); } var tp = (db().people || []).filter(function (x) { return x.id === args.p; })[0]; return Promise.resolve({ data: tp ? { since: tp.created_at, name_at: tp.name_at || null, photo_at: tp.photo_at || null, rooms: 1 } : null, error: null }); }
         if (/^room_/.test(name)) {
           if (localStorage.getItem('fake.norooms') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + name } }); }
           var rd = db(), ru = me(); rd.rooms = rd.rooms || []; rd.room_members = rd.room_members || []; rd.room_posts = rd.room_posts || []; rd.room_reports = rd.room_reports || [];
@@ -362,7 +363,7 @@ rows = rows.filter(function (r) { return r.id === u.id; });
         var b = (o && o.body) || {}, d = db();
         if (localStorage.getItem('fake.nofn') === '1') { return Promise.resolve({ data: null, error: { message: 'Function not found' } }); }
         if (b.op === 'key') { return Promise.resolve({ data: { key: 'BEVeY3VYd8BL5cvWzKH3U28Pp1MBAIIFqViRwFfEz8dG_8zpnPvRZTRnbpNRqYuH0jtLAZ0D5-GY8-X3qvdNONg' }, error: null }); }
-        d.notifies = d.notifies || []; d.notifies.push({ from: me().id, chat: b.chat, room: b.room, kind: b.kind, video: !!b.video }); put(d);
+        d.notifies = d.notifies || []; d.notifies.push({ from: me().id, chat: b.chat, room: b.room, ask: b.ask, accepted: b.accepted, person: b.person, kind: b.kind, video: !!b.video }); put(d);
         return Promise.resolve({ data: { sent: 1 }, error: null });
       } },
       removeChannel: function (ch) { if (ch && ch._close) { ch._close(); } return Promise.resolve('ok'); },

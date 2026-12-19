@@ -642,6 +642,17 @@ await q(R3,`select public.room_ask($1)`,[SG]); await q(R3,`select public.room_as
 ok('свою заявку можно отозвать', (await db.query(`select count(*)::int n from public.room_asks`)).rows[0].n === 0);
 ok('в открытый «заявка» вступает сразу', (await q(R3,`select public.room_ask($1) s`,[CH])).rows[0].s === 'member');
 ok('таблица заявок напрямую закрыта', !!(await q(R1,`select * from public.room_asks`)).error);
+const m30 = fs.readFileSync('30-trust.txt','utf8').replace(/notify[^;]*;/,'');
+await db.exec(m30); await db.exec(m30);
+let tr = (await q(R2,`select public.person_trust($1) t`,[R1])).rows[0].t;
+ok('доверие: дата появления, имя и фото не менялись, число каналов', !!tr.since && tr.name_at === null && tr.photo_at === null && tr.rooms >= 1, JSON.stringify(tr));
+await q(R1,`update public.people set name='Мерет Новый' where id=$1`,[R1]);
+tr = (await q(R2,`select public.person_trust($1) t`,[R1])).rows[0].t; ok('смена имени отмечена, фото нет', !!tr.name_at && tr.photo_at === null, JSON.stringify(tr));
+await q(R1,`update public.people set name_at='2020-01-01', photo_at='2020-01-01', about='привет' where id=$1`,[R1]);
+tr = (await q(R2,`select public.person_trust($1) t`,[R1])).rows[0].t; ok('дату подделать нельзя', new Date(tr.name_at).getFullYear() >= 2026 && tr.photo_at === null, JSON.stringify(tr));
+await q(R1,`update public.people set photo='data:image/png;base64,AAAA' where id=$1`,[R1]);
+ok('смена фото отмечена', !!(await q(R2,`select public.person_trust($1) t`,[R1])).rows[0].t.photo_at);
+ok('серверная функция читает заявки', !(await srvRead(`select room from public.room_asks limit 1`)).error);
 await db.query(`insert into public.wallets (person, balance) values ($1, 0) on conflict do nothing`,[R1]);
 ok('удаление учётной записи убирает и каналы человека', !(await q(R1,`select public.account_delete('')`)).error && (await db.query(`select count(*)::int n from public.rooms where id=$1`,[CH])).rows[0].n === 0);
 
@@ -649,7 +660,7 @@ ok('удаление учётной записи убирает и каналы 
 // ---------- 00: проверочный запрос ----------
 const chkSql = fs.readFileSync('00-check.txt','utf8');
 const c1 = (await db.query(chkSql)).rows;
-ok('проверка: 29 файлов, все выполнены', c1.length === 29 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
+ok('проверка: 30 файлов, все выполнены', c1.length === 30 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
 await db.exec(`drop function public.terms_mine(); drop function public.wallet_me(); drop function public.wallet_move(uuid,numeric,text,text); drop function public.topup_request(numeric,text); drop function public.topup_cancel(bigint); drop function public.topup_paid(bigint,boolean); drop function public.boost_pay_wallet(uuid); drop function public.wallet_total(); drop table public.topups, public.wallet_tx, public.wallets cascade;`);
 const c2 = (await db.query(chkSql)).rows;
 ok('проверка видит пропуски: 21 не полностью, 20 не выполнен', c2.find(r => r['файл'] === 'файл 21')['итог'].startsWith('⚠️') && c2.find(r => r['файл'] === 'файл 21')['чего не хватает'] === 'terms_mine' && c2.find(r => r['файл'] === 'файл 20')['итог'].startsWith('❌'), JSON.stringify(c2.slice(-2)));

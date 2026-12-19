@@ -387,6 +387,10 @@
         ready().then(function () { return client.functions.invoke('notify', { body: { room: id } }); }).catch(function () {});
       };
     }()),
+    /* заявка подана → владельцу; заявка одобрена → человеку */
+    roomNotifyAsk: function (id) { if (make() && id) { ready().then(function () { return client.functions.invoke('notify', { body: { ask: id } }); }).catch(function () {}); } },
+    roomNotifyAccepted: function (id, person) { if (make() && id && person) { ready().then(function () { return client.functions.invoke('notify', { body: { accepted: id, person: person } }); }).catch(function () {}); } },
+    personTrust: function (id) { return rpcN('person_trust', { p: id }); },
     roomReact: function (pid, emoji) { return rpcN('room_react', { p: pid, e: emoji || '' }); },
     roomPostDelete: function (pid) { return rpcN('room_post_delete', { p: pid }); },
     roomFeed: function (id, before) { return rpcN('room_feed', { r: id, before: before || null }).then(function (d) { return d || []; }); },

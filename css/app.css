@@ -2058,3 +2058,23 @@ html[data-stars] .page.rm-room { background: #02040C var(--stars) center / 100% 
 .rm-ask-yes, .rm-ask-no { flex: 0 0 auto; min-height: 40px; padding: 0 14px; border-radius: 12px; border: 0; font: inherit; font-size: 14.500px; font-weight: 600; }
 .rm-ask-yes { background: linear-gradient(135deg, #38BDF8, #6366F1); color: #fff; }
 .rm-ask-no { background: rgba(148,163,184,0.16); color: #FCA5A5; }
+
+/* ---- «кто это»: защита от мошенников ---- */
+.tr-box { flex: 0 0 auto; display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 16px; background: rgba(12,18,44,0.92); border: 1px solid rgba(125,211,252,0.25); text-align: left; }
+.tr-box.warn { border-color: rgba(251,191,36,0.6); }
+.tr-head { display: flex; flex-direction: column; gap: 2px; }
+.tr-cap { font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #8FA3C7; }
+.tr-head strong { font-size: 16.500px; color: #F8FAFC; overflow-wrap: anywhere; }
+.tr-row { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; color: #9FB0CF; }
+.tr-row b { font-weight: 600; color: #DCE7FA; text-align: right; }
+.tr-warn { margin: 2px 0 0; padding: 8px 10px; border-radius: 10px; background: rgba(251,191,36,0.14); color: #FDE68A; font-size: 13.500px; line-height: 1.4; }
+.tr-warn[hidden], .tr-open[hidden] { display: none; }
+.tr-open { align-self: flex-start; min-height: 40px; padding: 0 14px; border-radius: 12px; border: 1px solid rgba(125,211,252,0.45); background: rgba(56,189,248,0.12); color: #BAE6FD; font: inherit; font-size: 14.500px; font-weight: 600; }
+.rm-feed > .tr-box { width: 100%; max-width: 340px; margin: 0 auto auto; }
+.rm-feed > .rm-shut { margin-bottom: 0; }
+.tr-first { flex: 0 0 auto; display: flex; flex-direction: column; gap: 8px; margin: 8px 12px 0; padding: 12px; border-radius: 18px; background: rgba(6,10,28,0.96); border: 1px solid rgba(125,211,252,0.3); }
+.tr-q { margin: 0; font-size: 15px; font-weight: 600; color: #F1F5F9; }
+.tr-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.tr-yes, .tr-no { min-height: 46px; border-radius: 14px; border: 0; font: inherit; font-size: 15.500px; font-weight: 600; }
+.tr-yes { background: linear-gradient(135deg, #38BDF8, #6366F1); color: #fff; }
+.tr-no { background: rgba(239,68,68,0.16); color: #FCA5A5; }

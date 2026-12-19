@@ -57,6 +57,35 @@ Deno.serve(async (req) => {
     const me = who?.user;
     if (!me) return reply({ error: 'нужен вход' }, 401);
 
+    // Разослать одно уведомление нескольким людям
+    const sendTo = async (ids: string[], payload: Record<string, unknown>) => {
+      if (!ids.length) return 0;
+      const { data: subs } = await db.from('push_subs').select('endpoint, p256dh, auth').in('person', ids.slice(0, 200));
+      webpush.setVapidDetails(SITE, k.public_key, k.private_key);
+      const res = await Promise.allSettled((subs || []).map((s: { endpoint: string; p256dh: string; auth: string }) =>
+        webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(payload), { TTL: 86400, urgency: 'high' })
+          .catch(async (e: { statusCode?: number }) => { if (e.statusCode === 404 || e.statusCode === 410) await db.from('push_subs').delete().eq('endpoint', s.endpoint); throw e; })));
+      return res.filter((r) => r.status === 'fulfilled').length;
+    };
+    // Заявка в закрытый канал: сообщаем владельцу и администраторам. Только если заявка этого человека действительно есть.
+    if (body.ask) {
+      const { data: room } = await db.from('rooms').select('id, title, closed').eq('id', body.ask).maybeSingle();
+      const { data: mine } = await db.from('room_asks').select('room').eq('room', body.ask).eq('person', me.id).maybeSingle();
+      if (!room || room.closed || !mine) return reply({ sent: 0 });
+      const { data: asker } = await db.from('people').select('name').eq('id', me.id).maybeSingle();
+      const { data: adm } = await db.from('room_members').select('person').eq('room', room.id).in('role', ['owner', 'admin']);
+      return reply({ sent: await sendTo((adm || []).map((x: { person: string }) => x.person),
+        { type: 'msg', title: room.title, body: 'Заявка на вступление: ' + (asker?.name || 'новый человек'), tag: 'ask-' + room.id, url: SITE + '?r=' + room.id }) });
+    }
+    // Заявку одобрили: сообщаем человеку. Только от владельца или администратора и только тому, кто уже стал участником.
+    if (body.accepted && body.person) {
+      const { data: room } = await db.from('rooms').select('id, title, closed').eq('id', body.accepted).maybeSingle();
+      const { data: boss } = await db.from('room_members').select('role').eq('room', body.accepted).eq('person', me.id).maybeSingle();
+      const { data: who2 } = await db.from('room_members').select('joined_at').eq('room', body.accepted).eq('person', body.person).maybeSingle();
+      if (!room || room.closed || !boss || (boss.role !== 'owner' && boss.role !== 'admin') || !who2 || Date.now() - new Date(who2.joined_at).getTime() > 120000) return reply({ sent: 0 });
+      return reply({ sent: await sendTo([body.person], { type: 'msg', title: room.title, body: 'Заявка одобрена. Добро пожаловать!', tag: 'room-' + room.id, url: SITE + '?r=' + room.id }) });
+    }
+
     // Канал или группа: новая запись уходит всем участникам, кроме автора и тех, кто выключил звук.
     if (body.room) {
       const { data: room } = await db.from('rooms').select('id, kind, title, closed').eq('id', body.room).maybeSingle();

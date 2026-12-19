@@ -267,7 +267,7 @@
       var a = el('button', cur.asked ? 'rm-mute' : 'big-btn', cur.asked ? 'Заявка отправлена. Отозвать' : 'Подать заявку'); a.type = 'button'; a.id = 'rrAsk';
       a.addEventListener('click', function () {
         a.disabled = true;
-        (cur.asked ? SRV.roomAskCancel(cur.id).then(function () { cur.asked = false; toast('Заявка отозвана.'); }) : SRV.roomAsk(cur.id).then(function (st) { if (st === 'member') { mine[cur.kind] = null; return reload(true); } cur.asked = true; toast('Заявка отправлена. Владелец увидит её и ответит.'); }))
+        (cur.asked ? SRV.roomAskCancel(cur.id).then(function () { cur.asked = false; toast('Заявка отозвана.'); }) : SRV.roomAsk(cur.id).then(function (st) { if (st === 'member') { mine[cur.kind] = null; return reload(true); } cur.asked = true; SRV.roomNotifyAsk(cur.id); toast('Заявка отправлена. Владелец увидит её и ответит.'); }))
           .then(function () { drawFoot(); if (!cur.role) { closedNote(); } }).catch(function (e) { a.disabled = false; toast(e && e.noFn ? 'Заявки включатся после обновления базы: файл 29.' : why(e)); });
       });
       foot.appendChild(a); return;
@@ -341,6 +341,7 @@
     if (cur.about) { box.appendChild(el('p', '', cur.about)); }
     box.appendChild(el('p', '', cur.asked ? 'Заявка отправлена. Когда владелец одобрит её, записи откроются.' : 'Записи видны участникам. Подайте заявку: владелец увидит её и ответит.'));
     feed.appendChild(box);
+    if (cur.owner && window.APP_TRUST) { feed.appendChild(window.APP_TRUST.card(cur.owner, 'Владелец')); }
   }
   function loadFeed(stick) {
     if (!cur) { return Promise.resolve(); }
@@ -432,6 +433,7 @@
     if (cur.about) { b.appendChild(el('p', 'rm-about', cur.about)); }
     var meta = [w.one, people(cur.members, cur.kind)]; if (cur.topic && F.topicName(cur.topic)) { meta.push(F.topicName(cur.topic)); } meta.push(place(cur)); meta.push(cur.open === false ? 'закрытый' : 'открытый');
     b.appendChild(el('p', 'rm-meta', meta.join(' · ')));
+    if (cur.owner && cur.owner !== cur.me && window.APP_TRUST) { var tb = window.APP_TRUST.card(cur.owner, 'Владелец'); tb.addEventListener('trust:open', sheetClose); b.appendChild(tb); }
     if (admin || cur.open !== false) { var inv = row('Пригласить', 'accent', function () { sheetClose(); share(); }); inv.id = 'rrInvite'; b.appendChild(inv); }
     if (cur.role) { var mu = row(cur.muted ? 'Включить уведомления' : 'Выключить уведомления', '', function () { sheetClose(); mute(); }); b.appendChild(mu); }
     if (admin && cur.open === false) { var ak = row('Заявки на вступление' + (cur.asks > 0 ? ': ' + cur.asks : ''), cur.asks > 0 ? 'accent' : '', asks); ak.id = 'rrAsks'; b.appendChild(ak); }
@@ -451,7 +453,7 @@
         var yes = el('button', 'rm-ask-yes', 'Принять'), no = el('button', 'rm-ask-no', 'Отклонить'); yes.type = no.type = 'button';
         function answer(ok) {
           yes.disabled = no.disabled = true;
-          SRV.roomAskAnswer(id, x.person, ok).then(function () { b.removeChild(r); if (cur && cur.id === id) { cur.asks = Math.max(0, (cur.asks || 1) - 1); if (ok) { cur.members += 1; } head(); mine[cur.kind] = null; } toast(ok ? x.name + ' теперь участник.' : 'Заявка отклонена.'); if (!b.querySelector('.rm-ask')) { note.textContent = 'Новых заявок нет.'; } })
+          SRV.roomAskAnswer(id, x.person, ok).then(function () { if (ok) { SRV.roomNotifyAccepted(id, x.person); } b.removeChild(r); if (cur && cur.id === id) { cur.asks = Math.max(0, (cur.asks || 1) - 1); if (ok) { cur.members += 1; } head(); mine[cur.kind] = null; } toast(ok ? x.name + ' теперь участник.' : 'Заявка отклонена.'); if (!b.querySelector('.rm-ask')) { note.textContent = 'Новых заявок нет.'; } })
             .catch(function (e) { yes.disabled = no.disabled = false; toast(why(e)); });
         }
         yes.addEventListener('click', function () { answer(true); }); no.addEventListener('click', function () { answer(false); });
@@ -466,6 +468,10 @@
     if (p.author !== cur.me) { b.appendChild(row('Пожаловаться', '', function () { report(p); })); }
     if (p.author === cur.me || admin) { b.appendChild(sure('Удалить', 'Нажмите ещё раз, чтобы удалить', function () { SRV.roomPostDelete(p.id).then(function () { if (p.media && p.author === cur.me) { SRV.roomFileRemove(p.media); } sheetClose(); return loadFeed(false); }).catch(function (e) { toast(why(e)); }); })); }
   }
+  /* Со страницы владельца возвращаемся в тот же канал: страница человека прячет остальные экраны, мы их возвращаем. */
+  var hold = null;
+  document.addEventListener('trust:open', function () { if (cur && !view.hidden) { hold = { list: !page.hidden }; sheet.hidden = true; view.hidden = true; page.hidden = true; } });
+  function claim() { if (!hold || !cur) { hold = null; return false; } var h = hold; hold = null; if (h.list) { page.hidden = false; } view.hidden = false; return true; }
   $('rrBack').addEventListener('click', closeRoom);
   $('rrMenu').addEventListener('click', menu);
   $('rrBell').addEventListener('click', mute);
@@ -490,11 +496,12 @@
     return SRV.roomJoin(r.id).then(function () { mine[tab] = null; openRoom(r.id); return r; });
   }
   function back() {
+    if (hold) { return false; }                      // поверх открыта страница владельца: её закроет общий «назад»
     if (!$('rmZoom').hidden) { $('rmZoom').hidden = true; return true; }
     if (!sheet.hidden) { sheetClose(); return true; }
     if (!view.hidden) { closeRoom(); return true; }
     return false;
   }
-  window.APP_ROOMS = { open: open, back: back, find: function (kind, text) { open(kind, text); search(true); }, joinTop: joinTop, room: openRoom,
+  window.APP_ROOMS = { open: open, back: back, claim: claim, find: function (kind, text) { open(kind, text); search(true); }, joinTop: joinTop, room: openRoom,
     _state: function () { return { tab: tab, q: q, found: Array.isArray(found) ? found.length : found, cur: cur && cur.id, role: cur && cur.role }; } };
 }());
