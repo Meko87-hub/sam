@@ -49,6 +49,29 @@
     bar.hidden = !(state() === 'off' && Date.now() - later > 3 * 86400000);
   }
   /* открыть нужный чат по нажатию на уведомление */
+  /* Скачана новая версия приложения. Если человек только открыл приложение и ничего не трогал — обновляемся сразу.
+     Иначе не мешаем: обновимся, когда он свернёт приложение, и при возврате он увидит новую версию. */
+  var touched = false, pending = false, born = Date.now();
+  ['pointerdown', 'keydown'].forEach(function (ev) { window.addEventListener(ev, function () { touched = true; }, { capture: true, passive: true }); });
+  function reloadOnce() {
+    var last = 0; try { last = +window.sessionStorage.getItem('sam.reloaded') || 0; } catch (e) { /* без памяти */ }
+    if (Date.now() - last < 15000) { return; }              // не чаще раза в 15 секунд: защита от зацикливания
+    try { window.sessionStorage.setItem('sam.reloaded', String(Date.now())); } catch (e) { /* без памяти */ }
+    window.location.reload();
+  }
+  function fresh() {
+    if (!touched && Date.now() - born < 6000 && idle()) { reloadOnce(); return; }
+    pending = true;
+    if (window.APP_SAM && window.APP_SAM.toast) { window.APP_SAM.toast('Обновление загружено. Оно включится, когда вы вернётесь в приложение.'); }
+  }
+  /* Не обновляемся посреди дела: идёт звонок, или в поле остался неотправленный текст. */
+  function idle() {
+    var call = document.getElementById('call'); if (call && !call.hidden) { return false; }
+    var fields = document.querySelectorAll('textarea, input[type="text"]');
+    for (var i = 0; i < fields.length; i++) { if (fields[i].value && fields[i].offsetParent !== null) { return false; } }
+    return true;
+  }
+  document.addEventListener('visibilitychange', function () { if (document.hidden && pending && idle()) { pending = false; reloadOnce(); } });
   function route(url) {
     var rm = /[?&]r=([a-f0-9-]{36})/.exec(url || '');
     if (rm && window.APP_ROOMS) { if (window.APP_FEED) { window.APP_FEED.go('comm'); } window.APP_ROOMS.room(rm[1]); return; }
@@ -57,7 +80,7 @@
   }
   if (SUP) {
     navigator.serviceWorker.register('sw.js').then(function (r) { reg = r; refresh(); }).catch(function () { SUP = false; paint(); });
-    navigator.serviceWorker.addEventListener('message', function (e) { if (e.data && e.data.open) { route(e.data.open); } });
+    navigator.serviceWorker.addEventListener('message', function (e) { if (e.data && e.data.open) { route(e.data.open); } if (e.data && e.data.update) { fresh(); } });
     window.addEventListener('sam:auth', function () { put('push.saved', null); refresh(); });
   }
   (function fromUrl() {
