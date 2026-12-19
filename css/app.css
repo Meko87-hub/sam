@@ -1847,3 +1847,8 @@ html[data-stars] .page.pf { background: #01030C var(--stars) center / 100% 100% 
 #me:has(.pf-globe:not(.flat)) .pf-ava { margin-top: 112px; margin-bottom: 74px; }
 @media (min-width: 700px) { .pf-globe { width: min(60vw, 460px); } #me:has(.pf-globe:not(.flat)) .pf-ava { margin-top: 160px; margin-bottom: 120px; } }
 #me:has(.pf-globe:not(.flat)) .pf-flare { display: none; }
+/* Настройки: то же чёткое небо, что и везде */
+html[data-stars] .page.st { background: #02040C var(--stars) center / 100% 100% no-repeat; }
+/* тёмная кайма вокруг фото, чтобы светлое фото не сливалось с облаками Земли */
+#me:has(.pf-globe:not(.flat)) .pf-pic { box-shadow: 0 0 0 4px rgba(2,6,20,0.85), 0 0 26px rgba(2,6,20,0.7); }
+html[data-stars] .st-group { background: rgba(9,14,36,0.94); }
