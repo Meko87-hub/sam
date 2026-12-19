@@ -360,7 +360,19 @@
     roomDelete: function (id) { return rpcN('room_delete', { r: id }); },
     roomMute: function (id, on) { return rpcN('room_mute', { r: id, m: !!on }); },
     roomSeen: function (id) { return rpcN('room_seen', { r: id }); },
-    roomPost: function (id, text) { return rpcN('room_post', { r: id, b: text }); },
+    /* m — приложенный файл: { path, type: photo|video|gif, w, h }. Без файла вызов прежний: он работает и до файла 27. */
+    roomPost: function (id, text, m) { return rpcN('room_post', m ? { r: id, b: text || '', m: m.path, mt: m.type, w: m.w || 0, h: m.h || 0 } : { r: id, b: text }); },
+    /* Файл в хранилище: своя папка, случайное имя. Срок хранения в памяти телефона — год: второй раз он с сервера не качается. */
+    roomUpload: function (blob, ext, mime) {
+      return ready().then(function (u) {
+        var hex = ''; for (var i = 0; i < 32; i++) { hex += Math.floor(Math.random() * 16).toString(16); }
+        var path = u.id + '/' + hex + '.' + ext;
+        return client.storage.from('rooms').upload(path, blob, { contentType: mime, cacheControl: '31536000', upsert: false }).then(function (r) { if (r.error) { fail(r.error); } return path; });
+      });
+    },
+    roomFileUrl: function (path) { return make() && path ? client.storage.from('rooms').getPublicUrl(path).data.publicUrl : ''; },
+    roomFileRemove: function (path) { return ready().then(function () { return client.storage.from('rooms').remove([path]); }).then(function () {}, function () {}); },
+    roomReact: function (pid, emoji) { return rpcN('room_react', { p: pid, e: emoji || '' }); },
     roomPostDelete: function (pid) { return rpcN('room_post_delete', { p: pid }); },
     roomFeed: function (id, before) { return rpcN('room_feed', { r: id, before: before || null }).then(function (d) { return d || []; }); },
     roomReport: function (id, post, why) { return rpcN('room_report', { r: id, p: post || null, why: why || '' }); },

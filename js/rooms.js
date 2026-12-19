@@ -194,11 +194,53 @@
     ava($('rrAva'), cur); $('rrTitle').textContent = cur.title;
     $('rrSub').textContent = (cur.kind === 'channel' ? 'канал' : 'группа') + ' · ' + people(cur.members, cur.kind) + (cur.open === false ? ' · закрытый' : '');
   }
+  var EMO = ['❤️', '😂', '👍', '🙏', '🔥', '😮'];
+  /* Ссылки в тексте становятся нажимаемыми; всё остальное остаётся текстом (никакой разметки из чужого сообщения). */
+  function rich(node, text) {
+    var re = /((?:https?:\/\/|www\.)[^\s<>"']+[^\s<>"'.,;:!?)\]])/gi, at = 0, m;
+    while ((m = re.exec(text))) {
+      if (m.index > at) { node.appendChild(document.createTextNode(text.slice(at, m.index))); }
+      var a = el('a', '', m[1]); a.href = /^www\./i.test(m[1]) ? 'https://' + m[1] : m[1]; a.target = '_blank'; a.rel = 'noopener noreferrer nofollow'; node.appendChild(a);
+      at = m.index + m[1].length;
+    }
+    if (at < text.length) { node.appendChild(document.createTextNode(text.slice(at))); }
+  }
+  function mediaBox(p) {
+    var url = SRV.roomFileUrl(p.media), box = el('div', 'rm-media ' + p.mtype);
+    if (p.mw > 0 && p.mh > 0) { box.style.aspectRatio = p.mw + ' / ' + Math.max(p.mh, Math.round(p.mw * 0.4)); }   // место занято заранее: лента не прыгает
+    if (p.mtype === 'video') {
+      var v = el('video'); v.src = url; v.controls = true; v.preload = 'metadata'; v.playsInline = true; v.setAttribute('playsinline', ''); box.appendChild(v);
+    } else {
+      var im = el('img'); im.src = url; im.alt = ''; im.loading = 'lazy'; im.decoding = 'async';
+      im.addEventListener('click', function (e) { e.stopPropagation(); $('rmZoomImg').src = url; $('rmZoom').hidden = false; });
+      box.appendChild(im); if (p.mtype === 'gif') { box.appendChild(el('span', 'rm-gif', 'GIF')); }
+    }
+    return box;
+  }
+  function react(p, e) {
+    if (!cur.role) { toast('Оценки ставят участники. Сначала вступите.'); return; }
+    SRV.roomReact(p.id, e).then(function () { return loadFeed(false); }).catch(function (x) { toast(x && x.noFn ? 'Оценки включатся после обновления базы: файл 27.' : why(x)); });
+  }
+  function reacts(p) {
+    var row = el('div', 'rm-reacts'), has = p.reacts || {};
+    EMO.forEach(function (e) { if (has[e] > 0) { var b = el('button', 'rm-re' + (p.my === e ? ' on' : '')); b.type = 'button'; b.appendChild(el('span', '', e)); b.appendChild(el('b', '', String(has[e]))); b.addEventListener('click', function (ev) { ev.stopPropagation(); react(p, e); }); row.appendChild(b); } });
+    if (p.reacts !== undefined) {
+      var add = el('button', 'rm-re add'); add.type = 'button'; add.setAttribute('aria-label', 'Оценить'); add.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5c1 1.2 2.2 1.8 3.5 1.8s2.500-.6 3.500-1.8M9 10h.01M15 10h.01"/></svg>';
+      add.addEventListener('click', function (ev) {
+        ev.stopPropagation(); var old = row.querySelector('.rm-pick'); if (old) { row.removeChild(old); return; }
+        var pick = el('span', 'rm-pick'); EMO.forEach(function (e) { var b = el('button', p.my === e ? 'on' : '', e); b.type = 'button'; b.addEventListener('click', function (x) { x.stopPropagation(); react(p, e); }); pick.appendChild(b); }); row.appendChild(pick);
+      });
+      row.appendChild(add);
+    }
+    return row;
+  }
   function bubble(p) {
-    var me = p.author === cur.me, b = el('div', 'rm-post' + (cur.kind === 'group' ? ' talk' : '') + (me ? ' me' : ''));
+    var me = p.author === cur.me, b = el('div', 'rm-post' + (cur.kind === 'group' ? ' talk' : '') + (me ? ' me' : '') + (p.media ? ' has-media' : ''));
     if (cur.kind === 'group' && !me) { b.appendChild(el('span', 'rm-who', p.name || 'Участник')); }
-    b.appendChild(el('p', '', p.body)); b.appendChild(el('time', '', when(p.created_at)));
-    b.addEventListener('click', function () { postMenu(p); });
+    if (p.media) { b.appendChild(mediaBox(p)); }
+    if (p.body) { var t = el('p'); rich(t, p.body); b.appendChild(t); }
+    var foot = el('div', 'rm-pfoot'); foot.appendChild(reacts(p)); foot.appendChild(el('time', '', when(p.created_at))); b.appendChild(foot);
+    b.addEventListener('click', function (e) { if (e.target.closest('a, video, button, img')) { return; } postMenu(p); });
     return b;
   }
   function drawFeed(stick) {
@@ -210,27 +252,73 @@
   }
   function drawFoot() {
     foot.textContent = '';
-    if (!cur.role) { var j = el('button', 'big-btn', 'Вступить'); j.type = 'button'; j.id = 'rrJoin'; j.addEventListener('click', function () { j.disabled = true; SRV.roomJoin(cur.id).then(function () { mine[cur.kind] = null; toast('Вы вступили.'); return reload(true); }).catch(function (e) { j.disabled = false; toast(why(e)); }); }); foot.appendChild(j); return; }
+    if (!cur.role) { var j = el('button', 'big-btn', 'Вступить'); j.type = 'button'; j.id = 'rrJoin'; j.addEventListener('click', function () { j.disabled = true; SRV.roomJoin(cur.id).then(function () { mine[cur.kind] = null; toast('Вы вступили.'); sideLoad(); return reload(true); }).catch(function (e) { j.disabled = false; toast(why(e)); }); }); foot.appendChild(j); return; }
     if (!canPost()) { var m = el('button', 'rm-mute', cur.muted ? 'Включить звук' : 'Выключить звук'); m.type = 'button'; m.id = 'rrMute'; m.addEventListener('click', mute); foot.appendChild(m); return; }
     var wrap = el('div', 'rm-write'), ta = el('textarea'); ta.id = 'rrText'; ta.rows = 1; ta.maxLength = 4000; ta.placeholder = cur.kind === 'channel' ? 'Новость для подписчиков' : 'Сообщение';
+    ta.setAttribute('autocorrect', 'on'); ta.setAttribute('autocapitalize', 'sentences'); ta.spellcheck = true;   // подсказки и исправление слов даёт клавиатура телефона
+    var clip = el('button', 'rm-clip'); clip.type = 'button'; clip.id = 'rrClip'; clip.setAttribute('aria-label', 'Фото или видео');
+    clip.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.500l-8.200 8.200a5 5 0 01-7.100-7.100l8.600-8.600a3.300 3.300 0 014.700 4.700l-8.500 8.500a1.700 1.700 0 01-2.400-2.400l7.800-7.800"/></svg>';
+    var file = el('input'); file.type = 'file'; file.accept = 'image/*,video/*'; file.hidden = true; file.id = 'rrFile';
+    var prev = el('div', 'rm-prev'); prev.hidden = true; var pick = null;
+    function prevDraw() {
+      prev.textContent = ''; prev.hidden = !pick; if (!pick) { return; }
+      var th = el(pick.type === 'video' ? 'video' : 'img'); th.src = pick.url; if (pick.type === 'video') { th.muted = true; th.preload = 'metadata'; } prev.appendChild(th);
+      prev.appendChild(el('span', '', (pick.type === 'video' ? 'Видео' : (pick.type === 'gif' ? 'GIF' : 'Фото')) + ' · ' + (pick.blob.size / 1048576 < 0.1 ? Math.round(pick.blob.size / 1024) + ' КБ' : (pick.blob.size / 1048576).toFixed(1) + ' МБ')));
+      var x = el('button', 'rm-prev-x', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Убрать файл'); x.addEventListener('click', function () { URL.revokeObjectURL(pick.url); pick = null; prevDraw(); }); prev.appendChild(x);
+    }
+    clip.addEventListener('click', function () { file.click(); });
+    file.addEventListener('change', function () {
+      var f = file.files && file.files[0]; file.value = ''; if (!f) { return; }
+      prepare(f).then(function (m) { if (pick) { URL.revokeObjectURL(pick.url); } pick = m; prevDraw(); ta.placeholder = 'Подпись (необязательно)'; }).catch(function (e) { toast(String(e.message || 'Этот файл не открылся. Выберите другой.')); });
+    });
     var send = el('button', 'rm-send'); send.type = 'button'; send.id = 'rrSend'; send.setAttribute('aria-label', 'Отправить');
     send.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13M12 5l7 7-7 7"/></svg>';
     function fit() { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 120) + 'px'; }
     ta.addEventListener('input', fit);
     function fire() {
-      var t = ta.value.trim(); if (!t || send.disabled) { return; }
-      send.disabled = true;
-      SRV.roomPost(cur.id, t).then(function () { ta.value = ''; fit(); send.disabled = false; return loadFeed(true); }).catch(function (e) { send.disabled = false; toast(why(e)); });
+      var t = ta.value.trim(), m = pick; if ((!t && !m) || send.disabled) { return; }
+      send.disabled = true; var id = cur.id;
+      var up = m ? (prev.classList.add('busy'), SRV.roomUpload(m.blob, m.ext, m.mime).then(function (path) { return { path: path, type: m.type, w: m.w, h: m.h }; })) : Promise.resolve(null);
+      up.then(function (att) {
+        return SRV.roomPost(id, t, att).catch(function (e) { if (att) { SRV.roomFileRemove(att.path); } if (att && (e.noFn || /function|argument/i.test(String(e.message)))) { throw new Error('Фото и видео включатся после обновления базы: файл 27.'); } throw e; });
+      }).then(function () {
+        ta.value = ''; fit(); ta.placeholder = cur && cur.kind === 'channel' ? 'Новость для подписчиков' : 'Сообщение'; if (m) { URL.revokeObjectURL(m.url); pick = null; prevDraw(); }
+        prev.classList.remove('busy'); send.disabled = false; return loadFeed(true);
+      }).catch(function (e) { prev.classList.remove('busy'); send.disabled = false; toast(/row-level|policy|Bucket not found|bucket/i.test(String(e.message)) ? 'Фото и видео включатся после обновления базы: файл 27.' : why(e)); });
     }
     send.addEventListener('click', fire);
-    wrap.appendChild(ta); wrap.appendChild(send); foot.appendChild(wrap);
+    wrap.appendChild(clip); wrap.appendChild(ta); wrap.appendChild(send); foot.appendChild(prev); foot.appendChild(wrap); foot.appendChild(file);
+  }
+  /* Готовим файл на телефоне, чтобы не грузить сервер: фото уменьшаем до 1600 точек, гифку и видео берём как есть, но с пределом размера. */
+  var MAX_VIDEO = 25, MAX_GIF = 8;
+  function prepare(f) {
+    return new Promise(function (ok, bad) {
+      var url = URL.createObjectURL(f), mb = f.size / 1048576;
+      if (/^video\//.test(f.type)) {
+        var ext = /webm/.test(f.type) ? 'webm' : (/quicktime/.test(f.type) ? 'mov' : (/mp4/.test(f.type) ? 'mp4' : ''));
+        if (!ext) { URL.revokeObjectURL(url); bad(new Error('Такое видео не подходит. Нужен обычный файл MP4.')); return; }
+        if (mb > MAX_VIDEO) { URL.revokeObjectURL(url); bad(new Error('Видео больше ' + MAX_VIDEO + ' МБ. Обрежьте его или снимите короче.')); return; }
+        var v = document.createElement('video'), done = false, fin = function (w, h) { if (done) { return; } done = true; ok({ blob: f, ext: ext, mime: f.type, type: 'video', w: w, h: h, url: url }); };
+        v.preload = 'metadata'; v.onloadedmetadata = function () { fin(v.videoWidth || 0, v.videoHeight || 0); }; v.onerror = function () { fin(0, 0); }; window.setTimeout(function () { fin(0, 0); }, 4000); v.src = url; return;
+      }
+      if (!/^image\//.test(f.type)) { URL.revokeObjectURL(url); bad(new Error('Можно приложить фото, гифку или видео.')); return; }
+      var im = new Image();
+      im.onerror = function () { URL.revokeObjectURL(url); bad(new Error('Это фото не открылось. Выберите другое.')); };
+      im.onload = function () {
+        if (f.type === 'image/gif') { if (mb > MAX_GIF) { URL.revokeObjectURL(url); bad(new Error('Гифка больше ' + MAX_GIF + ' МБ.')); return; } ok({ blob: f, ext: 'gif', mime: 'image/gif', type: 'gif', w: im.width, h: im.height, url: url }); return; }
+        var k = Math.min(1, 1600 / Math.max(im.width, im.height)), w = Math.max(1, Math.round(im.width * k)), h = Math.max(1, Math.round(im.height * k));
+        var cv = document.createElement('canvas'); cv.width = w; cv.height = h; var g = cv.getContext('2d'); g.drawImage(im, 0, 0, w, h);
+        cv.toBlob(function (b) { URL.revokeObjectURL(url); if (!b) { bad(new Error('Это фото не открылось. Выберите другое.')); return; } ok({ blob: b, ext: 'jpg', mime: 'image/jpeg', type: 'photo', w: w, h: h, url: URL.createObjectURL(b) }); }, 'image/jpeg', 0.82);
+      };
+      im.src = url;
+    });
   }
   function loadFeed(stick) {
     if (!cur) { return Promise.resolve(); }
     var id = cur.id;
     return SRV.roomFeed(id).then(function (list) {
       if (!cur || cur.id !== id) { return; }
-      var changed = list.length !== posts.length || (list[0] && posts[0] && list[0].id !== posts[0].id) || (!!list[0] !== !!posts[0]);
+      var sig = function (l) { return l.map(function (p) { return p.id + ':' + (p.my || '') + JSON.stringify(p.reacts || 0); }).join('|'); }, changed = sig(list) !== sig(posts);
       if (changed || stick) { posts = list; drawFeed(stick); if (cur.role && !document.hidden) { SRV.roomSeen(id).catch(function () { /* не страшно */ }); } }
     });
   }
@@ -238,12 +326,35 @@
     var id = cur.id;
     return SRV.roomGet(id).then(function (r) { if (!r) { throw new Error('Не найдено или закрыто.'); } cur = r; head(); drawFoot(); return loadFeed(stick); });
   }
+  /* На планшете слева остаются все мои группы и каналы, как в Telegram: переход в один тап. На телефоне колонки нет. */
+  var side = $('rrSide'), wide = window.matchMedia ? window.matchMedia('(min-width: 700px)') : { matches: false };
+  function sideItem(r) {
+    var b = el('button', 'rm-si' + (cur && cur.id === r.id ? ' on' : '')); b.type = 'button';
+    var a = el('span', 'rm-ava'); ava(a, r); b.appendChild(a);
+    var t = el('span', 'rm-si-t'); t.appendChild(el('strong', '', r.title)); t.appendChild(el('small', '', r.last_text || people(r.members, r.kind))); b.appendChild(t);
+    if (r.unread > 0 && !(cur && cur.id === r.id)) { b.appendChild(el('span', 'rm-badge' + (r.muted ? ' quiet' : ''), r.unread > 99 ? '99+' : String(r.unread))); }
+    b.addEventListener('click', function () { if (!cur || cur.id !== r.id) { openRoom(r.id); } });
+    return b;
+  }
+  function sideDraw() {
+    side.textContent = ''; if (!wide.matches || !cur) { return; }
+    var first = cur.kind === 'channel' ? 'channel' : 'group', order = [first, first === 'group' ? 'channel' : 'group'];
+    order.forEach(function (k) { var list = mine[k] || []; if (!list.length) { return; } side.appendChild(el('h3', 'rm-h', words(k).mine)); list.forEach(function (r) { side.appendChild(sideItem(r)); }); });
+  }
+  function sideLoad() {
+    if (!wide.matches || !ONLINE) { return; }
+    Promise.all([SRV.roomMine('group'), SRV.roomMine('channel')]).then(function (r) { mine.group = r[0]; mine.channel = r[1]; sideDraw(); }).catch(function () { /* колонка необязательна */ });
+  }
+  if (wide.addEventListener) { wide.addEventListener('change', function () { sideDraw(); if (cur) { sideLoad(); } }); }
+  $('rmZoom').addEventListener('click', function () { $('rmZoom').hidden = true; $('rmZoomImg').removeAttribute('src'); });
+  var sideTick = 0;
   function openRoom(id, invite) {
     if (!ONLINE) { return; }
     window.clearInterval(poll); cur = { id: id, title: '…', kind: tab, members: 0, role: '' }; posts = [];
     view.hidden = false; feed.textContent = ''; foot.textContent = ''; $('rrTitle').textContent = '…'; $('rrSub').textContent = ''; $('rrAva').textContent = '';
-    reload(true).then(function () { if (invite) { share(); } }).catch(function (e) { feed.textContent = ''; feed.appendChild(el('p', 'rm-empty', why(e))); });
-    poll = window.setInterval(function () { if (!view.hidden && !document.hidden && cur && sheet.hidden) { loadFeed(false).catch(function () { /* следующая попытка */ }); } }, 5000);
+    sideDraw(); sideLoad();
+    reload(true).then(function () { sideDraw(); if (invite) { share(); } }).catch(function (e) { feed.textContent = ''; feed.appendChild(el('p', 'rm-empty', why(e))); });
+    poll = window.setInterval(function () { if (!view.hidden && !document.hidden && cur && sheet.hidden) { loadFeed(false).catch(function () { /* следующая попытка */ }); sideTick += 1; if (sideTick % 4 === 0) { sideLoad(); } } }, 5000);
   }
   function closeRoom() { window.clearInterval(poll); view.hidden = true; cur = null; if (!page.hidden) { loadMine(); if (q) { search(true); } } }
   function mute() { var on = !cur.muted; SRV.roomMute(cur.id, on).then(function () { cur.muted = on; drawFoot(); toast(on ? 'Звук выключен.' : 'Звук включён.'); }).catch(function (e) { toast(why(e)); }); }
@@ -283,10 +394,10 @@
   }
   function postMenu(p) {
     var b = sheetOpen('Сообщение'), admin = cur.role === 'owner' || cur.role === 'admin';
-    b.appendChild(el('p', 'rm-about', p.body.slice(0, 200)));
-    b.appendChild(row('Скопировать', '', function () { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(p.body).then(function () { toast('Скопировано.'); }, function () { /* нет доступа */ }); } sheetClose(); }));
+    if (p.body) { b.appendChild(el('p', 'rm-about', p.body.slice(0, 200))); }
+    if (p.body) b.appendChild(row('Скопировать', '', function () { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(p.body).then(function () { toast('Скопировано.'); }, function () { /* нет доступа */ }); } sheetClose(); }));
     if (p.author !== cur.me) { b.appendChild(row('Пожаловаться', '', function () { report(p); })); }
-    if (p.author === cur.me || admin) { b.appendChild(sure('Удалить', 'Нажмите ещё раз, чтобы удалить', function () { SRV.roomPostDelete(p.id).then(function () { sheetClose(); return loadFeed(false); }).catch(function (e) { toast(why(e)); }); })); }
+    if (p.author === cur.me || admin) { b.appendChild(sure('Удалить', 'Нажмите ещё раз, чтобы удалить', function () { SRV.roomPostDelete(p.id).then(function () { if (p.media && p.author === cur.me) { SRV.roomFileRemove(p.media); } sheetClose(); return loadFeed(false); }).catch(function (e) { toast(why(e)); }); })); }
   }
   $('rrBack').addEventListener('click', closeRoom);
   $('rrMenu').addEventListener('click', menu);
@@ -311,6 +422,7 @@
     return SRV.roomJoin(r.id).then(function () { mine[tab] = null; openRoom(r.id); return r; });
   }
   function back() {
+    if (!$('rmZoom').hidden) { $('rmZoom').hidden = true; return true; }
     if (!sheet.hidden) { sheetClose(); return true; }
     if (!view.hidden) { closeRoom(); return true; }
     return false;

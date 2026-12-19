@@ -1,0 +1,101 @@
+-- СЭМ: фото, видео и гифки в каналах и группах; оценки (реакции) под каждой записью.
+-- Файлы лежат в хранилище, а не в базе: запись хранит только имя файла и размер картинки.
+-- Выполнять после 26-room-photo.txt. Можно запускать повторно.
+
+alter table public.room_posts add column if not exists media text not null default '';
+alter table public.room_posts add column if not exists mtype text not null default '';
+alter table public.room_posts add column if not exists mw integer not null default 0;
+alter table public.room_posts add column if not exists mh integer not null default 0;
+-- запись может быть без текста, если в ней есть фото или видео
+alter table public.room_posts drop constraint if exists room_posts_body_check;
+alter table public.room_posts drop constraint if exists room_posts_shape;
+alter table public.room_posts add constraint room_posts_shape check (
+  char_length(body) <= 4000 and (char_length(body) >= 1 or media <> '')
+  and mtype in ('', 'photo', 'video', 'gif') and ((media = '') = (mtype = ''))
+  and char_length(media) <= 120 and mw between 0 and 10000 and mh between 0 and 10000);
+
+-- Оценки: один человек — одна оценка на запись
+create table if not exists public.room_reacts (
+  post bigint not null references public.room_posts (id) on delete cascade,
+  person uuid not null references auth.users (id) on delete cascade,
+  emoji text not null check (emoji in ('❤️', '😂', '👍', '🙏', '🔥', '😮')),
+  created_at timestamptz not null default now(),
+  primary key (post, person)
+);
+alter table public.room_reacts enable row level security;
+revoke all on public.room_reacts from anon, authenticated;
+
+-- Хранилище файлов каналов и групп. Открытое: имя файла случайное, угадать его нельзя.
+-- Каждый кладёт файлы только в свою папку (она названа его номером) и удаляет только свои.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('rooms', 'rooms', true, 26214400, array['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'video/mp4', 'video/webm', 'video/quicktime'])
+on conflict (id) do update set public = true, file_size_limit = 26214400,
+  allowed_mime_types = array['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'video/mp4', 'video/webm', 'video/quicktime'];
+drop policy if exists rooms_files_insert on storage.objects;
+create policy rooms_files_insert on storage.objects for insert to authenticated
+  with check (bucket_id = 'rooms' and name ~ ('^' || auth.uid()::text || '/[0-9a-f]{32}\.(jpg|png|webp|gif|mp4|webm|mov)$'));
+drop policy if exists rooms_files_delete on storage.objects;
+create policy rooms_files_delete on storage.objects for delete to authenticated
+  using (bucket_id = 'rooms' and name like auth.uid()::text || '/%');
+
+-- Написать: теперь можно приложить фото, видео или гифку. Старую версию убираем, иначе их станет две.
+drop function if exists public.room_post(uuid, text);
+create or replace function public.room_post(r uuid, b text, m text default '', mt text default '', w integer default 0, h integer default 0) returns bigint
+language plpgsql security definer set search_path = public as $$
+declare x public.rooms; role text := public.room_role(r); nid bigint; txt text := trim(coalesce(b, '')); mm text := coalesce(m, '');
+begin
+  select * into x from public.rooms where id = r;
+  if x.id is null or x.closed then raise exception 'Не найдено.'; end if;
+  if role = '' then raise exception 'Сначала вступите.'; end if;
+  if x.kind = 'channel' and role not in ('owner', 'admin') then raise exception 'В канале пишет только владелец.'; end if;
+  if char_length(txt) < 1 and mm = '' then raise exception 'Пустое сообщение.'; end if;
+  if mm <> '' and mm not like auth.uid()::text || '/%' then raise exception 'Чужой файл приложить нельзя.'; end if;
+  insert into public.room_posts (room, author, body, media, mtype, mw, mh)
+    values (r, auth.uid(), left(txt, 4000), mm, case when mm = '' then '' else coalesce(mt, '') end, greatest(coalesce(w, 0), 0), greatest(coalesce(h, 0), 0)) returning id into nid;
+  update public.rooms set posts = posts + 1, last_at = now(),
+    last_text = left(case when txt <> '' then txt when mt = 'video' then 'Видео' when mt = 'gif' then 'GIF' else 'Фото' end, 120) where id = r;
+  update public.room_members set seen_at = now() where room = r and person = auth.uid();
+  return nid;
+end $$;
+
+-- Поставить, сменить или снять оценку (повтор той же снимает). Оценивают участники.
+create or replace function public.room_react(p bigint, e text) returns void
+language plpgsql security definer set search_path = public as $$
+declare x public.room_posts;
+begin
+  select * into x from public.room_posts where id = p;
+  if x.id is null then raise exception 'Запись не найдена.'; end if;
+  if public.room_role(x.room) = '' then raise exception 'Оценки ставят участники. Сначала вступите.'; end if;
+  if coalesce(e, '') = '' or exists (select 1 from public.room_reacts where post = p and person = auth.uid() and emoji = e) then
+    delete from public.room_reacts where post = p and person = auth.uid(); return;
+  end if;
+  insert into public.room_reacts (post, person, emoji) values (p, auth.uid(), e)
+    on conflict (post, person) do update set emoji = excluded.emoji, created_at = now();
+end $$;
+
+-- Лента: вместе с файлом, оценками и моей оценкой. Состав ответа меняется, поэтому старую функцию убираем.
+drop function if exists public.room_feed(uuid, bigint);
+create function public.room_feed(r uuid, before bigint default null)
+returns table (id bigint, author uuid, name text, body text, created_at timestamptz, media text, mtype text, mw integer, mh integer, reacts jsonb, my text)
+language sql stable security definer set search_path = public as $$
+  select p.id, p.author, coalesce(pe.name, ''), p.body, p.created_at, p.media, p.mtype, p.mw, p.mh,
+    coalesce((select jsonb_object_agg(q.emoji, q.n) from (select emoji, count(*) as n from public.room_reacts where post = p.id group by emoji) q), '{}'::jsonb),
+    coalesce((select emoji from public.room_reacts where post = p.id and person = auth.uid()), '')
+  from public.room_posts p left join public.people pe on pe.id = p.author
+  where p.room = r and (before is null or p.id < before)
+    and exists (select 1 from public.rooms x where x.id = r and (public.is_operator() or (not x.closed and (x.open or public.room_is_member(x.id)))))
+  order by p.id desc
+  limit 40;
+$$;
+
+revoke all on function public.room_post(uuid, text, text, text, integer, integer), public.room_react(bigint, text), public.room_feed(uuid, bigint) from public, anon;
+grant execute on function public.room_post(uuid, text, text, text, integer, integer), public.room_react(bigint, text), public.room_feed(uuid, bigint) to authenticated;
+
+do $$
+begin
+  if to_regprocedure('public.need_registered()') is null then return; end if;
+  drop trigger if exists sam_registered on public.room_reacts;
+  create trigger sam_registered before insert or update or delete on public.room_reacts for each statement execute function public.need_registered();
+end $$;
+
+notify pgrst, 'reload schema';

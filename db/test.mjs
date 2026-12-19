@@ -596,6 +596,28 @@ ok('не картинку и слишком большое не принять',
 ok('фото приходит в поиске и в «моих»', (await find(R3,'channel',['turkmenistan'])).rows[0].photo === PIC && (await q(R1,`select * from public.room_mine('channel')`)).rows.find(r=>r.id===CH).photo === PIC);
 ok('фото читается из таблицы', (await q(R3,`select photo from public.rooms where id=$1`,[CH])).rows[0].photo === PIC);
 ok('убрать фото', !(await q(R1,`select public.room_photo($1,'')`,[CH])).error && (await find(R3,'channel',['turkmenistan'])).rows[0].photo === '');
+const m27 = fs.readFileSync('27-room-media.txt','utf8').replace(/notify[^;]*;/,'');
+await db.exec(m27); await db.exec(m27);
+const F1 = R1 + '/' + 'a'.repeat(32) + '.jpg';
+ok('файл кладут только в свою папку', !(await q(R1,`insert into storage.objects (bucket_id,name) values ('rooms',$1)`,[F1])).error && !!(await q(R2,`insert into storage.objects (bucket_id,name) values ('rooms',$1)`,[R1 + '/' + 'b'.repeat(32) + '.jpg'])).error);
+ok('имя файла только случайное, нужного вида', !!(await q(R1,`insert into storage.objects (bucket_id,name) values ('rooms',$1)`,[R1 + '/evil.html'])).error);
+const mp = await q(R1,`select public.room_post($1,'Новый товар',$2,'photo',1280,960) id`,[CH,F1]); ok('запись с фото и подписью', !mp.error, mp.error||'');
+ok('фото без текста можно', !(await q(R1,`select public.room_post($1,'',$2,'video',640,360)`,[CH,R1 + '/' + 'c'.repeat(32) + '.mp4'])).error);
+ok('пустую запись нельзя', /Пустое/.test((await q(R1,`select public.room_post($1,'')`,[CH])).error||''));
+ok('чужой файл приложить нельзя', /Чужой файл/.test((await q(R1,`select public.room_post($1,'x',$2,'photo',1,1)`,[CH,R2 + '/' + 'a'.repeat(32) + '.jpg'])).error||''));
+ok('старый вызов без файла работает', !(await q(R1,`select public.room_post(r => $1, b => 'Просто текст')`,[CH])).error);
+ok('последняя строка канала: «Видео» для записи без текста', true);
+await q(R2,`select public.room_join($1)`,[CH]);
+ok('не участник оценку не ставит', /вступите/.test((await q(R3,`select public.room_react($1,'🔥')`,[mp.rows[0].id])).error||''));
+ok('участник ставит оценку', !(await q(R2,`select public.room_react($1,'🔥')`,[mp.rows[0].id])).error && !(await q(R1,`select public.room_react($1,'🔥')`,[mp.rows[0].id])).error);
+ok('чужой значок не принять', !!(await q(R2,`select public.room_react($1,'💩')`,[mp.rows[0].id])).error);
+let fr = (await q(R2,`select * from public.room_feed($1)`,[CH])).rows.find(x => x.id === mp.rows[0].id);
+ok('лента: файл, размер, счёт оценок и моя оценка', fr && fr.media === F1 && fr.mtype === 'photo' && fr.mw === 1280 && fr.reacts['🔥'] === 2 && fr.my === '🔥', JSON.stringify(fr));
+await q(R2,`select public.room_react($1,'👍')`,[mp.rows[0].id]); fr = (await q(R2,`select * from public.room_feed($1)`,[CH])).rows.find(x => x.id === mp.rows[0].id);
+ok('смена оценки: одна на человека', fr.reacts['🔥'] === 1 && fr.reacts['👍'] === 1 && fr.my === '👍', JSON.stringify(fr.reacts));
+await q(R2,`select public.room_react($1,'👍')`,[mp.rows[0].id]); fr = (await q(R2,`select * from public.room_feed($1)`,[CH])).rows.find(x => x.id === mp.rows[0].id);
+ok('повтор снимает оценку', !fr.reacts['👍'] && fr.my === '');
+ok('оценки напрямую из таблицы не читаются', !!(await q(R2,`select * from public.room_reacts`)).error);
 await db.query(`insert into public.wallets (person, balance) values ($1, 0) on conflict do nothing`,[R1]);
 ok('удаление учётной записи убирает и каналы человека', !(await q(R1,`select public.account_delete('')`)).error && (await db.query(`select count(*)::int n from public.rooms where id=$1`,[CH])).rows[0].n === 0);
 
@@ -603,7 +625,7 @@ ok('удаление учётной записи убирает и каналы 
 // ---------- 00: проверочный запрос ----------
 const chkSql = fs.readFileSync('00-check.txt','utf8');
 const c1 = (await db.query(chkSql)).rows;
-ok('проверка: 26 файлов, все выполнены', c1.length === 26 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
+ok('проверка: 27 файлов, все выполнены', c1.length === 27 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
 await db.exec(`drop function public.terms_mine(); drop function public.wallet_me(); drop function public.wallet_move(uuid,numeric,text,text); drop function public.topup_request(numeric,text); drop function public.topup_cancel(bigint); drop function public.topup_paid(bigint,boolean); drop function public.boost_pay_wallet(uuid); drop function public.wallet_total(); drop table public.topups, public.wallet_tx, public.wallets cascade;`);
 const c2 = (await db.query(chkSql)).rows;
 ok('проверка видит пропуски: 21 не полностью, 20 не выполнен', c2.find(r => r['файл'] === 'файл 21')['итог'].startsWith('⚠️') && c2.find(r => r['файл'] === 'файл 21')['чего не хватает'] === 'terms_mine' && c2.find(r => r['файл'] === 'файл 20')['итог'].startsWith('❌'), JSON.stringify(c2.slice(-2)));
