@@ -346,13 +346,20 @@
         var room = one(client.from('rooms').select(cols + ', photo').eq('id', id)).catch(function (e) { if (noCol(e) || /permission denied/i.test(String(e.message))) { return one(client.from('rooms').select(cols).eq('id', id)); } throw e; });
         return Promise.all([room,
           one(client.from('room_members').select('role, muted').eq('room', id).eq('person', u.id))]).then(function (r) {
-          if (!r[0]) { return null; } r[0].role = r[1] ? r[1].role : ''; r[0].muted = !!(r[1] && r[1].muted); r[0].me = u.id; return r[0];
+          if (!r[0]) { return null; } r[0].role = r[1] ? r[1].role : ''; r[0].muted = !!(r[1] && r[1].muted); r[0].me = u.id;
+          return api.roomState(id).then(function (st) { r[0].asked = !!st.asked; r[0].asks = st.asks || 0; return r[0]; });
         });
       });
     },
     roomCreate: function (d) { return rpcN('room_create', { k: d.kind, t: d.title, a: d.about || '', tp: d.topic || '', c: d.city || '', o: d.open !== false }); },
     roomUpdate: function (id, d) { return rpcN('room_update', { r: id, t: d.title, a: d.about || '', tp: d.topic || '', c: d.city || '', o: d.open !== false }); },
     roomPhoto: function (id, data) { return rpcN('room_photo', { r: id, p: data || '' }); },
+    /* Заявки в закрытые каналы и группы (db/29-room-asks.txt) */
+    roomAsk: function (id) { return rpcN('room_ask', { r: id }); },
+    roomAskCancel: function (id) { return rpcN('room_ask_cancel', { r: id }); },
+    roomAsks: function (id) { return rpcN('room_asks_list', { r: id }).then(function (d) { return d || []; }); },
+    roomAskAnswer: function (id, person, ok) { return rpcN('room_ask_answer', { r: id, p: person, ok: !!ok }); },
+    roomState: function (id) { return rpcN('room_state', { r: id }).then(function (d) { return d || {}; }, function () { return {}; }); },
     roomJoin: function (id) { return rpcN('room_join', { r: id }); },
     roomJoinCode: function (code) { return rpcN('room_join_code', { c: code }); },
     roomCode: function (id, fresh) { return rpcN('room_code', { r: id, fresh: !!fresh }); },

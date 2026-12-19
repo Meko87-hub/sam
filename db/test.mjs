@@ -549,7 +549,7 @@ let f = await find(R2,'channel',['futbol']); ok('поиск «футбол» н�
 f = await find(R2,'channel',['fut']); ok('поиск с первых букв', f.rows.length === 1);
 f = await find(R2,'channel',['football','futbol'],'football','Мары'); ok('по теме находятся оба, свой город первым', f.rows.length === 2 && f.rows[0].title === 'Spartak fans', JSON.stringify(f.rows.map(r=>r.title)));
 f = await find(R3,'channel',['football','futbol'],'football','Ашхабад'); ok('другой город — другой порядок', f.rows[0].title === 'Футбол Ашхабад');
-f = await find(R2,'group',['sosedi']); ok('закрытая группа в поиске не видна', f.rows.length === 0);
+f = await find(R2,'group',['sosedi']); ok('закрытая группа в поиске не видна (до файла 29)', f.rows.length === 0);
 f = await find(R2,'channel',['%']); ok('знак % в запросе не находит всё', f.rows.length === 0);
 ok('закрытую группу чужой не читает', (await q(R2,`select id from public.rooms where id=$1`,[GR])).rows.length === 0);
 ok('код приглашения из таблицы не читается', !!(await q(R2,`select code from public.rooms where id=$1`,[CH])).error);
@@ -622,6 +622,26 @@ const m28 = fs.readFileSync('28-room-notify.txt','utf8').replace(/notify[^;]*;/,
 await db.exec(m28); await db.exec(m28);
 const srvRead = async (sql) => { await db.exec(`set role service_role`); try { return await tryq(sql); } finally { await db.exec(`reset role`); } };
 ok('серверная функция читает участников и записи каналов', !(await srvRead(`select person from public.room_members where not muted limit 1`)).error && !(await srvRead(`select body from public.room_posts limit 1`)).error && !(await srvRead(`select title from public.rooms limit 1`)).error);
+const m29 = fs.readFileSync('29-room-asks.txt','utf8').replace(/notify[^;]*;/,'');
+await db.exec(m29); await db.exec(m29);
+const SG = (await q(R1,`select public.room_create('group','Секретный клуб','', 'biz','Ашхабад',false) id`)).rows[0].id;
+await q(R1,`select public.room_post($1,'Только для своих')`,[SG]);
+let sf = (await find(R2,'group',['sekretnyy'])).rows;
+ok('закрытая группа теперь видна в поиске с пометкой', sf.length === 1 && sf[0].open === false && sf[0].asked === false && sf[0].mine === false, JSON.stringify(sf));
+ok('чужому не видны ни последняя запись, ни «сейчас здесь»', sf[0].last_text === '' && sf[0].live === 0 && sf[0].last_at === null);
+ok('карточку закрытой читают все, записи — нет', (await q(R2,`select title from public.rooms where id=$1`,[SG])).rows.length === 1 && (await q(R2,`select * from public.room_feed($1)`,[SG])).rows.length === 0 && (await q(R2,`select * from public.room_posts where room=$1`,[SG])).rows.length === 0);
+ok('заявка подана', (await q(R2,`select public.room_ask($1) s`,[SG])).rows[0].s === 'asked' && (await find(R2,'group',['sekretnyy'])).rows[0].asked === true);
+ok('заявка не делает участником', !!(await q(R2,`select public.room_post($1,'я внутри')`,[SG])).error);
+ok('чужой заявки не видит и не одобряет', !!(await q(R3,`select * from public.room_asks_list($1)`,[SG])).error && !!(await q(R2,`select public.room_ask_answer($1,$2,true)`,[SG,R2])).error);
+const al = await q(R1,`select * from public.room_asks_list($1)`,[SG]); ok('владелец видит заявку с именем', al.rows.length === 1 && al.rows[0].name === 'Айна', JSON.stringify(al.error||al.rows));
+ok('у владельца счётчик заявок', (await q(R1,`select * from public.room_mine('group')`)).rows.find(r=>r.id===SG).asks === 1 && (await q(R1,`select public.room_state($1) s`,[SG])).rows[0].s.asks === 1 && (await q(R2,`select public.room_state($1) s`,[SG])).rows[0].s.asked === true);
+ok('владелец одобряет: человек участник и читает', !(await q(R1,`select public.room_ask_answer($1,$2,true)`,[SG,R2])).error && (await q(R2,`select * from public.room_feed($1)`,[SG])).rows.length === 1 && (await db.query(`select count(*)::int n from public.room_asks`)).rows[0].n === 0);
+await q(R3,`select public.room_ask($1)`,[SG]);
+ok('отклонённый участником не становится', !(await q(R1,`select public.room_ask_answer($1,$2,false)`,[SG,R3])).error && (await q(R3,`select * from public.room_feed($1)`,[SG])).rows.length === 0 && (await db.query(`select count(*)::int n from public.room_asks`)).rows[0].n === 0);
+await q(R3,`select public.room_ask($1)`,[SG]); await q(R3,`select public.room_ask_cancel($1)`,[SG]);
+ok('свою заявку можно отозвать', (await db.query(`select count(*)::int n from public.room_asks`)).rows[0].n === 0);
+ok('в открытый «заявка» вступает сразу', (await q(R3,`select public.room_ask($1) s`,[CH])).rows[0].s === 'member');
+ok('таблица заявок напрямую закрыта', !!(await q(R1,`select * from public.room_asks`)).error);
 await db.query(`insert into public.wallets (person, balance) values ($1, 0) on conflict do nothing`,[R1]);
 ok('удаление учётной записи убирает и каналы человека', !(await q(R1,`select public.account_delete('')`)).error && (await db.query(`select count(*)::int n from public.rooms where id=$1`,[CH])).rows[0].n === 0);
 
@@ -629,7 +649,7 @@ ok('удаление учётной записи убирает и каналы 
 // ---------- 00: проверочный запрос ----------
 const chkSql = fs.readFileSync('00-check.txt','utf8');
 const c1 = (await db.query(chkSql)).rows;
-ok('проверка: 28 файлов, все выполнены', c1.length === 28 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
+ok('проверка: 29 файлов, все выполнены', c1.length === 29 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
 await db.exec(`drop function public.terms_mine(); drop function public.wallet_me(); drop function public.wallet_move(uuid,numeric,text,text); drop function public.topup_request(numeric,text); drop function public.topup_cancel(bigint); drop function public.topup_paid(bigint,boolean); drop function public.boost_pay_wallet(uuid); drop function public.wallet_total(); drop table public.topups, public.wallet_tx, public.wallets cascade;`);
 const c2 = (await db.query(chkSql)).rows;
 ok('проверка видит пропуски: 21 не полностью, 20 не выполнен', c2.find(r => r['файл'] === 'файл 21')['итог'].startsWith('⚠️') && c2.find(r => r['файл'] === 'файл 21')['чего не хватает'] === 'terms_mine' && c2.find(r => r['файл'] === 'файл 20')['итог'].startsWith('❌'), JSON.stringify(c2.slice(-2)));

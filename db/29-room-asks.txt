@@ -1,0 +1,121 @@
+-- СЭМ: закрытые каналы и группы видны в поиске с пометкой «закрытая», вступают в них по заявке.
+-- Владелец или администратор одобряет заявку — человек становится участником. Ссылка-приглашение работает как раньше.
+-- Записи закрытых по-прежнему видят только участники.
+-- Выполнять после файла 28. Можно запускать повторно.
+
+create table if not exists public.room_asks (
+  room uuid not null references public.rooms (id) on delete cascade,
+  person uuid not null references auth.users (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (room, person)
+);
+create index if not exists room_asks_person on public.room_asks (person);
+alter table public.room_asks enable row level security;
+revoke all on public.room_asks from anon, authenticated;
+
+-- Карточку закрытого канала (название, фото, тема) теперь видят все: иначе на него не подать заявку.
+drop policy if exists rooms_read on public.rooms;
+create policy rooms_read on public.rooms for select to authenticated using (public.is_operator() or not closed);
+
+-- Подать заявку. В открытый канал заявка не нужна: человек вступает сразу.
+create or replace function public.room_ask(r uuid) returns text
+language plpgsql security definer set search_path = public as $$
+declare x public.rooms;
+begin
+  if auth.uid() is null then raise exception 'нужен вход'; end if;
+  select * into x from public.rooms where id = r;
+  if x.id is null or x.closed then raise exception 'Не найдено.'; end if;
+  if public.room_role(r) <> '' then return 'member'; end if;
+  if x.open then insert into public.room_members (room, person) values (r, auth.uid()) on conflict do nothing; return 'member'; end if;
+  if (select count(*) from public.room_asks where person = auth.uid()) >= 30 then raise exception 'Слишком много заявок без ответа. Дождитесь решения по прежним.'; end if;
+  insert into public.room_asks (room, person) values (r, auth.uid()) on conflict do nothing;
+  return 'asked';
+end $$;
+
+create or replace function public.room_ask_cancel(r uuid) returns void
+language sql security definer set search_path = public as $$
+  delete from public.room_asks where room = r and person = auth.uid();
+$$;
+
+-- Заявки в мой канал: видят владелец и администраторы
+create or replace function public.room_asks_list(r uuid)
+returns table (person uuid, name text, handle text, city text, created_at timestamptz)
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if public.room_role(r) not in ('owner', 'admin') then raise exception 'Заявки видит владелец или администратор.'; end if;
+  return query select a.person, coalesce(pe.name, 'Без имени'), coalesce(pe.handle, ''), coalesce(pe.city, ''), a.created_at
+    from public.room_asks a left join public.people pe on pe.id = a.person where a.room = r order by a.created_at limit 200;
+end $$;
+
+-- Ответить на заявку: принять (человек становится участником) или отклонить
+create or replace function public.room_ask_answer(r uuid, p uuid, ok boolean) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if public.room_role(r) not in ('owner', 'admin') then raise exception 'Отвечает владелец или администратор.'; end if;
+  if not exists (select 1 from public.room_asks where room = r and person = p) then return; end if;
+  if ok then insert into public.room_members (room, person) values (r, p) on conflict do nothing; end if;
+  delete from public.room_asks where room = r and person = p;
+end $$;
+
+-- Моё положение в канале: подана ли заявка; для владельца — сколько заявок ждёт
+create or replace function public.room_state(r uuid) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object(
+    'asked', exists (select 1 from public.room_asks where room = r and person = auth.uid()),
+    'asks', case when public.room_role(r) in ('owner', 'admin') then (select count(*) from public.room_asks where room = r) else 0 end);
+$$;
+
+-- Поиск: теперь и закрытые (с пометкой). Чужому из закрытого не показываем ни последнюю запись, ни «сейчас здесь».
+drop function if exists public.room_search(text, text[], text, text);
+create function public.room_search(k text, qs text[], tp text default '', c text default '')
+returns table (id uuid, kind text, title text, about text, topic text, city text, members integer, last_at timestamptz, last_text text, live integer, mine boolean, photo text, open boolean, asked boolean)
+language sql stable security definer set search_path = public as $$
+  with v as (
+    select distinct regexp_replace(lower(x), '[^a-z0-9 ]', '', 'g') as q from unnest(coalesce(qs, '{}'::text[])) x
+  ), w as (select q from v where char_length(q) >= 1 limit 12),
+  f as (
+    select r.*, exists (select 1 from public.room_members m where m.room = r.id and m.person = auth.uid()) as is_mine
+    from public.rooms r
+    where r.kind = k and not r.closed
+      and (exists (select 1 from w where r.fold like '%' || w.q || '%') or (coalesce(tp, '') <> '' and r.topic = tp))
+  )
+  select f.id, f.kind, f.title, f.about, f.topic, f.city, f.members,
+    case when f.open or f.is_mine then f.last_at end,
+    case when f.open or f.is_mine then f.last_text else '' end,
+    case when f.open or f.is_mine then (select count(*)::integer from public.room_members m where m.room = f.id and m.seen_at > now() - interval '5 minutes') else 0 end,
+    f.is_mine, f.photo, f.open,
+    exists (select 1 from public.room_asks a where a.room = f.id and a.person = auth.uid())
+  from f
+  order by (coalesce(c, '') <> '' and lower(f.city) = lower(c)) desc,
+    exists (select 1 from w where f.fold like w.q || '%') desc, f.members desc, f.created_at
+  limit 30;
+$$;
+
+-- Мои: владельцу видно, сколько заявок ждёт ответа
+drop function if exists public.room_mine(text);
+create function public.room_mine(k text)
+returns table (id uuid, kind text, title text, about text, topic text, city text, open boolean, members integer, last_at timestamptz, last_text text, role text, muted boolean, unread integer, photo text, asks integer)
+language sql stable security definer set search_path = public as $$
+  select r.id, r.kind, r.title, r.about, r.topic, r.city, r.open, r.members, r.last_at, r.last_text, m.role, m.muted,
+    (select count(*)::integer from public.room_posts p where p.room = r.id and p.created_at > m.seen_at and p.author is distinct from auth.uid()),
+    r.photo,
+    case when m.role in ('owner', 'admin') then (select count(*)::integer from public.room_asks a where a.room = r.id) else 0 end
+  from public.room_members m join public.rooms r on r.id = m.room
+  where m.person = auth.uid() and r.kind = k and not r.closed
+  order by coalesce(r.last_at, r.created_at) desc
+  limit 200;
+$$;
+
+revoke all on function public.room_ask(uuid), public.room_ask_cancel(uuid), public.room_asks_list(uuid), public.room_ask_answer(uuid, uuid, boolean), public.room_state(uuid),
+  public.room_search(text, text[], text, text), public.room_mine(text) from public, anon;
+grant execute on function public.room_ask(uuid), public.room_ask_cancel(uuid), public.room_asks_list(uuid), public.room_ask_answer(uuid, uuid, boolean), public.room_state(uuid),
+  public.room_search(text, text[], text, text), public.room_mine(text) to authenticated;
+
+do $$
+begin
+  if to_regprocedure('public.need_registered()') is null then return; end if;
+  drop trigger if exists sam_registered on public.room_asks;
+  create trigger sam_registered before insert or update or delete on public.room_asks for each statement execute function public.need_registered();
+end $$;
+
+notify pgrst, 'reload schema';

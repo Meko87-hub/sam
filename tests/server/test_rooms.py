@@ -12,7 +12,7 @@ d.rooms=[R('aa000000-0000-4000-8000-000000000001','channel','Футбол Ашх
  R('aa000000-0000-4000-8000-000000000003','channel','Авторынок Туркменистана','auto','Ашхабад',900,true),
  R('aa000000-0000-4000-8000-000000000004','group','Соседи Парахат','home','Ашхабад',40,true),
  R('aa000000-0000-4000-8000-000000000005','group','Закрытый клуб','','Ашхабад',7,false),
- R('aa000000-0000-4000-8000-000000000006','channel','Тайный канал','football','Ашхабад',9,false)];
+ R('aa000000-0000-4000-8000-000000000006','channel','Тайный канал','','Ашхабад',9,false,{last_text:'секрет'})];
 d.room_members=[]; d.room_posts=[{id:1,room:'aa000000-0000-4000-8000-000000000001',author:'other',name:'Админ',body:'Матч сегодня в 19:00',created_at:t},{id:2,room:'aa000000-0000-4000-8000-000000000004',author:'other',name:'Айна',body:'Добрый вечер, соседи',created_at:t}];
 localStorage.setItem('fake.db',JSON.stringify(d)); return 'ok'})()"""
 try:
@@ -39,7 +39,18 @@ try:
     ok('подсветка набранных букв', pg.inner_text('#rmBody .rm-card mark')=='Фут')
     ok('«сейчас 3» и «ваш город» на карточке', 'сейчас 3' in pg.inner_text('#rmBody .rm-card') and 'ваш город' in pg.inner_text('#rmBody .rm-card'))
     ok('подсказка: ищу по смыслу «Футбол»', 'Футбол' in pg.inner_text('.rm-hint'))
-    ok('закрытый канал в поиске не виден', 'Тайный канал' not in r)
+    r=find('тайный'); cardt=pg.inner_text('#rmBody .rm-card')
+    ok('закрытый канал виден в поиске с пометкой и кнопкой «Подать заявку»', r==['Тайный канал'] and 'закрытый канал' in cardt and 'Подать заявку' in cardt and 'Вступить' not in cardt, cardt.replace('\n',' | '))
+    ok('последняя запись закрытого чужому не показана', 'секрет' not in cardt)
+    pg.click('#rmBody .rm-card'); pg.wait_for_timeout(700)
+    ok('внутри: замок, записей нет, кнопка заявки', 'Закрытый канал' in pg.inner_text('#rrFeed') and pg.inner_text('#rrAsk')=='Подать заявку' and not pg.locator('#rrText').count())
+    pg.click('#rrAsk'); pg.wait_for_timeout(700); ok('заявка отправлена, её можно отозвать', 'Отозвать' in pg.inner_text('#rrAsk') and 'Заявка отправлена' in pg.inner_text('#rrFeed'))
+    pg.screenshot(path='shots/rooms_ask.png')
+    pg.evaluate("APP_NAV.back()"); pg.wait_for_timeout(700); ok('в поиске: «Заявка отправлена»', 'Заявка отправлена' in pg.inner_text('#rmBody .rm-card'))
+    pg.evaluate("(()=>{var d=JSON.parse(localStorage.getItem('fake.db')),a=d.room_asks[0];d.room_asks=[];d.room_members.push({room:a.room,person:a.person,role:'member',muted:false,seen_at:new Date().toISOString()});d.room_posts.push({id:77,room:a.room,author:'other',name:'Админ',body:'Добро пожаловать',created_at:new Date().toISOString()});localStorage.setItem('fake.db',JSON.stringify(d))})()")
+    pg.click('#rmBody .rm-card'); pg.wait_for_timeout(900); ok('после одобрения владельцем записи открылись', 'Добро пожаловать' in pg.inner_text('#rrFeed') and pg.is_visible('#rrMute'))
+    pg.click('#rrMenu'); pg.wait_for_timeout(300); pg.click('#rrLeave'); pg.click('#rrLeave'); pg.wait_for_timeout(700)
+    r=find('фут')
     hs=pg.evaluate("Array.from(document.querySelectorAll('#rmBody .rm-card')).map(c=>Math.round(c.getBoundingClientRect().height))"); ok('все карточки одного размера', len(set(hs))==1 and hs[0]==150, hs)
     g=pg.evaluate("(()=>{var c=document.querySelector('#rmBody .rm-card'),r=c.getBoundingClientRect(),p=c.querySelector('.rm-pic').getBoundingClientRect(),b=c.querySelector('.rm-go').getBoundingClientRect();return {third:Math.round(p.width/r.width*100),full:Math.abs(p.height-r.height)<=3,right:Math.round(r.right-b.right),bottom:Math.round(r.bottom-b.bottom)}})()")
     ok('фото занимает треть карточки на всю высоту', 32<=g['third']<=34 and g['full'], g)
@@ -123,6 +134,13 @@ try:
     pg.click('#rrMenu'); pg.wait_for_timeout(300); mt=pg.inner_text('#rmSheetBox'); ok('меню владельца: изменить, новая ссылка, удалить; без «Выйти»', all(x in mt for x in ['Пригласить','Изменить','Новая ссылка','Удалить канал']) and 'Выйти' not in mt and 'Пожаловаться' not in mt, mt.replace('\n',' | '))
     pg.click('#rrEdit'); pg.wait_for_timeout(300); pg.fill('#rmTitle','Мой магазин 24'); pg.click('#rmShut'); pg.click('#rmCreate'); pg.wait_for_timeout(900)
     ok('изменение сохранено', pg.inner_text('#rrTitle')=='Мой магазин 24' and 'закрытый' in pg.inner_text('#rrSub'), pg.inner_text('#rrSub'))
+    pg.evaluate("(()=>{var d=JSON.parse(localStorage.getItem('fake.db')),r=d.rooms.filter(x=>x.title==='Мой магазин 24')[0];d.room_asks=[{room:r.id,person:'u-ayna',name:'Айна',handle:'ayna',city:'Мары',created_at:new Date().toISOString()},{room:r.id,person:'u-dovlet',name:'Довлет',handle:'dovlet',city:'Ашхабад',created_at:new Date().toISOString()}];localStorage.setItem('fake.db',JSON.stringify(d))})()")
+    pg.click('#rrMenu'); pg.wait_for_timeout(300); ok('у владельца закрытого канала в меню «Заявки на вступление»', pg.is_visible('#rrAsks')); pg.click('#rrAsks'); pg.wait_for_timeout(600)
+    ok('список заявок: имена и две кнопки', pg.locator('.rm-ask').count()==2 and 'Айна' in pg.inner_text('#rmSheetBox') and pg.locator('.rm-ask-yes').count()==2); pg.screenshot(path='shots/rooms_asks.png')
+    pg.locator('.rm-ask-yes').first.click(); pg.wait_for_timeout(600); pg.locator('.rm-ask-no').first.click(); pg.wait_for_timeout(600)
+    st=pg.evaluate("(()=>{var d=JSON.parse(localStorage.getItem('fake.db')),r=d.rooms.filter(x=>x.title==='Мой магазин 24')[0];return [d.room_asks.length,d.room_members.filter(m=>m.room===r.id).map(m=>m.person).sort().join()]})()")
+    ok('принятый стал участником, отклонённый нет, заявок не осталось', st[0]==0 and 'u-ayna' in st[1] and 'u-dovlet' not in st[1] and 'Новых заявок нет' in pg.inner_text('#rmSheetBox'), st)
+    pg.evaluate("APP_NAV.back()"); pg.wait_for_timeout(300)
     code=pg.evaluate("JSON.parse(localStorage.getItem('fake.db')).rooms.filter(r=>r.title==='Закрытый клуб')[0].code")
     pg.evaluate("APP_NAV.back()"); pg.wait_for_timeout(500); ok('в «Моих каналах» новый канал', 'Мой магазин 24' in titles(), titles())
     mc=pg.inner_text('#rmBody .rm-card'); ok('моя карточка: «Международный», фото, тот же размер', 'Международный' in mc and 'url(' in pg.evaluate("document.querySelector('#rmBody .rm-card .rm-pic').style.background") and pg.evaluate("Math.round(document.querySelector('#rmBody .rm-card').getBoundingClientRect().height)")==150, mc.replace('\n',' | '))

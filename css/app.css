@@ -2045,3 +2045,16 @@ html[data-stars] .page.rm-room { background: #02040C var(--stars) center / 100% 
 .rm-bell[hidden] { display: none; }
 
 .rm-none .rm-closed-hint { max-width: 340px; text-align: center; font-size: 13.500px; line-height: 1.45; color: #8FA3C7; }
+
+/* заявки в закрытые каналы и группы */
+.rm-asks { background: rgba(56,189,248,0.2); color: #BAE6FD; }
+.rm-shut { margin: auto; max-width: 340px; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 22px 20px; border-radius: 22px; background: rgba(12,18,44,0.92); border: 1px solid rgba(148,163,184,0.2); color: #9FB0CF; text-align: center; }
+.rm-shut strong { font-size: 18px; color: #F1F5F9; }
+.rm-shut p { margin: 0; font-size: 14.500px; line-height: 1.45; }
+.rm-ask { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 14px; background: rgba(15,23,52,0.8); border: 1px solid rgba(148,163,184,0.16); }
+.rm-ask-t { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.rm-ask-t strong, .rm-ask-t small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rm-ask-t small { font-size: 13px; color: #9FB0CF; }
+.rm-ask-yes, .rm-ask-no { flex: 0 0 auto; min-height: 40px; padding: 0 14px; border-radius: 12px; border: 0; font: inherit; font-size: 14.500px; font-weight: 600; }
+.rm-ask-yes { background: linear-gradient(135deg, #38BDF8, #6366F1); color: #fff; }
+.rm-ask-no { background: rgba(148,163,184,0.16); color: #FCA5A5; }
