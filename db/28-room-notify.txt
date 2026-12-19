@@ -1,0 +1,10 @@
+-- СЭМ: уведомления о новых записях в каналах и группах.
+-- Серверной функции уведомлений нужно читать: кто состоит в канале, у кого выключен звук и что написано.
+-- Выполнять после 27-room-media.txt. Можно запускать повторно.
+-- После этого файла обновите функцию в Supabase: Edge Functions → notify → вставить новый текст → Deploy.
+
+grant usage on schema public to service_role;
+grant select on public.rooms, public.room_members, public.room_posts to service_role;
+create index if not exists room_members_room_loud on public.room_members (room) where not muted;
+
+notify pgrst, 'reload schema';

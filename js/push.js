@@ -50,6 +50,8 @@
   }
   /* открыть нужный чат по нажатию на уведомление */
   function route(url) {
+    var rm = /[?&]r=([a-f0-9-]{36})/.exec(url || '');
+    if (rm && window.APP_ROOMS) { if (window.APP_FEED) { window.APP_FEED.go('comm'); } window.APP_ROOMS.room(rm[1]); return; }
     var m = /[?&](chat|call)=([\w-]{6,40})/.exec(url || ''); if (!m || !window.APP_CHAT || !window.APP_CHAT.openById) { return; }
     window.APP_CHAT.openById(m[2]);
   }

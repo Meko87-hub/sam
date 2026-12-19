@@ -112,6 +112,7 @@ try:
     ok('видеозапись без текста', pg.locator('#rrFeed .rm-post.has-media .rm-media.video video').count()==1)
     pg.set_input_files('#rrFile',{'name':'big.mp4','mimeType':'video/mp4','buffer':b'0'*(26*1048576)}); pg.wait_for_timeout(600)
     ok('слишком большое видео не берём', not pg.is_visible('.rm-prev'))
+    nf=pg.evaluate("(JSON.parse(localStorage.getItem('fake.db')).notifies||[]).filter(n=>n.room)"); mine_n=[n for n in nf if n['room']==rm['id']]; ok('после записи участникам уходит уведомление', 1<=len(mine_n)<=3, nf)
     pg.screenshot(path='shots/rooms_media.png')
     ok('подсказки клавиатуры включены', pg.get_attribute('#rrText','autocorrect')=='on' and pg.get_attribute('#rrText','autocapitalize')=='sentences')
     pg.click('#rrFeed .rm-post >> nth=0 >> p'); pg.wait_for_timeout(300); ok('меню записи: удалить', 'Удалить' in pg.inner_text('#rmSheetBox')); pg.evaluate("APP_NAV.back()"); pg.wait_for_timeout(300)

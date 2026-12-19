@@ -282,6 +282,7 @@
       up.then(function (att) {
         return SRV.roomPost(id, t, att).catch(function (e) { if (att) { SRV.roomFileRemove(att.path); } if (att && (e.noFn || /function|argument/i.test(String(e.message)))) { throw new Error('Фото и видео включатся после обновления базы: файл 27.'); } throw e; });
       }).then(function () {
+        SRV.roomNotify(id);
         ta.value = ''; fit(); ta.placeholder = cur && cur.kind === 'channel' ? 'Новость для подписчиков' : 'Сообщение'; if (m) { URL.revokeObjectURL(m.url); pick = null; prevDraw(); }
         prev.classList.remove('busy'); send.disabled = false; return loadFeed(true);
       }).catch(function (e) { prev.classList.remove('busy'); send.disabled = false; toast(/row-level|policy|Bucket not found|bucket/i.test(String(e.message)) ? 'Фото и видео включатся после обновления базы: файл 27.' : why(e)); });

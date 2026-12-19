@@ -618,6 +618,10 @@ ok('смена оценки: одна на человека', fr.reacts['🔥'] 
 await q(R2,`select public.room_react($1,'👍')`,[mp.rows[0].id]); fr = (await q(R2,`select * from public.room_feed($1)`,[CH])).rows.find(x => x.id === mp.rows[0].id);
 ok('повтор снимает оценку', !fr.reacts['👍'] && fr.my === '');
 ok('оценки напрямую из таблицы не читаются', !!(await q(R2,`select * from public.room_reacts`)).error);
+const m28 = fs.readFileSync('28-room-notify.txt','utf8').replace(/notify[^;]*;/,'');
+await db.exec(m28); await db.exec(m28);
+const srvRead = async (sql) => { await db.exec(`set role service_role`); try { return await tryq(sql); } finally { await db.exec(`reset role`); } };
+ok('серверная функция читает участников и записи каналов', !(await srvRead(`select person from public.room_members where not muted limit 1`)).error && !(await srvRead(`select body from public.room_posts limit 1`)).error && !(await srvRead(`select title from public.rooms limit 1`)).error);
 await db.query(`insert into public.wallets (person, balance) values ($1, 0) on conflict do nothing`,[R1]);
 ok('удаление учётной записи убирает и каналы человека', !(await q(R1,`select public.account_delete('')`)).error && (await db.query(`select count(*)::int n from public.rooms where id=$1`,[CH])).rows[0].n === 0);
 
@@ -625,7 +629,7 @@ ok('удаление учётной записи убирает и каналы 
 // ---------- 00: проверочный запрос ----------
 const chkSql = fs.readFileSync('00-check.txt','utf8');
 const c1 = (await db.query(chkSql)).rows;
-ok('проверка: 27 файлов, все выполнены', c1.length === 27 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
+ok('проверка: 28 файлов, все выполнены', c1.length === 28 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
 await db.exec(`drop function public.terms_mine(); drop function public.wallet_me(); drop function public.wallet_move(uuid,numeric,text,text); drop function public.topup_request(numeric,text); drop function public.topup_cancel(bigint); drop function public.topup_paid(bigint,boolean); drop function public.boost_pay_wallet(uuid); drop function public.wallet_total(); drop table public.topups, public.wallet_tx, public.wallets cascade;`);
 const c2 = (await db.query(chkSql)).rows;
 ok('проверка видит пропуски: 21 не полностью, 20 не выполнен', c2.find(r => r['файл'] === 'файл 21')['итог'].startsWith('⚠️') && c2.find(r => r['файл'] === 'файл 21')['чего не хватает'] === 'terms_mine' && c2.find(r => r['файл'] === 'файл 20')['итог'].startsWith('❌'), JSON.stringify(c2.slice(-2)));

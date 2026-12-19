@@ -372,6 +372,14 @@
     },
     roomFileUrl: function (path) { return make() && path ? client.storage.from('rooms').getPublicUrl(path).data.publicUrl : ''; },
     roomFileRemove: function (path) { return ready().then(function () { return client.storage.from('rooms').remove([path]); }).then(function () {}, function () {}); },
+    /* Уведомить участников о новой записи. Пишет подряд — не чаще раза в 4 секунды на канал: остальное соберётся в одно. */
+    roomNotify: (function () {
+      var last = {};
+      return function (id) {
+        if (!make() || !id) { return; } var now = Date.now(); if (last[id] && now - last[id] < 4000) { return; } last[id] = now;
+        ready().then(function () { return client.functions.invoke('notify', { body: { room: id } }); }).catch(function () {});
+      };
+    }()),
     roomReact: function (pid, emoji) { return rpcN('room_react', { p: pid, e: emoji || '' }); },
     roomPostDelete: function (pid) { return rpcN('room_post_delete', { p: pid }); },
     roomFeed: function (id, before) { return rpcN('room_feed', { r: id, before: before || null }).then(function (d) { return d || []; }); },

@@ -355,7 +355,7 @@ rows = rows.filter(function (r) { return r.id === u.id; });
         var b = (o && o.body) || {}, d = db();
         if (localStorage.getItem('fake.nofn') === '1') { return Promise.resolve({ data: null, error: { message: 'Function not found' } }); }
         if (b.op === 'key') { return Promise.resolve({ data: { key: 'BEVeY3VYd8BL5cvWzKH3U28Pp1MBAIIFqViRwFfEz8dG_8zpnPvRZTRnbpNRqYuH0jtLAZ0D5-GY8-X3qvdNONg' }, error: null }); }
-        d.notifies = d.notifies || []; d.notifies.push({ from: me().id, chat: b.chat, kind: b.kind, video: !!b.video }); put(d);
+        d.notifies = d.notifies || []; d.notifies.push({ from: me().id, chat: b.chat, room: b.room, kind: b.kind, video: !!b.video }); put(d);
         return Promise.resolve({ data: { sent: 1 }, error: null });
       } },
       removeChannel: function (ch) { if (ch && ch._close) { ch._close(); } return Promise.resolve('ok'); },

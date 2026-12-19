@@ -57,6 +57,33 @@ Deno.serve(async (req) => {
     const me = who?.user;
     if (!me) return reply({ error: 'нужен вход' }, 401);
 
+    // Канал или группа: новая запись уходит всем участникам, кроме автора и тех, кто выключил звук.
+    if (body.room) {
+      const { data: room } = await db.from('rooms').select('id, kind, title, closed').eq('id', body.room).maybeSingle();
+      const { data: mem } = await db.from('room_members').select('role').eq('room', body.room).eq('person', me.id).maybeSingle();
+      if (!room || room.closed || !mem) return reply({ error: 'нет такого канала' }, 403);
+      if (room.kind === 'channel' && mem.role !== 'owner' && mem.role !== 'admin') return reply({ error: 'в канале пишет владелец' }, 403);
+      // уведомляем только о настоящей свежей записи этого человека: нельзя «звонить» участникам без записи
+      const { data: post } = await db.from('room_posts').select('body, mtype, created_at').eq('room', room.id).eq('author', me.id).order('id', { ascending: false }).limit(1).maybeSingle();
+      if (!post || Date.now() - new Date(post.created_at).getTime() > 120000) return reply({ sent: 0 });
+      const { data: author } = await db.from('people').select('name').eq('id', me.id).maybeSingle();
+      const text = post.body || (post.mtype === 'video' ? '🎬 Видео' : post.mtype === 'gif' ? 'GIF' : '📷 Фото');
+      const payload = { type: 'msg', title: room.title, body: (room.kind === 'group' ? (author?.name || 'Участник') + ': ' : '') + String(text).slice(0, 140),
+        tag: 'room-' + room.id, url: SITE + '?r=' + room.id };
+      const { data: list } = await db.from('room_members').select('person').eq('room', room.id).eq('muted', false).neq('person', me.id).limit(5000);
+      const ids = (list || []).map((x: { person: string }) => x.person);
+      webpush.setVapidDetails(SITE, k.public_key, k.private_key);
+      let sent = 0;
+      for (let i = 0; i < ids.length; i += 200) {
+        const { data: subs } = await db.from('push_subs').select('endpoint, p256dh, auth').in('person', ids.slice(i, i + 200));
+        const res = await Promise.allSettled((subs || []).map((s: { endpoint: string; p256dh: string; auth: string }) =>
+          webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(payload), { TTL: 86400, urgency: 'high' })
+            .catch(async (e: { statusCode?: number }) => { if (e.statusCode === 404 || e.statusCode === 410) await db.from('push_subs').delete().eq('endpoint', s.endpoint); throw e; })));
+        sent += res.filter((r) => r.status === 'fulfilled').length;
+      }
+      return reply({ sent });
+    }
+
     // только своему собеседнику
     const { data: chat } = await db.from('chats').select('id, a, b').eq('id', body.chat).maybeSingle();
     if (!chat || (chat.a !== me.id && chat.b !== me.id)) return reply({ error: 'нет такого чата' }, 403);
