@@ -69,8 +69,11 @@ try:
     pg.click('#rmClear'); pg.wait_for_timeout(600); ok('«Мои группы» показывает вступленную', titles()==['Соседи Парахат'], titles())
     # канал: читатель
     pg.click('#rmTabC'); pg.wait_for_timeout(500); find('фут'); pg.click('#rmBody .rm-card'); pg.wait_for_timeout(700); pg.click('#rrJoin'); pg.wait_for_timeout(800)
-    ok('в канале читатель не пишет: «Выключить звук»', not pg.locator('#rrText').count() and pg.inner_text('#rrMute')=='Выключить звук')
-    pg.click('#rrMute'); pg.wait_for_timeout(500); ok('звук выключен', pg.inner_text('#rrMute')=='Включить звук')
+    ok('в канале читатель не пишет: «Выключить звук»', not pg.locator('#rrText').count() and pg.inner_text('#rrMute')=='Выключить уведомления')
+    ok('колокольчик в шапке: включено', pg.is_visible('#rrBell') and 'включены' in pg.get_attribute('#rrBell','aria-label'))
+    pg.click('#rrBell'); pg.wait_for_timeout(600); ok('колокольчик выключает уведомления только этого канала', pg.inner_text('#rrMute')=='Включить уведомления' and 'выключены' in pg.get_attribute('#rrBell','aria-label') and pg.evaluate("JSON.parse(localStorage.getItem('fake.db')).room_members.filter(m=>m.muted).length")==1)
+    pg.click('#rrMute'); pg.wait_for_timeout(500); ok('кнопка внизу включает обратно', pg.inner_text('#rrMute')=='Выключить уведомления')
+    pg.click('#rrMute'); pg.wait_for_timeout(500); ok('звук выключен', pg.inner_text('#rrMute')=='Включить уведомления')
     pg.click('#rrMenu'); pg.wait_for_timeout(300); mt=pg.inner_text('#rmSheetBox'); ok('меню читателя: пригласить, пожаловаться, выйти; без «Изменить»', all(x in mt for x in ['Пригласить','Пожаловаться','Выйти']) and 'Изменить' not in mt and 'Удалить' not in mt, mt.replace('\n',' | '))
     pg.click('#rrLeave'); pg.wait_for_timeout(200); ok('выход просит второе касание', pg.is_visible('#room')); pg.click('#rrLeave'); pg.wait_for_timeout(700)
     ok('вышел → список', not pg.is_visible('#room'))

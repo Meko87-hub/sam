@@ -190,7 +190,16 @@
   /* ================= внутри канала или группы ================= */
   var cur = null, posts = [], poll = 0, feed = $('rrFeed'), foot = $('rrFoot');
   function canPost() { return cur && (cur.kind === 'group' ? !!cur.role : (cur.role === 'owner' || cur.role === 'admin')); }
+  /* Колокольчик в шапке: уведомления этого канала или группы включаются и выключаются отдельно от остальных. */
+  var BELL_ON = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0112 0v5l1.500 2h-15zM10 20a2 2 0 004 0"/></svg>';
+  var BELL_OFF = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.300 6.200A6 6 0 0118 11v3.500M19.500 18H4.500L6 16v-5c0-.700.100-1.400.300-2M10 20a2 2 0 004 0M3.500 3.500l17 17"/></svg>';
+  function bell() {
+    var b = $('rrBell'); b.hidden = !(cur && cur.role); if (b.hidden) { return; }
+    b.innerHTML = cur.muted ? BELL_OFF : BELL_ON; b.classList.toggle('off', !!cur.muted);
+    b.setAttribute('aria-label', cur.muted ? 'Уведомления выключены. Включить' : 'Уведомления включены. Выключить');
+  }
   function head() {
+    bell();
     ava($('rrAva'), cur); $('rrTitle').textContent = cur.title;
     $('rrSub').textContent = (cur.kind === 'channel' ? 'канал' : 'группа') + ' · ' + people(cur.members, cur.kind) + (cur.open === false ? ' · закрытый' : '');
   }
@@ -253,7 +262,7 @@
   function drawFoot() {
     foot.textContent = '';
     if (!cur.role) { var j = el('button', 'big-btn', 'Вступить'); j.type = 'button'; j.id = 'rrJoin'; j.addEventListener('click', function () { j.disabled = true; SRV.roomJoin(cur.id).then(function () { mine[cur.kind] = null; toast('Вы вступили.'); sideLoad(); return reload(true); }).catch(function (e) { j.disabled = false; toast(why(e)); }); }); foot.appendChild(j); return; }
-    if (!canPost()) { var m = el('button', 'rm-mute', cur.muted ? 'Включить звук' : 'Выключить звук'); m.type = 'button'; m.id = 'rrMute'; m.addEventListener('click', mute); foot.appendChild(m); return; }
+    if (!canPost()) { var m = el('button', 'rm-mute', cur.muted ? 'Включить уведомления' : 'Выключить уведомления'); m.type = 'button'; m.id = 'rrMute'; m.addEventListener('click', mute); foot.appendChild(m); return; }
     var wrap = el('div', 'rm-write'), ta = el('textarea'); ta.id = 'rrText'; ta.rows = 1; ta.maxLength = 4000; ta.placeholder = cur.kind === 'channel' ? 'Новость для подписчиков' : 'Сообщение';
     ta.setAttribute('autocorrect', 'on'); ta.setAttribute('autocapitalize', 'sentences'); ta.spellcheck = true;   // подсказки и исправление слов даёт клавиатура телефона
     var clip = el('button', 'rm-clip'); clip.type = 'button'; clip.id = 'rrClip'; clip.setAttribute('aria-label', 'Фото или видео');
@@ -370,13 +379,13 @@
   function openRoom(id, invite) {
     if (!ONLINE) { return; }
     window.clearInterval(poll); cur = { id: id, title: '…', kind: tab, members: 0, role: '' }; posts = [];
-    view.hidden = false; feed.textContent = ''; foot.textContent = ''; $('rrTitle').textContent = '…'; $('rrSub').textContent = ''; $('rrAva').textContent = '';
+    view.hidden = false; feed.textContent = ''; foot.textContent = ''; $('rrTitle').textContent = '…'; $('rrSub').textContent = ''; $('rrAva').textContent = ''; $('rrBell').hidden = true;
     sideDraw(); sideLoad();
     reload(true).then(function () { sideDraw(); if (invite) { share(); } }).catch(function (e) { feed.textContent = ''; feed.appendChild(el('p', 'rm-empty', why(e))); });
     poll = window.setInterval(function () { if (!view.hidden && !document.hidden && cur && sheet.hidden) { loadFeed(false).catch(function () { /* следующая попытка */ }); sideTick += 1; if (sideTick % 4 === 0) { sideLoad(); } } }, 5000);
   }
   function closeRoom() { window.clearInterval(poll); view.hidden = true; cur = null; if (!page.hidden) { loadMine(); if (q) { search(true); } } }
-  function mute() { var on = !cur.muted; SRV.roomMute(cur.id, on).then(function () { cur.muted = on; drawFoot(); toast(on ? 'Звук выключен.' : 'Звук включён.'); }).catch(function (e) { toast(why(e)); }); }
+  function mute() { var on = !cur.muted; SRV.roomMute(cur.id, on).then(function () { cur.muted = on; mine[cur.kind] = null; bell(); drawFoot(); sideLoad(); toast(on ? 'Уведомления этого ' + (cur.kind === 'channel' ? 'канала' : 'чата группы') + ' выключены. Счётчик новых останется.' : 'Уведомления включены.'); }).catch(function (e) { toast(why(e)); }); }
   /* Приглашение: у владельца ссылка с кодом (по ней входят и в закрытый), у остальных — ссылка на открытый канал. */
   function share() {
     var base = window.location.href.split('?')[0].split('#')[0], admin = cur.role === 'owner' || cur.role === 'admin';
@@ -404,7 +413,7 @@
     var meta = [w.one, people(cur.members, cur.kind)]; if (cur.topic && F.topicName(cur.topic)) { meta.push(F.topicName(cur.topic)); } meta.push(place(cur)); meta.push(cur.open === false ? 'закрытый' : 'открытый');
     b.appendChild(el('p', 'rm-meta', meta.join(' · ')));
     if (admin || cur.open !== false) { var inv = row('Пригласить', 'accent', function () { sheetClose(); share(); }); inv.id = 'rrInvite'; b.appendChild(inv); }
-    if (cur.role) { var mu = row(cur.muted ? 'Включить звук' : 'Выключить звук', '', function () { sheetClose(); mute(); }); b.appendChild(mu); }
+    if (cur.role) { var mu = row(cur.muted ? 'Включить уведомления' : 'Выключить уведомления', '', function () { sheetClose(); mute(); }); b.appendChild(mu); }
     if (admin) { var ed = row('Изменить', '', function () { var r = cur; sheetClose(); create('', r); }); ed.id = 'rrEdit'; b.appendChild(ed); }
     if (admin) { b.appendChild(sure('Новая ссылка-приглашение', 'Старая перестанет работать. Нажмите ещё раз', function () { SRV.roomCode(cur.id, true).then(function () { sheetClose(); toast('Готово: старая ссылка больше не действует.'); }).catch(function (e) { toast(why(e)); }); })); }
     if (cur.role !== 'owner') { var rp = row('Пожаловаться', '', function () { report(null); }); rp.id = 'rrReport'; b.appendChild(rp); }
@@ -420,6 +429,7 @@
   }
   $('rrBack').addEventListener('click', closeRoom);
   $('rrMenu').addEventListener('click', menu);
+  $('rrBell').addEventListener('click', mute);
   $('rrInfo').addEventListener('click', menu);
 
   /* Ссылка-приглашение: ?room=код (вступить сразу) или ?r=номер (открыть и посмотреть). */

@@ -2039,3 +2039,7 @@ html[data-stars] .page.rm-room { background: #02040C var(--stars) center / 100% 
   .page.rm-room.side-off > .rm-side { display: none; }
   .page.rm-room.side-off .rm-feed > * { max-width: 760px; }
 }
+
+.rm-bell { color: #7DD3FC; }
+.rm-bell.off { color: #94A3B8; background: rgba(148,163,184,0.1); }
+.rm-bell[hidden] { display: none; }
