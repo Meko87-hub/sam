@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="СЭМ">
-<link rel="stylesheet" href="css/app.css?v=12182254">
+<link rel="stylesheet" href="css/app.css?v=12190659">
 </head>
 <body>
 <div class="app" id="app">
@@ -68,7 +68,7 @@
   <!-- Лента «Рядом»: главный экран приложения -->
   <section class="feed" id="feed" aria-label="Лента">
     <div class="fd-top">
-      <small class="ver" id="ver">версия 18.12 22:54</small>
+      <small class="ver" id="ver">версия 19.12 06:59</small>
       <button type="button" class="fd-new" id="fdNew" aria-label="Новая публикация" hidden><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
       <div class="fd-tabs2" id="fdTabs" role="tablist" aria-label="Лента">
         <button type="button" role="tab" data-tab="friends">Друзья</button>
@@ -219,6 +219,10 @@
       <div class="vs-sound"><span>Отзываться на «Привет, Сэм»</span>
         <button type="button" class="switch" id="wakeBtn" role="switch" aria-checked="false" aria-label="Отзываться на слова «Привет, Сэм»"><i></i></button>
       </div>
+      <button type="button" class="wake-teach" id="wakeTeach">Научить СЭМа моему голосу</button>
+      <p class="wake-teach-msg" id="wakeTeachMsg" aria-live="polite" hidden></p>
+      <p class="wake-learned" id="wakeLearned"></p>
+      <button type="button" class="wake-forget" id="wakeForget" hidden>Забыть выученное</button>
       <p class="sheet-sub" id="wakeNote">Работает, пока приложение открыто на экране. Пока режим включён, микрофон слушает постоянно, а звук уходит на распознавание в интернет.</p>
       <h3>Скорость речи</h3>
       <div class="vs-seg" id="vsRate"></div>
@@ -775,31 +779,31 @@
 
   <div class="toast" id="toast" role="status" hidden></div>
 </div>
-<script src="js/faq.js?v=12182254"></script>
-<script src="js/matcher.js?v=12182254"></script>
-<script src="js/region.js?v=12182254"></script>
-<script src="js/places.js?v=12182254"></script>
-<script src="js/catalog.js?v=12182254"></script>
-<script src="js/vendor/supabase.js?v=12182254"></script>
-<script src="js/config.js?v=12182254"></script>
-<script src="js/server.js?v=12182254"></script>
-<script src="js/app.js?v=12182254"></script>
-<script src="js/deals.js?v=12182254"></script>
-<script src="js/me.js?v=12182254"></script>
-<script src="js/biz.js?v=12182254"></script>
-<script src="js/forms.js?v=12182254"></script>
-<script src="js/geo.js?v=12182254"></script>
-<script src="js/subpics.js?v=12182254"></script>
-<script src="js/comm.js?v=12182254"></script>
-<script src="js/feed.js?v=12182254"></script>
-<script src="js/tell.js?v=12182254"></script>
-<script src="js/find.js?v=12182254"></script>
-<script src="js/ads.js?v=12182254"></script>
-<script src="js/chat.js?v=12182254"></script>
-<script src="js/auth.js?v=12182254"></script>
-<script src="js/call.js?v=12182254"></script>
-<script src="js/push.js?v=12182254"></script>
-<script src="js/settings.js?v=12182254"></script>
-<script src="js/home.js?v=12182254"></script>
+<script src="js/faq.js?v=12190659"></script>
+<script src="js/matcher.js?v=12190659"></script>
+<script src="js/region.js?v=12190659"></script>
+<script src="js/places.js?v=12190659"></script>
+<script src="js/catalog.js?v=12190659"></script>
+<script src="js/vendor/supabase.js?v=12190659"></script>
+<script src="js/config.js?v=12190659"></script>
+<script src="js/server.js?v=12190659"></script>
+<script src="js/app.js?v=12190659"></script>
+<script src="js/deals.js?v=12190659"></script>
+<script src="js/me.js?v=12190659"></script>
+<script src="js/biz.js?v=12190659"></script>
+<script src="js/forms.js?v=12190659"></script>
+<script src="js/geo.js?v=12190659"></script>
+<script src="js/subpics.js?v=12190659"></script>
+<script src="js/comm.js?v=12190659"></script>
+<script src="js/feed.js?v=12190659"></script>
+<script src="js/tell.js?v=12190659"></script>
+<script src="js/find.js?v=12190659"></script>
+<script src="js/ads.js?v=12190659"></script>
+<script src="js/chat.js?v=12190659"></script>
+<script src="js/auth.js?v=12190659"></script>
+<script src="js/call.js?v=12190659"></script>
+<script src="js/push.js?v=12190659"></script>
+<script src="js/settings.js?v=12190659"></script>
+<script src="js/home.js?v=12190659"></script>
 </body>
 </html>

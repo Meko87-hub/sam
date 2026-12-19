@@ -260,6 +260,14 @@ h1 { margin: 0; font-size: clamp(28px, 9vw, 36px); line-height: 1.06; font-weigh
 .switch[aria-checked="true"] { background: linear-gradient(135deg, #38BDF8, #6366F1); border-color: transparent; }
 .switch[aria-checked="true"] i { transform: translateX(24px); background: #fff; }
 .sheet-sub#wakeNote { margin: 6px 0 0; font-size: 13px; }
+.wake-teach { display: block; width: 100%; min-height: 44px; margin: 10px 0 0; border: 1px solid rgba(125,211,252,0.45); border-radius: 14px; background: rgba(56,189,248,0.12); color: #E0F2FE; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+.wake-teach:disabled { opacity: 0.6; }
+.wake-teach-msg { margin: 8px 0 0; font-size: 14px; color: var(--blue); text-align: center; }
+.wake-teach-msg.warn { color: #FDE68A; }
+.wake-teach-msg[hidden], .wake-forget[hidden] { display: none; }
+.wake-learned { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
+.wake-learned:empty { display: none; }
+.wake-forget { margin: 4px 0 0; padding: 6px 0; border: 0; background: none; color: #FCA5A5; font: inherit; font-size: 13px; cursor: pointer; }
 @media (max-height: 700px) { .dock button.dock-mic { width: 56px; height: 56px; margin-top: -16px; } }
 @media (min-width: 700px) { .dock button.dock-mic { width: 80px; height: 80px; min-height: 0; margin: -28px 14px -8px; } }
 @media (min-width: 700px) and (max-height: 860px) { .dock button.dock-mic { width: 66px; height: 66px; min-height: 0; margin-top: -22px; } }
@@ -1814,3 +1822,5 @@ html[data-cover] .globe-map > div::before { animation-play-state: paused; }
   .push-x { order: 2; align-self: flex-start; }
   .push-on { order: 3; flex: 1 1 100%; margin-left: 52px; min-height: 40px; }
 }
+/* строка «СЭМ слушает» не налезает на открытую шторку настроек */
+body:has(.sheet:not([hidden])) .wake-line { display: none; }

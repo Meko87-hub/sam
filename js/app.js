@@ -632,7 +632,25 @@
      Работает только пока приложение открыто на экране и только если человек сам включил режим.
      Пока СЭМ говорит или уже слушает вопрос, дежурное прослушивание стоит на паузе. */
   var wakeOn = load('sam.wake', false), wakeRec = null, wakeRunning = false, wakeHold = false, wakeBusy = 0, wakeTimer = null;
-  var WAKE = /^(?:(привет|приветик|хей|хэй|эй|окей|океи|о кей|ок|ok|okay|hey|здравствуй|здравствуйте)\s+)?(сэм|сем|сэмм|sam|сам)(?=\s|$)\s*(.*)$/;
+  /* Распознавание часто пишет «Сэм» иначе: «Сань», «всем», «сем», «семь». Чёткие варианты зовут СЭМа и без приветствия,
+     похожие — только после «привет», «эй», «окей». Плюс слова, которым СЭМ научился под голос этого человека. */
+  var HELLO_W = ['привет', 'приветик', 'хей', 'хэй', 'эй', 'окей', 'океи', 'ок', 'ok', 'okay', 'hey', 'hi', 'здравствуй', 'здравствуйте', 'салам', 'алло'];
+  var NAME_STRONG = ['сэм', 'сем', 'сэмм', 'sam', 'sem', 'сэма', 'сэму', 'сэмчик', 'сэмик', 'сэмми', 'сэми'];
+  var NAME_WEAK = ['сам', 'сань', 'саня', 'сан', 'сэн', 'сен', 'сень', 'сэнь', 'сейм', 'сэйм', 'сим', 'семь', '7', 'всем', 'всэм', 'зэм', 'зем', 'шэм', 'шем', 'сама', 'сэмо', 'same', 'some', 'sum', 'сенм', 'сэмэ', 'сема', 'сэр', 'сер'];
+  var wakeLearn = load('sam.wakeLearn', []);
+  if (!Array.isArray(wakeLearn)) { wakeLearn = []; }
+  function wakeMatch(text) {
+    var t = plain(text), w = t.split(' '), i = 0, hello = '';
+    for (var k = 0; k < wakeLearn.length; k++) {
+      var L = wakeLearn[k]; if (L && (t === L || t.indexOf(L + ' ') === 0)) { return { hello: 'learned', name: L, rest: t.slice(L.length).trim() }; }
+    }
+    if (HELLO_W.indexOf(w[0]) >= 0) { hello = w[0]; i = 1; } else if (w[0] === 'о' && w[1] === 'кей') { hello = 'окей'; i = 2; }
+    var name = w[i] || '';
+    if (NAME_STRONG.indexOf(name) >= 0 || (hello && NAME_WEAK.indexOf(name) >= 0)) { return { hello: hello, name: name, rest: w.slice(i + 1).join(' ') }; }
+    /* «сам» без приветствия считаем именем только перед явной просьбой: иначе будут ложные срабатывания. */
+    if (name === 'сам' && /^(ты меня слыш|найди|помоги|открой|покажи|скажи|повтори|новый запрос|мои дела)/.test(w.slice(i + 1).join(' '))) { return { hello: '', name: name, rest: w.slice(i + 1).join(' ') }; }
+    return null;
+  }
   var wakeBlocked = false, wakeTried = false, wakeMsg = '', wakeMsgTimer = null, wakeNet = false;
   function wakeSay(text, ms) {
     wakeMsg = text; window.clearTimeout(wakeMsgTimer);
@@ -656,28 +674,68 @@
     $('dockMic').classList.toggle('armed', wakeOn && wakeRunning);
     if (!Rec) { $('wakeNote').textContent = 'Этот браузер не умеет распознавать речь, поэтому режим недоступен.'; }
   }
-  function wakeHeard(text) {
-    var m = WAKE.exec(plain(text));
+  /* alts — все варианты, которые предложило распознавание: часто «Сэм» есть во втором или третьем. */
+  function wakeHeard(text, alts) {
+    var m = null, list = [text].concat(alts || []);
+    for (var a = 0; a < list.length && !m; a++) { m = wakeMatch(list[a]); if (m) { text = list[a]; } }
     wakeNet = false;
-    if (!m) { wakeSay('Слышу: «' + String(text).trim().slice(0, 60) + '». Чтобы позвать меня, скажите: «Привет, Сэм».', 5000); return; }
-    var hello = m[1] || '', name = m[2], rest = (m[3] || '').trim();
-    /* «сам» без приветствия считаем именем только перед явной просьбой: иначе будут ложные срабатывания. */
-    if (name === 'сам' && !hello && !/^(ты меня слыш|найди|помоги|открой|покажи|скажи|повтори|новый запрос|мои дела)/.test(rest)) { return; }
+    if (!m) { wakeSay('Слышу: «' + String(list[0]).trim().slice(0, 60) + '». Чтобы позвать меня, скажите: «Привет, Сэм».', 5000); return; }
+    var rest = m.rest;
     /* СЭМ отзывается из любого раздела. Не трогаем только форму: в ней человек может править текст. */
     if (panel.hidden && !$('request').hidden) { wakeSay('Закройте форму запроса, и я отвечу.', 5000); return; }
     if (panel.hidden) { $('deals').hidden = true; $('flow').hidden = true; if (window.APP_ME) { window.APP_ME.hide(); } if (window.APP_CHAT) { window.APP_CHAT.hide(); } panel.hidden = false; greet(null, true, true); }
     if (!rest || /^(ты меня слышишь|ты здесь|ты тут|слышишь меня|ты слышишь)$/.test(rest)) {
-      addUser(text); reply('Да, слушаю вас.', true);
+      addUser('Привет, Сэм'); reply('Да, слушаю вас.', true);
       window.setTimeout(function waitThenListen() { if (speakingNow) { window.setTimeout(waitThenListen, 250); } else if (!listening) { listen(true); } }, 600);
-    } else { viaVoice = true; ask(text); }
+    } else { viaVoice = true; ask(rest); }
+  }
+  /* Подсказка распознаванию, что «Сэм» — ожидаемое слово (новые версии Chrome это умеют; старые просто пропустят). */
+  function wakeBias(r) {
+    try { if (window.SpeechRecognitionPhrase) { r.phrases = [new window.SpeechRecognitionPhrase('Сэм', 10), new window.SpeechRecognitionPhrase('привет Сэм', 10)]; } } catch (e) { /* не поддерживается */ }
+  }
+  /* ---------- «Научить СЭМа своему голосу»: три раза «Привет, Сэм», и СЭМ запоминает, как его слышит этот телефон ---------- */
+  var teach = null;
+  function teachDraw() {
+    var box = $('wakeLearned'); if (!box) { return; }
+    box.textContent = wakeLearn.length ? 'СЭМ отзывается и на: ' + wakeLearn.map(function (x) { return '«' + x + '»'; }).join(', ') : '';
+    $('wakeForget').hidden = !wakeLearn.length;
+  }
+  function teachSay(text, warn) { var n = $('wakeTeachMsg'); n.hidden = !text; n.textContent = text || ''; n.classList.toggle('warn', !!warn); }
+  function teachStep() {
+    if (!teach) { return; }
+    if (teach.round >= 3) {
+      var added = teach.got.filter(function (x) { return wakeLearn.indexOf(x) < 0; });
+      wakeLearn = added.concat(wakeLearn).slice(0, 12); save('sam.wakeLearn', wakeLearn);
+      teachSay(added.length ? 'Готово. Теперь СЭМ узнаёт ваш голос лучше.' : 'Готово. Ваш телефон слышит «Сэм» правильно.');
+      teach = null; $('wakeTeach').disabled = false; wakeHold = false; teachDraw(); window.setTimeout(wakeSync, 300); return;
+    }
+    teachSay('Скажите: «Привет, Сэм» (' + (teach.round + 1) + ' из 3)');
+    var r = new Rec(); r.lang = 'ru-RU'; r.continuous = false; r.interimResults = false; r.maxAlternatives = 5; wakeBias(r);
+    var heard = false;
+    r.onresult = function (ev) {
+      heard = true;
+      var res = ev.results[0], alts = []; for (var j = 0; j < res.length; j++) { alts.push(plain(res[j].transcript)); }
+      /* запоминаем то, как телефон услышал: первые два слова («привет сань»), если «Сэма» там ещё не узнать */
+      var known = alts.some(function (x) { var m = wakeMatch(x); return m && m.hello !== 'learned' && NAME_STRONG.indexOf(m.name) >= 0; });
+      var first = alts[0].split(' ').slice(0, 2).join(' ');
+      if (!known && first.split(' ').length === 2 && HELLO_W.indexOf(first.split(' ')[0]) >= 0 && teach.got.indexOf(first) < 0) { teach.got.push(first); }
+      teachSay('Услышал: «' + alts[0] + '»');
+    };
+    r.onerror = function (ev) { if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') { teachSay('Нет доступа к микрофону.', true); teach = null; $('wakeTeach').disabled = false; wakeHold = false; wakeSync(); } };
+    r.onend = function () { if (!teach) { return; } if (heard) { teach.round += 1; } window.setTimeout(teachStep, heard ? 900 : 300); };
+    try { r.start(); } catch (e) { teachSay('Не получилось включить микрофон.', true); teach = null; $('wakeTeach').disabled = false; wakeHold = false; wakeSync(); }
   }
   function wakeStart() {
     if (wakeRunning || !Rec) { return; }
-    wakeRec = new Rec(); wakeRec.lang = 'ru-RU'; wakeRec.continuous = true; wakeRec.interimResults = false;
+    wakeRec = new Rec(); wakeRec.lang = 'ru-RU'; wakeRec.continuous = true; wakeRec.interimResults = false; wakeRec.maxAlternatives = 5; wakeBias(wakeRec);
     var mine = wakeRec;
     mine.onstart = function () { wakeRunning = true; wakeDraw(); };
     mine.onresult = function (ev) {
-      for (var i = ev.resultIndex || 0; i < ev.results.length; i++) { if (ev.results[i].isFinal) { wakeHeard(ev.results[i][0].transcript); } }
+      for (var i = ev.resultIndex || 0; i < ev.results.length; i++) {
+        var res = ev.results[i]; if (!res.isFinal) { continue; }
+        var alts = []; for (var j = 1; j < res.length; j++) { alts.push(res[j].transcript); }
+        wakeHeard(res[0].transcript, alts);
+      }
     };
     mine.onerror = function (ev) {
       if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') {
@@ -798,6 +856,12 @@
     if (wakeOn) { $('wakeNote').textContent = 'Включено. Скажите «Привет, Сэм», когда приложение открыто на экране.'; }
     wakeSync();
   });
+  $('wakeTeach').addEventListener('click', function () {
+    if (!Rec) { teachSay('Этот браузер не умеет распознавать речь.', true); return; }
+    teach = { round: 0, got: [] }; $('wakeTeach').disabled = true; wakeHold = true; wakeSync(); window.setTimeout(teachStep, 350);
+  });
+  $('wakeForget').addEventListener('click', function () { wakeLearn = []; save('sam.wakeLearn', wakeLearn); teachSay('Выученные варианты удалены.'); teachDraw(); });
+  teachDraw();
   document.addEventListener('visibilitychange', wakeSync);
   document.addEventListener('pointerdown', function () { if (wakeBlocked) { wakeBlocked = false; wakeTried = true; window.setTimeout(wakeSync, 50); } }, true);
   $('dockDeals').addEventListener('click', function () { window.APP_DEALS.openList(); });
@@ -993,7 +1057,7 @@
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { v.textContent += ' · движение выключено телефоном'; }
   })();
 
-  window.APP_SAM = { voice: function () { openSheet(null); }, speak: speak, stop: stopSpeaking, toast: showToast, notify: notify, newRequest: startRequest, busy: function (on) { wakeBusy = Math.max(0, wakeBusy + (on ? 1 : -1)); window.setTimeout(wakeSync, on ? 0 : 400); } };
+  window.APP_SAM = { _wake: wakeMatch, voice: function () { openSheet(null); }, speak: speak, stop: stopSpeaking, toast: showToast, notify: notify, newRequest: startRequest, busy: function (on) { wakeBusy = Math.max(0, wakeBusy + (on ? 1 : -1)); window.setTimeout(wakeSync, on ? 0 : 400); } };
   wakeSync();
   /* Экран не должен сдвигаться: фон шире окна, и фокус на кнопке мог прокрутить его. */
   var appBox = $('app');
