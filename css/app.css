@@ -2027,3 +2027,15 @@ html[data-stars] .page.rm-room { background: #02040C var(--stars) center / 100% 
   .rm-si-t strong { font-size: 15.500px; font-weight: 600; } .rm-si-t small { font-size: 13px; color: #9FB0CF; }
 }
 @media (min-width: 700px) { .page.rm-room { align-items: stretch; justify-content: flex-start; } .page.rm-room > .rm-side, .page.rm-room > .rm-main { align-self: stretch; height: auto; max-width: none; width: auto; margin: 0; } .page.rm-room > .rm-main { flex: 1 1 0; } }
+
+/* панель моих групп: «Скрыть панель» рядом с заголовком, «Панель» в шапке, когда она скрыта */
+.rm-side-show { display: none; }
+@media (min-width: 700px) {
+  .rm-side-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 4px 4px 8px; }
+  .rm-side-top .rm-h { margin: 0; }
+  .rm-side-hide, .rm-side-show { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; border-radius: 12px; border: 1px solid rgba(125,211,252,0.35); background: rgba(56,189,248,0.1); color: #BAE6FD; font: inherit; font-size: 14px; font-weight: 600; white-space: nowrap; }
+  .rm-side-show { flex: 0 0 auto; min-height: 44px; }
+  .rm-side-show[hidden] { display: none; }
+  .page.rm-room.side-off > .rm-side { display: none; }
+  .page.rm-room.side-off .rm-feed > * { max-width: 760px; }
+}

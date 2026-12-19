@@ -336,13 +336,31 @@
     b.addEventListener('click', function () { if (!cur || cur.id !== r.id) { openRoom(r.id); } });
     return b;
   }
-  function sideDraw() {
-    side.textContent = ''; if (!wide.matches || !cur) { return; }
-    var first = cur.kind === 'channel' ? 'channel' : 'group', order = [first, first === 'group' ? 'channel' : 'group'];
-    order.forEach(function (k) { var list = mine[k] || []; if (!list.length) { return; } side.appendChild(el('h3', 'rm-h', words(k).mine)); list.forEach(function (r) { side.appendChild(sideItem(r)); }); });
+  /* Панель можно скрыть, если она мешает переписке; выбор запоминается на этом устройстве. */
+  var sideOff = false; try { sideOff = window.localStorage.getItem('rooms.sideOff') === '1'; } catch (e) { /* без памяти */ }
+  function sideSet(off) {
+    sideOff = off; try { window.localStorage.setItem('rooms.sideOff', off ? '1' : '0'); } catch (e) { /* без памяти */ }
+    sideDraw(); if (!off) { sideLoad(); }
   }
+  function sideDraw() {
+    side.textContent = ''; var can = wide.matches && !!cur;
+    view.classList.toggle('side-off', can && sideOff); $('rrSideShow').hidden = !(can && sideOff);
+    if (!can || sideOff) { return; }
+    var first = cur.kind === 'channel' ? 'channel' : 'group', order = [first, first === 'group' ? 'channel' : 'group'], n = 0;
+    order.forEach(function (k) {
+      var list = mine[k] || []; if (!list.length) { return; }
+      var top = el('div', 'rm-side-top'); top.appendChild(el('h3', 'rm-h', words(k).mine));
+      if (!n) {
+        var hide = el('button', 'rm-side-hide'); hide.type = 'button'; hide.id = 'rrSideHide';
+        hide.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.500" width="18" height="15" rx="3"/><path d="M9 4.500v15M15.500 10L13 12l2.500 2"/></svg><span>Скрыть панель</span>';
+        hide.addEventListener('click', function () { sideSet(true); }); top.appendChild(hide);
+      }
+      n += 1; side.appendChild(top); list.forEach(function (r) { side.appendChild(sideItem(r)); });
+    });
+  }
+  $('rrSideShow').addEventListener('click', function () { sideSet(false); });
   function sideLoad() {
-    if (!wide.matches || !ONLINE) { return; }
+    if (!wide.matches || !ONLINE || sideOff) { return; }
     Promise.all([SRV.roomMine('group'), SRV.roomMine('channel')]).then(function (r) { mine.group = r[0]; mine.channel = r[1]; sideDraw(); }).catch(function () { /* колонка необязательна */ });
   }
   if (wide.addEventListener) { wide.addEventListener('change', function () { sideDraw(); if (cur) { sideLoad(); } }); }
