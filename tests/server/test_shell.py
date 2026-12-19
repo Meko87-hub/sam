@@ -28,7 +28,7 @@ try:
     html=open(DST+'/index.html',encoding='utf-8').read(); old=re.search(r'\?v=(\d{6,})',html).group(1); new=str(int(old)+1)
     open(DST+'/index.html','w',encoding='utf-8').write(html.replace('?v='+old,'?v='+new).replace('</body>','<meta name="probe" content="v2"></body>'))
     srv=serve()
-    pg.goto(U); pg.wait_for_timeout(5000)
+    pg.goto(U); pg.wait_for_timeout(9000)
     ok('новая версия подхватилась сама (без действий человека)', pg.evaluate("!!document.querySelector('meta[name=probe]')"))
     pg.goto(U); pg.wait_for_timeout(2500)
     keys=pg.evaluate("caches.open('sam-shell-v1').then(c=>c.keys()).then(k=>k.map(x=>new URL(x.url).search))")

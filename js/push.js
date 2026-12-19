@@ -72,6 +72,16 @@
     return true;
   }
   document.addEventListener('visibilitychange', function () { if (document.hidden && pending && idle()) { pending = false; reloadOnce(); } });
+  /* Знак от помощника может прийти раньше, чем страница успела его слушать. Поэтому страница и сама сверяет:
+     совпадает ли её версия с той, что уже лежит в памяти телефона. */
+  function myStamp() { var sc = document.querySelector('script[src*="?v="]'), m = sc && /[?&]v=(\d{6,})/.exec(sc.getAttribute('src')); return m ? m[1] : ''; }
+  function compare() {
+    if (!window.caches || !myStamp()) { return; }
+    var key = new URL('index.html', window.location.href).pathname;
+    window.caches.open('sam-shell-v1').then(function (c) { return c.match(key); }).then(function (r) { return r ? r.text() : ''; })
+      .then(function (t) { var m = /\?v=(\d{6,})/.exec(t || ''); if (m && m[1] !== myStamp() && !pending) { fresh(); } }).catch(function () { /* памяти нет — нечего сверять */ });
+  }
+  window.setTimeout(compare, 1500); window.setTimeout(compare, 5000);
   function route(url) {
     var rm = /[?&]r=([a-f0-9-]{36})/.exec(url || '');
     if (rm && window.APP_ROOMS) { if (window.APP_FEED) { window.APP_FEED.go('comm'); } window.APP_ROOMS.room(rm[1]); return; }
