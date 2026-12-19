@@ -527,10 +527,74 @@ ok('оператор себя не удаляет', /оператора/.test((a
 const NU2 = (await db.query(`insert into auth.users (email) values ('nu2@x') returning id`)).rows[0].id;
 ok('сторож после удаления снова работает', /Сначала зарегистрируйтесь/.test((await q(NU2,`insert into public.people (handle,name) values ('nu_two','Ну')`)).error||''));
 
+// ---------- 25: каналы и группы ----------
+{
+await db.exec(fs.readFileSync('25-rooms.txt','utf8'));
+await db.exec(fs.readFileSync('25-rooms.txt','utf8'));
+const mk = async (mail, handle, name) => { const id = (await db.query(`insert into auth.users (email) values ($1) returning id`,[mail])).rows[0].id;
+  await q(id,`select * from public.account_save('Туркменистан','','Ашхабад',$1,'')`,['+9936' + String(Math.floor(Math.random()*1e7)).padStart(7,'0')]);
+  await q(id,`select public.terms_accept('2026-12-18','test')`); await q(id,`insert into public.people (handle,name,city) values ($1,$2,'Ашхабад')`,[handle,name]); return id; };
+const R1 = await mk('r1@x','room_one','Мерет'), R2 = await mk('r2@x','room_two','Айна'), R3 = await mk('r3@x','room_three','Дженнет');
+const fold = async t => (await db.query(`select public.room_fold($1) f`,[t])).rows[0].f;
+ok('перевод букв: Футбол → futbol', await fold('Футбол Ашхабад!') === 'futbol ashhabad', await fold('Футбол Ашхабад!'));
+const ch = await q(R1,`select public.room_create('channel','Футбол Ашхабад','Новости','football','Ашхабад',true) id`);
+ok('канал создан', !ch.error, ch.error||''); const CH = ch.rows[0].id;
+const gr = await q(R1,`select public.room_create('group','Соседи Парахат','', 'home','Ашхабад',false) id`); const GR = gr.rows[0].id;
+const ch2 = await q(R2,`select public.room_create('channel','Spartak fans','', 'football','Мары',true) id`); const CH2 = ch2.rows[0].id;
+ok('короткое название отклоняется', /не короче/.test((await q(R1,`select public.room_create('channel','Я')`)).error||''));
+ok('незарегистрированный не создаёт', /зарегистрируйтесь/.test((await q(NU2,`select public.room_create('channel','Проба пера')`)).error||''));
+ok('владелец записан участником, счётчик 1', (await db.query(`select members from public.rooms where id=$1`,[CH])).rows[0].members === 1);
+const find = async (who, k, qs, tp='', c='') => (await q(who,`select * from public.room_search($1,$2,$3,$4)`,[k,qs,tp,c]));
+let f = await find(R2,'channel',['futbol']); ok('поиск «футбол» находит канал', f.rows.length === 1 && f.rows[0].title === 'Футбол Ашхабад', JSON.stringify(f.error||f.rows.length));
+f = await find(R2,'channel',['fut']); ok('поиск с первых букв', f.rows.length === 1);
+f = await find(R2,'channel',['football','futbol'],'football','Мары'); ok('по теме находятся оба, свой город первым', f.rows.length === 2 && f.rows[0].title === 'Spartak fans', JSON.stringify(f.rows.map(r=>r.title)));
+f = await find(R3,'channel',['football','futbol'],'football','Ашхабад'); ok('другой город — другой порядок', f.rows[0].title === 'Футбол Ашхабад');
+f = await find(R2,'group',['sosedi']); ok('закрытая группа в поиске не видна', f.rows.length === 0);
+f = await find(R2,'channel',['%']); ok('знак % в запросе не находит всё', f.rows.length === 0);
+ok('закрытую группу чужой не читает', (await q(R2,`select id from public.rooms where id=$1`,[GR])).rows.length === 0);
+ok('код приглашения из таблицы не читается', !!(await q(R2,`select code from public.rooms where id=$1`,[CH])).error);
+ok('в закрытую без приглашения не войти', /по приглашению/.test((await q(R2,`select public.room_join($1)`,[GR])).error||''));
+ok('чужой не получает код', !!(await q(R2,`select public.room_code($1)`,[GR])).error);
+const code = (await q(R1,`select public.room_code($1) c`,[GR])).rows[0].c;
+const jc = await q(R2,`select public.room_join_code($1) id`,[code]); ok('вход по приглашению', !jc.error && jc.rows[0].id === GR, jc.error||'');
+ok('теперь группа видна участнику', (await q(R2,`select id from public.rooms where id=$1`,[GR])).rows.length === 1);
+ok('неверное приглашение', /не действует/.test((await q(R3,`select public.room_join_code('nope')`)).error||''));
+ok('вступить в открытый канал', !(await q(R2,`select public.room_join($1)`,[CH])).error);
+await q(R2,`select public.room_join($1)`,[CH]);
+ok('повторное вступление не дублирует', (await db.query(`select members from public.rooms where id=$1`,[CH])).rows[0].members === 2);
+ok('в канале читатель не пишет', /только владелец/.test((await q(R2,`select public.room_post($1,'Привет')`,[CH])).error||''));
+const p1 = await q(R1,`select public.room_post($1,'Матч сегодня в 19:00') id`,[CH]); ok('владелец пишет в канал', !p1.error, p1.error||'');
+ok('в группе пишет участник', !(await q(R2,`select public.room_post($1,'Добрый вечер, соседи')`,[GR])).error);
+ok('не участник в группу не пишет', /вступите/.test((await q(R3,`select public.room_post($1,'Я тут')`,[GR])).error||''));
+ok('напрямую в таблицу писать нельзя', !!(await q(R2,`insert into public.room_posts (room, author, body) values ($1,$2,'мимо')`,[CH,R2])).error);
+ok('открытый канал читает и не участник', (await q(R3,`select * from public.room_feed($1)`,[CH])).rows.length === 1);
+ok('закрытую группу не участник не читает', (await q(R3,`select * from public.room_feed($1)`,[GR])).rows.length === 0 && (await q(R3,`select * from public.room_posts where room=$1`,[GR])).rows.length === 0);
+const fd = await q(R1,`select * from public.room_feed($1)`,[GR]); ok('в ленте группы видно имя автора', fd.rows[0].name === 'Айна', JSON.stringify(fd.rows[0]||fd.error));
+let mine = await q(R2,`select * from public.room_mine('channel')`); ok('мои каналы: свой и чужой, в чужом одно непрочитанное', mine.rows.length === 2 && mine.rows.find(r=>r.id===CH).unread === 1, JSON.stringify(mine.error||mine.rows));
+await q(R2,`select public.room_seen($1)`,[CH]); mine = await q(R2,`select * from public.room_mine('channel')`); ok('после чтения непрочитанных нет', mine.rows.find(r=>r.id===CH).unread === 0);
+await q(R2,`select public.room_mute($1,true)`,[CH]); ok('звук выключен', (await q(R2,`select * from public.room_mine('channel')`)).rows.find(r=>r.id===CH).muted === true);
+f = await find(R3,'channel',['futbol']); ok('поиск показывает, кто сейчас здесь, и «не мой»', f.rows[0].live >= 1 && f.rows[0].mine === false, JSON.stringify(f.rows[0]));
+ok('чужой не меняет канал', !!(await q(R2,`select public.room_update($1,'Взлом','','','',true)`,[CH])).error);
+ok('владелец меняет название, поиск обновился', !(await q(R1,`select public.room_update($1,'Футбол Туркменистана','Новости','football','Ашхабад',true)`,[CH])).error && (await find(R3,'channel',['turkmenistan'])).rows.length === 1);
+ok('чужую запись читатель не удаляет', !!(await q(R2,`select public.room_post_delete($1)`,[p1.rows[0].id])).error);
+ok('владелец не выходит', /не может выйти/.test((await q(R1,`select public.room_leave($1)`,[CH])).error||''));
+await q(R2,`select public.room_leave($1)`,[CH]); ok('выход уменьшает счётчик', (await db.query(`select members from public.rooms where id=$1`,[CH])).rows[0].members === 1);
+ok('жалоба принята, вторая такая же не дублируется', !(await q(R3,`select public.room_report($1,null,'спам')`,[CH2])).error && !(await q(R3,`select public.room_report($1,null,'спам')`,[CH2])).error && (await db.query(`select count(*)::int n from public.room_reports`)).rows[0].n === 1);
+ok('жалобы видит только оператор', !!(await q(R1,`select * from public.room_reported()`)).error && (await q(OP,`select * from public.room_reported()`)).rows.length === 1);
+ok('закрыть может только оператор', !!(await q(R1,`select public.room_close($1,true)`,[CH2])).error && !(await q(OP,`select public.room_close($1,true)`,[CH2])).error);
+ok('закрытый оператором не виден и в поиске нет', (await q(R2,`select id from public.rooms where id=$1`,[CH2])).rows.length === 0 && (await find(R3,'channel',['spartak'])).rows.length === 0);
+ok('чужой не удаляет', !!(await q(R2,`select public.room_delete($1)`,[GR])).error);
+ok('владелец удаляет группу со всем содержимым', !(await q(R1,`select public.room_delete($1)`,[GR])).error && (await db.query(`select count(*)::int n from public.room_posts where room=$1`,[GR])).rows[0].n === 0);
+for (let i = 0; i < 9; i++) { await q(R3,`select public.room_create('group',$1)`,['Группа номер ' + i]); }
+ok('не больше 10 своих', !(await q(R3,`select public.room_create('group','Десятая')`)).error && /не больше 10/.test((await q(R3,`select public.room_create('group','Одиннадцатая')`)).error||''));
+await db.query(`insert into public.wallets (person, balance) values ($1, 0) on conflict do nothing`,[R1]);
+ok('удаление учётной записи убирает и каналы человека', !(await q(R1,`select public.account_delete('')`)).error && (await db.query(`select count(*)::int n from public.rooms where id=$1`,[CH])).rows[0].n === 0);
+
+}
 // ---------- 00: проверочный запрос ----------
 const chkSql = fs.readFileSync('00-check.txt','utf8');
 const c1 = (await db.query(chkSql)).rows;
-ok('проверка: 24 файла, все выполнены', c1.length === 24 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
+ok('проверка: 25 файлов, все выполнены', c1.length === 25 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
 await db.exec(`drop function public.terms_mine(); drop function public.wallet_me(); drop function public.wallet_move(uuid,numeric,text,text); drop function public.topup_request(numeric,text); drop function public.topup_cancel(bigint); drop function public.topup_paid(bigint,boolean); drop function public.boost_pay_wallet(uuid); drop function public.wallet_total(); drop table public.topups, public.wallet_tx, public.wallets cascade;`);
 const c2 = (await db.query(chkSql)).rows;
 ok('проверка видит пропуски: 21 не полностью, 20 не выполнен', c2.find(r => r['файл'] === 'файл 21')['итог'].startsWith('⚠️') && c2.find(r => r['файл'] === 'файл 21')['чего не хватает'] === 'terms_mine' && c2.find(r => r['файл'] === 'файл 20')['итог'].startsWith('❌'), JSON.stringify(c2.slice(-2)));

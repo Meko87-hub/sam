@@ -1,0 +1,321 @@
+-- СЭМ: Каналы и Группы. В канале пишет владелец и администраторы, остальные читают. В группе пишут все участники.
+-- Открытые находятся поиском, закрытые не видны в поиске: вход только по ссылке-приглашению.
+-- Общего списка всех каналов нет: человек видит только свои и то, что нашёл поиском.
+-- Выполнять после 24-account-delete.txt. Можно запускать повторно.
+
+-- Название для поиска: строчные буквы, русские буквы записаны латиницей («Футбол» и «futbol» становятся одним словом)
+create or replace function public.room_fold(t text) returns text
+language sql immutable as $$
+  select trim(regexp_replace(
+    translate(
+      replace(replace(replace(replace(replace(replace(replace(lower(coalesce(t, '')), 'ё', 'е'), 'ж', 'zh'), 'ч', 'ch'), 'ш', 'sh'), 'щ', 'sh'), 'ю', 'yu'), 'я', 'ya'),
+      'абвгдезийклмнопрстуфхцыэäöüçşňýžьъ', 'abvgdeziyklmnoprstufhcyeaoucsnyz'),
+    '[^a-z0-9]+', ' ', 'g'));
+$$;
+
+create table if not exists public.rooms (
+  id uuid primary key default gen_random_uuid(),
+  created_at timestamptz not null default now(),
+  kind text not null check (kind in ('channel', 'group')),
+  title text not null check (char_length(title) between 2 and 60),
+  about text not null default '' check (char_length(about) <= 300),
+  topic text not null default '' check (char_length(topic) <= 24),
+  city text not null default '' check (char_length(city) <= 40),
+  open boolean not null default true,
+  code text not null unique default replace(gen_random_uuid()::text, '-', ''),
+  owner uuid not null references auth.users (id) on delete cascade,
+  fold text not null default '',
+  members integer not null default 0,
+  posts integer not null default 0,
+  last_at timestamptz,
+  last_text text not null default '',
+  closed boolean not null default false
+);
+create index if not exists rooms_kind_members on public.rooms (kind, members desc);
+create index if not exists rooms_owner on public.rooms (owner);
+
+create table if not exists public.room_members (
+  room uuid not null references public.rooms (id) on delete cascade,
+  person uuid not null references auth.users (id) on delete cascade,
+  role text not null default 'member' check (role in ('owner', 'admin', 'member')),
+  muted boolean not null default false,
+  joined_at timestamptz not null default now(),
+  seen_at timestamptz not null default now(),
+  primary key (room, person)
+);
+create index if not exists room_members_person on public.room_members (person);
+
+create table if not exists public.room_posts (
+  id bigserial primary key,
+  room uuid not null references public.rooms (id) on delete cascade,
+  author uuid references auth.users (id) on delete set null,
+  body text not null check (char_length(body) between 1 and 4000),
+  created_at timestamptz not null default now()
+);
+create index if not exists room_posts_room on public.room_posts (room, id desc);
+
+create table if not exists public.room_reports (
+  id bigserial primary key,
+  room uuid not null references public.rooms (id) on delete cascade,
+  post bigint references public.room_posts (id) on delete cascade,
+  person uuid not null references auth.users (id) on delete cascade,
+  reason text not null default '' check (char_length(reason) <= 300),
+  created_at timestamptz not null default now()
+);
+create index if not exists room_reports_room on public.room_reports (room, created_at desc);
+
+-- Участник ли я (в обход защиты строк, иначе правила зациклятся)
+create or replace function public.room_is_member(r uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.room_members where room = r and person = auth.uid());
+$$;
+create or replace function public.room_role(r uuid) returns text
+language sql stable security definer set search_path = public as $$
+  select coalesce((select role from public.room_members where room = r and person = auth.uid()), '');
+$$;
+
+alter table public.rooms enable row level security;
+alter table public.room_members enable row level security;
+alter table public.room_posts enable row level security;
+alter table public.room_reports enable row level security;
+revoke all on public.rooms, public.room_members, public.room_posts, public.room_reports from anon, authenticated;
+-- код приглашения из таблицы не читается: его выдаёт только функция room_code владельцу и администраторам
+grant select (id, created_at, kind, title, about, topic, city, open, owner, members, posts, last_at, last_text, closed) on public.rooms to authenticated;
+grant select on public.room_members, public.room_posts to authenticated;
+grant select on public.room_reports to authenticated;
+
+drop policy if exists rooms_read on public.rooms;
+create policy rooms_read on public.rooms for select to authenticated
+  using (public.is_operator() or (not closed and (open or public.room_is_member(id))));
+drop policy if exists room_members_read on public.room_members;
+create policy room_members_read on public.room_members for select to authenticated
+  using (person = auth.uid() or public.is_operator());
+drop policy if exists room_posts_read on public.room_posts;
+create policy room_posts_read on public.room_posts for select to authenticated
+  using (public.is_operator() or exists (select 1 from public.rooms x where x.id = room and not x.closed and (x.open or public.room_is_member(x.id))));
+drop policy if exists room_reports_read on public.room_reports;
+create policy room_reports_read on public.room_reports for select to authenticated using (public.is_operator());
+
+-- Название для поиска и счётчик участников ведёт сама база
+create or replace function public.room_fold_set() returns trigger
+language plpgsql as $$
+begin new.fold := public.room_fold(new.title); return new; end $$;
+drop trigger if exists room_fold_set on public.rooms;
+create trigger room_fold_set before insert or update of title on public.rooms for each row execute function public.room_fold_set();
+
+create or replace function public.room_count() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op = 'INSERT' then update public.rooms set members = members + 1 where id = new.room; return new; end if;
+  update public.rooms set members = greatest(members - 1, 0) where id = old.room; return old;
+end $$;
+drop trigger if exists room_count on public.room_members;
+create trigger room_count after insert or delete on public.room_members for each row execute function public.room_count();
+
+-- Создать канал или группу. Один человек: не больше 10 своих.
+create or replace function public.room_create(k text, t text, a text default '', tp text default '', c text default '', o boolean default true) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); nid uuid;
+begin
+  if me is null then raise exception 'нужен вход'; end if;
+  if k not in ('channel', 'group') then raise exception 'неизвестный вид'; end if;
+  if char_length(trim(coalesce(t, ''))) < 2 then raise exception 'Название: не короче 2 букв.'; end if;
+  if (select count(*) from public.rooms where owner = me) >= 10 then raise exception 'Можно создать не больше 10 каналов и групп.'; end if;
+  insert into public.rooms (kind, title, about, topic, city, open, owner)
+    values (k, left(trim(t), 60), left(trim(coalesce(a, '')), 300), left(coalesce(tp, ''), 24), left(trim(coalesce(c, '')), 40), coalesce(o, true), me)
+    returning id into nid;
+  insert into public.room_members (room, person, role) values (nid, me, 'owner');
+  return nid;
+end $$;
+
+-- Изменить: владелец и администраторы
+create or replace function public.room_update(r uuid, t text, a text, tp text, c text, o boolean) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if public.room_role(r) not in ('owner', 'admin') then raise exception 'Менять может владелец или администратор.'; end if;
+  if char_length(trim(coalesce(t, ''))) < 2 then raise exception 'Название: не короче 2 букв.'; end if;
+  update public.rooms set title = left(trim(t), 60), about = left(trim(coalesce(a, '')), 300), topic = left(coalesce(tp, ''), 24),
+    city = left(trim(coalesce(c, '')), 40), open = coalesce(o, open) where id = r;
+end $$;
+
+-- Вступить в открытый канал или группу
+create or replace function public.room_join(r uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare x public.rooms;
+begin
+  if auth.uid() is null then raise exception 'нужен вход'; end if;
+  select * into x from public.rooms where id = r;
+  if x.id is null or x.closed then raise exception 'Не найдено.'; end if;
+  if not x.open then raise exception 'Вход только по приглашению.'; end if;
+  insert into public.room_members (room, person) values (r, auth.uid()) on conflict do nothing;
+end $$;
+
+-- Вступить по ссылке-приглашению (и в открытые, и в закрытые)
+create or replace function public.room_join_code(c text) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare x public.rooms;
+begin
+  if auth.uid() is null then raise exception 'нужен вход'; end if;
+  select * into x from public.rooms where code = c;
+  if x.id is null or x.closed then raise exception 'Приглашение не действует.'; end if;
+  insert into public.room_members (room, person) values (x.id, auth.uid()) on conflict do nothing;
+  return x.id;
+end $$;
+
+-- Ссылка-приглашение: владелец и администраторы. fresh = true выдаёт новую, старая перестаёт работать.
+create or replace function public.room_code(r uuid, fresh boolean default false) returns text
+language plpgsql security definer set search_path = public as $$
+declare v text;
+begin
+  if public.room_role(r) not in ('owner', 'admin') then raise exception 'Приглашение выдаёт владелец или администратор.'; end if;
+  if fresh then update public.rooms set code = replace(gen_random_uuid()::text, '-', '') where id = r; end if;
+  select code into v from public.rooms where id = r;
+  return v;
+end $$;
+
+-- Выйти. Владелец не выходит: он удаляет канал целиком.
+create or replace function public.room_leave(r uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if public.room_role(r) = 'owner' then raise exception 'Владелец не может выйти. Можно удалить канал или группу.'; end if;
+  delete from public.room_members where room = r and person = auth.uid();
+end $$;
+
+create or replace function public.room_delete(r uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if public.room_role(r) <> 'owner' and not public.is_operator() then raise exception 'Удалить может только владелец.'; end if;
+  delete from public.rooms where id = r;
+end $$;
+
+-- Звук уведомлений и отметка «прочитано»
+create or replace function public.room_mute(r uuid, m boolean) returns void
+language sql security definer set search_path = public as $$
+  update public.room_members set muted = coalesce(m, false) where room = r and person = auth.uid();
+$$;
+create or replace function public.room_seen(r uuid) returns void
+language sql security definer set search_path = public as $$
+  update public.room_members set seen_at = now() where room = r and person = auth.uid();
+$$;
+
+-- Написать. Канал: владелец и администраторы. Группа: любой участник.
+create or replace function public.room_post(r uuid, b text) returns bigint
+language plpgsql security definer set search_path = public as $$
+declare x public.rooms; role text := public.room_role(r); nid bigint; txt text := trim(coalesce(b, ''));
+begin
+  select * into x from public.rooms where id = r;
+  if x.id is null or x.closed then raise exception 'Не найдено.'; end if;
+  if role = '' then raise exception 'Сначала вступите.'; end if;
+  if x.kind = 'channel' and role not in ('owner', 'admin') then raise exception 'В канале пишет только владелец.'; end if;
+  if char_length(txt) < 1 then raise exception 'Пустое сообщение.'; end if;
+  insert into public.room_posts (room, author, body) values (r, auth.uid(), left(txt, 4000)) returning id into nid;
+  update public.rooms set posts = posts + 1, last_at = now(), last_text = left(txt, 120) where id = r;
+  update public.room_members set seen_at = now() where room = r and person = auth.uid();
+  return nid;
+end $$;
+
+-- Удалить запись: автор, владелец, администратор или оператор
+create or replace function public.room_post_delete(p bigint) returns void
+language plpgsql security definer set search_path = public as $$
+declare x public.room_posts;
+begin
+  select * into x from public.room_posts where id = p;
+  if x.id is null then return; end if;
+  if x.author is distinct from auth.uid() and public.room_role(x.room) not in ('owner', 'admin') and not public.is_operator() then raise exception 'Удалить может автор или администратор.'; end if;
+  delete from public.room_posts where id = p;
+  update public.rooms set posts = greatest(posts - 1, 0) where id = x.room;
+end $$;
+
+-- Поиск среди открытых. qs — варианты запроса латиницей (их готовит приложение: перевод букв, раскладка, слова темы),
+-- tp — тема, если запрос на неё похож, c — город человека: свои идут первыми. live — сколько участников было здесь за 5 минут.
+create or replace function public.room_search(k text, qs text[], tp text default '', c text default '')
+returns table (id uuid, kind text, title text, about text, topic text, city text, members integer, last_at timestamptz, last_text text, live integer, mine boolean)
+language sql stable security definer set search_path = public as $$
+  with v as (
+    select distinct regexp_replace(lower(x), '[^a-z0-9 ]', '', 'g') as q from unnest(coalesce(qs, '{}'::text[])) x
+  ), w as (select q from v where char_length(q) >= 1 limit 12)
+  select r.id, r.kind, r.title, r.about, r.topic, r.city, r.members, r.last_at, r.last_text,
+    (select count(*)::integer from public.room_members m where m.room = r.id and m.seen_at > now() - interval '5 minutes'),
+    exists (select 1 from public.room_members m where m.room = r.id and m.person = auth.uid())
+  from public.rooms r
+  where r.kind = k and r.open and not r.closed
+    and (exists (select 1 from w where r.fold like '%' || w.q || '%') or (coalesce(tp, '') <> '' and r.topic = tp))
+  order by (coalesce(c, '') <> '' and lower(r.city) = lower(c)) desc,
+    exists (select 1 from w where r.fold like w.q || '%') desc, r.members desc, r.created_at
+  limit 30;
+$$;
+
+-- Мои каналы или группы: с числом непрочитанных
+create or replace function public.room_mine(k text)
+returns table (id uuid, kind text, title text, about text, topic text, city text, open boolean, members integer, last_at timestamptz, last_text text, role text, muted boolean, unread integer)
+language sql stable security definer set search_path = public as $$
+  select r.id, r.kind, r.title, r.about, r.topic, r.city, r.open, r.members, r.last_at, r.last_text, m.role, m.muted,
+    (select count(*)::integer from public.room_posts p where p.room = r.id and p.created_at > m.seen_at and p.author is distinct from auth.uid())
+  from public.room_members m join public.rooms r on r.id = m.room
+  where m.person = auth.uid() and r.kind = k and not r.closed
+  order by coalesce(r.last_at, r.created_at) desc
+  limit 200;
+$$;
+
+-- Записи с именами авторов (в группе видно, кто написал)
+create or replace function public.room_feed(r uuid, before bigint default null)
+returns table (id bigint, author uuid, name text, body text, created_at timestamptz)
+language sql stable security definer set search_path = public as $$
+  select p.id, p.author, coalesce(pe.name, ''), p.body, p.created_at
+  from public.room_posts p left join public.people pe on pe.id = p.author
+  where p.room = r and (before is null or p.id < before)
+    and exists (select 1 from public.rooms x where x.id = r and (public.is_operator() or (not x.closed and (x.open or public.room_is_member(x.id)))))
+  order by p.id desc
+  limit 40;
+$$;
+
+-- Жалоба на канал, группу или запись. Одна жалоба от человека на одно и то же.
+create or replace function public.room_report(r uuid, p bigint default null, why text default '') returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'нужен вход'; end if;
+  if exists (select 1 from public.room_reports where room = r and person = auth.uid() and post is not distinct from p) then return; end if;
+  insert into public.room_reports (room, post, person, reason) values (r, p, auth.uid(), left(coalesce(why, ''), 300));
+end $$;
+
+-- Оператор: закрыть или открыть канал (закрытый оператором не виден никому), список жалоб
+create or replace function public.room_close(r uuid, v boolean) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_operator() then raise exception 'только оператор'; end if;
+  update public.rooms set closed = coalesce(v, true) where id = r;
+end $$;
+create or replace function public.room_reported()
+returns table (room uuid, kind text, title text, closed boolean, members integer, reports integer, last_reason text, last_at timestamptz)
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.is_operator() then raise exception 'только оператор'; end if;
+  return query
+    select r.id, r.kind, r.title, r.closed, r.members, count(*)::integer,
+      (array_agg(x.reason order by x.created_at desc))[1], max(x.created_at)
+    from public.room_reports x join public.rooms r on r.id = x.room
+    group by r.id order by max(x.created_at) desc limit 100;
+end $$;
+
+revoke all on function public.room_create(text, text, text, text, text, boolean), public.room_update(uuid, text, text, text, text, boolean),
+  public.room_join(uuid), public.room_join_code(text), public.room_code(uuid, boolean), public.room_leave(uuid), public.room_delete(uuid),
+  public.room_mute(uuid, boolean), public.room_seen(uuid), public.room_post(uuid, text), public.room_post_delete(bigint),
+  public.room_search(text, text[], text, text), public.room_mine(text), public.room_feed(uuid, bigint), public.room_report(uuid, bigint, text),
+  public.room_close(uuid, boolean), public.room_reported(), public.room_is_member(uuid), public.room_role(uuid) from public, anon;
+grant execute on function public.room_create(text, text, text, text, text, boolean), public.room_update(uuid, text, text, text, text, boolean),
+  public.room_join(uuid), public.room_join_code(text), public.room_code(uuid, boolean), public.room_leave(uuid), public.room_delete(uuid),
+  public.room_mute(uuid, boolean), public.room_seen(uuid), public.room_post(uuid, text), public.room_post_delete(bigint),
+  public.room_search(text, text[], text, text), public.room_mine(text), public.room_feed(uuid, bigint), public.room_report(uuid, bigint, text),
+  public.room_close(uuid, boolean), public.room_reported(), public.room_is_member(uuid), public.room_role(uuid) to authenticated;
+
+-- Писать могут только зарегистрированные (тот же сторож, что на остальных таблицах, см. файл 22)
+do $$
+declare t text;
+begin
+  if to_regprocedure('public.need_registered()') is null then return; end if;
+  foreach t in array array['rooms', 'room_members', 'room_posts', 'room_reports']
+  loop
+    execute format('drop trigger if exists sam_registered on public.%I', t);
+    execute format('create trigger sam_registered before insert or update or delete on public.%I for each statement execute function public.need_registered()', t);
+  end loop;
+end $$;

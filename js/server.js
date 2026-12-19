@@ -336,6 +336,32 @@
     redeemCoupon: function (code, shop) { return ready().then(function () { return client.rpc('redeem_coupon', { c: code, s: shop }); }).then(function (r) { if (r.error) { if (noFn(r.error)) { var e = new Error('нужно обновление базы'); e.noFn = true; throw e; } fail(r.error); } return (r.data || [])[0] || null; }); },
     boostPrices: function () { return ready().then(function () { return client.from('boost_prices').select('kind, price, cur, days'); }).then(function (r) { return r.error ? null : (r.data || []); }); },
     orderBoost: function (post, kind) { return rpcN('order_boost', { p: post, k: kind }); },
+    /* ---------- Каналы и Группы (db/25-rooms.txt) ---------- */
+    roomSearch: function (kind, qs, topic, city) { return rpcN('room_search', { k: kind, qs: qs, tp: topic || '', c: city || '' }).then(function (d) { return d || []; }); },
+    roomMine: function (kind) { return rpcN('room_mine', { k: kind }).then(function (d) { return d || []; }); },
+    roomGet: function (id) {
+      return ready().then(function (u) {
+        return Promise.all([one(client.from('rooms').select('id, kind, title, about, topic, city, open, owner, members, posts, last_at').eq('id', id)),
+          one(client.from('room_members').select('role, muted').eq('room', id).eq('person', u.id))]).then(function (r) {
+          if (!r[0]) { return null; } r[0].role = r[1] ? r[1].role : ''; r[0].muted = !!(r[1] && r[1].muted); r[0].me = u.id; return r[0];
+        });
+      });
+    },
+    roomCreate: function (d) { return rpcN('room_create', { k: d.kind, t: d.title, a: d.about || '', tp: d.topic || '', c: d.city || '', o: d.open !== false }); },
+    roomUpdate: function (id, d) { return rpcN('room_update', { r: id, t: d.title, a: d.about || '', tp: d.topic || '', c: d.city || '', o: d.open !== false }); },
+    roomJoin: function (id) { return rpcN('room_join', { r: id }); },
+    roomJoinCode: function (code) { return rpcN('room_join_code', { c: code }); },
+    roomCode: function (id, fresh) { return rpcN('room_code', { r: id, fresh: !!fresh }); },
+    roomLeave: function (id) { return rpcN('room_leave', { r: id }); },
+    roomDelete: function (id) { return rpcN('room_delete', { r: id }); },
+    roomMute: function (id, on) { return rpcN('room_mute', { r: id, m: !!on }); },
+    roomSeen: function (id) { return rpcN('room_seen', { r: id }); },
+    roomPost: function (id, text) { return rpcN('room_post', { r: id, b: text }); },
+    roomPostDelete: function (pid) { return rpcN('room_post_delete', { p: pid }); },
+    roomFeed: function (id, before) { return rpcN('room_feed', { r: id, before: before || null }).then(function (d) { return d || []; }); },
+    roomReport: function (id, post, why) { return rpcN('room_report', { r: id, p: post || null, why: why || '' }); },
+    roomReported: function () { return rpcN('room_reported', {}).then(function (d) { return d || []; }); },
+    roomClose: function (id, on) { return rpcN('room_close', { r: id, v: !!on }); },
     walletMe: function () { return rpcN('wallet_me', {}).then(function (w) { return w || { balance: 0, tx: [], wait: [] }; }); },
     topupRequest: function (amount, method) { return rpcN('topup_request', { amount: amount, method: method }); },
     topupCancel: function (id) { return rpcN('topup_cancel', { t: id }); },

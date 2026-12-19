@@ -226,7 +226,6 @@
   function btn(text, fn, main) { var b = el('button', main ? 'pf-main' : 'pf-ghost', text); b.type = 'button'; b.addEventListener('click', fn); return b; }
   /* «Подать объявление» — тот же мастер, что и раньше открывался из меню */
   $('cmPost').addEventListener('click', function () { if (window.APP_FEED) { window.APP_FEED.go('post'); } });
-  $('grToAds') && $('grToAds').addEventListener('click', function () { if (window.APP_FEED) { window.APP_FEED.go('new'); } });
   function draw() {
     var list = $('cmList'), chips = $('cmChips'); list.textContent = ''; list.className = ''; chips.hidden = true; chips.textContent = '';
     if (lvl === 0) {

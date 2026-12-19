@@ -416,7 +416,7 @@
 
   /* Страница, которая не дошла до сервера, уходит сама при следующем открытии приложения, без захода в настройки. */
   window.setTimeout(function () { if (ONLINE && me.handle && me.name.trim() && me.synced !== card()) { if (me.photo && me.photo.length > PHOTO_MAX) { refit(); } checkHandle(); } }, 1500);
-  window.APP_ME = { hide: function () { view.hidden = true; page.hidden = true; fromPeople = false; }, open: open, close: close, demo: function (viaPeople) { fromPeople = !!viaPeople; openDemo(); }, edit: openEdit, show: show, ready: ready, saved: saved, readPost: readPost, nets: NETS,
+  window.APP_ME = { city: function () { return me.city || ''; }, hide: function () { view.hidden = true; page.hidden = true; fromPeople = false; }, open: open, close: close, demo: function (viaPeople) { fromPeople = !!viaPeople; openDemo(); }, edit: openEdit, show: show, ready: ready, saved: saved, readPost: readPost, nets: NETS,
     card: function () { return { handle: me.handle, name: me.name, city: me.city, photo: me.photo }; },
     setCity: function (c) { if (c && me.city !== c) { me.city = c; save(); } } };
 })();

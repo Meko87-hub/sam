@@ -49,14 +49,14 @@
   function hideAll() {
     if (window.APP_ME) { window.APP_ME.hide(); }
     if (window.APP_CHAT) { window.APP_CHAT.hide(); }
-    ['deals', 'request', 'flow', 'comm', 'groups', 'biz', 'bizView', 'assistant', 'post', 'adView'].forEach(function (id) { var n = $(id); if (n) { n.hidden = true; } });
+    ['deals', 'request', 'flow', 'comm', 'groups', 'room', 'rmSheet', 'biz', 'bizView', 'assistant', 'post', 'adView'].forEach(function (id) { var n = $(id); if (n) { n.hidden = true; } });
   }
   function go(where) {
     if (where === 'post') { close(); if ($('fdNew').hidden) { say('Объявления включатся после обновления базы.'); window.setTimeout(function () { say(''); }, 2600); } else { var onShelf = !$('comm').hidden; hideAll(); $('comm').hidden = !onShelf; cur = onShelf ? 'new' : 'feed'; window.APP_ADS.open(); } return; }
     close(); cur = where; fromFeed = false; hideAll();
     if (where === 'feed') { if (Date.now() - loadedAt > 60000) { refresh(); } return; }
     if (where === 'new') { window.APP_COMM.open(); cur = 'new'; return; }
-    if (where === 'comm') { $('groups').hidden = false; $('groups').querySelector('.page-body').scrollTop = 0; return; }
+    if (where === 'comm') { if (window.APP_ROOMS) { window.APP_ROOMS.open(); } else { $('groups').hidden = false; } return; }
     if (where === 'find') { window.APP_COMM.open(); cur = 'new'; window.setTimeout(function () { $('cmFind').focus(); }, 80); return; }
     if (where === 'chats') { $('dockPeople').click(); return; }
     if (where === 'me') { $('meBtn').click(); }
@@ -64,7 +64,7 @@
   planets.forEach(function (p) { p.addEventListener('click', function () { go(p.getAttribute('data-go')); }); });
 
   /* Сфера прячется там, где внизу своё поле или своя кнопка: чат, формы, разговор со СЭМом. */
-  var HIDE = ['chat', 'meEdit', 'biz', 'request', 'flow', 'voiceSheet', 'assistant', 'post', 'adView', 'fdSheet'];
+  var HIDE = ['chat', 'meEdit', 'biz', 'request', 'flow', 'voiceSheet', 'assistant', 'post', 'adView', 'fdSheet', 'room', 'rmSheet'];
   function sync() {
     var hide = HIDE.some(function (id) { var n = $(id); return n && !n.hidden; });
     orb.hidden = hide; if (hide) { close(); }

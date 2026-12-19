@@ -58,6 +58,7 @@
       <button type="button" class="ghost small" data-f="all">Все</button>
       <button type="button" class="ghost small" data-f="misses">Вопросы без ответа</button>
       <button type="button" class="ghost small" data-f="money">Оплаты и комиссия</button>
+      <button type="button" class="ghost small" data-f="rooms">Каналы: жалобы</button>
       <span style="flex:1"></span>
       <small id="stamp"></small>
       <button type="button" class="ghost small" id="refresh">Обновить</button>
@@ -106,6 +107,7 @@
     if (busy) { return Promise.resolve(); }
     if (filter === 'misses') { return loadMisses(); }
     if (filter === 'money') { return loadMoney(); }
+    if (filter === 'rooms') { return loadRooms(); }
     busy = true;
     var q = db.from('requests').select('*').order('created_at', { ascending: false }).limit(100);
     if (filter === 'open') { q = q.in('status', ['new', 'offers']); } else if (filter === 'chosen') { q = q.in('status', ['chosen', 'done']); }
@@ -183,6 +185,28 @@
 
   /* Вопросы, на которые СЭМ не ответил: одинаковые собраны вместе, частые сверху. */
   var MISS = { none: 'нет ответа', clarify: 'переспросил', buy: 'поиск товара' };
+  /* Каналы и группы: жалобы людей. «Закрыть» прячет канал от всех (и из поиска), «Открыть» возвращает. */
+  function loadRooms() {
+    busy = true; var box = $('list');
+    return db.rpc('room_reported').then(function (r) {
+      box.textContent = '';
+      if (r.error && /room_reported|schema cache|does not exist|Could not find/i.test(r.error.message)) { box.appendChild(el('p', 'card', 'Жалобы на каналы включатся после выполнения 25-rooms.txt в Supabase.')); return; }
+      var rows = check(r) || [];
+      box.appendChild(el('h2', '', 'Каналы и группы с жалобами: ' + rows.length));
+      if (!rows.length) { box.appendChild(el('p', 'card', 'Жалоб нет.')); }
+      rows.forEach(function (x) {
+        var c = el('div', 'card' + (x.closed ? '' : ' new'));
+        c.appendChild(el('div', '', (x.kind === 'channel' ? 'Канал' : 'Группа') + ' «' + x.title + '» · участников: ' + x.members + (x.closed ? ' · ЗАКРЫТ' : '')));
+        c.appendChild(el('small', '', 'Жалоб: ' + x.reports + ' · последняя: ' + (x.last_reason || 'без причины') + ' · ' + when(x.last_at)));
+        var row = el('div', 'row'), b = el('button', x.closed ? 'ghost small' : 'small', x.closed ? 'Открыть снова' : 'Закрыть для всех'); b.type = 'button';
+        b.addEventListener('click', function () {
+          if (!x.closed && !b.getAttribute('data-sure')) { b.setAttribute('data-sure', '1'); b.textContent = 'Точно закрыть? Нажмите ещё раз'; return; }
+          b.disabled = true; db.rpc('room_close', { r: x.room, v: !x.closed }).then(function (rr) { check(rr); msg(x.closed ? 'Открыт снова.' : 'Закрыт: его больше никто не видит.'); loadRooms(); }).catch(function (e) { b.disabled = false; msg(e.message); });
+        });
+        row.appendChild(b); c.appendChild(row); box.appendChild(c);
+      });
+    }).catch(function (e) { msg(e.message); }).then(function () { busy = false; });
+  }
   function loadMisses() {
     busy = true;
     return db.from('misses').select('text, kind, created_at').order('created_at', { ascending: false }).limit(1000).then(function (r) {

@@ -470,6 +470,25 @@
     }
   }
 
+  /* Каналы и группы голосом: «найди канал про футбол», «открой группы», «подпиши». */
+  function roomsVoice(text) {
+    var R = window.APP_ROOMS; if (!R) { return false; }
+    var t = plain(text), go = window.APP_FEED;
+    function show(fn) { window.setTimeout(function () { panel.hidden = true; if (go) { go.go('comm'); } fn(); }, 350); }
+    if (/^(подпиши|подпишись|подписаться|подпиши меня|вступи|вступить|присоединись|присоединиться)( .*)?$/.test(t) && (!$('groups').hidden || R._state().found > 0)) {
+      if (!(R._state().found > 0)) { reply('Сначала найдите канал или группу: скажите, например, «найди канал про футбол».', true); return true; }
+      reply('Вступаю.', true);
+      window.setTimeout(function () { panel.hidden = true; R.joinTop().then(function (r) { if (r && window.APP_SAM) { window.APP_SAM.toast(r.mine ? 'Вы уже здесь: ' + r.title : 'Вы вступили: ' + r.title); } }).catch(function (e) { if (window.APP_SAM) { window.APP_SAM.toast(String(e.message || 'Не получилось.')); } }); }, 350);
+      return true;
+    }
+    var m = /^(?:найди|найти|найдите|покажи|открой|ищу|поищи|хочу|нужен|нужна|нужны|есть ли)?\s*(каналы|канала|канал|группу|группы|группа)(?=\s|$)(?:\s+(?:про|о|об|по|для|на тему|с названием|где))?\s*(.*)$/.exec(t);
+    if (!m) { return false; }
+    var kind = /^канал/.test(m[1]) ? 'channel' : 'group', query = m[2].trim(), word = kind === 'channel' ? 'каналы' : 'группы';
+    if (!query) { reply('Открываю ' + word + '.', true); show(function () { R.open(kind, ''); }); return true; }
+    reply('Ищу ' + word + ': ' + query + '.', true); show(function () { R.find(kind, query); });
+    return true;
+  }
+
   /* Найденная полка: «Открываю: Кроссовки». Кто продаёт («продам кроссовки»), тому сразу подача объявления с уже разобранной фразой. */
   function openShelf(p, said, selling) {
     var F = window.APP_FIND, name = F.label(p), go = window.APP_FEED, C = window.APP_COMM;
@@ -529,6 +548,7 @@
         reply('Если пахнет газом: откройте окна, не включайте свет и электроприборы, выйдите из помещения и сразу звоните в аварийную газовую службу. Мастера ищите только после этого.', true);
         return;
       }
+      if (roomsVoice(text)) { return; }
       /* Товар, еда, место: СЭМ открывает нужную полку. Точный ответ из справки важнее («как подать объявление»). */
       var shelfHit = !(r.entry && r.score >= 99) && window.APP_FIND ? window.APP_FIND.find(text, prof) : null;
       if (shelfHit) { openShelf(shelfHit, said, CAT.direction(text) === 'offer'); return; }
@@ -900,6 +920,7 @@
       if (window.APP_AUTH && window.APP_AUTH.back()) { return true; }
       if (window.APP_CALL && window.APP_CALL.back()) { return true; }
       if (window.APP_SETTINGS && window.APP_SETTINGS.back()) { return true; }
+      if (window.APP_ROOMS && window.APP_ROOMS.back()) { return true; }
       if (shown('diag')) { $('diag').parentNode.removeChild($('diag')); return true; }
       if (shown('voiceSheet')) { tap('vsDone'); return true; }
       /* шторки ленты: кошелёк, пополнение, купоны, продвижение */
