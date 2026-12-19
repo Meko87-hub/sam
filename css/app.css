@@ -1811,13 +1811,13 @@ html[data-cover] .globe-map > div::before { animation-play-state: paused; }
 body:has(.sheet:not([hidden])) .wake-line { display: none; }
 
 /* ================= чёткое звёздное небо (рисуется кодом, см. js/stars.js) ================= */
-html[data-stars] .pf-sky, html[data-stars] .sky { inset: 0; width: auto; height: auto; background: #02040C var(--stars) center / 100% 100% no-repeat; animation: none; }
+html[data-stars] .pf-sky, html[data-stars] .sky { inset: 0; width: auto; height: auto; background: #02040C var(--stars) center top / cover no-repeat; animation: none; }
 .fd-card.fd-sky { background: #02040C url(../assets/space.jpg) center / cover no-repeat !important; }
-html[data-stars] .fd-card.fd-sky { background: #02040C var(--stars) center / 100% 100% no-repeat !important; }
+html[data-stars] .fd-card.fd-sky { background: #02040C var(--stars) center top / cover no-repeat !important; }
 .fd-card.fd-sky::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 46%; background: linear-gradient(rgba(2,4,12,0), rgba(2,4,12,0.8) 62%); pointer-events: none; }
 .fd-sky .fd-text, .fd-sky .fd-side { z-index: 2; }
 /* «Я»: Земля поднимается из-за края на фоне того же чёткого неба */
-html[data-stars] .page.pf { background: #01030C var(--stars) center / 100% 100% no-repeat; }
+html[data-stars] .page.pf { background: #01030C var(--stars) center top / cover no-repeat; }
 
 /* ================= живая Земля позади фото на странице «Я» (js/globe.js) ================= */
 .globe3d { touch-action: pan-y; cursor: grab; }
@@ -1833,7 +1833,7 @@ html[data-stars] .page.pf { background: #01030C var(--stars) center / 100% 100% 
 @media (min-width: 700px) { .pf-globe { width: min(60vw, 460px); } #me:has(.pf-globe:not(.flat)) .pf-ava { margin-top: 160px; margin-bottom: 120px; } }
 #me:has(.pf-globe:not(.flat)) .pf-flare { display: none; }
 /* Настройки: то же чёткое небо, что и везде */
-html[data-stars] .page.st { background: #02040C var(--stars) center / 100% 100% no-repeat; }
+html[data-stars] .page.st { background: #02040C var(--stars) center top / cover no-repeat; }
 /* тёмная кайма вокруг фото, чтобы светлое фото не сливалось с облаками Земли */
 #me:has(.pf-globe:not(.flat)) .pf-pic { box-shadow: 0 0 0 4px rgba(2,6,20,0.85), 0 0 26px rgba(2,6,20,0.7); }
 html[data-stars] .st-group { background: rgba(9,14,36,0.94); }
@@ -1950,7 +1950,7 @@ html[data-stars] .st-group { background: rgba(9,14,36,0.94); }
 .rm-sheet-box > * { flex: 0 0 auto; }
 textarea.rm-in { min-height: 72px; }
 .page.rm-room { background: #02040C; -webkit-backdrop-filter: none; backdrop-filter: none; }
-html[data-stars] .page.rm-room { background: #02040C var(--stars) center / 100% 100% no-repeat; }
+html[data-stars] .page.rm-room { background: #02040C var(--stars) center top / cover no-repeat; }
 .rm-feed > :first-child { margin-top: auto; }
 
 /* ---- карточка канала и группы: один размер для всех, слева треть — фото ---- */
@@ -2078,3 +2078,9 @@ html[data-stars] .page.rm-room { background: #02040C var(--stars) center / 100% 
 .tr-yes, .tr-no { min-height: 46px; border-radius: 14px; border: 0; font: inherit; font-size: 15.500px; font-weight: 600; }
 .tr-yes { background: linear-gradient(135deg, #38BDF8, #6366F1); color: #fff; }
 .tr-no { background: rgba(239,68,68,0.16); color: #FCA5A5; }
+
+/* оценки: панель отдельной строкой под сообщением; лента не раздвигается вбок */
+.rm-feed { overflow-x: hidden; }
+.rm-pick { position: static; flex: 0 0 auto; align-self: flex-start; display: flex; justify-content: space-between; gap: 2px; max-width: 100%; margin: -2px 0 2px; padding: 6px; }
+.rm-pick.me { align-self: flex-end; }
+.rm-pick.wide { align-self: center; }

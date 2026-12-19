@@ -246,7 +246,7 @@
     $('biz').hidden = true; $('bizView').hidden = false; $('bizViewBody').scrollTop = 0;
     if (fresh) { toast('Страница создана. Заполните её до конца, чтобы вас выбирали чаще.'); }
   }
-  $('bizViewClose').addEventListener('click', function () { $('bizView').hidden = true; if (window.APP_COMM && window.APP_COMM.claim()) { return; } if (window.APP_FEED && window.APP_FEED.claim()) { return; } if (window.APP_ME) { window.APP_ME.open(); } });
+  $('bizViewClose').addEventListener('click', function () { $('bizView').hidden = true; if (window.APP_ROOMS && window.APP_ROOMS.claim && window.APP_ROOMS.claim()) { return; } if (window.APP_COMM && window.APP_COMM.claim()) { return; } if (window.APP_FEED && window.APP_FEED.claim()) { return; } if (window.APP_ME) { window.APP_ME.open(); } });
   $('bvEdit').addEventListener('click', function () { if (viewing) { start(viewing); } });
   /* удаление в два касания: первое спрашивает, второе удаляет */
   $('bvDel').addEventListener('click', function () {

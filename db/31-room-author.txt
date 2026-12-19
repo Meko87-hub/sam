@@ -1,0 +1,19 @@
+-- СЭМ: от чьего имени ведётся канал или группа: от личной страницы или от страницы для работы.
+-- Участник открывает «Страницу автора» и видит именно её: рабочую страницу, если автор так выбрал, иначе личную.
+-- Выполнять после файла 30. Можно запускать повторно.
+
+alter table public.rooms add column if not exists shop uuid references public.shops (id) on delete set null;
+grant select (shop) on public.rooms to authenticated;
+
+-- Привязать канал к своей странице для работы (или отвязать: s пустое). Только владелец и только к своей странице.
+create or replace function public.room_shop(r uuid, s uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if public.room_role(r) <> 'owner' then raise exception 'Это меняет только владелец.'; end if;
+  if s is not null and not exists (select 1 from public.shops where id = s and owner = auth.uid()) then raise exception 'Это не ваша страница для работы.'; end if;
+  update public.rooms set shop = s where id = r;
+end $$;
+revoke all on function public.room_shop(uuid, uuid) from public, anon;
+grant execute on function public.room_shop(uuid, uuid) to authenticated;
+
+notify pgrst, 'reload schema';

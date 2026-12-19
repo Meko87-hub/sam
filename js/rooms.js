@@ -146,6 +146,13 @@
     function segDraw() { o1.classList.toggle('on', st.open); o2.classList.toggle('on', !st.open); note.textContent = st.open ? 'Виден в поиске, войти может любой.' : 'Виден в поиске с пометкой «закрытый». Вступают по заявке, которую вы одобряете, или по вашей ссылке-приглашению.'; }
     o1.type = o2.type = 'button'; o1.id = 'rmOpen'; o2.id = 'rmShut'; o1.addEventListener('click', function () { st.open = true; segDraw(); }); o2.addEventListener('click', function () { st.open = false; segDraw(); });
     seg.appendChild(o1); seg.appendChild(o2); b.appendChild(seg); b.appendChild(note); segDraw();
+    var myPages = window.APP_BIZ && window.APP_BIZ.pages ? window.APP_BIZ.pages() : []; st.shop = room ? room.shop || '' : '';
+    if (myPages.length) {
+      b.appendChild(el('span', 'rm-lab', 'От чьего имени'));
+      var who = el('div', 'rm-chips pick who'), opts = [{ id: '', name: 'Моя личная страница' }].concat(myPages.map(function (x) { return { id: x.id, name: 'Дело: ' + x.name }; }));
+      opts.forEach(function (o) { var c = el('button', 'rm-chip' + (st.shop === o.id ? ' on' : ''), o.name); c.type = 'button'; c.addEventListener('click', function () { st.shop = o.id; Array.prototype.forEach.call(who.children, function (x) { x.classList.remove('on'); }); c.classList.add('on'); }); who.appendChild(c); });
+      b.appendChild(who); b.appendChild(el('p', 'rm-seg-note', 'Участники увидят эту страницу по кнопке «Страница автора».'));
+    }
     b.appendChild(el('span', 'rm-lab', 'Для кого'));
     var seg2 = el('div', 'rm-seg'), c1 = el('button', '', 'Мой город'), c2 = el('button', '', 'Международный'), cin = el('input', 'rm-in'), cnote = el('p', 'rm-seg-note');
     c1.type = c2.type = 'button'; c1.id = 'rmLocal'; c2.id = 'rmWorld'; cin.id = 'rmCity'; cin.maxLength = 40; cin.placeholder = 'Город'; cin.autocomplete = 'off'; cin.value = room ? room.city || city() : city();
@@ -163,6 +170,9 @@
       (room ? SRV.roomUpdate(room.id, d).then(function () { return room.id; }) : SRV.roomCreate(d)).then(function (id) {
         if (!st.photoNew) { return id; }
         return SRV.roomPhoto(id, st.photo).then(function () { return id; }, function (e) { toast(e && e.noFn ? 'Фото включится после обновления базы: файл 26.' : why(e)); return id; });
+      }).then(function (id) {
+        if ((room ? room.shop || '' : '') === st.shop) { return id; }
+        return SRV.roomShop(id, st.shop).then(function () { return id; }, function (e) { toast(e && e.noFn ? 'Страница автора включится после обновления базы: файл 31.' : why(e)); return id; });
       }).then(function (id) {
         sheetClose(); mine[kind] = null; if (!room) { input.value = ''; q = ''; found = null; }
         openRoom(id, !room && !st.open);
@@ -238,8 +248,14 @@
     if (p.reacts !== undefined) {
       var add = el('button', 'rm-re add'); add.type = 'button'; add.setAttribute('aria-label', 'Оценить'); add.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5c1 1.2 2.2 1.8 3.5 1.8s2.500-.6 3.500-1.8M9 10h.01M15 10h.01"/></svg>';
       add.addEventListener('click', function (ev) {
-        ev.stopPropagation(); var old = row.querySelector('.rm-pick'); if (old) { row.removeChild(old); return; }
-        var pick = el('span', 'rm-pick'); EMO.forEach(function (e) { var b = el('button', p.my === e ? 'on' : '', e); b.type = 'button'; b.addEventListener('click', function (x) { x.stopPropagation(); react(p, e); }); pick.appendChild(b); }); row.appendChild(pick);
+        ev.stopPropagation(); var post = row.closest('.rm-post'), next = post.nextElementSibling, had = next && next.classList.contains('rm-pick');
+        Array.prototype.forEach.call(feed.querySelectorAll('.rm-pick'), function (x) { x.parentNode.removeChild(x); });
+        if (had) { return; }
+        /* панель встаёт отдельной строкой под сообщением, с той же стороны: не закрывает его и не раздвигает экран */
+        var pick = el('div', 'rm-pick' + (post.classList.contains('me') ? ' me' : '') + (post.classList.contains('talk') ? '' : ' wide'));
+        EMO.forEach(function (e) { var b = el('button', p.my === e ? 'on' : '', e); b.type = 'button'; b.addEventListener('click', function (x) { x.stopPropagation(); react(p, e); }); pick.appendChild(b); });
+        post.parentNode.insertBefore(pick, post.nextSibling);
+        if (!post.nextElementSibling.nextElementSibling) { feed.scrollTop = feed.scrollHeight; }
       });
       row.appendChild(add);
     }
@@ -341,7 +357,6 @@
     if (cur.about) { box.appendChild(el('p', '', cur.about)); }
     box.appendChild(el('p', '', cur.asked ? 'Заявка отправлена. Когда владелец одобрит её, записи откроются.' : 'Записи видны участникам. Подайте заявку: владелец увидит её и ответит.'));
     feed.appendChild(box);
-    if (cur.owner && window.APP_TRUST) { feed.appendChild(window.APP_TRUST.card(cur.owner, 'Владелец')); }
   }
   function loadFeed(stick) {
     if (!cur) { return Promise.resolve(); }
@@ -433,7 +448,7 @@
     if (cur.about) { b.appendChild(el('p', 'rm-about', cur.about)); }
     var meta = [w.one, people(cur.members, cur.kind)]; if (cur.topic && F.topicName(cur.topic)) { meta.push(F.topicName(cur.topic)); } meta.push(place(cur)); meta.push(cur.open === false ? 'закрытый' : 'открытый');
     b.appendChild(el('p', 'rm-meta', meta.join(' · ')));
-    if (cur.owner && cur.owner !== cur.me && window.APP_TRUST) { var tb = window.APP_TRUST.card(cur.owner, 'Владелец'); tb.addEventListener('trust:open', sheetClose); b.appendChild(tb); }
+    if (cur.role && cur.role !== 'owner' && cur.owner) { var au = row('Страница автора', '', author); au.id = 'rrAuthor'; b.appendChild(au); }
     if (admin || cur.open !== false) { var inv = row('Пригласить', 'accent', function () { sheetClose(); share(); }); inv.id = 'rrInvite'; b.appendChild(inv); }
     if (cur.role) { var mu = row(cur.muted ? 'Включить уведомления' : 'Выключить уведомления', '', function () { sheetClose(); mute(); }); b.appendChild(mu); }
     if (admin && cur.open === false) { var ak = row('Заявки на вступление' + (cur.asks > 0 ? ': ' + cur.asks : ''), cur.asks > 0 ? 'accent' : '', asks); ak.id = 'rrAsks'; b.appendChild(ak); }
@@ -468,9 +483,16 @@
     if (p.author !== cur.me) { b.appendChild(row('Пожаловаться', '', function () { report(p); })); }
     if (p.author === cur.me || admin) { b.appendChild(sure('Удалить', 'Нажмите ещё раз, чтобы удалить', function () { SRV.roomPostDelete(p.id).then(function () { if (p.media && p.author === cur.me) { SRV.roomFileRemove(p.media); } sheetClose(); return loadFeed(false); }).catch(function (e) { toast(why(e)); }); })); }
   }
-  /* Со страницы владельца возвращаемся в тот же канал: страница человека прячет остальные экраны, мы их возвращаем. */
+  /* Страница автора: рабочая, если канал ведётся от страницы для работы, иначе личная. Видна только участникам.
+     Со страницы автора возвращаемся в тот же канал. */
   var hold = null;
-  document.addEventListener('trust:open', function () { if (cur && !view.hidden) { hold = { list: !page.hidden }; sheet.hidden = true; view.hidden = true; page.hidden = true; } });
+  function author() {
+    var c = cur; if (!c) { return; }
+    var open = function (fn) { if (!cur || cur.id !== c.id) { return; } hold = { list: !page.hidden }; sheetClose(); view.hidden = true; page.hidden = true; fn(); };
+    (c.shop ? SRV.shopById(c.shop).then(function (p) { if (p && window.APP_BIZ) { open(function () { window.APP_BIZ.view(p); }); return true; } return false; }) : Promise.resolve(false))
+      .then(function (done) { if (done) { return null; } return SRV.person(c.owner).then(function (p) { if (!p) { toast('Страница автора не найдена.'); return; } open(function () { window.APP_ME.show(p); }); }); })
+      .catch(function (e) { toast(why(e)); });
+  }
   function claim() { if (!hold || !cur) { hold = null; return false; } var h = hold; hold = null; if (h.list) { page.hidden = false; } view.hidden = false; return true; }
   $('rrBack').addEventListener('click', closeRoom);
   $('rrMenu').addEventListener('click', menu);

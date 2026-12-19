@@ -751,6 +751,7 @@
     var mine = wakeRec;
     mine.onstart = function () { wakeRunning = true; wakeDraw(); };
     mine.onresult = function (ev) {
+      wakeIdle = 0; wakeAlive = Date.now();
       for (var i = ev.resultIndex || 0; i < ev.results.length; i++) {
         var res = ev.results[i]; if (!res.isFinal) { continue; }
         var alts = []; for (var j = 1; j < res.length; j++) { alts.push(res[j].transcript); }
@@ -769,11 +770,24 @@
       } else if (ev.error === 'audio-capture') { wakeSay('Микрофон занят другим приложением.', 6000); }
       else if (ev.error === 'network') { wakeNet = true; }
     };
-    mine.onend = function () { wakeRunning = false; wakeDraw(); window.clearTimeout(wakeTimer); wakeTimer = window.setTimeout(wakeSync, 500); };
+    /* Телефон сам завершает слушание после паузы и издаёт звук при каждом включении микрофона.
+       Поэтому без дела включаем его всё реже (1, 3, 8, 20, 40 секунд), а через 3 минуты тишины СЭМ засыпает до касания экрана. */
+    mine.onend = function () {
+      wakeRunning = false; wakeDraw(); window.clearTimeout(wakeTimer);
+      if (Date.now() - wakeAlive > 180000) { wakeAsleep = true; wakeSay('СЭМ уснул, чтобы не шуметь микрофоном. Коснитесь экрана, и он снова услышит «Привет, Сэм».', 6000); return; }
+      var steps = [1000, 3000, 8000, 20000, 40000]; wakeTimer = window.setTimeout(wakeSync, steps[Math.min(wakeIdle, steps.length - 1)]); wakeIdle += 1;
+    };
     try { mine.start(); } catch (e) { wakeRunning = false; window.clearTimeout(wakeTimer); wakeTimer = window.setTimeout(wakeSync, 1200); }
   }
+  var wakeIdle = 0, wakeAlive = Date.now(), wakeAsleep = false;
+  /* любое касание будит СЭМа и возвращает быстрый отклик */
+  window.addEventListener('pointerdown', function () { wakeAlive = Date.now(); wakeIdle = 0; if (wakeAsleep) { wakeAsleep = false; window.clearTimeout(wakeTimer); wakeTimer = window.setTimeout(wakeSync, 300); } }, { capture: true, passive: true });
+  /* приложение свернули или закрыли: микрофон выключаем сразу и ничего не перезапускаем */
+  function wakeQuiet() { window.clearTimeout(wakeTimer); if (wakeRec) { try { wakeRec.abort(); } catch (e) { /* уже остановлено */ } } }
+  window.addEventListener('pagehide', wakeQuiet); window.addEventListener('blur', function () { if (document.hidden) { wakeQuiet(); } });
+  document.addEventListener('visibilitychange', function () { if (document.hidden) { wakeQuiet(); } else { wakeAlive = Date.now(); wakeIdle = 0; wakeAsleep = false; } });
   function wakeSync() {
-    var should = wakeOn && !wakeBlocked && !!Rec && !document.hidden && !listening && !speakingNow && !wakeHold && wakeBusy === 0;
+    var should = wakeOn && !wakeBlocked && !wakeAsleep && !!Rec && !document.hidden && !listening && !speakingNow && !wakeHold && wakeBusy === 0;
     if (should && !wakeRunning) { wakeStart(); }
     else if (!should && wakeRunning && wakeRec) { try { wakeRec.abort(); } catch (e) { /* уже остановлено */ } }
     wakeDraw();

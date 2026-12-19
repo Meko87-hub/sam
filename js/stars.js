@@ -4,9 +4,10 @@
   'use strict';
   function rnd(seed) { var s = seed >>> 0; return function () { s = (s + 0x6D2B79F5) >>> 0; var t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
   var TINT = ['255,255,255', '255,255,255', '255,255,255', '214,232,255', '190,220,255', '255,238,214', '255,222,190'];
-  var url = '', key = '';
+  var url = '', key = '', tall = 0;
   function paint() {
-    var w = Math.max(window.innerWidth, 320), h = Math.max(window.innerHeight, 480);
+    /* Высоту берём полную, а не текущую: клавиатура уменьшает окно, но небо при этом не должно ни пересчитываться, ни сжиматься. */
+    var w = Math.max(window.innerWidth, 320), h = Math.max(window.innerHeight, tall, 480); tall = h;
     var k = Math.min(window.devicePixelRatio || 1, 2), id = Math.round(w / 40) + 'x' + Math.round(h / 40) + '@' + k;
     if (id === key) { return; } key = id;
     var c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);

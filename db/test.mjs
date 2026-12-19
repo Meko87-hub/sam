@@ -653,6 +653,14 @@ tr = (await q(R2,`select public.person_trust($1) t`,[R1])).rows[0].t; ok('дат
 await q(R1,`update public.people set photo='data:image/png;base64,AAAA' where id=$1`,[R1]);
 ok('смена фото отмечена', !!(await q(R2,`select public.person_trust($1) t`,[R1])).rows[0].t.photo_at);
 ok('серверная функция читает заявки', !(await srvRead(`select room from public.room_asks limit 1`)).error);
+const m31 = fs.readFileSync('31-room-author.txt','utf8').replace(/notify[^;]*;/,'');
+await db.exec(m31); await db.exec(m31);
+const SH1 = (await q(R1,`insert into public.shops (name, kind) values ('Магазин Мерета','shop') returning id`)).rows?.[0]?.id, SH2 = (await q(R2,`insert into public.shops (name, kind) values ('Салон Айны','beauty') returning id`)).rows?.[0]?.id;
+ok('страницы для работы созданы', !!SH1 && !!SH2);
+ok('владелец привязывает канал к своей рабочей странице', !(await q(R1,`select public.room_shop($1,$2)`,[CH,SH1])).error && (await q(R3,`select shop from public.rooms where id=$1`,[CH])).rows[0].shop === SH1);
+ok('к чужой рабочей странице привязать нельзя', /не ваша/.test((await q(R1,`select public.room_shop($1,$2)`,[CH,SH2])).error||''));
+ok('не владелец не меняет', !!(await q(R2,`select public.room_shop($1,$2)`,[CH,SH2])).error);
+ok('отвязать можно', !(await q(R1,`select public.room_shop($1,null)`,[CH])).error && (await q(R3,`select shop from public.rooms where id=$1`,[CH])).rows[0].shop === null);
 await db.query(`insert into public.wallets (person, balance) values ($1, 0) on conflict do nothing`,[R1]);
 ok('удаление учётной записи убирает и каналы человека', !(await q(R1,`select public.account_delete('')`)).error && (await db.query(`select count(*)::int n from public.rooms where id=$1`,[CH])).rows[0].n === 0);
 
@@ -660,7 +668,7 @@ ok('удаление учётной записи убирает и каналы 
 // ---------- 00: проверочный запрос ----------
 const chkSql = fs.readFileSync('00-check.txt','utf8');
 const c1 = (await db.query(chkSql)).rows;
-ok('проверка: 30 файлов, все выполнены', c1.length === 30 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
+ok('проверка: 31 файл, все выполнены', c1.length === 31 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
 await db.exec(`drop function public.terms_mine(); drop function public.wallet_me(); drop function public.wallet_move(uuid,numeric,text,text); drop function public.topup_request(numeric,text); drop function public.topup_cancel(bigint); drop function public.topup_paid(bigint,boolean); drop function public.boost_pay_wallet(uuid); drop function public.wallet_total(); drop table public.topups, public.wallet_tx, public.wallets cascade;`);
 const c2 = (await db.query(chkSql)).rows;
 ok('проверка видит пропуски: 21 не полностью, 20 не выполнен', c2.find(r => r['файл'] === 'файл 21')['итог'].startsWith('⚠️') && c2.find(r => r['файл'] === 'файл 21')['чего не хватает'] === 'terms_mine' && c2.find(r => r['файл'] === 'файл 20')['итог'].startsWith('❌'), JSON.stringify(c2.slice(-2)));

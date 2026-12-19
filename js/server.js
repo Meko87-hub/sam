@@ -343,7 +343,10 @@
       return ready().then(function (u) {
         var cols = 'id, kind, title, about, topic, city, open, owner, members, posts, last_at';
         /* фото появляется после файла 26; пока его нет, читаем без фото */
-        var room = one(client.from('rooms').select(cols + ', photo').eq('id', id)).catch(function (e) { if (noCol(e) || /permission denied/i.test(String(e.message))) { return one(client.from('rooms').select(cols).eq('id', id)); } throw e; });
+        var older = function (e) { return noCol(e) || /permission denied/i.test(String(e.message)); };
+        var room = one(client.from('rooms').select(cols + ', photo, shop').eq('id', id))
+          .catch(function (e) { if (older(e)) { return one(client.from('rooms').select(cols + ', photo').eq('id', id)); } throw e; })
+          .catch(function (e) { if (older(e)) { return one(client.from('rooms').select(cols).eq('id', id)); } throw e; });
         return Promise.all([room,
           one(client.from('room_members').select('role, muted').eq('room', id).eq('person', u.id))]).then(function (r) {
           if (!r[0]) { return null; } r[0].role = r[1] ? r[1].role : ''; r[0].muted = !!(r[1] && r[1].muted); r[0].me = u.id;
@@ -353,6 +356,8 @@
     },
     roomCreate: function (d) { return rpcN('room_create', { k: d.kind, t: d.title, a: d.about || '', tp: d.topic || '', c: d.city || '', o: d.open !== false }); },
     roomUpdate: function (id, d) { return rpcN('room_update', { r: id, t: d.title, a: d.about || '', tp: d.topic || '', c: d.city || '', o: d.open !== false }); },
+    roomShop: function (id, shop) { return rpcN('room_shop', { r: id, s: shop || null }); },
+    shopById: function (id) { return ready().then(function () { return one(shopSel().eq('id', id)); }); },
     roomPhoto: function (id, data) { return rpcN('room_photo', { r: id, p: data || '' }); },
     /* Заявки в закрытые каналы и группы (db/29-room-asks.txt) */
     roomAsk: function (id) { return rpcN('room_ask', { r: id }); },

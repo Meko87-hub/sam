@@ -216,6 +216,8 @@ with want(f, kind, name, tbl) as (values
 ('30','F','person_trust',''),
 ('30','C','name_at','people'),
 ('30','C','photo_at','people'),
+('31','F','room_shop',''),
+('31','C','shop','rooms'),
 ('17','Q','messages_read (новая версия)','messages'),
 ('18','K','виды сообщений (файл, место, контакт, звонок)','messages'),
 ('22','G','сторож на сообщениях','messages'),
