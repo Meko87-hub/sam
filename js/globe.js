@@ -92,7 +92,9 @@
     gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     dirty = false;
   }
-  function active() { return !!host && seen && !document.hidden && !broken && !document.documentElement.hasAttribute('data-cover'); }
+  /* Шар работает, только когда его экран сверху: под другим экраном и в свёрнутом приложении он стоит. */
+  function onTop() { var root = document.documentElement, pg = host.closest('.page'); return pg ? root.getAttribute('data-top') === pg.id : !root.hasAttribute('data-cover'); }
+  function active() { return !!host && seen && !document.hidden && !broken && onTop(); }
   function frame(now) {
     raf = 0;
     if (!active()) { last = 0; return; }
@@ -133,7 +135,7 @@
     setup();
     document.addEventListener('visibilitychange', wake);
     window.addEventListener('resize', function () { size(); wake(); });
-    new MutationObserver(wake).observe(document.documentElement, { attributes: true, attributeFilter: ['data-cover'] });
+    new MutationObserver(wake).observe(document.documentElement, { attributes: true, attributeFilter: ['data-cover', 'data-top'] });
     if (window.IntersectionObserver) { io = new IntersectionObserver(function (list) { list.forEach(function (x) { if (x.target === host) { seen = x.isIntersecting; if (seen) { size(); wake(); } } }); }, { threshold: 0.05 }); }
   }
   /* Поставить шар в блок. lon, lat — что показать по центру (градусы). Если WebGL нет, остаётся обычная картинка из CSS. */
