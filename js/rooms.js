@@ -73,6 +73,7 @@
       found.forEach(function (r, i) { body.appendChild(card(r, i, false)); });
       var none = el('div', 'rm-none');
       none.appendChild(el('p', '', found.length ? 'Не нашли нужное?' : 'Пока ничего не нашлось.'));
+      if (!found.length) { none.appendChild(el('p', 'rm-closed-hint', 'Закрытые ' + (tab === 'group' ? 'группы' : 'каналы') + ' в поиске не видны: в них входят по ссылке-приглашению от владельца.')); }
       var mk = el('button', 'rm-make'); mk.type = 'button'; mk.textContent = '+ ' + w.make + ' «' + q.slice(0, 30) + '»'; mk.addEventListener('click', function () { create(q); }); none.appendChild(mk);
       body.appendChild(none); return;
     }

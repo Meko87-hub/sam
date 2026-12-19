@@ -2043,3 +2043,5 @@ html[data-stars] .page.rm-room { background: #02040C var(--stars) center / 100% 
 .rm-bell { color: #7DD3FC; }
 .rm-bell.off { color: #94A3B8; background: rgba(148,163,184,0.1); }
 .rm-bell[hidden] { display: none; }
+
+.rm-none .rm-closed-hint { max-width: 340px; text-align: center; font-size: 13.500px; line-height: 1.45; color: #8FA3C7; }
