@@ -202,12 +202,12 @@
     var w = where(), wb = el('button', 'po-where'); wb.type = 'button'; wb.id = 'poWhere'; var wi = el('span', 'po-where-ic'); wi.innerHTML = icon('pin'); wb.appendChild(wi);
     var wt = el('span', 'po-where-t'); wt.appendChild(el('i', '', 'Где')); wt.appendChild(el('strong', '', w.city ? window.APP_PLACE.line(w) : 'Укажите страну и город')); wb.appendChild(wt); wb.appendChild(el('em', '', w.city ? 'Изменить' : 'Указать'));
     wb.addEventListener('click', function () { st.pd = { country: w.country, region: w.region, city: w.city }; st.pp = 'c'; go('place'); }); A.appendChild(wb);
-    var ph = el('button', 'po-photo' + (st.blob ? ' has' : '')); ph.type = 'button'; ph.id = 'poPhoto'; var inn = el('span'); if (st.blob) { var im = el('img'); im.src = st.preview; im.alt = 'Выбранное фото'; inn.appendChild(im); } else { inn.textContent = ad ? 'Добавить фото' : 'Выбрать фото'; } ph.appendChild(inn);
+    var ph = el('button', 'po-photo' + (st.blob ? ' has' : '')); ph.type = 'button'; ph.id = 'poPhoto'; var inn = el('span'); if (st.blob) { var im = el('img'); im.src = st.preview; im.alt = st.video ? 'Кадр из выбранного видео' : 'Выбранное фото'; inn.appendChild(im); if (st.video) { inn.appendChild(el('b', 'po-vid', '▶ Видео · ' + st.vdur + ' с')); } } else { inn.textContent = ad ? 'Добавить фото или видео' : 'Выбрать фото или видео'; } ph.appendChild(inn);
     ph.addEventListener('click', function () { $('poFile').click(); }); A.appendChild(ph);
-    var ta = el('textarea', 'bz-in'); ta.id = 'poText'; ta.maxLength = 500; ta.rows = 3; ta.placeholder = ad ? 'Описание от себя: что важно знать' : 'Подпись: что на фото, что нового'; ta.value = st.text; ta.setAttribute('aria-label', 'Описание'); ta.addEventListener('input', function () { st.text = ta.value; }); A.appendChild(ta);
+    var ta = el('textarea', 'bz-in'); ta.id = 'poText'; ta.maxLength = 500; ta.rows = 3; ta.placeholder = ad ? 'Описание от себя: что важно знать' : 'Подпись: что на фото или в ролике'; ta.value = st.text; ta.setAttribute('aria-label', 'Описание'); ta.addEventListener('input', function () { st.text = ta.value; }); A.appendChild(ta);
     if (st.from.length > 1) { A.appendChild(el('p', 'po-lab', 'От кого?')); var w = el('div', 'po-opts tight'); w.id = 'poWho'; st.from.forEach(function (f) { w.appendChild(opt(f.name, st.who === f.id, function () { st.who = f.id; draw(); })); }); A.appendChild(w); }
     var need = !ad && !st.blob;
-    foot(false, true, sending ? 'Публикую…' : (need ? 'Сначала выберите фото' : 'Опубликовать'), need || sending);
+    foot(false, true, sending ? (st.video ? 'Загружаю видео…' : 'Публикую…') : (need ? 'Сначала выберите фото или видео' : 'Опубликовать'), need || sending);
   }
   /* Место объявления: выбранное человеком, иначе город его страницы или дела. */
   function where() {
@@ -247,9 +247,37 @@
     if (st.promo) { return [['_promo', '1'], ['_old', String(st.ans['Было'] || '')], ['Срок', st.ans['Срок'] || ''], ['Купонов', st.ans['Купонов'] || '']].filter(function (x) { return x[1]; }); } var out = []; qs().forEach(function (q) { if (q.t === 'price') { if (st.deal) { out.push(['Цена', 'Договорная']); } return; } if (st.ans[q.k]) { out.push([q.k, st.ans[q.k]]); } }); if (st.unit && typeof st.price === 'number') { out.push(['_unit', st.unit]); } return out; }
   function title() { var t = ''; try { t = st.form.head(st.ans, st.sub.n) || ''; } catch (e) { t = ''; } t = String(t).replace(/^[\s,·:]+|[\s,·:]+$/g, ''); return (t || st.sub.n).slice(0, 120); }
 
+  /* Ролик: до 60 секунд и до 50 МБ. Из него берётся кадр — он станет обложкой и покажется, пока ролик грузится. */
+  function pickVideo(f) {
+    var ext = /webm/.test(f.type) ? 'webm' : (/quicktime/.test(f.type) ? 'mov' : (/mp4/.test(f.type) ? 'mp4' : ''));
+    if (!ext) { info('Такое видео не подходит: нужен обычный файл MP4.', true); return; }
+    if (f.size > 50 * 1048576) { info('Видео больше 50 МБ. Обрежьте его или снимите короче.', true); return; }
+    info('Готовлю видео…');
+    var url = URL.createObjectURL(f), v = document.createElement('video'), done = false, mine = st;
+    function fail(t) { if (done) { return; } done = true; URL.revokeObjectURL(url); if (st === mine) { info(t, true); } }
+    v.muted = true; v.playsInline = true; v.preload = 'auto';
+    v.onloadedmetadata = function () { if (v.duration && isFinite(v.duration) && v.duration > 60.500) { fail('Ролик длиннее 60 секунд. Обрежьте его в галерее телефона и выберите снова.'); } };
+    v.onloadeddata = function () { if (done) { return; } try { v.currentTime = Math.min(0.500, (v.duration || 1) / 2); } catch (e) { fail('Это видео не открылось. Попробуйте другое.'); } };
+    v.onseeked = function () {
+      if (done || !v.videoWidth) { return; }
+      var k = Math.min(1, 1280 / Math.max(v.videoWidth, v.videoHeight)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(v.videoWidth * k)); c.height = Math.max(1, Math.round(v.videoHeight * k));
+      try { c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); } catch (e) { fail('Это видео не открылось. Попробуйте другое.'); return; }
+      c.toBlob(function (b) {
+        if (done) { return; } if (!b || b.size > 1000000) { fail('Не получилось взять кадр из видео. Попробуйте другое.'); return; }
+        done = true; URL.revokeObjectURL(url); if (st !== mine) { return; }
+        st.blob = b; st.w = c.width; st.h = c.height; st.preview = URL.createObjectURL(b); st.video = f; st.vext = ext; st.vmime = f.type; st.vdur = Math.max(1, Math.min(60, Math.round(v.duration || 1)));
+        info(''); if (st.ph === 'final') { draw(); }
+      }, 'image/jpeg', 0.780);
+    };
+    v.onerror = function () { fail('Это видео не открылось. Попробуйте другое.'); };
+    window.setTimeout(function () { fail('Телефон не смог открыть это видео. Попробуйте другое.'); }, 9000);
+    v.src = url;
+  }
   $('poFile').addEventListener('change', function () {
     var f = this.files && this.files[0]; this.value = ''; if (!f || !st) { return; }
-    if (!/^image\//.test(f.type)) { info('Это не фото. Видео появится позже.', true); return; }
+    if (/^video\//.test(f.type)) { pickVideo(f); return; }
+    if (!/^image\//.test(f.type)) { info('Можно выбрать фото или видео.', true); return; }
+    st.video = null; st.vdur = 0;
     var url = URL.createObjectURL(f), img = new Image();
     img.onload = function () {
       var k = Math.min(1, 1280 / Math.max(img.width, img.height)), c = document.createElement('canvas'), q = [0.8, 0.7, 0.6, 0.5], i = 0;
@@ -271,6 +299,7 @@
     var hex = ''; for (var i = 0; i < 32; i += 1) { hex += Math.floor(Math.random() * 16).toString(16); }
     var w = where();
     var d = { file: hex + '_' + st.w + 'x' + st.h + '.jpg', blob: st.blob, topic: st.topic.id, body: st.text.trim(), shop: st.who || null, city: w.city };
+    if (st.video) { d.video = st.video; d.vext = st.vext; d.vmime = st.vmime; d.vdur = st.vdur; }
     if (ad) { d.sub = st.comm.n + ' › ' + st.sub.n; d.title = title(); d.facts = facts(); if (w.country) { d.facts.push(['_country', w.country]); } if (w.region) { d.facts.push(['_region', w.region]); } d.cur = typeof st.price === 'number' ? st.cur : ''; if (typeof st.price === 'number') { d.price = st.price; } }
     var keep = { topic: st.topic.id, comm: ad ? st.comm.n : '', sub: ad ? st.sub.n : '' };
     if (st.promo) {
@@ -291,6 +320,8 @@
       if (ad && window.APP_COMM.shelf(keep.topic, keep.comm, keep.sub)) { toast('Объявление стоит на полке «' + keep.sub + '» и в ленте.'); } else { toast('Опубликовано.'); }
     }).catch(function (e) {
       sending = false; draw(); var why = String((e && e.message) || '') + ' ' + String((e && e.code) || '');
+      if (e && e.noVideo) { info('Видео включится после обновления базы: файл 38. Пока можно выложить фото.', true); return; }
+      if (/5 роликов/.test(why)) { info('Сегодня вы уже выложили 5 роликов. Продолжите завтра.', true); return; }
       info(/posts_limit|P0001/.test(why) ? 'Сегодня вы уже опубликовали 20 раз. Продолжите завтра.' : (/PGRST204|42703|column|schema cache/i.test(why) ? 'Объявления включатся после обновления базы. Пока можно выложить простую публикацию с фото.' : (/row-level|42501|23514/.test(why) ? 'Сервер не принял объявление. Проверьте, что ваша страница заполнена.' : 'Нет связи с сервером. Ответы на месте: нажмите «Опубликовать» ещё раз.')), true);
     });
   });

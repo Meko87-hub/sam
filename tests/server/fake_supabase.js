@@ -9,7 +9,7 @@
     /* как база 22: писать может только тот, у кого есть учётная запись и согласие с условиями (проверка включается флагом fake.needreg) */
     function isReg() { var d0 = db(), u0 = me(); if (!u0) { return false; } if (u0.id === 'op') { return true; } var a0 = (d0.accounts || {})[u0.id]; return !!(a0 && (a0.phone || a0.email)) && (d0.terms_log || []).some(function (x) { return x.person === u0.id; }); }
     function regd() { return localStorage.getItem('fake.needreg') !== '1' || isReg(); }
-    var READS = /^(is_registered|terms_accept|terms_mine|account_save|my_|post_boosts$|post_counts$|post_stars_of$|promo_info$|wallet_me$|wallet_total$|room_search$|room_mine$|room_feed$|room_seen$|room_state$|room_info$|room_people$|room_pins_list$|room_bans_list$|msg_pins_list$|shop_media_list$|person_stats$|friend_list$|albums_of$|album_list$|person_trust$)/;
+    var READS = /^(is_registered|terms_accept|terms_mine|account_save|my_|post_boosts$|post_counts$|post_stars_of$|promo_info$|wallet_me$|wallet_total$|room_search$|room_mine$|room_feed$|room_seen$|room_state$|room_info$|room_people$|room_pins_list$|room_bans_list$|msg_pins_list$|shop_media_list$|feed_media$|person_stats$|friend_list$|albums_of$|album_list$|person_trust$)/;
     function Q(t) { this.t = t; this.f = []; this.op = 'select'; }
     Q.prototype.select = function (c) { if (c) { this.cols = c; } return this; };
     Q.prototype.insert = function (o) { this.op = 'insert'; this.p = o; return this; };
@@ -49,6 +49,8 @@
         if (localStorage.getItem('fake.noposts') === '1') { return { data: null, error: { code: 'PGRST205', message: "Could not find the table 'public.posts' in the schema cache" } }; }
         if (this.t === 'post_reports') { if (rows.some(function (r) { return r.post === self.p.post && r.reporter === u.id; })) { return { data: null, error: { code: '23505', message: 'duplicate' } }; } rows.push({ post: self.p.post, reporter: u.id, reason: self.p.reason }); if (rows.filter(function (r) { return r.post === self.p.post; }).length >= 3) { (d.posts || []).forEach(function (x) { if (x.id === self.p.post) { x.hidden = true; } }); } put(d); return { data: null, error: null }; }
         if (this.op === 'insert') {
+          if (localStorage.getItem('fake.no38') === '1' && 'video' in this.p) { return { data: null, error: { code: 'PGRST204', message: "Could not find the 'video' column of 'posts' in the schema cache" } }; }
+          if (this.p.video && (!/^[^/]+\/[0-9a-f]{32}\.(mp4|webm|mov)$/.test(this.p.video) || !this.p.photo || !(this.p.vdur >= 1 && this.p.vdur <= 60))) { return { data: null, error: { code: '23514', message: 'check constraint posts_video' } }; }
           if (localStorage.getItem('fake.noads') === '1' && 'sub' in this.p) { return { data: null, error: { code: 'PGRST204', message: "Could not find the 'sub' column of 'posts' in the schema cache" } }; }
           if ((this.p.photo ? !/^[0-9a-f]{32}_\d{1,4}x\d{1,4}\.jpg$/.test(this.p.photo) : !this.p.sub) || !this.p.topic || ((this.p.person ? 1 : 0) + (this.p.shop ? 1 : 0)) !== 1) { return { data: null, error: { code: '23514', message: 'check constraint' } }; }
           if (this.p.person && this.p.person !== u.id) { return { data: null, error: { code: '42501', message: 'row-level security' } }; }
@@ -56,6 +58,7 @@
           var post = Object.assign({ id: 'p' + Date.now() + Math.floor(Math.random() * 1000), author: u.id, created_at: new Date().toISOString(), hidden: false, person: null, shop: null }, this.p); rows.push(post); put(d); return { data: [{ id: post.id }], error: null };
         }
         if (this.op === 'delete') { rows = rows.filter(function (r) { return r.author === u.id; }); }
+        if (this.op === 'select' && localStorage.getItem('fake.no38') === '1' && /\bvideo\b/.test(this.cols || '')) { return { data: null, error: { code: '42703', message: 'column posts.video does not exist' } }; }
         if (this.op === 'select' && localStorage.getItem('fake.noads') === '1' && /\bfacts\b/.test(this.cols || '')) { return { data: null, error: { code: '42703', message: 'column posts.facts does not exist' } }; }
         if (this.op === 'select') { rows = rows.filter(function (r) { return !r.hidden || r.author === u.id; }); }
       }
@@ -129,6 +132,10 @@ rows = rows.filter(function (r) { return r.id === u.id; });
         if (name === 'is_registered') { if (localStorage.getItem('fake.noterms') === '1' || localStorage.getItem('fake.needreg') !== '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.is_registered' } }); } return Promise.resolve({ data: isReg(), error: null }); }
         if (!READS.test(name) && !regd()) { return Promise.resolve({ data: null, error: { code: 'P0001', message: 'Сначала зарегистрируйтесь: войдите по номеру или почте и примите условия.' } }); }
         if (name === 'my_posts') { if (localStorage.getItem('fake.noposts') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'no function' } }); } var pd = db(), pu = me(); return Promise.resolve({ data: (pd.posts || []).filter(function (r) { return r.author === pu.id; }).map(function (r) { return r.id; }), error: null }); }
+        if (name === 'feed_media') {
+          if (localStorage.getItem('fake.no38') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.feed_media' } }); }
+          var fd0 = db(), per = {}; return Promise.resolve({ data: (fd0.shop_media || []).slice().reverse().filter(function (m) { per[m.shop] = (per[m.shop] || 0) + 1; return per[m.shop] <= 3; }).map(function (m) { return { id: m.id, shop: m.shop, path: m.path, thumb: m.thumb, kind: m.kind, w: m.w, h: m.h, created_at: m.created_at || new Date().toISOString() }; }), error: null });
+        }
         if (/^shop_media_(add|delete|list)$/.test(name)) {
           if (localStorage.getItem('fake.no37') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + name } }); }
           var md = db(), mu = me(); md.shop_media = md.shop_media || [];
@@ -384,6 +391,7 @@ rows = rows.filter(function (r) { return r.id === u.id; });
         upload: function (path, blob) {
           if (localStorage.getItem('fake.offline') === '1') { return Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }); }
           if (bucket === 'posts') { if (!/^[0-9a-f]{32}_\d{1,4}x\d{1,4}\.jpg$/.test(path)) { return Promise.resolve({ data: null, error: { message: 'row-level security' } }); } var pf = JSON.parse(localStorage.getItem('fake.files') || '{}'); pf[bucket + ':' + path] = [blob.size, blob.type]; localStorage.setItem('fake.files', JSON.stringify(pf)); return Promise.resolve({ data: { path: path }, error: null }); }
+          if (bucket === 'clips' && localStorage.getItem('fake.no38') === '1') { return Promise.resolve({ data: null, error: { message: 'Bucket not found' } }); }
           if (bucket === 'chat-files') {
             if (localStorage.getItem('fake.nomedia') === '1') { return Promise.resolve({ data: null, error: { message: 'Bucket not found' } }); }
             var dd = db(), uu = me(), pp = path.split('/'), cc = (dd.chats || []).filter(function (c) { return c.id === pp[0] && (c.a === uu.id || c.b === uu.id); })[0];
@@ -396,7 +404,7 @@ rows = rows.filter(function (r) { return r.id === u.id; });
           return Promise.resolve({ data: { path: path }, error: null });
         },
         remove: function (paths) { var f = JSON.parse(localStorage.getItem('fake.files') || '{}'); paths.forEach(function (x) { delete f[bucket + ':' + x]; }); localStorage.setItem('fake.files', JSON.stringify(f)); return Promise.resolve({ data: [], error: null }); },
-        getPublicUrl: function (path) { return { data: { publicUrl: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7#' + path } }; },
+        getPublicUrl: function (path) { if (/\.(mp4|webm|mov)$/.test(path)) { return { data: { publicUrl: 'tests/server/clip.mp4#' + path } }; } return { data: { publicUrl: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7#' + path } }; },
         createSignedUrl: function (path) { var f = JSON.parse(localStorage.getItem('fake.files') || '{}'); if (!f[bucket + ':' + path]) { return Promise.resolve({ data: null, error: { message: 'Object not found' } }); } return Promise.resolve({ data: { signedUrl: /\.jpg$/.test(path) ? 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7' : 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=' }, error: null }); },
         createSignedUrls: function (paths) { return Promise.resolve({ data: paths.map(function (x) { return { path: x, signedUrl: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7#' + x }; }), error: null }); }
       }; } },

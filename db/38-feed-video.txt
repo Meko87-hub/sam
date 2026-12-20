@@ -1,0 +1,51 @@
+-- СЭМ: короткое видео в ленте.
+-- Публикация может нести ролик до 60 секунд; кадр из ролика лежит как обычное фото публикации.
+-- В ленту также попадают фото и видео со страниц «Моё дело».
+-- Выполнять после файла 37. Можно запускать повторно.
+
+alter table public.posts add column if not exists video text;
+alter table public.posts add column if not exists vdur smallint;
+alter table public.posts drop constraint if exists posts_video;
+alter table public.posts add constraint posts_video check (
+  video is null or (video ~ '^[0-9a-f-]{36}/[0-9a-f]{32}\.(mp4|webm|mov)$' and photo is not null and vdur between 1 and 60));
+grant select (video, vdur) on public.posts to authenticated;
+grant insert (video, vdur) on public.posts to authenticated;
+
+-- Ролик должен лежать в папке того, кто публикует. Не больше 5 роликов в сутки от одного человека.
+create or replace function public.posts_video_guard() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.video is null then return new; end if;
+  if split_part(new.video, '/', 1) <> auth.uid()::text then raise exception 'Ролик лежит в чужой папке.'; end if;
+  if (select count(*) from public.posts where author = auth.uid() and video is not null and created_at > now() - interval '24 hours') >= 5 then
+    raise exception 'Сегодня вы уже выложили 5 роликов. Продолжите завтра.';
+  end if;
+  return new;
+end $$;
+drop trigger if exists posts_video_guard on public.posts;
+create trigger posts_video_guard before insert on public.posts for each row execute function public.posts_video_guard();
+revoke all on function public.posts_video_guard() from public, anon, authenticated;
+
+-- Хранилище роликов: открытое (ленту видят все), до 50 МБ, только видео. Путь: человек / имя.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('clips', 'clips', true, 52428800, array['video/mp4', 'video/webm', 'video/quicktime'])
+on conflict (id) do update set public = true, file_size_limit = 52428800, allowed_mime_types = excluded.allowed_mime_types;
+drop policy if exists clips_insert on storage.objects;
+create policy clips_insert on storage.objects for insert to authenticated
+  with check (bucket_id = 'clips' and name ~ '^[0-9a-f-]{36}/[0-9a-f]{32}\.(mp4|webm|mov)$' and split_part(name, '/', 1) = auth.uid()::text);
+drop policy if exists clips_delete on storage.objects;
+create policy clips_delete on storage.objects for delete to authenticated
+  using (bucket_id = 'clips' and split_part(name, '/', 1) = auth.uid()::text);
+
+-- Свежие фото и видео со страниц дел для ленты: не больше трёх с одной страницы.
+create or replace function public.feed_media()
+returns table (id bigint, shop uuid, path text, thumb text, kind text, w integer, h integer, created_at timestamptz)
+language sql stable security definer set search_path = public as $$
+  select x.id, x.shop, x.path, x.thumb, x.kind, x.w, x.h, x.created_at from (
+    select m.*, row_number() over (partition by m.shop order by m.id desc) as n from public.shop_media m
+  ) x where x.n <= 3 order by x.created_at desc limit 40;
+$$;
+revoke all on function public.feed_media() from public, anon;
+grant execute on function public.feed_media() to authenticated;
+
+notify pgrst, 'reload schema';

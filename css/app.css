@@ -2323,3 +2323,14 @@ html[data-stars] .page.al { background: #02040C var(--stars) center top / cover 
 .in-bar { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: linear-gradient(90deg, #38BDF8, #6366F1); transform-origin: left; animation: inbar linear both; }
 @keyframes inbar { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 @media (prefers-reduced-motion: reduce) { .in-card, .in-art img, .in-orb, .in-wrap { animation: none; } }
+
+/* ---- ролик в ленте ---- */
+.fd-photo video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #000; opacity: 0; transition: opacity 0.250s; }
+.fd-clip.run .fd-photo video, .fd-clip.held .fd-photo video { opacity: 1; }
+.fd-post.wide .fd-photo video { object-fit: contain; }
+.fd-playmark { position: absolute; left: 50%; top: 42%; z-index: 2; width: 76px; height: 76px; margin: -38px 0 0 -38px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: rgba(2,4,14,0.5); color: #fff; pointer-events: none; transition: opacity 0.200s, transform 0.200s; }
+.fd-clip.run .fd-playmark { opacity: 0; transform: scale(1.300); }
+.fd-sound { position: absolute; left: 14px; top: 96px; z-index: 3; width: 44px; height: 44px; border: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: rgba(2,4,14,0.55); color: #fff; }
+.fd-vbar { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; height: 3px; background: linear-gradient(90deg, #38BDF8, #6366F1); transform: scaleX(0); transform-origin: left; }
+.po-vid { position: absolute; left: 8px; bottom: 8px; padding: 3px 9px; border-radius: 9px; background: rgba(2,4,14,0.75); color: #fff; font-size: 12.500px; font-weight: 600; }
+.po-photo span { position: relative; }

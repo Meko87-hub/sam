@@ -97,7 +97,12 @@
   }
   function card(o) {
     var c = el('article', 'fd-card'); c.style.background = tint(o.key);
-    if (o.photo) { var bg = el('div', 'fd-photo'); var im = el('img'); im.src = o.photo; im.alt = ''; im.decoding = 'async'; bg.appendChild(im); c.appendChild(bg); }
+    if (o.photo || o.video) {
+      var bg = el('div', 'fd-photo');
+      if (o.photo) { var im = el('img'); im.src = o.photo; im.alt = ''; im.decoding = 'async'; bg.appendChild(im); }
+      if (o.video) { clip(c, bg, o.video, o.photo); }
+      c.appendChild(bg);
+    }
     var side = el('div', 'fd-side');
     var sh = el('button', 'fd-act'); sh.type = 'button'; sh.setAttribute('aria-label', 'Поделиться');
     sh.innerHTML = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4M5 13v5a2 2 0 002 2h10a2 2 0 002-2v-5"></path></svg>';
@@ -147,6 +152,59 @@
   function sideBtn(label, svg, fn) { var b = el('button', 'fd-act'); b.type = 'button'; b.setAttribute('aria-label', label); b.innerHTML = svg; b.addEventListener('click', function (e) { e.stopPropagation(); fn(b); }); return b; }
   /* опасные действия в два касания: первое спрашивает, второе выполняет */
   function twice(b, ask, run) { if (b.getAttribute('data-sure')) { b.removeAttribute('data-sure'); b.classList.remove('sure'); run(); return; } b.setAttribute('data-sure', '1'); b.classList.add('sure'); if (window.APP_SAM) { window.APP_SAM.toast(ask); } window.setTimeout(function () { b.removeAttribute('data-sure'); b.classList.remove('sure'); }, 4000); }
+  /* ===== Ролик в ленте =====
+     Играет только тот ролик, который сейчас на экране, и только пока открыта сама лента. Сначала без звука (так требует телефон);
+     звук включается кнопкой и запоминается до закрытия приложения. Касание ролика — пауза. Сам файл начинает грузиться, только когда карточка показалась. */
+  var sound = false, playing = null;
+  var SPK = { on: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4 4 0 010 6M18 6.500a7.500 7.500 0 010 11"/></svg>',
+    off: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM16 9.500l5 5M21 9.500l-5 5"/></svg>' };
+  function clip(c, bg, src, poster) {
+    var v = el('video'); v.loop = true; v.muted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'none'; if (poster) { v.poster = poster; } v.setAttribute('data-src', src);
+    bg.appendChild(v); c.classList.add('fd-clip');
+    var mark = el('span', 'fd-playmark'); mark.innerHTML = '<svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.500v13l11-6.500z"/></svg>'; c.appendChild(mark);
+    var sp = el('button', 'fd-sound'); sp.type = 'button'; sp.innerHTML = SPK.off; sp.setAttribute('aria-label', 'Включить звук');
+    sp.addEventListener('click', function (e) { e.stopPropagation(); sound = !sound; paintSound(); if (playing) { playing.muted = !sound; } }); c.appendChild(sp);
+    var bar = el('i', 'fd-vbar'); c.appendChild(bar);
+    v.addEventListener('timeupdate', function () { if (v.duration) { bar.style.transform = 'scaleX(' + Math.min(1, v.currentTime / v.duration) + ')'; } });
+    v.addEventListener('playing', function () { c.classList.add('run'); c.classList.remove('held'); });
+    v.addEventListener('pause', function () { c.classList.remove('run'); });
+    /* касание картинки: пауза или продолжить. Кнопки и текст под роликом работают как обычно. */
+    c.addEventListener('click', function (e) {
+      if (e.target.closest('button, a, .fd-text, .fd-side')) { return; }
+      if (v.paused) { c.classList.remove('held'); run(v); } else { c.classList.add('held'); v.pause(); }
+    });
+    if (watch) { watch.observe(c); }
+  }
+  function paintSound() { Array.prototype.forEach.call(list.querySelectorAll('.fd-sound'), function (b) { b.innerHTML = sound ? SPK.on : SPK.off; b.setAttribute('aria-label', sound ? 'Выключить звук' : 'Включить звук'); }); }
+  function run(v) {
+    if (playing && playing !== v) { playing.pause(); }
+    if (!v.getAttribute('src')) { v.src = v.getAttribute('data-src'); }
+    playing = v; v.muted = !sound;
+    var p = v.play(); if (p && p.catch) { p.catch(function () { v.muted = true; var q = v.play(); if (q && q.catch) { q.catch(function () { /* телефон не дал начать сам: человек запустит касанием */ }); } }); }
+  }
+  function quiet() { if (playing) { playing.pause(); } }
+  function feedShown() { return !$('feed').hidden && !document.hidden && !document.querySelector('.page:not([hidden])') && !document.getElementById('intro'); }
+  var watch = 'IntersectionObserver' in window ? new IntersectionObserver(function (es) {
+    es.forEach(function (e) {
+      var v = e.target.querySelector('video'); if (!v) { return; }
+      if (e.isIntersecting && e.intersectionRatio >= 0.600) { if (feedShown() && !e.target.classList.contains('held')) { run(v); } }
+      else { v.pause(); if (playing === v) { playing = null; } e.target.classList.remove('held'); }
+    });
+  }, { root: list, threshold: [0, 0.600] }) : null;
+  /* лента скрылась под другой страницей или приложение свернули — ролик молчит; вернулись — продолжает */
+  window.setInterval(function () {
+    if (!feedShown()) { if (playing && !playing.paused) { playing.pause(); playing.setAttribute('data-wait', '1'); } return; }
+    if (playing && playing.paused && playing.getAttribute('data-wait')) { playing.removeAttribute('data-wait'); run(playing); }
+  }, 500);
+  /* Карточка из фото и видео страницы дела: под ней сразу действие — открыть страницу. */
+  function mediaCard(m) {
+    var shop = shopsById[m.shop]; if (!shop || (!m.url && !m.vurl)) { return null; }
+    var c = card({ key: 'm' + m.id, photo: m.url, video: m.vurl || '', title: shop.name, tag: 'Дело', gold: true,
+      sub: [window.APP_BIZ ? window.APP_BIZ.kindName(shop.kind) : '', shop.city, shop.area].filter(Boolean).join(' · '), body: shop.about || '',
+      lines: (shop.items || []).slice(0, 3), buttons: [action('Открыть страницу', function () { fromFeed = true; window.APP_BIZ.view(shop); }, true)] });
+    c.classList.add('fd-post', 'fd-media'); if (m.w > m.h * 1.150) { c.classList.add('wide'); }
+    return c;
+  }
   function postCard(p) {
     var shop = p.shop ? shopsById[p.shop] : null, man = p.person ? peopleById[p.person] : null; if (!shop && !man) { return null; }
     var size = /_(\d+)x(\d+)\./.exec(p.photo || '') || [0, 3, 4], tp = topic(p.topic), btns = [], isAd = !!p.sub, name = shop ? shop.name : man.name;
@@ -154,7 +212,7 @@
     var price = typeof p.price === 'number' ? ((unit === 'от' ? 'от ' : '') + String(p.price).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' ' + (p.cur || '') + (unit && unit !== 'от' ? ' ' + unit : '')) : '';
     if (shop) { btns.push(action('Открыть страницу', function () { fromFeed = true; window.APP_BIZ.view(shop); }, true)); }
     else if (mine.indexOf(p.id) < 0) { btns.push(action('Написать', function () { fromFeed = true; window.APP_CHAT.openWith(man); }, true)); btns.push(action('Страница', function () { fromFeed = true; window.APP_ME.show(man); })); }
-    var c = card({ key: p.id, photo: p.url, title: isAd ? (p.title || tp.name) : name, tag: shop ? 'Дело' : '', gold: !!shop,
+    var c = card({ key: p.id, photo: p.url, video: p.vurl || '', title: isAd ? (p.title || tp.name) : name, tag: shop ? 'Дело' : '', gold: !!shop,
       sub: [isAd ? name : '', isAd ? String(p.sub).split(' › ').pop() : tp.name, placeOf(p), ago(p.created_at)].filter(Boolean).join(' · '), price: price, facts: isAd ? facts.slice(0, 8) : null, body: p.body, buttons: btns });
     if (isAd) { c.classList.add('fd-ad'); }
     c.classList.add('fd-post'); if (+size[1] > +size[2] * 1.15) { c.classList.add('wide'); }
@@ -201,6 +259,9 @@
       var promo = (x.facts || []).some(function (f) { return f && (f[0] === '_promo' || f[0] === '_old'); });
       return { el: c, id: x.id, topic: x.topic, person: x.person, shopId: x.shop, promo: promo, t: new Date(x.created_at).getTime() + Math.min(liked[x.topic] || 0, 5) * H6 };
     }).filter(Boolean).sort(function (a, b) { return b.t - a.t; });
+    /* фото и видео со страниц дел встают в ленту по времени вместе с публикациями */
+    (data.media || []).forEach(function (m) { var mc = mediaCard(m); if (mc) { seen[m.shop] = 1; pool.push({ el: mc, topic: '', shopId: m.shop, t: new Date(m.created_at).getTime() }); } });
+    pool.sort(function (a, b) { return (b.t || 0) - (a.t || 0); });
     data.shops.filter(function (x) { return !seen[x.id]; }).forEach(function (x) { pool.push({ el: shopCard(x), topic: '', shopId: x.id }); });
     people = data.people.length ? peopleCard(data.people) : null;
     tabs(); render(); loadCounts(); loadMine(); if (tab === 'friends') { loadFriends(); }
@@ -233,12 +294,12 @@
   $('fdSaved').addEventListener('click', function () { savedMode = !savedMode; tabs(); render(); list.scrollTop = 0; });
   $('fdFind').addEventListener('click', function () { go('find'); });
   function render() {
-    list.textContent = '';
+    quiet(); playing = null; list.textContent = '';
     var items = pool.filter(inTab).map(function (x) { return x.el; });
     if (tab === 'all' && !savedMode && people) { items.splice(Math.min(2, items.length), 0, people); }
     if (!items.length) { list.appendChild(pool.length || tab !== 'all' || savedMode ? emptyTab() : emptyCard()); return; }
     items.forEach(function (c) { list.appendChild(c); });
-    list.appendChild(endCard());
+    list.appendChild(endCard()); paintSound();
   }
   function emptyTab() {
     var T = savedMode ? ['Избранное пока пусто', 'Нажмите на флажок справа у публикации — она сохранится здесь.']
@@ -579,8 +640,8 @@
     loadedAt = Date.now();
     if (!ONLINE) { draw(DEMO); Array.prototype.slice.call(list.querySelectorAll('.fd-who')).forEach(function (w) { w.appendChild(el('span', 'fd-tag', 'Пример')); }); return; }
     if (!list.children.length) { list.appendChild(el('p', 'fd-wait', 'Загружаю ленту…')); }
-    Promise.all([SRV.feed(), SRV.posts().catch(function () { return null; }), SRV.shops().catch(function () { return []; }), SRV.myCard ? SRV.myCard().catch(function () { return null; }) : null]).then(function (x) {
-      var d = x[0]; if (x[1]) { d.posts = x[1].list; d.mine = x[1].mine; d.postPeople = x[1].people; } if (x[2].length) { d.shops = x[2].slice(0, 30); x[2].forEach(function (q) { shopsById[q.id] = q; }); d.allShops = x[2]; } d.me = x[3]; return d;
+    Promise.all([SRV.feed(), SRV.posts().catch(function () { return null; }), SRV.shops().catch(function () { return []; }), SRV.myCard ? SRV.myCard().catch(function () { return null; }) : null, SRV.feedMedia()]).then(function (x) {
+      var d = x[0]; if (x[1]) { d.posts = x[1].list; d.mine = x[1].mine; d.postPeople = x[1].people; } if (x[2].length) { d.shops = x[2].slice(0, 30); x[2].forEach(function (q) { shopsById[q.id] = q; }); d.allShops = x[2]; } d.me = x[3]; d.media = x[4] || []; return d;
     }).then(function (d) { draw(d); (d.allShops || []).forEach(function (q) { shopsById[q.id] = q; }); }).catch(function () { loadedAt = 0; if (!list.querySelector('.fd-card')) { list.textContent = ''; list.appendChild(el('p', 'fd-wait', 'Нет связи с сервером. Лента появится, когда связь вернётся.')); } });
   }
   refresh();

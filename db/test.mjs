@@ -776,6 +776,23 @@ ok('дело: загрузка в хранилище только в папку 
 ok('дело: чужое фото не удалить', /не найден/.test((await q(R2,`select public.shop_media_delete($1)`,[sm1.rows[0].id])).error||''));
 const smd = await q(R1,`select public.shop_media_delete($1) p`,[sm1.rows[0].id]); ok('дело: удаление возвращает пути файлов', !smd.error && smd.rows[0].p[0] === SM, smd.error||'');
 ok('дело: таблица напрямую закрыта', !!(await q(R1,`select * from public.shop_media`)).error);
+const m38 = fs.readFileSync('38-feed-video.txt','utf8').replace(/notify[^;]*;/,'');
+await db.exec(m38); await db.exec(m38);
+const VPH = 'abcdefabcdefabcdefabcdefabcdef12_720x1280.jpg', VH = 'abcdefabcdefabcdefabcdefabcdef12';
+const v1 = await q(R1,`insert into public.posts (person,topic,body,photo,video,vdur) values ($1,'food','Ролик',$2,$3,30) returning id, video, vdur`,[R1,VPH,R1+'/'+VH+'.mp4']);
+ok('видео: публикация с роликом сохраняется', !v1.error && v1.rows[0].vdur === 30, v1.error||'');
+ok('видео: ролик длиннее 60 секунд не принять', !!(await q(R1,`insert into public.posts (person,topic,photo,video,vdur) values ($1,'food',$2,$3,61)`,[R1,VPH,R1+'/'+VH+'.mp4'])).error);
+ok('видео: без кадра-обложки не принять', !!(await q(R1,`insert into public.posts (person,topic,sub,title,video,vdur) values ($1,'food','Кафе › Пицца','Пицца',$2,10)`,[R1,R1+'/'+VH+'.mp4'])).error);
+ok('видео: ролик из чужой папки не принять', /чужой папке/.test((await q(R1,`insert into public.posts (person,topic,photo,video,vdur) values ($1,'food',$2,$3,10)`,[R1,VPH,R2+'/'+VH+'.mp4'])).error||''));
+ok('видео: кривой путь не принять', !!(await q(R1,`insert into public.posts (person,topic,photo,video,vdur) values ($1,'food',$2,'../x.mp4',10)`,[R1,VPH])).error);
+for (let i = 0; i < 4; i++) { await q(R1,`insert into public.posts (person,topic,photo,video,vdur) values ($1,'food',$2,$3,10)`,[R1,VPH,R1+'/'+VH+'.mp4']); }
+ok('видео: шестой ролик за сутки не проходит', /5 роликов/.test((await q(R1,`insert into public.posts (person,topic,photo,video,vdur) values ($1,'food',$2,$3,10)`,[R1,VPH,R1+'/'+VH+'.mp4'])).error||''));
+ok('видео: обычное фото после этого публикуется', !(await q(R1,`insert into public.posts (person,topic,photo) values ($1,'food',$2)`,[R1,VPH])).error);
+ok('видео: читатель видит путь ролика', (await q(R2,`select video from public.posts where id = $1`,[v1.rows[0].id])).rows[0].video === R1+'/'+VH+'.mp4');
+ok('видео: загрузка только в свою папку и только с правильным именем', !(await q(R1,`insert into storage.objects (bucket_id,name) values ('clips',$1)`,[R1+'/'+VH+'.mp4'])).error && !!(await q(R2,`insert into storage.objects (bucket_id,name) values ('clips',$1)`,[R1+'/'+VH+'.webm'])).error && !!(await q(R1,`insert into storage.objects (bucket_id,name) values ('clips',$1)`,[R1+'/взлом.mp4'])).error);
+for (let i = 0; i < 5; i++) { await q(R1,`select public.shop_media_add($1,$2,'','photo',10,10)`,[SH1,R1+'/'+SH1+'/f'+i+'.jpg']); }
+await q(R2,`select public.shop_media_add($1,$2,'','video',10,10)`,[SH2,R2+'/'+SH2+'/v.mp4']);
+const fm = await q(R3,`select * from public.feed_media()`); ok('лента: медиа дел, не больше трёх с одной страницы', !fm.error && fm.rows.filter(x=>x.shop===SH1).length === 3 && fm.rows.filter(x=>x.shop===SH2).length === 1, fm.error||fm.rows.length);
 await db.query(`insert into public.wallets (person, balance) values ($1, 0) on conflict do nothing`,[R1]);
 ok('удаление учётной записи убирает и каналы человека', !(await q(R1,`select public.account_delete('')`)).error && (await db.query(`select count(*)::int n from public.rooms where id=$1`,[CH])).rows[0].n === 0);
 
@@ -783,7 +800,7 @@ ok('удаление учётной записи убирает и каналы 
 // ---------- 00: проверочный запрос ----------
 const chkSql = fs.readFileSync('00-check.txt','utf8');
 const c1 = (await db.query(chkSql)).rows;
-ok('проверка: 37 файлов, все выполнены', c1.length === 37 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
+ok('проверка: 38 файлов, все выполнены', c1.length === 38 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
 await db.exec(`drop function public.terms_mine(); drop function public.wallet_me(); drop function public.wallet_move(uuid,numeric,text,text); drop function public.topup_request(numeric,text); drop function public.topup_cancel(bigint); drop function public.topup_paid(bigint,boolean); drop function public.boost_pay_wallet(uuid); drop function public.wallet_total(); drop table public.topups, public.wallet_tx, public.wallets cascade;`);
 const c2 = (await db.query(chkSql)).rows;
 ok('проверка видит пропуски: 21 не полностью, 20 не выполнен', c2.find(r => r['файл'] === 'файл 21')['итог'].startsWith('⚠️') && c2.find(r => r['файл'] === 'файл 21')['чего не хватает'] === 'terms_mine' && c2.find(r => r['файл'] === 'файл 20')['итог'].startsWith('❌'), JSON.stringify(c2.slice(-2)));
