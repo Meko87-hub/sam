@@ -1,0 +1,151 @@
+-- СЭМ: управление каналом и группой.
+-- Настройки автора (оценки, кто пишет, кто шлёт фото и видео, подпись автора в канале),
+-- список участников, администраторы, удаление участника и чёрный список.
+-- Выполнять после файла 33. Можно запускать повторно.
+
+alter table public.rooms add column if not exists reacts boolean not null default true;
+alter table public.rooms add column if not exists write_all boolean not null default true;
+alter table public.rooms add column if not exists media_all boolean not null default true;
+alter table public.rooms add column if not exists sign boolean not null default false;
+
+create table if not exists public.room_bans (
+  room uuid not null references public.rooms (id) on delete cascade,
+  person uuid not null references auth.users (id) on delete cascade,
+  by_who uuid references auth.users (id) on delete set null,
+  created_at timestamptz not null default now(),
+  primary key (room, person)
+);
+alter table public.room_bans enable row level security;
+revoke all on public.room_bans from anon, authenticated;
+
+-- Настройки: видны всем, кто видит сам канал. Счётчики администраторов и чёрного списка — только тем, кто управляет.
+create or replace function public.room_info(r uuid) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('reacts', x.reacts, 'write_all', x.write_all, 'media_all', x.media_all, 'sign', x.sign,
+    'admins', (select count(*) from public.room_members m where m.room = r and m.role = 'admin'),
+    'bans', case when public.room_role(r) in ('owner', 'admin') then (select count(*) from public.room_bans b where b.room = r) else 0 end)
+  from public.rooms x where x.id = r and not x.closed;
+$$;
+
+-- Изменить настройки может только владелец.
+create or replace function public.room_set(r uuid, re boolean, wa boolean, ma boolean, sg boolean) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if public.room_role(r) <> 'owner' then raise exception 'Настройки меняет только владелец.'; end if;
+  update public.rooms set reacts = coalesce(re, reacts), write_all = coalesce(wa, write_all), media_all = coalesce(ma, media_all), sign = coalesce(sg, sign) where id = r;
+end $$;
+
+-- Список людей. В группе его видят участники, в канале — только владелец и администраторы.
+-- what: 'all' все, 'admins' владелец и администраторы. q — начало имени или имени пользователя.
+create or replace function public.room_people(r uuid, what text default 'all', q text default '', skip integer default 0)
+returns table (person uuid, name text, handle text, role text, joined_at timestamptz)
+language plpgsql stable security definer set search_path = public as $$
+declare mine text := public.room_role(r); k text;
+begin
+  select kind into k from public.rooms where id = r and not closed;
+  if k is null or mine = '' then raise exception 'Список видят участники.'; end if;
+  if k = 'channel' and mine not in ('owner', 'admin') then raise exception 'Подписчиков канала видит только автор.'; end if;
+  return query
+    select m.person, coalesce(p.name, 'Без имени'), coalesce(p.handle, ''), m.role, m.joined_at
+    from public.room_members m left join public.people p on p.id = m.person
+    where m.room = r and (what <> 'admins' or m.role in ('owner', 'admin'))
+      and (coalesce(q, '') = '' or p.name ilike '%' || replace(replace(q, '%', ''), '_', '') || '%' or p.handle ilike replace(replace(q, '%', ''), '_', '') || '%')
+    order by case m.role when 'owner' then 0 when 'admin' then 1 else 2 end, m.joined_at
+    limit 60 offset greatest(coalesce(skip, 0), 0);
+end $$;
+
+-- Назначить или снять администратора: только владелец. Не больше 10 администраторов.
+create or replace function public.room_admin(r uuid, p uuid, make boolean) returns void
+language plpgsql security definer set search_path = public as $$
+declare cur_role text;
+begin
+  if public.room_role(r) <> 'owner' then raise exception 'Администраторов назначает только владелец.'; end if;
+  select role into cur_role from public.room_members where room = r and person = p;
+  if cur_role is null then raise exception 'Этот человек не состоит здесь.'; end if;
+  if cur_role = 'owner' then raise exception 'Владельца изменить нельзя.'; end if;
+  if make and cur_role <> 'admin' and (select count(*) from public.room_members where room = r and role = 'admin') >= 10 then raise exception 'Администраторов может быть не больше 10.'; end if;
+  update public.room_members set role = case when make then 'admin' else 'member' end where room = r and person = p;
+end $$;
+
+-- Удалить участника. ban = true: ещё и закрыть ему дорогу обратно.
+-- Владелец удаляет любого, администратор — только обычных участников.
+create or replace function public.room_kick(r uuid, p uuid, ban boolean default false) returns void
+language plpgsql security definer set search_path = public as $$
+declare mine text := public.room_role(r); his text;
+begin
+  if mine not in ('owner', 'admin') then raise exception 'Удалять участников может владелец или администратор.'; end if;
+  if p = auth.uid() then raise exception 'Себя удалить нельзя.'; end if;
+  select role into his from public.room_members where room = r and person = p;
+  if his = 'owner' or (his = 'admin' and mine <> 'owner') then raise exception 'На это у вас нет права.'; end if;
+  delete from public.room_members where room = r and person = p;
+  delete from public.room_asks where room = r and person = p;
+  if coalesce(ban, false) then insert into public.room_bans (room, person, by_who) values (r, p, auth.uid()) on conflict do nothing; end if;
+end $$;
+
+create or replace function public.room_bans_list(r uuid)
+returns table (person uuid, name text, handle text, created_at timestamptz)
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if public.room_role(r) not in ('owner', 'admin') then raise exception 'Чёрный список видит владелец или администратор.'; end if;
+  return query select b.person, coalesce(p.name, 'Без имени'), coalesce(p.handle, ''), b.created_at
+    from public.room_bans b left join public.people p on p.id = b.person where b.room = r order by b.created_at desc limit 200;
+end $$;
+
+create or replace function public.room_unban(r uuid, p uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if public.room_role(r) not in ('owner', 'admin') then raise exception 'Чёрный список меняет владелец или администратор.'; end if;
+  delete from public.room_bans where room = r and person = p;
+end $$;
+
+-- Сторожа. Правила проверяет сама база, поэтому обойти их из приложения нельзя.
+-- 1. Тот, кто в чёрном списке, не вступает и не подаёт заявку: ни сам, ни по ссылке.
+create or replace function public.room_ban_guard() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if exists (select 1 from public.room_bans b where b.room = new.room and b.person = new.person) then raise exception 'Автор закрыл вам доступ.'; end if;
+  return new;
+end $$;
+drop trigger if exists room_ban_guard on public.room_members;
+create trigger room_ban_guard before insert on public.room_members for each row execute function public.room_ban_guard();
+drop trigger if exists room_ban_guard on public.room_asks;
+create trigger room_ban_guard before insert on public.room_asks for each row execute function public.room_ban_guard();
+
+-- 2. В группе обычный участник пишет и шлёт фото и видео, только если автор это разрешил.
+create or replace function public.room_post_guard() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare x public.rooms; his text;
+begin
+  select * into x from public.rooms where id = new.room;
+  if x.kind <> 'group' then return new; end if;
+  select role into his from public.room_members where room = new.room and person = new.author;
+  if coalesce(his, 'member') in ('owner', 'admin') then return new; end if;
+  if not x.write_all then raise exception 'Писать здесь могут только администраторы.'; end if;
+  if not x.media_all and coalesce(new.media, '') <> '' then raise exception 'Фото и видео здесь отправляют только администраторы.'; end if;
+  return new;
+end $$;
+drop trigger if exists room_post_guard on public.room_posts;
+create trigger room_post_guard before insert on public.room_posts for each row execute function public.room_post_guard();
+
+-- 3. Оценки можно выключить.
+create or replace function public.room_react_guard() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if exists (select 1 from public.room_posts p join public.rooms x on x.id = p.room where p.id = new.post and not x.reacts) then raise exception 'Оценки здесь выключены.'; end if;
+  return new;
+end $$;
+drop trigger if exists room_react_guard on public.room_reacts;
+create trigger room_react_guard before insert on public.room_reacts for each row execute function public.room_react_guard();
+
+revoke all on function public.room_info(uuid), public.room_set(uuid, boolean, boolean, boolean, boolean), public.room_people(uuid, text, text, integer), public.room_admin(uuid, uuid, boolean), public.room_kick(uuid, uuid, boolean), public.room_bans_list(uuid), public.room_unban(uuid, uuid) from public, anon;
+grant execute on function public.room_info(uuid), public.room_set(uuid, boolean, boolean, boolean, boolean), public.room_people(uuid, text, text, integer), public.room_admin(uuid, uuid, boolean), public.room_kick(uuid, uuid, boolean), public.room_bans_list(uuid), public.room_unban(uuid, uuid) to authenticated;
+revoke all on function public.room_ban_guard(), public.room_post_guard(), public.room_react_guard() from public, anon, authenticated;
+
+do $$
+begin
+  if to_regprocedure('public.need_registered()') is null then return; end if;
+  drop trigger if exists sam_registered on public.room_bans;
+  create trigger sam_registered before insert or update or delete on public.room_bans for each statement execute function public.need_registered();
+end $$;
+
+notify pgrst, 'reload schema';

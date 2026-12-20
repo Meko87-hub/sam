@@ -1,0 +1,98 @@
+-- СЭМ: личные закрепления и пересылка в каналах и группах.
+-- Закрепление личное: каждый закрепляет нужные ему сообщения у себя, другие этого не видят.
+-- Пересылка: сообщение копируется в другой канал или группу с пометкой, откуда оно.
+-- Выполнять после файла 32. Можно запускать повторно.
+
+create table if not exists public.room_pins (
+  person uuid not null references auth.users (id) on delete cascade,
+  post bigint not null references public.room_posts (id) on delete cascade,
+  room uuid not null references public.rooms (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (person, post)
+);
+create index if not exists room_pins_mine on public.room_pins (person, room, created_at desc);
+alter table public.room_pins enable row level security;
+revoke all on public.room_pins from anon, authenticated;
+
+-- Закрепить или открепить у себя. Закрепить можно только то, что я вправе читать. Не больше 50 на канал.
+create or replace function public.room_pin(p bigint, pin boolean) returns void
+language plpgsql security definer set search_path = public as $$
+declare x public.room_posts;
+begin
+  if auth.uid() is null then raise exception 'нужен вход'; end if;
+  if not coalesce(pin, true) then delete from public.room_pins where person = auth.uid() and post = p; return; end if;
+  select * into x from public.room_posts where id = p;
+  if x.id is null then raise exception 'Сообщение не найдено.'; end if;
+  if not exists (select 1 from public.rooms r where r.id = x.room and not r.closed and (r.open or public.room_is_member(r.id))) then raise exception 'Сообщение недоступно.'; end if;
+  if (select count(*) from public.room_pins where person = auth.uid() and room = x.room) >= 50 then raise exception 'Закреплено уже 50 сообщений. Открепите лишние.'; end if;
+  insert into public.room_pins (person, post, room) values (auth.uid(), p, x.room) on conflict do nothing;
+end $$;
+
+-- Мои закрепления в этом канале: новые первыми
+create or replace function public.room_pins_list(r uuid)
+returns table (id bigint, body text, mtype text, name text, created_at timestamptz)
+language sql stable security definer set search_path = public as $$
+  select p.id, left(p.body, 140), p.mtype, coalesce(pe.name, ''), p.created_at
+  from public.room_pins k join public.room_posts p on p.id = k.post left join public.people pe on pe.id = p.author
+  where k.person = auth.uid() and k.room = r
+    and exists (select 1 from public.rooms x where x.id = r and not x.closed and (x.open or public.room_is_member(x.id)))
+  order by k.created_at desc limit 50;
+$$;
+
+-- Пересылка: откуда сообщение
+alter table public.room_posts add column if not exists fwd text not null default '';
+alter table public.room_posts drop constraint if exists room_posts_fwd_len;
+alter table public.room_posts add constraint room_posts_fwd_len check (char_length(fwd) <= 80);
+
+-- Переслать сообщение в другой канал или группу, где я вправе писать. Файл не копируется: запись ссылается на тот же.
+create or replace function public.room_forward(p bigint, dest uuid) returns bigint
+language plpgsql security definer set search_path = public as $$
+declare x public.room_posts; src public.rooms; d public.rooms; role text := public.room_role(dest); nid bigint;
+begin
+  select * into x from public.room_posts where id = p;
+  if x.id is null then raise exception 'Сообщение не найдено.'; end if;
+  select * into src from public.rooms where id = x.room;
+  if src.closed or not (src.open or public.room_is_member(src.id)) then raise exception 'Сообщение недоступно.'; end if;
+  select * into d from public.rooms where id = dest;
+  if d.id is null or d.closed or role = '' then raise exception 'Сначала вступите туда, куда пересылаете.'; end if;
+  if d.kind = 'channel' and role not in ('owner', 'admin') then raise exception 'В канале пишет только владелец.'; end if;
+  insert into public.room_posts (room, author, body, media, mtype, mw, mh, fwd)
+    values (dest, auth.uid(), x.body, x.media, x.mtype, x.mw, x.mh, left(case when x.fwd <> '' then x.fwd else src.title end, 80)) returning id into nid;
+  update public.rooms set posts = posts + 1, last_at = now(),
+    last_text = left(case when x.body <> '' then x.body when x.mtype = 'video' then 'Видео' when x.mtype = 'gif' then 'GIF' else 'Фото' end, 120) where id = dest;
+  update public.room_members set seen_at = now() where room = dest and person = auth.uid();
+  return nid;
+end $$;
+
+-- Лента: с пометкой «переслано из» и отметкой «закреплено мной»
+drop function if exists public.room_feed(uuid, bigint);
+create function public.room_feed(r uuid, before bigint default null)
+returns table (id bigint, author uuid, name text, body text, created_at timestamptz, media text, mtype text, mw integer, mh integer, reacts jsonb, my text, reply bigint, reply_name text, reply_text text, fwd text, pinned boolean)
+language sql stable security definer set search_path = public as $$
+  select p.id, p.author, coalesce(pe.name, ''), p.body, p.created_at, p.media, p.mtype, p.mw, p.mh,
+    coalesce((select jsonb_object_agg(q.emoji, q.n) from (select emoji, count(*) as n from public.room_reacts where post = p.id group by emoji) q), '{}'::jsonb),
+    coalesce((select emoji from public.room_reacts where post = p.id and person = auth.uid()), ''),
+    p.reply, coalesce(qe.name, ''),
+    case when o.id is null then '' when o.body <> '' then left(o.body, 120) when o.mtype = 'video' then 'Видео' when o.mtype = 'gif' then 'GIF' else 'Фото' end,
+    p.fwd, exists (select 1 from public.room_pins k where k.post = p.id and k.person = auth.uid())
+  from public.room_posts p
+    left join public.people pe on pe.id = p.author
+    left join public.room_posts o on o.id = p.reply
+    left join public.people qe on qe.id = o.author
+  where p.room = r and (before is null or p.id < before)
+    and exists (select 1 from public.rooms x where x.id = r and (public.is_operator() or (not x.closed and (x.open or public.room_is_member(x.id)))))
+  order by p.id desc
+  limit 40;
+$$;
+
+revoke all on function public.room_pin(bigint, boolean), public.room_pins_list(uuid), public.room_forward(bigint, uuid), public.room_feed(uuid, bigint) from public, anon;
+grant execute on function public.room_pin(bigint, boolean), public.room_pins_list(uuid), public.room_forward(bigint, uuid), public.room_feed(uuid, bigint) to authenticated;
+
+do $$
+begin
+  if to_regprocedure('public.need_registered()') is null then return; end if;
+  drop trigger if exists sam_registered on public.room_pins;
+  create trigger sam_registered before insert or update or delete on public.room_pins for each statement execute function public.need_registered();
+end $$;
+
+notify pgrst, 'reload schema';

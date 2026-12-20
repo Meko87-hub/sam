@@ -49,7 +49,7 @@
   function hideAll() {
     if (window.APP_ME) { window.APP_ME.hide(); }
     if (window.APP_CHAT) { window.APP_CHAT.hide(); }
-    ['deals', 'request', 'flow', 'comm', 'groups', 'room', 'rmSheet', 'rmZoom', 'biz', 'bizView', 'assistant', 'post', 'adView'].forEach(function (id) { var n = $(id); if (n) { n.hidden = true; } });
+    ['deals', 'request', 'flow', 'comm', 'groups', 'room', 'rmSheet', 'rmZoom', 'rmPop', 'biz', 'bizView', 'assistant', 'post', 'adView'].forEach(function (id) { var n = $(id); if (n) { n.hidden = true; } });
   }
   function go(where) {
     if (where === 'post') { close(); if ($('fdNew').hidden) { say('Объявления включатся после обновления базы.'); window.setTimeout(function () { say(''); }, 2600); } else { var onShelf = !$('comm').hidden; hideAll(); $('comm').hidden = !onShelf; cur = onShelf ? 'new' : 'feed'; window.APP_ADS.open(); } return; }

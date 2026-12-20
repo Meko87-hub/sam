@@ -150,7 +150,7 @@ try:
     nf=pg.evaluate("(JSON.parse(localStorage.getItem('fake.db')).notifies||[]).filter(n=>n.room)"); mine_n=[n for n in nf if n['room']==rm['id']]; ok('после записи участникам уходит уведомление', 1<=len(mine_n)<=3, nf)
     pg.screenshot(path='shots/rooms_media.png')
     ok('подсказки клавиатуры включены', pg.get_attribute('#rrText','autocorrect')=='on' and pg.get_attribute('#rrText','autocapitalize')=='sentences')
-    pg.click('#rrFeed .rm-post >> nth=0 >> p'); pg.wait_for_timeout(300); ok('меню записи: удалить', 'Удалить' in pg.inner_text('#rmSheetBox')); pg.evaluate("APP_NAV.back()"); pg.wait_for_timeout(300)
+    pg.click('#rrFeed .rm-post >> nth=0 >> p'); pg.wait_for_timeout(300); ok('меню записи: удалить', 'Удалить' in pg.inner_text('#rmPopBox')); pg.evaluate("APP_NAV.back()"); pg.wait_for_timeout(300)
     ok('назад закрыл шторку, канал остался', pg.is_visible('#room') and not pg.is_visible('#rmSheet'))
     pg.click('#rrMenu'); pg.wait_for_timeout(300); mt=pg.inner_text('#rmSheetBox'); ok('меню владельца: изменить, новая ссылка, удалить; без «Выйти»', all(x in mt for x in ['Пригласить','Изменить','Новая ссылка','Удалить канал']) and 'Выйти' not in mt and 'Пожаловаться' not in mt, mt.replace('\n',' | '))
     pg.click('#rrEdit'); pg.wait_for_timeout(300); pg.fill('#rmTitle','Мой магазин 24'); pg.click('#rmShut'); pg.click('#rmCreate'); pg.wait_for_timeout(900)

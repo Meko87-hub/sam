@@ -350,7 +350,12 @@
         return Promise.all([room,
           one(client.from('room_members').select('role, muted').eq('room', id).eq('person', u.id))]).then(function (r) {
           if (!r[0]) { return null; } r[0].role = r[1] ? r[1].role : ''; r[0].muted = !!(r[1] && r[1].muted); r[0].me = u.id;
-          return api.roomState(id).then(function (st) { r[0].asked = !!st.asked; r[0].asks = st.asks || 0; return r[0]; });
+          return api.roomState(id).then(function (st) { r[0].asked = !!st.asked; r[0].asks = st.asks || 0; return rpcN('room_info', { r: id }).catch(function () { return null; }); })
+            .then(function (inf) {   /* настройки автора появляются после файла 34; без него всё разрешено, как раньше */
+              var x = r[0]; x.manage = !!inf; inf = inf || {};
+              x.reacts = inf.reacts !== false; x.write_all = inf.write_all !== false; x.media_all = inf.media_all !== false; x.sign = !!inf.sign; x.admins = inf.admins || 0; x.bans = inf.bans || 0;
+              return x;
+            });
         });
       });
     },
@@ -400,6 +405,15 @@
     roomNotifyAsk: function (id) { if (make() && id) { ready().then(function () { return client.functions.invoke('notify', { body: { ask: id } }); }).catch(function () {}); } },
     roomNotifyAccepted: function (id, person) { if (make() && id && person) { ready().then(function () { return client.functions.invoke('notify', { body: { accepted: id, person: person } }); }).catch(function () {}); } },
     personTrust: function (id) { return rpcN('person_trust', { p: id }); },
+    roomSet: function (id, d) { return rpcN('room_set', { r: id, re: 'reacts' in d ? d.reacts : null, wa: 'write_all' in d ? d.write_all : null, ma: 'media_all' in d ? d.media_all : null, sg: 'sign' in d ? d.sign : null }); },
+    roomPeople: function (id, what, q, skip) { return rpcN('room_people', { r: id, what: what || 'all', q: q || '', skip: skip || 0 }).then(function (d) { return d || []; }); },
+    roomAdmin: function (id, person, make) { return rpcN('room_admin', { r: id, p: person, make: !!make }); },
+    roomKick: function (id, person, ban) { return rpcN('room_kick', { r: id, p: person, ban: !!ban }); },
+    roomBans: function (id) { return rpcN('room_bans_list', { r: id }).then(function (d) { return d || []; }); },
+    roomUnban: function (id, person) { return rpcN('room_unban', { r: id, p: person }); },
+    roomPin: function (pid, on) { return rpcN('room_pin', { p: pid, pin: !!on }); },
+    roomPins: function (id) { return rpcN('room_pins_list', { r: id }).then(function (d) { return d || []; }); },
+    roomForward: function (pid, dest) { return rpcN('room_forward', { p: pid, dest: dest }); },
     roomReact: function (pid, emoji) { return rpcN('room_react', { p: pid, e: emoji || '' }); },
     roomPostDelete: function (pid) { return rpcN('room_post_delete', { p: pid }); },
     roomFeed: function (id, before) { return rpcN('room_feed', { r: id, before: before || null }).then(function (d) { return d || []; }); },

@@ -117,7 +117,7 @@
 
   /* ================= шторка: создание, изменение, меню ================= */
   var sheet = $('rmSheet'), box = $('rmSheetBox');
-  function sheetOpen(title) { box.textContent = ''; var h = el('div', 'rm-sh-head'); h.appendChild(el('strong', '', title)); var x = el('button', 'rm-sh-x', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Закрыть'); x.addEventListener('click', sheetClose); h.appendChild(x); box.appendChild(h); sheet.hidden = false; return box; }
+  function sheetOpen(title) { box.textContent = ''; box.classList.remove('pf'); var h = el('div', 'rm-sh-head'); h.appendChild(el('strong', '', title)); var x = el('button', 'rm-sh-x', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Закрыть'); x.addEventListener('click', sheetClose); h.appendChild(x); box.appendChild(h); sheet.hidden = false; return box; }
   function sheetClose() { sheet.hidden = true; box.textContent = ''; }
   sheet.addEventListener('click', function (e) { if (e.target === sheet) { sheetClose(); } });
   function row(label, cls, fn) { var b = el('button', 'rm-row' + (cls ? ' ' + cls : ''), label); b.type = 'button'; b.addEventListener('click', fn); return b; }
@@ -202,7 +202,9 @@
   /* ================= внутри канала или группы ================= */
   var cur = null, posts = [], poll = 0, feed = $('rrFeed'), foot = $('rrFoot'), replyTo = null, replyDraw = function () {};
   var SMILES = ('😀 😁 😂 🤣 😊 😇 🙂 😉 😍 🥰 😘 😋 😎 🤩 🥳 🤗 🤔 🤨 😐 😴 😌 😢 😭 😡 🤯 😱 🥶 🤒 🤝 👍 👎 👏 🙏 💪 👌 ✌️ 🤞 👋 🙌 🫶 ❤️ 🧡 💛 💚 💙 💜 🖤 💔 🔥 ⭐ ✨ 🎉 🎁 🎂 🌹 🌷 🌞 🌙 ☔ ❄️ ⚽ 🏀 🏆 🎮 🎵 🎬 📷 📱 💻 📚 ✏️ 📌 📍 ⏰ 💰 💳 🛒 🚗 🚕 🚚 ✈️ 🏠 🏢 🍕 🍔 🍟 🌯 🍗 🍰 🍉 🍎 ☕ 🍵 ✅ ❌ ❗ ❓ 💯 🆗 🔔 🔒').split(' ');
-  function canPost() { return cur && (cur.kind === 'group' ? !!cur.role : (cur.role === 'owner' || cur.role === 'admin')); }
+  function isAdmin() { return !!cur && (cur.role === 'owner' || cur.role === 'admin'); }
+  function canPost() { return cur && (cur.kind === 'group' ? !!cur.role && (isAdmin() || cur.write_all !== false) : isAdmin()); }
+  function canMedia() { return isAdmin() || cur.media_all !== false; }
   /* Колокольчик в шапке: уведомления этого канала или группы включаются и выключаются отдельно от остальных. */
   var BELL_ON = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0112 0v5l1.500 2h-15zM10 20a2 2 0 004 0"/></svg>';
   var BELL_OFF = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.300 6.200A6 6 0 0118 11v3.500M19.500 18H4.500L6 16v-5c0-.700.100-1.400.300-2M10 20a2 2 0 004 0M3.500 3.500l17 17"/></svg>';
@@ -246,7 +248,7 @@
   function reacts(p) {
     var row = el('div', 'rm-reacts'), has = p.reacts || {};
     EMO.forEach(function (e) { if (has[e] > 0) { var b = el('button', 'rm-re' + (p.my === e ? ' on' : '')); b.type = 'button'; b.appendChild(el('span', '', e)); b.appendChild(el('b', '', String(has[e]))); b.addEventListener('click', function (ev) { ev.stopPropagation(); react(p, e); }); row.appendChild(b); } });
-    if (p.reacts !== undefined) {
+    if (p.reacts !== undefined && cur.reacts !== false) {
       var add = el('button', 'rm-re add'); add.type = 'button'; add.setAttribute('aria-label', 'Оценить'); add.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5c1 1.2 2.2 1.8 3.5 1.8s2.500-.6 3.500-1.8M9 10h.01M15 10h.01"/></svg>';
       add.addEventListener('click', function (ev) {
         ev.stopPropagation(); var post = row.closest('.rm-post'), next = post.nextElementSibling, had = next && next.classList.contains('rm-pick');
@@ -264,8 +266,9 @@
   }
   function bubble(p) {
     var me = p.author === cur.me, b = el('div', 'rm-post' + (cur.kind === 'group' ? ' talk' : '') + (me ? ' me' : '') + (p.media ? ' has-media' : ''));
-    if (cur.kind === 'group' && !me) { b.appendChild(el('span', 'rm-who', p.name || 'Участник')); }
+    if ((cur.kind === 'group' && !me) || (cur.kind === 'channel' && cur.sign && p.name)) { b.appendChild(el('span', 'rm-who', p.name || 'Участник')); }
     b.setAttribute('data-id', p.id);
+    if (p.fwd) { b.appendChild(el('span', 'rm-fwd', 'Переслано из «' + p.fwd + '»')); }
     if (p.reply) {
       var qt = el('button', 'rm-quote'); qt.type = 'button'; qt.appendChild(el('b', '', p.reply_name || 'Сообщение')); qt.appendChild(el('span', '', p.reply_text || ''));
       qt.addEventListener('click', function (e) { e.stopPropagation(); var o = feed.querySelector('.rm-post[data-id="' + p.reply + '"]'); if (!o) { toast('Это сообщение выше в ленте.'); return; } o.scrollIntoView({ block: 'center', behavior: 'smooth' }); o.classList.add('flash'); window.setTimeout(function () { o.classList.remove('flash'); }, 1400); });
@@ -273,8 +276,8 @@
     }
     if (p.media) { b.appendChild(mediaBox(p)); }
     if (p.body) { var t = el('p'); rich(t, p.body); b.appendChild(t); }
-    var foot = el('div', 'rm-pfoot'); foot.appendChild(reacts(p)); foot.appendChild(el('time', '', when(p.created_at))); b.appendChild(foot);
-    b.addEventListener('click', function (e) { if (e.target.closest('a, video, button, img')) { return; } postMenu(p); });
+    var foot = el('div', 'rm-pfoot'); foot.appendChild(reacts(p)); var tm = el('time', '', when(p.created_at)); if (p.pinned) { tm.classList.add('pin'); tm.setAttribute('aria-label', 'Закреплено у вас'); } foot.appendChild(tm); b.appendChild(foot);
+    b.addEventListener('click', function (e) { if (e.target.closest('a, video, button, img')) { return; } postMenu(p, b); });
     return b;
   }
   function drawFeed(stick) {
@@ -296,12 +299,14 @@
       foot.appendChild(a); return;
     }
     if (!cur.role) { var j = el('button', 'big-btn', 'Вступить'); j.type = 'button'; j.id = 'rrJoin'; j.addEventListener('click', function () { j.disabled = true; SRV.roomJoin(cur.id).then(function () { mine[cur.kind] = null; toast('Вы вступили.'); sideLoad(); return reload(true); }).catch(function (e) { j.disabled = false; toast(why(e)); }); }); foot.appendChild(j); return; }
+    if (!canPost() && cur.kind === 'group') { foot.appendChild(el('p', 'rm-lock', 'Писать здесь могут только администраторы.')); }
     if (!canPost()) { var m = el('button', 'rm-mute', cur.muted ? 'Включить уведомления' : 'Выключить уведомления'); m.type = 'button'; m.id = 'rrMute'; m.addEventListener('click', mute); foot.appendChild(m); return; }
     var wrap = el('div', 'rm-write'), ta = el('textarea'); ta.id = 'rrText'; ta.rows = 1; ta.maxLength = 4000; ta.placeholder = cur.kind === 'channel' ? 'Новость для подписчиков' : 'Сообщение';
     ta.setAttribute('autocorrect', 'on'); ta.setAttribute('autocapitalize', 'sentences'); ta.spellcheck = true;   // подсказки и исправление слов даёт клавиатура телефона
     var clip = el('button', 'rm-clip'); clip.type = 'button'; clip.id = 'rrClip'; clip.setAttribute('aria-label', 'Фото или видео');
     clip.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.500l-8.200 8.200a5 5 0 01-7.100-7.100l8.600-8.600a3.300 3.300 0 014.700 4.700l-8.500 8.500a1.700 1.700 0 01-2.400-2.400l7.800-7.800"/></svg>';
     var file = el('input'); file.type = 'file'; file.accept = 'image/*,video/*'; file.hidden = true; file.id = 'rrFile';
+    if (!canMedia()) { clip.hidden = true; }
     var prev = el('div', 'rm-prev'); prev.hidden = true; var pick = null;
     function prevDraw() {
       prev.textContent = ''; prev.hidden = !pick; if (!pick) { return; }
@@ -387,13 +392,13 @@
     var id = cur.id;
     return SRV.roomFeed(id).then(function (list) {
       if (!cur || cur.id !== id) { return; }
-      var sig = function (l) { return l.map(function (p) { return p.id + ':' + (p.my || '') + JSON.stringify(p.reacts || 0); }).join('|'); }, changed = sig(list) !== sig(posts);
+      var sig = function (l) { return l.map(function (p) { return p.id + ':' + (p.my || '') + (p.pinned ? 'P' : '') + JSON.stringify(p.reacts || 0); }).join('|'); }, changed = sig(list) !== sig(posts);
       if (changed || stick) { posts = list; drawFeed(stick); if (cur.role && !document.hidden) { SRV.roomSeen(id).catch(function () { /* не страшно */ }); } }
     });
   }
   function reload(stick) {
     var id = cur.id;
-    return SRV.roomGet(id).then(function (r) { if (!r) { throw new Error('Не найдено или закрыто.'); } cur = r; head(); drawFoot(); return loadFeed(stick); });
+    return SRV.roomGet(id).then(function (r) { if (!r) { throw new Error('Не найдено или закрыто.'); } cur = r; head(); drawFoot(); loadPins(); return loadFeed(stick); });
   }
   /* На планшете слева остаются все мои группы и каналы, как в Telegram: переход в один тап. На телефоне колонки нет. */
   var side = $('rrSide'), wide = window.matchMedia ? window.matchMedia('(min-width: 700px)') : { matches: false };
@@ -437,7 +442,7 @@
   var sideTick = 0;
   function openRoom(id, invite) {
     if (!ONLINE) { return; }
-    window.clearInterval(poll); cur = { id: id, title: '…', kind: tab, members: 0, role: '' }; posts = []; replyTo = null;
+    window.clearInterval(poll); cur = { id: id, title: '…', kind: tab, members: 0, role: '' }; posts = []; replyTo = null; pins = []; pinAt = 0; pinDraw(); popClose();
     view.hidden = false; feed.textContent = ''; foot.textContent = ''; $('rrTitle').textContent = '…'; $('rrSub').textContent = ''; $('rrAva').textContent = ''; $('rrBell').hidden = true;
     sideDraw(); sideLoad();
     reload(true).then(function () { sideDraw(); if (invite) { share(); } }).catch(function (e) { feed.textContent = ''; feed.appendChild(el('p', 'rm-empty', why(e))); });
@@ -465,21 +470,144 @@
     var b = row(label, 'danger', function () { if (b.getAttribute('data-sure')) { fn(); return; } b.setAttribute('data-sure', '1'); b.textContent = text; });
     return b;
   }
+  /* ===== Страница канала или группы: фото, название, быстрые действия, разделы и настройки автора ===== */
+  var RI = {
+    bell: '<path d="M6 16V11a6 6 0 0112 0v5l1.500 2h-15zM10 20a2 2 0 004 0"/>', belloff: '<path d="M8.300 6.200A6 6 0 0118 11v3.500M19.500 18H4.500L6 16v-5c0-.700.100-1.400.300-2M10 20a2 2 0 004 0M3.500 3.500l17 17"/>',
+    link: '<path d="M10 14a4 4 0 005.700 0l3-3a4 4 0 00-5.700-5.700l-1 1M14 10a4 4 0 00-5.700 0l-3 3a4 4 0 005.700 5.700l1-1"/>', user: '<circle cx="12" cy="8" r="4"/><path d="M4.500 20a7.500 7.500 0 0115 0"/>',
+    edit: '<path d="M4 20h4L19 9l-4-4L4 16zM13.500 6.500l4 4"/>', out: '<path d="M14 4h4a2 2 0 012 2v12a2 2 0 01-2 2h-4M10 8l-4 4 4 4M6 12h10"/>',
+    people: '<circle cx="9" cy="8.500" r="3.500"/><path d="M2.500 19.500a6.500 6.500 0 0113 0M16 5.200a3.500 3.500 0 010 6.600M18 14.300a6.500 6.500 0 013.500 5.200"/>',
+    shield: '<path d="M12 3l7.500 3v5.500c0 4.500-3.200 8-7.500 9.500-4.300-1.500-7.500-5-7.500-9.500V6z"/><path d="M12 8.500l1.100 2.200 2.400.300-1.800 1.700.500 2.400-2.200-1.200-2.200 1.200.500-2.400-1.800-1.700 2.400-.300z"/>',
+    ban: '<circle cx="12" cy="12" r="8.500"/><path d="M6 6l12 12"/>', ask: '<path d="M4 5h16v11H9l-5 4z"/><path d="M12 8v3M12 13.500h.010"/>',
+    heart: '<path d="M12 20s-7.500-4.600-7.500-10A4.300 4.300 0 0112 7.500 4.300 4.300 0 0119.500 10c0 5.400-7.500 10-7.500 10z"/>', pen: '<path d="M4 20l1-4L16 5l3 3L8 19zM4 20h16"/>',
+    pic: '<rect x="3.500" y="5" width="17" height="14" rx="2.500"/><circle cx="9" cy="10" r="1.700"/><path d="M5 17l4.500-4.500 3.500 3.500 2.500-2.500L20 17"/>', sign: '<path d="M4 17c2-5 4-8 5.500-8s.500 6 2 6 2-3 3-3 1 2 2.500 2H20M4 20h16"/>',
+    flag: '<circle cx="12" cy="12" r="9"/><path d="M12 7.500v5.500M12 16.500h.010"/>', del: '<path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/>', key: '<circle cx="8" cy="15" r="4"/><path d="M11 12l8.500-8.500M16 7l2.500 2.500"/>'
+  };
+  function svg(k, size) { return '<svg width="' + (size || 22) + '" height="' + (size || 22) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + RI[k] + '</svg>'; }
+  function group(b) { var g = el('div', 'rm-grp'); b.appendChild(g); return g; }
+  /* строка раздела: значок, название, справа число или значение */
+  function line(g, icon, label, value, fn, cls) {
+    var r = el('button', 'rm-line' + (cls ? ' ' + cls : '')); r.type = 'button'; r.innerHTML = svg(icon); r.appendChild(el('span', 'rm-line-t', label));
+    if (value !== '' && value !== undefined && value !== null) { r.appendChild(el('b', '', String(value))); }
+    r.addEventListener('click', fn); g.appendChild(r); return r;
+  }
+  function lineSure(g, icon, label, text, fn) {
+    var r = line(g, icon, label, '', function () { if (r.getAttribute('data-sure')) { fn(); return; } r.setAttribute('data-sure', '1'); r.querySelector('.rm-line-t').textContent = text; }, 'danger'); return r;
+  }
+  /* переключатель настройки: сохраняется сразу; при отказе возвращается назад */
+  function toggle(g, icon, label, hint, key) {
+    var r = el('button', 'rm-line sw'); r.type = 'button'; r.setAttribute('role', 'switch'); r.innerHTML = svg(icon);
+    var t = el('span', 'rm-line-t'); t.appendChild(document.createTextNode(label)); if (hint) { t.appendChild(el('small', '', hint)); } r.appendChild(t); r.appendChild(el('i', 'rm-sw'));
+    function draw() { r.setAttribute('aria-checked', cur[key] ? 'true' : 'false'); } draw();
+    r.addEventListener('click', function () {
+      var d = {}, was = cur[key]; d[key] = !was; cur[key] = !was; draw(); r.disabled = true;
+      SRV.roomSet(cur.id, d).then(function () { r.disabled = false; drawFoot(); drawFeed(false); }).catch(function (e) { cur[key] = was; draw(); r.disabled = false; toast(e && e.noFn ? 'Настройки включатся после обновления базы: файл 34.' : why(e)); });
+    });
+    g.appendChild(r); return r;
+  }
   function menu() {
     if (!cur || !cur.kind) { return; }
-    var b = sheetOpen(cur.title), admin = cur.role === 'owner' || cur.role === 'admin', w = words(cur.kind);
-    if (cur.about) { b.appendChild(el('p', 'rm-about', cur.about)); }
+    var b = sheetOpen(''), admin = isAdmin(), owner = cur.role === 'owner', w = words(cur.kind), chan = cur.kind === 'channel';
+    b.classList.add('pf');
+    var top = el('div', 'rm-pf'), a = el('span', 'rm-ava'); ava(a, cur); top.appendChild(a); top.appendChild(el('strong', '', cur.title));
     var meta = [w.one, people(cur.members, cur.kind)]; if (cur.topic && F.topicName(cur.topic)) { meta.push(F.topicName(cur.topic)); } meta.push(place(cur)); meta.push(cur.open === false ? 'закрытый' : 'открытый');
-    b.appendChild(el('p', 'rm-meta', meta.join(' · ')));
-    if (cur.role && cur.role !== 'owner' && cur.owner) { var au = row('Страница автора', '', author); au.id = 'rrAuthor'; b.appendChild(au); }
-    if (admin || cur.open !== false) { var inv = row('Пригласить', 'accent', function () { sheetClose(); share(); }); inv.id = 'rrInvite'; b.appendChild(inv); }
-    if (cur.role) { var mu = row(cur.muted ? 'Включить уведомления' : 'Выключить уведомления', '', function () { sheetClose(); mute(); }); b.appendChild(mu); }
-    if (admin && cur.open === false) { var ak = row('Заявки на вступление' + (cur.asks > 0 ? ': ' + cur.asks : ''), cur.asks > 0 ? 'accent' : '', asks); ak.id = 'rrAsks'; b.appendChild(ak); }
-    if (admin) { var ed = row('Изменить', '', function () { var r = cur; sheetClose(); create('', r); }); ed.id = 'rrEdit'; b.appendChild(ed); }
-    if (admin) { b.appendChild(sure('Новая ссылка-приглашение', 'Старая перестанет работать. Нажмите ещё раз', function () { SRV.roomCode(cur.id, true).then(function () { sheetClose(); toast('Готово: старая ссылка больше не действует.'); }).catch(function (e) { toast(why(e)); }); })); }
-    if (cur.role !== 'owner') { var rp = row('Пожаловаться', '', function () { report(null); }); rp.id = 'rrReport'; b.appendChild(rp); }
-    if (cur.role && cur.role !== 'owner') { var lv = sure('Выйти', 'Нажмите ещё раз, чтобы выйти', function () { SRV.roomLeave(cur.id).then(function () { sheetClose(); mine[cur.kind] = null; closeRoom(); toast('Вы вышли.'); }).catch(function (e) { toast(why(e)); }); }); lv.id = 'rrLeave'; b.appendChild(lv); }
-    if (cur.role === 'owner') { var dl = sure('Удалить ' + w.acc, 'Удалится всё, вернуть нельзя. Нажмите ещё раз', function () { SRV.roomDelete(cur.id).then(function () { sheetClose(); mine[cur.kind] = null; closeRoom(); toast('Удалено.'); }).catch(function (e) { toast(why(e)); }); }); dl.id = 'rrDelete'; b.appendChild(dl); }
+    top.appendChild(el('p', 'rm-meta', meta.join(' · '))); b.appendChild(top);
+    if (cur.about) { b.appendChild(el('p', 'rm-about', cur.about)); }
+    /* быстрые действия */
+    var acts = el('div', 'rm-acts');
+    function act(icon, label, fn, id, cls) { var t = el('button', 'rm-act' + (cls ? ' ' + cls : '')); t.type = 'button'; if (id) { t.id = id; } t.innerHTML = svg(icon, 24); t.appendChild(el('span', '', label)); t.addEventListener('click', fn); acts.appendChild(t); return t; }
+    if (cur.role) { act(cur.muted ? 'belloff' : 'bell', cur.muted ? 'Звук выкл.' : 'Звук вкл.', function () { sheetClose(); mute(); }, 'rrSound', cur.muted ? 'off' : ''); }
+    if (admin || cur.open !== false) { act('link', 'Пригласить', function () { sheetClose(); share(); }, 'rrInvite'); }
+    if (cur.role && !owner && cur.owner) { act('user', 'Автор', author, 'rrAuthor'); }
+    if (admin) { act('edit', 'Изменить', function () { var r = cur; sheetClose(); create('', r); }, 'rrEdit'); }
+    if (cur.role && !owner) {
+      var lv = act('out', 'Выйти', function () {
+        if (!lv.getAttribute('data-sure')) { lv.setAttribute('data-sure', '1'); lv.querySelector('span').textContent = 'Точно выйти?'; return; }
+        SRV.roomLeave(cur.id).then(function () { sheetClose(); mine[cur.kind] = null; closeRoom(); toast('Вы вышли.'); }).catch(function (e) { toast(why(e)); });
+      }, 'rrLeave', 'danger');
+    }
+    if (acts.firstChild) { b.appendChild(acts); }
+    /* люди */
+    var seeAll = cur.manage && cur.role && (!chan || admin), g = null;
+    if (admin && cur.open === false) { g = g || group(b); line(g, 'ask', 'Заявки на вступление', cur.asks > 0 ? cur.asks : '', asks, cur.asks > 0 ? 'accent' : '').id = 'rrAsks'; }
+    if (seeAll) { g = g || group(b); line(g, 'people', chan ? 'Подписчики' : 'Участники', cur.members, function () { peopleSheet('all'); }).id = 'rrPeople'; }
+    if (cur.manage && admin) { line(g, 'shield', 'Администраторы', cur.admins + 1, function () { peopleSheet('admins'); }).id = 'rrAdmins'; line(g, 'ban', 'Чёрный список', cur.bans, bansSheet).id = 'rrBans'; }
+    /* настройки автора */
+    if (owner && cur.manage) {
+      b.appendChild(el('p', 'rm-cap', 'Настройки ' + (chan ? 'канала' : 'группы')));
+      var st = group(b);
+      toggle(st, 'heart', 'Оценки', chan ? 'Подписчики ставят оценки записям' : 'Участники ставят оценки сообщениям', 'reacts').id = 'rrSetReacts';
+      if (chan) { toggle(st, 'sign', 'Подписывать записи', 'Над записью видно имя того, кто её написал', 'sign').id = 'rrSetSign'; }
+      else {
+        toggle(st, 'pen', 'Участники пишут', 'Если выключить, писать смогут только администраторы', 'write_all').id = 'rrSetWrite';
+        toggle(st, 'pic', 'Фото и видео от участников', 'Если выключить, их отправляют только администраторы', 'media_all').id = 'rrSetMedia';
+      }
+    }
+    if (admin) {
+      var lk = group(b);
+      lineSure(lk, 'key', 'Новая ссылка-приглашение', 'Старая перестанет работать. Нажмите ещё раз', function () { SRV.roomCode(cur.id, true).then(function () { sheetClose(); toast('Готово: старая ссылка больше не действует.'); }).catch(function (e) { toast(why(e)); }); }).classList.remove('danger');
+    }
+    var last = group(b);
+    if (!owner) { line(last, 'flag', 'Пожаловаться', '', function () { report(null); }).id = 'rrReport'; }
+    if (owner) { lineSure(last, 'del', 'Удалить ' + w.acc, 'Удалится всё, вернуть нельзя. Нажмите ещё раз', function () { SRV.roomDelete(cur.id).then(function () { sheetClose(); mine[cur.kind] = null; closeRoom(); toast('Удалено.'); }).catch(function (e) { toast(why(e)); }); }).id = 'rrDelete'; }
+  }
+  /* Кружок с первой буквой имени: цвет постоянный для каждого человека. */
+  var HUES = ['#38BDF8', '#A78BFA', '#34D399', '#F59E0B', '#F472B6', '#F87171', '#22D3EE'];
+  function initial(x) { var a = el('span', 'rm-ini', (x.name || '?').trim().charAt(0).toUpperCase()), n = 0, id = String(x.person || ''); for (var i = 0; i < id.length; i += 1) { n = (n + id.charCodeAt(i)) % 997; } a.style.background = HUES[n % HUES.length]; return a; }
+  function personRow(x) {
+    var r = el('button', 'rm-man'); r.type = 'button'; r.appendChild(initial(x));
+    var t = el('span', 'rm-si-t'); t.appendChild(el('strong', '', x.name + (x.person === cur.me ? ' (вы)' : ''))); if (x.handle) { t.appendChild(el('small', '', '@' + x.handle)); } r.appendChild(t);
+    if (x.role === 'owner') { r.appendChild(el('em', 'rm-badge own', 'Владелец')); } else if (x.role === 'admin') { r.appendChild(el('em', 'rm-badge adm', 'Админ')); }
+    return r;
+  }
+  function showPerson(id) {
+    var c = cur;
+    SRV.person(id).then(function (p) { if (!p) { toast('Страница не найдена.'); return; } if (!cur || cur.id !== c.id) { return; } hold = { list: !page.hidden }; sheetClose(); view.hidden = true; page.hidden = true; window.APP_ME.show(p); }).catch(function (e) { toast(why(e)); });
+  }
+  /* Участники, подписчики или администраторы. Поиск по имени; владелец и администратор управляют касанием строки. */
+  function peopleSheet(what) {
+    var chan = cur.kind === 'channel', id = cur.id, b = sheetOpen(what === 'admins' ? 'Администраторы' : (chan ? 'Подписчики' : 'Участники')), token = 0, timer = 0;
+    var q = el('input', 'rm-find'); q.type = 'search'; q.id = 'rmPeopleQ'; q.placeholder = 'Поиск по имени'; q.setAttribute('aria-label', 'Поиск по имени'); if (what === 'all') { b.appendChild(q); }
+    if (what === 'admins') { b.appendChild(el('p', 'rm-meta', cur.role === 'owner' ? 'Администратор пишет, удаляет сообщения и участников, принимает заявки. Назначить можно из списка ' + (chan ? 'подписчиков' : 'участников') + '.' : 'Администраторов назначает владелец.')); }
+    var list = el('div', 'rm-grp people'), note = el('p', 'rm-meta', 'Загружаю…'); b.appendChild(note); b.appendChild(list);
+    function load() {
+      var my = token += 1;
+      SRV.roomPeople(id, what, q.value.trim(), 0).then(function (rows) {
+        if (my !== token) { return; } list.textContent = ''; note.textContent = rows.length ? (rows.length === 60 ? 'Показаны первые 60. Остальных найдёт поиск.' : '') : 'Никого не нашлось.'; note.hidden = !note.textContent;
+        rows.forEach(function (x) { var r = personRow(x); r.addEventListener('click', function () { manage(x, load); }); list.appendChild(r); });
+      }).catch(function (e) { note.hidden = false; note.textContent = e && e.noFn ? 'Список включится после обновления базы: файл 34.' : why(e); });
+    }
+    q.addEventListener('input', function () { window.clearTimeout(timer); timer = window.setTimeout(load, 250); });
+    load();
+  }
+  /* Действия с человеком из списка */
+  function manage(x, again) {
+    var owner = cur.role === 'owner', admin = isAdmin(), self = x.person === cur.me, id = cur.id, chan = cur.kind === 'channel';
+    var can = !self && x.role !== 'owner' && (owner || (admin && x.role === 'member'));
+    if (!can) { if (!self) { showPerson(x.person); } return; }
+    var b = sheetOpen(x.name), g = group(b);
+    function done(text) { toast(text); SRV.roomGet(id).then(function (r) { if (r && cur && cur.id === id) { cur = r; head(); } }); mine[cur.kind] = null; peopleSheet('all'); }
+    line(g, 'user', 'Открыть страницу', '', function () { showPerson(x.person); });
+    if (owner) {
+      line(g, 'shield', x.role === 'admin' ? 'Снять с администраторов' : 'Назначить администратором', '', function () {
+        SRV.roomAdmin(id, x.person, x.role !== 'admin').then(function () { done(x.role === 'admin' ? x.name + ' больше не администратор.' : x.name + ' теперь администратор.'); }).catch(function (e) { toast(why(e)); });
+      }).id = 'rmMakeAdmin';
+    }
+    var g2 = group(b);
+    lineSure(g2, 'out', chan ? 'Удалить из подписчиков' : 'Удалить из группы', 'Нажмите ещё раз, чтобы удалить', function () { SRV.roomKick(id, x.person, false).then(function () { done(x.name + ': удалён.'); }).catch(function (e) { toast(why(e)); }); }).id = 'rmKick';
+    lineSure(g2, 'ban', 'Удалить и закрыть доступ', 'Не сможет вернуться. Нажмите ещё раз', function () { SRV.roomKick(id, x.person, true).then(function () { done(x.name + ': в чёрном списке.'); }).catch(function (e) { toast(why(e)); }); }).id = 'rmBan';
+    void again;
+  }
+  function bansSheet() {
+    var id = cur.id, b = sheetOpen('Чёрный список'), note = el('p', 'rm-meta', 'Загружаю…'), list = el('div', 'rm-grp people'); b.appendChild(note); b.appendChild(list);
+    SRV.roomBans(id).then(function (rows) {
+      note.textContent = rows.length ? 'Эти люди не могут вступить и подать заявку.' : 'Чёрный список пуст. Сюда попадают те, кого удалили с закрытием доступа.';
+      rows.forEach(function (x) {
+        var r = el('div', 'rm-man'); r.appendChild(initial(x)); var t = el('span', 'rm-si-t'); t.appendChild(el('strong', '', x.name)); if (x.handle) { t.appendChild(el('small', '', '@' + x.handle)); } r.appendChild(t);
+        var back = el('button', 'rm-ask-yes', 'Вернуть'); back.type = 'button';
+        back.addEventListener('click', function () { back.disabled = true; SRV.roomUnban(id, x.person).then(function () { list.removeChild(r); if (cur && cur.id === id) { cur.bans = Math.max(0, cur.bans - 1); } toast(x.name + ' снова может вступить.'); }).catch(function (e) { back.disabled = false; toast(why(e)); }); });
+        r.appendChild(back); list.appendChild(r);
+      });
+    }).catch(function (e) { note.textContent = e && e.noFn ? 'Чёрный список включится после обновления базы: файл 34.' : why(e); });
   }
   /* Заявки: имя человека, «Принять» и «Отклонить». Принятый сразу становится участником. */
   function asks() {
@@ -499,14 +627,82 @@
       });
     }).catch(function (e) { note.textContent = e && e.noFn ? 'Заявки включатся после обновления базы: файл 29.' : why(e); });
   }
-  function postMenu(p) {
-    var b = sheetOpen('Сообщение'), admin = cur.role === 'owner' || cur.role === 'admin';
-    if (p.body) { b.appendChild(el('p', 'rm-about', p.body.slice(0, 200))); }
-    if (canPost()) { var rp = row('Ответить', 'accent', function () { replyTo = p; sheetClose(); replyDraw(); var w = foot.querySelector('.rm-write'); if (w) { w.dispatchEvent(new CustomEvent('rm:reply')); } }); rp.id = 'rrReply'; b.appendChild(rp); }
-    if (p.body) b.appendChild(row('Скопировать', '', function () { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(p.body).then(function () { toast('Скопировано.'); }, function () { /* нет доступа */ }); } sheetClose(); }));
-    if (p.author !== cur.me) { b.appendChild(row('Пожаловаться', '', function () { report(p); })); }
-    if (p.author === cur.me || admin) { b.appendChild(sure('Удалить', 'Нажмите ещё раз, чтобы удалить', function () { SRV.roomPostDelete(p.id).then(function () { if (p.media && p.author === cur.me) { SRV.roomFileRemove(p.media); } sheetClose(); return loadFeed(false); }).catch(function (e) { toast(why(e)); }); })); }
+  /* Меню сообщения: небольшое окно рядом с самим сообщением. Сверху оценки, ниже действия со значками. */
+  var pop = $('rmPop'), popBox = $('rmPopBox');
+  var ICON = {
+    reply: '<path d="M9 7L4 12l5 5M4 12h9a7 7 0 017 7"/>', copy: '<rect x="8" y="8" width="12" height="12" rx="2.500"/><path d="M16 8V6.500A2.500 2.500 0 0013.500 4h-7A2.500 2.500 0 004 6.500v7A2.500 2.500 0 006.500 16H8"/>',
+    fwd: '<path d="M15 7l5 5-5 5M20 12h-9a7 7 0 00-7 7"/>', pin: '<path d="M14.500 4l5.500 5.500-3 1-3.500 3.500.500 4L12 20l-3.500-4.500L4 20l4.500-4.500L4 12l2-2 4 .500L13.500 7z"/>',
+    flag: '<circle cx="12" cy="12" r="9"/><path d="M12 7.500v5.500M12 16.500h.010"/>', del: '<path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/>'
+  };
+  function popClose() { pop.hidden = true; popBox.textContent = ''; }
+  pop.addEventListener('click', function (e) { if (e.target === pop) { popClose(); } });
+  function item(key, label, fn, cls) {
+    var b = el('button', 'rm-mi' + (cls ? ' ' + cls : '')); b.type = 'button'; b.setAttribute('role', 'menuitem'); b.id = { reply: 'rrReply', copy: 'rrCopy', fwd: 'rrFwd', pin: 'rrPin', flag: 'rrFlag', del: 'rrDel' }[key];
+    b.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICON[key] + '</svg>';
+    b.appendChild(el('span', '', label)); b.addEventListener('click', fn); return b;
   }
+  function postMenu(p, bubble) {
+    var admin = cur.role === 'owner' || cur.role === 'admin'; popBox.textContent = '';
+    if (cur.role && p.reacts !== undefined && cur.reacts !== false) {
+      var strip = el('div', 'rm-pop-re'); EMO.forEach(function (e) { var b = el('button', p.my === e ? 'on' : '', e); b.type = 'button'; b.addEventListener('click', function () { popClose(); react(p, e); }); strip.appendChild(b); }); popBox.appendChild(strip);
+    }
+    var list = el('div', 'rm-pop-list');
+    if (canPost()) { list.appendChild(item('reply', 'Ответить', function () { replyTo = p; popClose(); replyDraw(); var w = foot.querySelector('.rm-write'); if (w) { w.dispatchEvent(new CustomEvent('rm:reply')); } })); }
+    if (p.body) { list.appendChild(item('copy', 'Копировать', function () { popClose(); if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(p.body).then(function () { toast('Скопировано.'); }, function () { /* нет доступа */ }); } })); }
+    list.appendChild(item('fwd', 'Переслать', function () { popClose(); forward(p); }));
+    list.appendChild(item('pin', p.pinned ? 'Открепить' : 'Закрепить у себя', function () {
+      popClose(); SRV.roomPin(p.id, !p.pinned).then(function () { toast(p.pinned ? 'Откреплено.' : 'Закреплено. Это видите только вы.'); loadPins(); return loadFeed(false); }).catch(function (e) { toast(e && e.noFn ? 'Закрепление включится после обновления базы: файл 33.' : why(e)); });
+    }));
+    if (p.author !== cur.me) { list.appendChild(item('flag', 'Пожаловаться', function () { popClose(); report(p); })); }
+    if (p.author === cur.me || admin) {
+      var d = item('del', 'Удалить', function () {
+        if (!d.getAttribute('data-sure')) { d.setAttribute('data-sure', '1'); d.querySelector('span').textContent = 'Точно удалить?'; return; }
+        popClose(); SRV.roomPostDelete(p.id).then(function () { if (p.media && !p.fwd && p.media.indexOf(cur.me + '/') === 0) { SRV.roomFileRemove(p.media); } loadPins(); return loadFeed(false); }).catch(function (e) { toast(why(e)); });
+      }, 'danger'); list.appendChild(d);
+    }
+    popBox.appendChild(list); pop.hidden = false;
+    /* место: под сообщением, если хватает высоты, иначе над ним; по ширине — у того же края, но всегда целиком на экране */
+    var r = (bubble || feed).getBoundingClientRect(), host = pop.getBoundingClientRect(), w = popBox.offsetWidth, h = popBox.offsetHeight, gap = 8;
+    var left = bubble && bubble.classList.contains('me') ? r.right - w : r.left; left = Math.max(host.left + gap, Math.min(left, host.right - w - gap));
+    var top = r.bottom + gap; if (top + h > host.bottom - gap) { top = r.top - h - gap; } top = Math.max(host.top + gap, Math.min(top, host.bottom - h - gap));
+    popBox.style.left = (left - host.left) + 'px'; popBox.style.top = (top - host.top) + 'px';
+  }
+  /* Переслать: выбрать свой канал или группу, где я вправе писать. */
+  function forward(p) {
+    var b = sheetOpen('Переслать'), note = el('p', 'rm-meta', 'Загружаю…'); b.appendChild(note);
+    Promise.all([SRV.roomMine('group'), SRV.roomMine('channel')]).then(function (r) {
+      var list = r[0].concat(r[1].filter(function (x) { return x.role === 'owner' || x.role === 'admin'; }));
+      note.textContent = list.length ? 'Куда переслать:' : 'Пересылать можно в свои группы и в каналы, которые вы ведёте. Пока таких нет.';
+      list.forEach(function (x) {
+        var row2 = el('button', 'rm-si'); row2.type = 'button'; var a = el('span', 'rm-ava'); ava(a, x); row2.appendChild(a);
+        var t = el('span', 'rm-si-t'); t.appendChild(el('strong', '', x.title)); t.appendChild(el('small', '', (x.kind === 'channel' ? 'канал' : 'группа') + ' · ' + people(x.members, x.kind))); row2.appendChild(t);
+        row2.addEventListener('click', function () {
+          row2.disabled = true;
+          SRV.roomForward(p.id, x.id).then(function () { sheetClose(); SRV.roomNotify(x.id); toast('Переслано: ' + x.title); if (cur && x.id === cur.id) { return loadFeed(true); } })
+            .catch(function (e) { row2.disabled = false; toast(e && e.noFn ? 'Пересылка включится после обновления базы: файл 33.' : why(e)); });
+        });
+        b.appendChild(row2);
+      });
+    }).catch(function (e) { note.textContent = why(e); });
+  }
+  /* Личные закрепления: полоска под шапкой. Касание ведёт к сообщению, повторное — к следующему закреплённому. */
+  var pins = [], pinAt = 0, pinBar = $('rrPins');
+  function pinDraw() {
+    pinBar.textContent = ''; pinBar.hidden = !pins.length; if (!pins.length) { return; }
+    if (pinAt >= pins.length) { pinAt = 0; } var k = pins[pinAt];
+    var t = el('span', 'rm-pin-t'); t.appendChild(el('b', '', 'Закреплено у вас' + (pins.length > 1 ? ' · ' + (pinAt + 1) + ' из ' + pins.length : '')));
+    t.appendChild(el('span', '', k.body || (k.mtype === 'video' ? 'Видео' : 'Фото'))); pinBar.appendChild(t);
+  }
+  function loadPins() {
+    if (!cur) { return; } var id = cur.id;
+    SRV.roomPins(id).then(function (list) { if (cur && cur.id === id) { pins = list; pinDraw(); } }).catch(function () { pins = []; pinDraw(); });
+  }
+  pinBar.addEventListener('click', function () {
+    var k = pins[pinAt]; if (!k) { return; }
+    var o = feed.querySelector('.rm-post[data-id="' + k.id + '"]');
+    if (o) { o.scrollIntoView({ block: 'center', behavior: 'smooth' }); o.classList.add('flash'); window.setTimeout(function () { o.classList.remove('flash'); }, 1400); } else { toast('Это сообщение выше в ленте: прокрутите вверх.'); }
+    pinAt = (pinAt + 1) % pins.length; window.setTimeout(pinDraw, 600);
+  });
   /* Страница автора: рабочая, если канал ведётся от страницы для работы, иначе личная. Видна только участникам.
      Со страницы автора возвращаемся в тот же канал. */
   var hold = null;
@@ -544,6 +740,7 @@
   function back() {
     if (hold) { return false; }                      // поверх открыта страница владельца: её закроет общий «назад»
     if (!$('rmZoom').hidden) { $('rmZoom').hidden = true; return true; }
+    if (!pop.hidden) { popClose(); return true; }
     if (!sheet.hidden) { sheetClose(); return true; }
     if (!view.hidden) { closeRoom(); return true; }
     return false;
