@@ -297,7 +297,7 @@
   function zoom() {
     var m = gal[galAt], st = $('bvStage'); if (!m) { $('bvZoom').hidden = true; return; } st.textContent = '';
     $('bvZoomN').textContent = (galAt + 1) + ' из ' + gal.length; $('bvPrev').hidden = galAt === 0; $('bvNext').hidden = galAt >= gal.length - 1;
-    var n; if (m.kind === 'video') { n = el('video'); n.controls = true; n.playsInline = true; n.preload = 'metadata'; if (m.thumb) { n.poster = SRV.shopMediaUrl(m.thumb); } } else { n = el('img'); n.alt = ''; }
+    var n; if (m.kind === 'video') { n = el('video'); n.controls = true; n.playsInline = true; n.setAttribute('playsinline', ''); n.autoplay = true; n.preload = 'auto'; if (m.thumb) { n.poster = SRV.shopMediaUrl(m.thumb); } } else { n = el('img'); n.alt = ''; }
     n.src = SRV.shopMediaUrl(m.path); st.appendChild(n);
   }
   $('bvZoomX').addEventListener('click', function () { $('bvZoom').hidden = true; $('bvStage').textContent = ''; });

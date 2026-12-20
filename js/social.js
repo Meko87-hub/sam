@@ -195,7 +195,7 @@
       if (viewer.hidden || !items[at] || items[at].id !== id) { return; }
       if (!urls[x.path]) { toast('Файл не открылся. Возможно, альбом закрыли.'); return; }
       var n;
-      if (x.kind === 'video') { n = el('video'); n.controls = true; n.playsInline = true; n.preload = 'metadata'; if (x.thumb && urls[x.thumb]) { n.poster = urls[x.thumb]; } n.src = urls[x.path]; stage.textContent = ''; stage.appendChild(n); }
+      if (x.kind === 'video') { n = el('video'); n.controls = true; n.playsInline = true; n.setAttribute('playsinline', ''); n.autoplay = true; n.preload = 'auto'; if (x.thumb && urls[x.thumb]) { n.poster = urls[x.thumb]; } n.src = urls[x.path]; stage.textContent = ''; stage.appendChild(n); }
       else { n = el('img', 'full'); n.alt = ''; n.onload = function () { var p = stage.querySelector('.pre'); if (p) { stage.removeChild(p); } }; n.src = urls[x.path]; stage.appendChild(n); }
     }).catch(function () { toast('Нет связи: файл не загрузился.'); });
   }

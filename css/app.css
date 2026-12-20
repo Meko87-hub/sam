@@ -2334,3 +2334,7 @@ html[data-stars] .page.al { background: #02040C var(--stars) center top / cover 
 .fd-vbar { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; height: 3px; background: linear-gradient(90deg, #38BDF8, #6366F1); transform: scaleX(0); transform-origin: left; }
 .po-vid { position: absolute; left: 8px; bottom: 8px; padding: 3px 9px; border-radius: 9px; background: rgba(2,4,14,0.75); color: #fff; font-size: 12.500px; font-weight: 600; }
 .po-photo span { position: relative; }
+/* Окна на весь экран внутри страницы. На широком экране общее правило «.page > *» сужает и центрирует детей страницы;
+   у окна с position: absolute это сжимало его до полоски посередине. Таким окнам возвращаем полный размер. */
+.page > .al-view, .page > .rm-sheet, .page > .rm-pop, .page > .rm-zoom, .page > .ch-fwdsheet, .page > .al-sheet { width: auto; max-width: none; align-self: stretch; justify-self: stretch; }
+.page.al > .al-head, .page.al > .al-body { max-width: none; }
