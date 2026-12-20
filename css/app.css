@@ -2423,3 +2423,5 @@ html[data-stars] .ad-one { background: #02040C var(--stars) center top / cover n
 }
 .cm-adc-price, .cm-adc-price.none { height: 24px; line-height: 24px; min-height: 24px; }
 .ad-one .fd-text > .fd-who { order: 0; } .ad-one .fd-text > .fd-sub { order: 1; } .ad-one .fd-text > .fd-price { order: 2; } .ad-one .fd-text > .fd-facts { order: 3; } .ad-one .fd-text > .fd-body { order: 4; } .ad-one .fd-text > .fd-lines { order: 5; } .ad-one .fd-text > .fd-btns { order: 6; }
+/* Планшет: общее правило «.page > *» сжимало окна чата, лежащие поверх страницы (звёздный фон, просмотр фото, панель действий сообщения). */
+.page.chat > .ch-sky, .page.chat > .ch-view, .page.chat > .ch-react { width: auto; max-width: none; align-self: stretch; justify-self: stretch; }
