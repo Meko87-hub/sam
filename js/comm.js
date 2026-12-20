@@ -196,7 +196,7 @@
     var act = active(), fresh = allAds(), topics = [];
     act.forEach(function (a) { if (topics.indexOf(a.c.g) < 0) { topics.push(a.c.g); } });
     if (tg && !topics.some(function (g) { return g.id === tg; })) { tg = ''; }
-    if (!act.length) {
+    if (!act.length && !fresh.length) {
       var e = el('div', 'cm-empty'); e.appendChild(el('strong', '', 'Пока тихо')); e.appendChild(el('p', '', 'Здесь появятся сообщества, где есть объявления и дела. Станьте первым или загляните в каталог.'));
       var bs = el('div', 'cm-btns'); if (ONLINE && !seek) { bs.appendChild(btn('Подать объявление', function () { window.APP_ADS.open(); }, true)); } bs.appendChild(btn('Открыть каталог', function () { tab = 'cat'; picked = true; draw(); }, false)); e.appendChild(bs); list.className = 'cm-rows'; list.appendChild(e); return;
     }
@@ -205,9 +205,29 @@
       [{ id: '', n: 'Все', c: '#7DD3FC' }].concat(topics).forEach(function (g) { var c = el('button', 'cm-chip' + (tg === g.id ? ' on' : ''), g.n); c.type = 'button'; c.style.setProperty('--c', g.c); c.addEventListener('click', function () { tg = g.id; draw(); }); chips.appendChild(c); });
     }
     if (tg) { act = act.filter(function (a) { return a.c.g.id === tg; }); fresh = fresh.filter(function (p) { return p.topic === tg; }); }
-    list.className = 'cm-rows';
-    list.appendChild(el('h3', 'cm-sec', 'Живые сообщества')); act.slice(0, 8).forEach(function (a) { list.appendChild(hotRow(a)); });
-    if (fresh.length) { list.appendChild(el('h3', 'cm-sec', 'Свежие объявления')); fresh.slice(0, 20).forEach(function (p) { var r = adRow(p, true); if (r) { list.appendChild(r); } }); }
+    /* «В тренде» — только сами объявления: большие карточки одного размера, во всю ширину экрана. */
+    if (!fresh.length) { list.className = 'cm-rows'; var e2 = el('div', 'cm-empty'); e2.appendChild(el('strong', '', 'Свежих объявлений пока нет')); e2.appendChild(el('p', '', 'Загляните в каталог: там дела и мастера по разделам.')); list.appendChild(e2); return; }
+    list.className = 'cm-adgrid';
+    fresh.slice(0, 30).forEach(function (p, i) { var r = adCard(p, i); if (r) { list.appendChild(r); } });
+  }
+  /* Карточка объявления: фото сверху, под ним название, цена, главное и место. Все карточки одной высоты. */
+  function adCard(p, i) {
+    var gr = G.filter(function (g) { return g.id === p.topic; })[0]; if (!gr) { return null; }
+    var b = el('button', 'cm-adc'); b.type = 'button'; b.style.setProperty('--c', gr.c); b.style.animationDelay = Math.min(i * 0.040, 0.400) + 's';
+    var pic = el('span', 'cm-adc-pic');
+    if (p.url) { var im = el('img'); im.src = p.url; im.alt = ''; im.loading = 'lazy'; im.decoding = 'async'; pic.appendChild(im); } else { var ic = el('span', 'cm-adc-ic'); ic.innerHTML = gr.i; pic.appendChild(ic); }
+    var n = (p.photo ? 1 : 0) + ((p.pics || []).length), marks = el('span', 'cm-adc-marks');
+    if (p.video) { marks.appendChild(el('i', 'vid', '▶ видео')); } if (n > 1) { marks.appendChild(el('i', '', n + ' фото')); } if (marks.firstChild) { pic.appendChild(marks); }
+    pic.appendChild(el('span', 'cm-adc-tag', String(p.sub).split(' › ').pop()));
+    b.appendChild(pic);
+    var t = el('span', 'cm-adc-t'); t.appendChild(el('strong', '', p.title || 'Объявление'));
+    var pr = window.APP_FEED.price(p); t.appendChild(el('span', 'cm-adc-price' + (pr ? '' : ' none'), pr || 'Цена по договорённости'));
+    var f = (p.facts || []).filter(function (x) { return x && x[0] && x[0].charAt(0) !== '_' && x[1]; }).slice(0, 4).map(function (x) { return x[1]; }).join(' · ');
+    t.appendChild(el('span', 'cm-adc-f', f || p.body || ''));
+    t.appendChild(el('span', 'cm-adc-w', [window.APP_FEED.place(p), window.APP_FEED.ago(p.created_at)].filter(Boolean).join(' · ')));
+    b.appendChild(t);
+    b.addEventListener('click', function () { var d = all.data || {}; window.APP_FEED.view(p, { people: d.people, mine: d.mine, shops: shops }); });
+    return b;
   }
   function loadAll(force) {
     if (!ONLINE || (!force && Date.now() - all.at < 45000)) { return; }
