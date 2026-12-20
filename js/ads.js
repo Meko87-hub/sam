@@ -202,12 +202,20 @@
     var w = where(), wb = el('button', 'po-where'); wb.type = 'button'; wb.id = 'poWhere'; var wi = el('span', 'po-where-ic'); wi.innerHTML = icon('pin'); wb.appendChild(wi);
     var wt = el('span', 'po-where-t'); wt.appendChild(el('i', '', 'Где')); wt.appendChild(el('strong', '', w.city ? window.APP_PLACE.line(w) : 'Укажите страну и город')); wb.appendChild(wt); wb.appendChild(el('em', '', w.city ? 'Изменить' : 'Указать'));
     wb.addEventListener('click', function () { st.pd = { country: w.country, region: w.region, city: w.city }; st.pp = 'c'; go('place'); }); A.appendChild(wb);
-    var ph = el('button', 'po-photo' + (st.blob ? ' has' : '')); ph.type = 'button'; ph.id = 'poPhoto'; var inn = el('span'); if (st.blob) { var im = el('img'); im.src = st.preview; im.alt = st.video ? 'Кадр из выбранного видео' : 'Выбранное фото'; inn.appendChild(im); if (st.video) { inn.appendChild(el('b', 'po-vid', '▶ Видео · ' + st.vdur + ' с')); } } else { inn.textContent = ad ? 'Добавить фото или видео' : 'Выбрать фото или видео'; } ph.appendChild(inn);
-    ph.addEventListener('click', function () { $('poFile').click(); }); A.appendChild(ph);
+    /* Фото и видео: до 9 фото и один ролик. Первое фото — обложка; если есть ролик, обложкой становится кадр из него. */
+    var media = el('div', 'po-media'); media.id = 'poMedia';
+    function mtile(src, label, onX) { var t = el('div', 'po-mt'); var im = el('img'); im.src = src; im.alt = ''; t.appendChild(im); if (label) { t.appendChild(el('b', '', label)); } var x = el('button', 'po-mx', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Убрать'); x.addEventListener('click', onX); t.appendChild(x); media.appendChild(t); }
+    if (st.video) { mtile(st.vf.preview, '▶ Видео · ' + st.vdur + ' с', function () { URL.revokeObjectURL(st.vf.preview); st.video = null; st.vf = null; st.vdur = 0; draw(); }); }
+    st.pics.forEach(function (x, k) { mtile(x.preview, k === 0 && !st.video ? 'Обложка' : '', function () { URL.revokeObjectURL(x.preview); st.pics.splice(k, 1); draw(); }); });
+    var ph = el('button', 'po-photo' + (st.pics.length || st.video ? ' more' : '')); ph.type = 'button'; ph.id = 'poPhoto';
+    var inn = el('span'); inn.appendChild(el('i', '', '+')); inn.appendChild(document.createTextNode(st.pics.length || st.video ? 'Ещё' : (ad ? 'Добавить фото или видео' : 'Выбрать фото или видео'))); ph.appendChild(inn);
+    ph.hidden = st.pics.length >= 9 && !!st.video;
+    ph.addEventListener('click', function () { $('poFile').click(); }); media.appendChild(ph); A.appendChild(media);
+    A.appendChild(el('p', 'po-hint', 'Фото: ' + st.pics.length + ' из 9 · видео: ' + (st.video ? '1' : '0') + ' из 1. Можно выбрать сразу несколько. Первое фото станет обложкой.'));
     var ta = el('textarea', 'bz-in'); ta.id = 'poText'; ta.maxLength = 500; ta.rows = 3; ta.placeholder = ad ? 'Описание от себя: что важно знать' : 'Подпись: что на фото или в ролике'; ta.value = st.text; ta.setAttribute('aria-label', 'Описание'); ta.addEventListener('input', function () { st.text = ta.value; }); A.appendChild(ta);
     if (st.from.length > 1) { A.appendChild(el('p', 'po-lab', 'От кого?')); var w = el('div', 'po-opts tight'); w.id = 'poWho'; st.from.forEach(function (f) { w.appendChild(opt(f.name, st.who === f.id, function () { st.who = f.id; draw(); })); }); A.appendChild(w); }
-    var need = !ad && !st.blob;
-    foot(false, true, sending ? (st.video ? 'Загружаю видео…' : 'Публикую…') : (need ? 'Сначала выберите фото или видео' : 'Опубликовать'), need || sending);
+    var need = !ad && !st.pics.length && !st.video;
+    foot(false, true, sending ? (st.video ? 'Загружаю видео…' : (st.pics.length > 1 ? 'Загружаю фото…' : 'Публикую…')) : (need ? 'Сначала выберите фото или видео' : 'Опубликовать'), need || sending);
   }
   /* Место объявления: выбранное человеком, иначе город его страницы или дела. */
   function where() {
@@ -265,7 +273,7 @@
       c.toBlob(function (b) {
         if (done) { return; } if (!b || b.size > 1000000) { fail('Не получилось взять кадр из видео. Попробуйте другое.'); return; }
         done = true; URL.revokeObjectURL(url); if (st !== mine) { return; }
-        st.blob = b; st.w = c.width; st.h = c.height; st.preview = URL.createObjectURL(b); st.video = f; st.vext = ext; st.vmime = f.type; st.vdur = Math.max(1, Math.min(60, Math.round(v.duration || 1)));
+        if (st.vf) { URL.revokeObjectURL(st.vf.preview); } st.vf = { blob: b, w: c.width, h: c.height, preview: URL.createObjectURL(b) }; st.video = f; st.vext = ext; st.vmime = f.type; st.vdur = Math.max(1, Math.min(60, Math.round(v.duration || 1)));
         info(''); if (st.ph === 'final') { draw(); }
       }, 'image/jpeg', 0.780);
     };
@@ -273,20 +281,31 @@
     window.setTimeout(function () { fail('Телефон не смог открыть это видео. Попробуйте другое.'); }, 9000);
     v.src = url;
   }
+  /* Одно фото: уменьшаем до 1600 по длинной стороне и держим в пределах 1 МБ — на весь экран оно остаётся резким. */
+  function addPhoto(f) {
+    return new Promise(function (done) {
+      var url = URL.createObjectURL(f), img = new Image(), mine = st;
+      img.onload = function () {
+        var k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement('canvas'), q = [0.820, 0.720, 0.620, 0.500, 0.400], i = 0;
+        c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k)); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+        (function next() { c.toBlob(function (b) { if (b && b.size > 1000000 && i < q.length - 1) { i += 1; next(); return; } if (!b || b.size > 1000000) { done('Одно фото слишком тяжёлое, оно пропущено.'); return; }
+          if (st === mine && st.pics.length < 9) { st.pics.push({ blob: b, w: c.width, h: c.height, preview: URL.createObjectURL(b) }); } done(''); }, 'image/jpeg', q[i]); }());
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); done('Одно фото не открылось, оно пропущено.'); };
+      img.src = url;
+    });
+  }
   $('poFile').addEventListener('change', function () {
-    var f = this.files && this.files[0]; this.value = ''; if (!f || !st) { return; }
-    if (/^video\//.test(f.type)) { pickVideo(f); return; }
-    if (!/^image\//.test(f.type)) { info('Можно выбрать фото или видео.', true); return; }
-    st.video = null; st.vdur = 0;
-    var url = URL.createObjectURL(f), img = new Image();
-    img.onload = function () {
-      var k = Math.min(1, 1280 / Math.max(img.width, img.height)), c = document.createElement('canvas'), q = [0.8, 0.7, 0.6, 0.5], i = 0;
-      c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k)); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
-      (function next() { c.toBlob(function (b) { if (b && b.size > 1000000 && i < q.length - 1) { i += 1; next(); return; } if (!b || b.size > 1000000) { info('Это фото слишком тяжёлое. Попробуйте другое.', true); return; }
-        st.blob = b; st.w = c.width; st.h = c.height; st.preview = URL.createObjectURL(b); info(''); if (st.ph === 'final') { draw(); } }, 'image/jpeg', q[i]); }());
-    };
-    img.onerror = function () { URL.revokeObjectURL(url); info('Это фото не открылось. Попробуйте другое.', true); };
-    img.src = url;
+    var files = Array.prototype.slice.call(this.files || []); this.value = ''; if (!files.length || !st) { return; }
+    var vids = files.filter(function (f) { return /^video\//.test(f.type); }), pics = files.filter(function (f) { return /^image\//.test(f.type); }), note = '';
+    if (!vids.length && !pics.length) { info('Можно выбрать фото или видео.', true); return; }
+    var room = 9 - st.pics.length; if (pics.length > room) { note = 'В объявлении может быть до 9 фото. Лишние не добавлены.'; pics = pics.slice(0, Math.max(0, room)); }
+    if (vids.length > 1 || (vids.length && st.video)) { note = note || 'В объявлении может быть одно видео: взято ' + (st.video ? 'новое вместо прежнего' : 'первое') + '.'; }
+    if (pics.length) { info('Готовлю фото…'); }
+    pics.reduce(function (chain, f) { return chain.then(function () { return addPhoto(f).then(function (err) { if (err) { note = note || err; } }); }); }, Promise.resolve()).then(function () {
+      if (!st) { return; } info(note, !!note); if (st.ph === 'final') { draw(); }
+      if (vids.length) { pickVideo(vids[0]); }
+    });
   });
   $('poSkip').addEventListener('click', function () { if (st.ph !== 'q') { return; } var q = qs()[st.qi]; if (q.t === 'price') { st.price = null; st.deal = false; } else { answer(q.k, ''); } nextQ(); });
   $('poSend').addEventListener('click', function () {
@@ -294,11 +313,15 @@
     if (st.ph === 'place' || st.ph === 'tell') { if (st.read) { st.read(); } return; }
     if (st.ph === 'q') { if (st.read && st.read()) { nextQ(); } return; }
     if (st.ph !== 'final') { return; }
-    var ad = !st.plain; if (!ad && !st.blob) { return; }
+    var ad = !st.plain; if (!ad && !st.pics.length && !st.video) { return; }
     sending = true; draw(); info('');
     var hex = ''; for (var i = 0; i < 32; i += 1) { hex += Math.floor(Math.random() * 16).toString(16); }
     var w = where();
-    var d = { file: hex + '_' + st.w + 'x' + st.h + '.jpg', blob: st.blob, topic: st.topic.id, body: st.text.trim(), shop: st.who || null, city: w.city };
+    function rnd() { var h = ''; for (var k = 0; k < 32; k += 1) { h += Math.floor(Math.random() * 16).toString(16); } return h; }
+    /* обложка: кадр ролика, если он есть, иначе первое фото; остальные фото идут следом */
+    var cov = st.video ? st.vf : st.pics[0], rest = st.video ? st.pics : st.pics.slice(1);
+    var d = { file: cov ? hex + '_' + cov.w + 'x' + cov.h + '.jpg' : '', blob: cov ? cov.blob : null, topic: st.topic.id, body: st.text.trim(), shop: st.who || null, city: w.city };
+    d.more = rest.map(function (x) { return { file: rnd() + '_' + x.w + 'x' + x.h + '.jpg', blob: x.blob }; });
     if (st.video) { d.video = st.video; d.vext = st.vext; d.vmime = st.vmime; d.vdur = st.vdur; }
     if (ad) { d.sub = st.comm.n + ' › ' + st.sub.n; d.title = title(); d.facts = facts(); if (w.country) { d.facts.push(['_country', w.country]); } if (w.region) { d.facts.push(['_region', w.region]); } d.cur = typeof st.price === 'number' ? st.cur : ''; if (typeof st.price === 'number') { d.price = st.price; } }
     var keep = { topic: st.topic.id, comm: ad ? st.comm.n : '', sub: ad ? st.sub.n : '' };
@@ -321,6 +344,7 @@
       if (ad && window.APP_COMM.shelf(keep.topic, keep.comm, keep.sub)) { toast('Объявление стоит на полке «' + keep.sub + '» и в ленте.'); } else { toast('Опубликовано.'); }
     }).catch(function (e) {
       sending = false; draw(); var why = String((e && e.message) || '') + ' ' + String((e && e.code) || '');
+      if (e && e.noPics) { info('Несколько фото включатся после обновления базы: файл 39. Пока оставьте одно фото.', true); return; }
       if (e && e.noVideo) { info('Видео включится после обновления базы: файл 38. Пока можно выложить фото.', true); return; }
       if (/5 роликов/.test(why)) { info('Сегодня вы уже выложили 5 роликов. Продолжите завтра.', true); return; }
       info(/posts_limit|P0001/.test(why) ? 'Сегодня вы уже опубликовали 20 раз. Продолжите завтра.' : (/PGRST204|42703|column|schema cache/i.test(why) ? 'Объявления включатся после обновления базы. Пока можно выложить простую публикацию с фото.' : (/row-level|42501|23514/.test(why) ? 'Сервер не принял объявление. Проверьте, что ваша страница заполнена.' : 'Нет связи с сервером. Ответы на месте: нажмите «Опубликовать» ещё раз.')), true);
@@ -344,7 +368,7 @@
     var hasPage = !!(window.APP_ME && window.APP_ME.ready && window.APP_ME.ready()), shops = window.APP_BIZ ? window.APP_BIZ.pages() : [];
     if (!hasPage && !shops.length) { toast('Сначала заполните свою страницу: имя и @имя. Так люди увидят, кто автор.'); $('comm').hidden = true; window.APP_ME.edit(); return; }
     var from = []; if (hasPage) { from.push({ id: '', name: 'От себя' }); } shops.forEach(function (x) { from.push({ id: x.id, name: x.name }); });
-    st = { ph: 'topic', qi: 0, topic: null, comm: null, sub: null, form: null, plain: false, ans: {}, price: null, deal: false, cur: load('ads.cur', 'TMT'), unit: '', place: load('ads.place', null), pp: 'c', pd: {}, blob: null, w: 0, h: 0, preview: '', text: '', who: from[0].id, from: from, pre: false, read: null }; sending = false;
+    st = { ph: 'topic', qi: 0, topic: null, comm: null, sub: null, form: null, plain: false, ans: {}, price: null, deal: false, cur: load('ads.cur', 'TMT'), unit: '', place: load('ads.place', null), pp: 'c', pd: {}, pics: [], vf: null, video: null, vdur: 0, text: '', who: from[0].id, from: from, pre: false, read: null }; sending = false;
     if (pre && pre.topic) {
       var g = groups().filter(function (x) { return x.id === pre.topic; })[0], c = g ? g.s.filter(function (x) { return x.n === pre.comm; })[0] : null, u = c ? c.u.filter(function (x) { return x.n === pre.sub; })[0] : null;
       if (c) { st.topic = g; st.comm = c; st.pre = true; if (u) { st.sub = u; st.form = F.pick(g.id, c.n, u.n); st.ph = 'q'; } else { st.ph = 'sub'; } }

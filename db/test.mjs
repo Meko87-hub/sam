@@ -793,6 +793,18 @@ ok('видео: загрузка только в свою папку и толь
 for (let i = 0; i < 5; i++) { await q(R1,`select public.shop_media_add($1,$2,'','photo',10,10)`,[SH1,R1+'/'+SH1+'/f'+i+'.jpg']); }
 await q(R2,`select public.shop_media_add($1,$2,'','video',10,10)`,[SH2,R2+'/'+SH2+'/v.mp4']);
 const fm = await q(R3,`select * from public.feed_media()`); ok('лента: медиа дел, не больше трёх с одной страницы', !fm.error && fm.rows.filter(x=>x.shop===SH1).length === 3 && fm.rows.filter(x=>x.shop===SH2).length === 1, fm.error||fm.rows.length);
+const m39 = fs.readFileSync('39-post-gallery.txt','utf8').replace(/notify[^;]*;/,'');
+await db.exec(m39); await db.exec(m39);
+const PX = (i) => ('0'.repeat(31)+i.toString(16)).slice(-32)+'_1280x960.jpg';
+const gal1 = await q(R2,`insert into public.posts (person,topic,photo,pics) values ($1,'auto',$2,$3) returning id, pics`,[R2,PX(1),[2,3,4,5,6,7,8,9].map(PX)]);
+ok('галерея: обложка и ещё 8 фото сохраняются', !gal1.error && gal1.rows[0].pics.length === 8, gal1.error||'');
+ok('галерея: 9 дополнительных без ролика не принять', !!(await q(R2,`insert into public.posts (person,topic,photo,pics) values ($1,'auto',$2,$3)`,[R2,PX(1),[2,3,4,5,6,7,8,9,10].map(PX)])).error);
+ok('галерея: с роликом можно кадр и 9 фото', !(await q(R2,`insert into public.posts (person,topic,photo,pics,video,vdur) values ($1,'auto',$2,$3,$4,20)`,[R2,PX(1),[2,3,4,5,6,7,8,9,10].map(PX),R2+'/'+VH+'.mp4'])).error);
+ok('галерея: десять дополнительных не принять никогда', !!(await q(R2,`insert into public.posts (person,topic,photo,pics,video,vdur) values ($1,'auto',$2,$3,$4,20)`,[R2,PX(1),[2,3,4,5,6,7,8,9,10,11].map(PX),R2+'/'+VH+'.mp4'])).error);
+ok('галерея: чужеродное имя в списке не принять', !!(await q(R2,`insert into public.posts (person,topic,photo,pics) values ($1,'auto',$2,$3)`,[R2,PX(1),['../../взлом.jpg']])).error);
+ok('галерея: без обложки дополнительные фото не принять', !!(await q(R2,`insert into public.posts (person,topic,sub,title,pics) values ($1,'auto','Авто › Легковые','Камри',$2)`,[R2,[PX(2)]])).error);
+ok('галерея: читатель видит список фото', (await q(R3,`select pics from public.posts where id = $1`,[gal1.rows[0].id])).rows[0].pics.length === 8);
+ok('галерея: обычная публикация по-прежнему проходит, список пустой', (await q(R2,`insert into public.posts (person,topic,photo) values ($1,'auto',$2) returning pics`,[R2,PX(1)])).rows[0].pics.length === 0);
 await db.query(`insert into public.wallets (person, balance) values ($1, 0) on conflict do nothing`,[R1]);
 ok('удаление учётной записи убирает и каналы человека', !(await q(R1,`select public.account_delete('')`)).error && (await db.query(`select count(*)::int n from public.rooms where id=$1`,[CH])).rows[0].n === 0);
 
@@ -800,7 +812,7 @@ ok('удаление учётной записи убирает и каналы 
 // ---------- 00: проверочный запрос ----------
 const chkSql = fs.readFileSync('00-check.txt','utf8');
 const c1 = (await db.query(chkSql)).rows;
-ok('проверка: 38 файлов, все выполнены', c1.length === 38 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
+ok('проверка: 39 файлов, все выполнены', c1.length === 39 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
 await db.exec(`drop function public.terms_mine(); drop function public.wallet_me(); drop function public.wallet_move(uuid,numeric,text,text); drop function public.topup_request(numeric,text); drop function public.topup_cancel(bigint); drop function public.topup_paid(bigint,boolean); drop function public.boost_pay_wallet(uuid); drop function public.wallet_total(); drop table public.topups, public.wallet_tx, public.wallets cascade;`);
 const c2 = (await db.query(chkSql)).rows;
 ok('проверка видит пропуски: 21 не полностью, 20 не выполнен', c2.find(r => r['файл'] === 'файл 21')['итог'].startsWith('⚠️') && c2.find(r => r['файл'] === 'файл 21')['чего не хватает'] === 'terms_mine' && c2.find(r => r['файл'] === 'файл 20')['итог'].startsWith('❌'), JSON.stringify(c2.slice(-2)));

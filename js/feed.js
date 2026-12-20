@@ -98,9 +98,23 @@
   function card(o) {
     var c = el('article', 'fd-card'); c.style.background = tint(o.key);
     if (o.photo || o.video) {
-      var bg = el('div', 'fd-photo');
-      if (o.photo) { var im = el('img'); im.src = o.photo; im.alt = ''; im.decoding = 'async'; bg.appendChild(im); }
-      if (o.video) { clip(c, bg, o.video, o.photo); }
+      /* Картинка на весь экран. Широкое фото встаёт во всю ширину целиком, а за ним — его же размытая копия, чтобы не было пустых полей.
+         Если фото несколько, они листаются вбок; сверху счётчик «2 / 5». */
+      var bg = el('div', 'fd-photo'), more = o.more || [];
+      var slide = function (url, wide, lazy) {
+        var sl = el('div', 'fd-slide' + (wide ? ' wide' : ''));
+        if (url && wide) { var bk = el('img', 'bk'); bk.alt = ''; bk.decoding = 'async'; if (lazy) { bk.loading = 'lazy'; } bk.src = url; sl.appendChild(bk); }
+        if (url) { var im = el('img', 'fg'); im.alt = ''; im.decoding = 'async'; if (lazy) { im.loading = 'lazy'; } im.src = url; sl.appendChild(im); }
+        return sl;
+      };
+      var first = slide(o.photo, !!o.wide, false); if (o.video) { clip(c, first, o.video, o.photo); }
+      if (!more.length) { bg.appendChild(first); }
+      else {
+        var strip = el('div', 'fd-strip'), total = more.length + 1, cnt = el('span', 'fd-count', '1 / ' + total); strip.appendChild(first);
+        more.forEach(function (x) { strip.appendChild(slide(x.url, !!x.wide, true)); });
+        strip.addEventListener('scroll', function () { var k = Math.round(strip.scrollLeft / Math.max(1, strip.clientWidth)); cnt.textContent = (Math.min(total - 1, Math.max(0, k)) + 1) + ' / ' + total; }, { passive: true });
+        bg.appendChild(strip); bg.classList.add('gal'); c.appendChild(cnt); c.classList.add('fd-many');
+      }
       c.appendChild(bg);
     }
     var side = el('div', 'fd-side');
@@ -199,7 +213,7 @@
   /* Карточка из фото и видео страницы дела: под ней сразу действие — открыть страницу. */
   function mediaCard(m) {
     var shop = shopsById[m.shop]; if (!shop || (!m.url && !m.vurl)) { return null; }
-    var c = card({ key: 'm' + m.id, photo: m.url, video: m.vurl || '', title: shop.name, tag: 'Дело', gold: true,
+    var c = card({ key: 'm' + m.id, photo: m.url, video: m.vurl || '', wide: m.w > m.h * 1.150, title: shop.name, tag: 'Дело', gold: true,
       sub: [window.APP_BIZ ? window.APP_BIZ.kindName(shop.kind) : '', shop.city, shop.area].filter(Boolean).join(' · '), body: shop.about || '',
       lines: (shop.items || []).slice(0, 3), buttons: [action('Открыть страницу', function () { fromFeed = true; window.APP_BIZ.view(shop); }, true)] });
     c.classList.add('fd-post', 'fd-media'); if (m.w > m.h * 1.150) { c.classList.add('wide'); }
@@ -212,7 +226,8 @@
     var price = typeof p.price === 'number' ? ((unit === 'от' ? 'от ' : '') + String(p.price).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' ' + (p.cur || '') + (unit && unit !== 'от' ? ' ' + unit : '')) : '';
     if (shop) { btns.push(action('Открыть страницу', function () { fromFeed = true; window.APP_BIZ.view(shop); }, true)); }
     else if (mine.indexOf(p.id) < 0) { btns.push(action('Написать', function () { fromFeed = true; window.APP_CHAT.openWith(man); }, true)); btns.push(action('Страница', function () { fromFeed = true; window.APP_ME.show(man); })); }
-    var c = card({ key: p.id, photo: p.url, video: p.vurl || '', title: isAd ? (p.title || tp.name) : name, tag: shop ? 'Дело' : '', gold: !!shop,
+    var wideOf = function (f) { var z = /_(\d+)x(\d+)\./.exec(f || ''); return !!z && +z[1] > +z[2] * 1.150; };
+    var c = card({ key: p.id, photo: p.url, video: p.vurl || '', wide: wideOf(p.photo), more: (p.more || []).map(function (x) { return { url: x.url, wide: wideOf(x.file) }; }), title: isAd ? (p.title || tp.name) : name, tag: shop ? 'Дело' : '', gold: !!shop,
       sub: [isAd ? name : '', isAd ? String(p.sub).split(' › ').pop() : tp.name, placeOf(p), ago(p.created_at)].filter(Boolean).join(' · '), price: price, facts: isAd ? facts.slice(0, 8) : null, body: p.body, buttons: btns });
     if (isAd) { c.classList.add('fd-ad'); }
     c.classList.add('fd-post'); if (+size[1] > +size[2] * 1.15) { c.classList.add('wide'); }

@@ -33,9 +33,9 @@ try:
     A=user(); page(A,'Мерет','meret'); B=user(); sync(A,B); page(B,'Айка','ayka_g')
     A.click('#fdNew'); A.wait_for_timeout(400); A.click(PLAIN); A.wait_for_timeout(300)
     ok('кнопка выбора: «фото или видео»', 'фото или видео' in A.inner_text('#poPhoto'), A.inner_text('#poPhoto'))
-    pick(A,'/tmp/alb/long.mp4',3000); ok('ролик длиннее 60 секунд отклонён с объяснением', '60 секунд' in A.inner_text('#poInfo') and A.locator('#poPhoto img').count()==0, A.inner_text('#poInfo'))
+    pick(A,'/tmp/alb/long.mp4',3000); ok('ролик длиннее 60 секунд отклонён с объяснением', '60 секунд' in A.inner_text('#poInfo') and A.locator('#poMedia img').count()==0, A.inner_text('#poInfo'))
     pick(A,'/tmp/alb/clip.mp4',3000)
-    ok('ролик выбран: показан кадр и пометка «Видео · 6 с»', A.locator('#poPhoto img').count()==1 and 'Видео · 6 с' in A.inner_text('#poPhoto'), A.inner_text('#poPhoto'))
+    ok('ролик выбран: показан кадр и пометка «Видео · 6 с»', A.locator('#poMedia img').count()==1 and 'Видео · 6 с' in A.inner_text('#poMedia'), A.inner_text('#poMedia'))
     A.fill('#poText','Первый ролик'); A.click('#poSend'); A.wait_for_timeout(2500)
     d=D(A); files=json.loads(A.evaluate("localStorage.getItem('fake.files')")); post=[x for x in d['posts'] if x.get('video')]
     ok('публикация с роликом сохранена: путь, длина, обложка', len(post)==1 and post[0]['vdur']==6 and post[0]['video'].endswith('.mp4') and post[0]['photo'].endswith('.jpg') and post[0]['photo'][:32]==post[0]['video'].split('/')[1][:32], post)

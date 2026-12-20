@@ -2338,3 +2338,28 @@ html[data-stars] .page.al { background: #02040C var(--stars) center top / cover 
    у окна с position: absolute это сжимало его до полоски посередине. Таким окнам возвращаем полный размер. */
 .page > .al-view, .page > .rm-sheet, .page > .rm-pop, .page > .rm-zoom, .page > .ch-fwdsheet, .page > .al-sheet { width: auto; max-width: none; align-self: stretch; justify-self: stretch; }
 .page.al > .al-head, .page.al > .al-body { max-width: none; }
+
+/* ---- фото в ленте и объявлении: во всю ширину, с размытой подложкой; несколько фото листаются вбок ---- */
+.fd-photo::after { pointer-events: none; }
+.fd-card .fd-photo .fd-slide { position: relative; flex: 0 0 100%; width: 100%; height: 100%; overflow: hidden; scroll-snap-align: start; scroll-snap-stop: always; }
+.fd-card .fd-photo .fd-slide img.fg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.fd-card .fd-photo .fd-slide.wide img.fg { object-fit: contain; }
+.fd-card .fd-photo .fd-slide img.bk { position: absolute; left: -10%; top: -10%; width: 120%; height: 120%; object-fit: cover; filter: blur(30px) brightness(0.5) saturate(1.200); }
+.fd-card .fd-photo .fd-slide.wide video { object-fit: contain; }
+.fd-strip { position: absolute; inset: 0; display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; }
+.fd-strip::-webkit-scrollbar { display: none; }
+.fd-count { position: absolute; right: 14px; top: 96px; z-index: 3; padding: 4px 11px; border-radius: 999px; background: rgba(2,4,14,0.6); color: #fff; font-size: 13.500px; font-weight: 600; letter-spacing: 0.020em; }
+.ad-one .fd-count { top: 22px; right: 86px; }
+/* ---- выбор фото и видео в объявлении ---- */
+.po-media { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+@media (min-width: 560px) { .po-media { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+.po-mt { position: relative; aspect-ratio: 1; border-radius: 16px; overflow: hidden; background: #0B1330; }
+.po-mt img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.po-mt b { position: absolute; left: 6px; bottom: 6px; padding: 3px 8px; border-radius: 8px; background: rgba(2,4,14,0.75); color: #fff; font-size: 12px; font-weight: 600; }
+.po-mx { position: absolute; top: 5px; right: 5px; width: 30px; height: 30px; border: 0; border-radius: 50%; background: rgba(2,4,14,0.75); color: #fff; font-size: 19px; line-height: 1; }
+.po-media .po-photo { width: auto; min-height: 0; max-height: none; aspect-ratio: 1; border-radius: 16px; }
+.po-media .po-photo:only-child { grid-column: 1 / -1; aspect-ratio: auto; min-height: 150px; border-radius: 22px; }
+.po-media .po-photo span { min-height: 0; height: 100%; flex-direction: column; gap: 4px; font-size: 14.500px; text-align: center; padding: 6px; }
+.po-media .po-photo span i { font-style: normal; font-size: 30px; font-weight: 300; line-height: 1; }
+.po-media .po-photo[hidden] { display: none; }
+.po-hint { margin: -2px 2px 0; font-size: 13.500px; line-height: 1.400; color: #9FB0CF; }

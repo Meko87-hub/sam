@@ -277,6 +277,8 @@ with want(f, kind, name, tbl) as (values
 ('38','C','video','posts'),
 ('38','C','vdur','posts'),
 ('38','B','clips',''),
+('39','F','post_pics_ok',''),
+('39','C','pics','posts'),
 ('17','Q','messages_read (новая версия)','messages'),
 ('18','K','виды сообщений (файл, место, контакт, звонок)','messages'),
 ('22','G','сторож на сообщениях','messages'),

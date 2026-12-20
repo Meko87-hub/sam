@@ -38,7 +38,7 @@
   function one(q) { return rows(q).then(function (list) { return list[0] || null; }); }
 
   /* Страницы для работы читаем с адресом. Если база ещё без адреса, читаем по-старому: приложение работает в обоих случаях. */
-  var SHOP = 'id, created_at, name, kind, items, city, area, mode, about, hours, photo', ADDR = ', street, mark, lat, lng', addrOk = true, adsOk = true, videoOk = true;
+  var SHOP = 'id, created_at, name, kind, items, city, area, mode, about, hours, photo', ADDR = ', street, mark, lat, lng', addrOk = true, adsOk = true, videoOk = true, picsOk = true;
   function noCol(e) { return /PGRST204|42703|column|schema cache/i.test(String((e && e.code) || '') + ' ' + String((e && e.message) || '')); }
   function shopSel() {
     var make = function (cols) { return client.from('shops').select(cols); }, q = make(SHOP + (addrOk ? ADDR : '')), steps = [];
@@ -269,12 +269,15 @@
       var base = 'id, created_at, person, shop, topic, body, photo, city', ad = ', sub, title, facts, price, cur';
       function ask(cols) { var q = client.from('posts').select(cols); if (topic) { q = q.eq('topic', topic); } return q.order('created_at', { ascending: false }).limit(topic ? 200 : 60); }
       var vid = ', video, vdur';   /* ролики появляются после файла 38; без него лента грузится как раньше */
-      return ready().then(function () { return ask(base + (adsOk ? ad : '') + (videoOk ? vid : '')); })
-        .then(function (r) { if (r.error && videoOk && noCol(r.error) && /video|vdur/.test(String(r.error.message)) && !/PGRST205|42P01/.test(String(r.error.code))) { videoOk = false; return ask(base + (adsOk ? ad : '')); } return r; })
+      var gal = ', pics';         /* несколько фото появляются после файла 39 */
+      function cols() { return base + (adsOk ? ad : '') + (videoOk ? vid : '') + (picsOk ? gal : ''); }
+      return ready().then(function () { return ask(cols()); })
+        .then(function (r) { if (r.error && picsOk && noCol(r.error) && /pics/.test(String(r.error.message)) && !/PGRST205|42P01/.test(String(r.error.code))) { picsOk = false; return ask(cols()); } return r; })
+        .then(function (r) { if (r.error && videoOk && noCol(r.error) && /video|vdur/.test(String(r.error.message)) && !/PGRST205|42P01/.test(String(r.error.code))) { videoOk = false; return ask(cols()); } return r; })
         .then(function (r) { if (r.error && adsOk && noCol(r.error) && !/PGRST205|42P01/.test(String(r.error.code))) { adsOk = false; return ask(base); } return r; })
         .then(function (r) {
           if (r.error) { if (/PGRST20[25]|42P01|does not exist|schema cache/i.test(String(r.error.code) + ' ' + String(r.error.message))) { return null; } fail(r.error); }
-          var list = r.data || [], ids = []; list.forEach(function (p) { if (p.person && ids.indexOf(p.person) < 0) { ids.push(p.person); } p.url = p.photo ? client.storage.from('posts').getPublicUrl(p.photo).data.publicUrl : ''; p.vurl = p.video ? client.storage.from('clips').getPublicUrl(p.video).data.publicUrl : ''; });
+          var list = r.data || [], ids = []; list.forEach(function (p) { if (p.person && ids.indexOf(p.person) < 0) { ids.push(p.person); } p.url = p.photo ? client.storage.from('posts').getPublicUrl(p.photo).data.publicUrl : ''; p.vurl = p.video ? client.storage.from('clips').getPublicUrl(p.video).data.publicUrl : ''; p.more = (p.pics || []).map(function (f) { return { url: client.storage.from('posts').getPublicUrl(f).data.publicUrl, file: f }; }); });
           if (topic) { list = list.filter(function (p) { return !!p.sub; }); }
           var who = ids.length ? client.from('people').select('id, handle, name, city, about, photo, tags, seen_at').in('id', ids).then(function (x) { return x.error ? [] : (x.data || []); }) : Promise.resolve([]);
           var mine = client.rpc('my_posts').then(function (x) { return x.error ? [] : (x.data || []).map(function (v) { return typeof v === 'string' ? v : (v.my_posts || v.id); }); });
@@ -291,24 +294,31 @@
       return ready().then(function (u) {
         var up = d.blob ? client.storage.from('posts').upload(d.file, d.blob, { contentType: 'image/jpeg', upsert: false }) : Promise.resolve({});
         var vpath = d.video ? u.id + '/' + d.file.slice(0, 32) + '.' + d.vext : '';
+        var sent = [];
         return up.then(function (r) {
           if (r.error) { fail(r.error); }
+          /* остальные фото грузятся по одному; если одно не дошло, убираем всё уже загруженное */
+          return (d.more || []).reduce(function (chain, x) {
+            return chain.then(function () { return client.storage.from('posts').upload(x.file, x.blob, { contentType: 'image/jpeg', upsert: false }).then(function (u2) { if (u2.error) { fail(u2.error); } sent.push(x.file); }); });
+          }, Promise.resolve()).catch(function (e) { client.storage.from('posts').remove(sent.concat(d.blob ? [d.file] : [])); throw e; });
+        }).then(function () {
           /* ролик грузится после кадра-обложки; если он не дошёл, обложку убираем */
           if (!d.video) { return; }
           return client.storage.from('clips').upload(vpath, d.video, { contentType: d.vmime, upsert: false, cacheControl: '31536000' }).then(function (v) {
-            if (v.error) { client.storage.from('posts').remove([d.file]); if (/bucket|not found/i.test(String(v.error.message))) { videoOk = false; var e = new Error('нет хранилища роликов'); e.noVideo = true; throw e; } fail(v.error); }
+            if (v.error) { client.storage.from('posts').remove(sent.concat([d.file])); if (/bucket|not found/i.test(String(v.error.message))) { videoOk = false; var e = new Error('нет хранилища роликов'); e.noVideo = true; throw e; } fail(v.error); }
           });
         }).then(function () {
           var row = { topic: d.topic, body: d.body || '', city: d.city || '' }; if (d.blob) { row.photo = d.file; } if (d.shop) { row.shop = d.shop; } else { row.person = u.id; }
           if (d.video) { row.video = vpath; row.vdur = d.vdur; }
+          if (sent.length) { row.pics = sent; }
           if (d.sub) { row.sub = d.sub; row.title = d.title || ''; row.facts = d.facts || []; row.cur = d.cur || ''; if (typeof d.price === 'number') { row.price = d.price; } }
-          return one(client.from('posts').insert(row).select('id')).catch(function (e) { if (d.blob) { client.storage.from('posts').remove([d.file]); } if (d.video) { client.storage.from('clips').remove([vpath]); if (noCol(e) && /video|vdur/.test(String(e.message))) { videoOk = false; e.noVideo = true; throw e; } } if (d.sub && noCol(e)) { adsOk = false; } throw e; });
+          return one(client.from('posts').insert(row).select('id')).catch(function (e) { if (d.blob) { client.storage.from('posts').remove(sent.concat([d.file])); } if (sent.length && noCol(e) && /pics/.test(String(e.message))) { picsOk = false; if (d.video) { client.storage.from('clips').remove([vpath]); } e.noPics = true; throw e; } if (d.video) { client.storage.from('clips').remove([vpath]); if (noCol(e) && /video|vdur/.test(String(e.message))) { videoOk = false; e.noVideo = true; throw e; } } if (d.sub && noCol(e)) { adsOk = false; } throw e; });
         });
       }).then(function (r) { if (!r) { throw new Error('публикация не сохранилась'); } return r.id; });
     },
     removePost: function (p) {
       return ready().then(function () { return rows(client.from('posts').delete().eq('id', p.id).select('id')); })
-        .then(function (r) { if (!r.length) { throw new Error('публикация не удалена'); } if (p.photo) { client.storage.from('posts').remove([p.photo]); } if (p.video) { client.storage.from('clips').remove([p.video]); } });
+        .then(function (r) { if (!r.length) { throw new Error('публикация не удалена'); } if (p.photo) { client.storage.from('posts').remove([p.photo].concat(p.pics || [])); } if (p.video) { client.storage.from('clips').remove([p.video]); } });
     },
     /* Звёзды публикациям. null — функции в базе ещё нет (не выполнен 13-post-stars.txt). */
     postStars: function (ids) {

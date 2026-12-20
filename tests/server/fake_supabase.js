@@ -49,6 +49,8 @@
         if (localStorage.getItem('fake.noposts') === '1') { return { data: null, error: { code: 'PGRST205', message: "Could not find the table 'public.posts' in the schema cache" } }; }
         if (this.t === 'post_reports') { if (rows.some(function (r) { return r.post === self.p.post && r.reporter === u.id; })) { return { data: null, error: { code: '23505', message: 'duplicate' } }; } rows.push({ post: self.p.post, reporter: u.id, reason: self.p.reason }); if (rows.filter(function (r) { return r.post === self.p.post; }).length >= 3) { (d.posts || []).forEach(function (x) { if (x.id === self.p.post) { x.hidden = true; } }); } put(d); return { data: null, error: null }; }
         if (this.op === 'insert') {
+          if (localStorage.getItem('fake.no39') === '1' && 'pics' in this.p) { return { data: null, error: { code: 'PGRST204', message: "Could not find the 'pics' column of 'posts' in the schema cache" } }; }
+          if (this.p.pics && (this.p.pics.length > (this.p.video ? 9 : 8) || !this.p.photo || this.p.pics.some(function (x) { return !/^[0-9a-f]{32}_\d{1,4}x\d{1,4}\.jpg$/.test(x); }))) { return { data: null, error: { code: '23514', message: 'check constraint posts_pics' } }; }
           if (localStorage.getItem('fake.no38') === '1' && 'video' in this.p) { return { data: null, error: { code: 'PGRST204', message: "Could not find the 'video' column of 'posts' in the schema cache" } }; }
           if (this.p.video && (!/^[^/]+\/[0-9a-f]{32}\.(mp4|webm|mov)$/.test(this.p.video) || !this.p.photo || !(this.p.vdur >= 1 && this.p.vdur <= 60))) { return { data: null, error: { code: '23514', message: 'check constraint posts_video' } }; }
           if (localStorage.getItem('fake.noads') === '1' && 'sub' in this.p) { return { data: null, error: { code: 'PGRST204', message: "Could not find the 'sub' column of 'posts' in the schema cache" } }; }
@@ -58,6 +60,7 @@
           var post = Object.assign({ id: 'p' + Date.now() + Math.floor(Math.random() * 1000), author: u.id, created_at: new Date().toISOString(), hidden: false, person: null, shop: null }, this.p); rows.push(post); put(d); return { data: [{ id: post.id }], error: null };
         }
         if (this.op === 'delete') { rows = rows.filter(function (r) { return r.author === u.id; }); }
+        if (this.op === 'select' && localStorage.getItem('fake.no39') === '1' && /\bpics\b/.test(this.cols || '')) { return { data: null, error: { code: '42703', message: 'column posts.pics does not exist' } }; }
         if (this.op === 'select' && localStorage.getItem('fake.no38') === '1' && /\bvideo\b/.test(this.cols || '')) { return { data: null, error: { code: '42703', message: 'column posts.video does not exist' } }; }
         if (this.op === 'select' && localStorage.getItem('fake.noads') === '1' && /\bfacts\b/.test(this.cols || '')) { return { data: null, error: { code: '42703', message: 'column posts.facts does not exist' } }; }
         if (this.op === 'select') { rows = rows.filter(function (r) { return !r.hidden || r.author === u.id; }); }

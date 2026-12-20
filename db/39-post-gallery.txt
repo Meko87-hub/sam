@@ -1,0 +1,23 @@
+-- СЭМ: несколько фото в одном объявлении или публикации.
+-- До 9 фото и один ролик. Первое фото (или кадр ролика) остаётся обложкой в столбце photo, остальные — в pics.
+-- Выполнять после файла 38. Можно запускать повторно.
+
+-- Проверка списка: не больше 9 имён, каждое — обычное имя фото публикации.
+create or replace function public.post_pics_ok(p text[]) returns boolean
+language sql immutable as $$
+  select p is null or (coalesce(array_length(p, 1), 0) <= 9
+    and not exists (select 1 from unnest(p) as x where x is null or x !~ '^[0-9a-f]{32}_[0-9]{1,4}x[0-9]{1,4}\.jpg$'));
+$$;
+
+alter table public.posts add column if not exists pics text[] not null default '{}';
+alter table public.posts drop constraint if exists posts_pics;
+alter table public.posts add constraint posts_pics check (
+  public.post_pics_ok(pics)
+  and (coalesce(array_length(pics, 1), 0) = 0 or photo is not null)                 -- дополнительные фото бывают только при обложке
+  and (coalesce(array_length(pics, 1), 0) <= 8 or video is not null));              -- без ролика: обложка + 8, с роликом: кадр + 9
+grant select (pics) on public.posts to authenticated;
+grant insert (pics) on public.posts to authenticated;
+revoke all on function public.post_pics_ok(text[]) from public, anon;
+grant execute on function public.post_pics_ok(text[]) to authenticated;
+
+notify pgrst, 'reload schema';
