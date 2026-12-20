@@ -1,0 +1,75 @@
+-- СЭМ: фото и видео на странице «Моё дело» (реклама своего дела).
+-- До 30 файлов на страницу. Файлы открытые: страницу дела видят все.
+-- Выполнять после файла 36. Можно запускать повторно.
+
+create table if not exists public.shop_media (
+  id bigint generated always as identity primary key,
+  shop uuid not null references public.shops (id) on delete cascade,
+  owner uuid not null references auth.users (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  path text not null check (char_length(path) between 10 and 200),
+  thumb text not null default '' check (char_length(thumb) <= 200),
+  kind text not null default 'photo' check (kind in ('photo', 'video')),
+  w integer not null default 0,
+  h integer not null default 0
+);
+create index if not exists shop_media_shop on public.shop_media (shop, id);
+alter table public.shop_media enable row level security;
+revoke all on public.shop_media from anon, authenticated;
+
+-- Добавить файл: только на свою страницу, файл в папке «человек/страница».
+create or replace function public.shop_media_add(s uuid, p text, th text, k text, ww integer, hh integer) returns bigint
+language plpgsql security definer set search_path = public as $$
+declare nid bigint; pre text := auth.uid()::text || '/' || s::text || '/';
+begin
+  if not exists (select 1 from public.shops where id = s and owner = auth.uid()) then raise exception 'Страница не найдена.'; end if;
+  if left(p, char_length(pre)) <> pre or (coalesce(th, '') <> '' and left(th, char_length(pre)) <> pre) then raise exception 'Файл лежит не в папке этой страницы.'; end if;
+  if (select count(*) from public.shop_media where shop = s) >= 30 then raise exception 'На странице уже 30 фото и видео. Удалите лишние.'; end if;
+  insert into public.shop_media (shop, owner, path, thumb, kind, w, h)
+    values (s, auth.uid(), p, coalesce(th, ''), case when k = 'video' then 'video' else 'photo' end, greatest(coalesce(ww, 0), 0), greatest(coalesce(hh, 0), 0)) returning id into nid;
+  return nid;
+end $$;
+
+create or replace function public.shop_media_delete(i bigint) returns text[]
+language plpgsql security definer set search_path = public as $$
+declare x public.shop_media;
+begin
+  delete from public.shop_media where id = i and owner = auth.uid() returning * into x;
+  if x.id is null then raise exception 'Файл не найден.'; end if;
+  return array[x.path, x.thumb];
+end $$;
+
+-- Фото и видео страницы: видят все, кто вошёл
+create or replace function public.shop_media_list(s uuid)
+returns table (id bigint, path text, thumb text, kind text, w integer, h integer)
+language sql stable security definer set search_path = public as $$
+  select m.id, m.path, m.thumb, m.kind, m.w, m.h from public.shop_media m where m.shop = s order by m.id limit 30;
+$$;
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('shops', 'shops', true, 52428800, array['image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'video/webm', 'video/quicktime'])
+on conflict (id) do update set public = true, file_size_limit = 52428800, allowed_mime_types = excluded.allowed_mime_types;
+
+create or replace function public.shop_mine(s text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.shops x where x.id::text = s and x.owner = auth.uid());
+$$;
+
+drop policy if exists shops_files_insert on storage.objects;
+create policy shops_files_insert on storage.objects for insert to authenticated
+  with check (bucket_id = 'shops' and split_part(name, '/', 1) = auth.uid()::text and public.shop_mine(split_part(name, '/', 2)));
+drop policy if exists shops_files_delete on storage.objects;
+create policy shops_files_delete on storage.objects for delete to authenticated
+  using (bucket_id = 'shops' and split_part(name, '/', 1) = auth.uid()::text);
+
+revoke all on function public.shop_media_add(uuid, text, text, text, integer, integer), public.shop_media_delete(bigint), public.shop_media_list(uuid), public.shop_mine(text) from public, anon;
+grant execute on function public.shop_media_add(uuid, text, text, text, integer, integer), public.shop_media_delete(bigint), public.shop_media_list(uuid), public.shop_mine(text) to authenticated;
+
+do $$
+begin
+  if to_regprocedure('public.need_registered()') is null then return; end if;
+  drop trigger if exists sam_registered on public.shop_media;
+  create trigger sam_registered before insert or update or delete on public.shop_media for each statement execute function public.need_registered();
+end $$;
+
+notify pgrst, 'reload schema';

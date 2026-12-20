@@ -29,7 +29,7 @@ try:
     s=[x for x in shops(A) if x['name']=='Салон «Гюль»']
     ok('адрес и точка на сервере', len(s)==1 and s[0]['area']=='Мир 2' and s[0]['street']=='ул. Айтакова, 12' and s[0]['mark'].startswith('напротив') and abs(s[0]['lat']-37.95)<1e-4 and abs(s[0]['lng']-58.38)<1e-4, str({k:s[0].get(k) for k in ['area','street','mark','lat','lng']}) if s else '')
     ok('адрес виден на странице', 'ул. Айтакова, 12' in A.inner_text('#bvAddr') and 'синие ворота' in A.inner_text('#bvAddr')); A.screenshot(path='shots/a_view.png')
-    A.click('#bvEdit'); A.click('#bizKinds .bz-group.on'); A.click('#bizNext'); A.wait_for_timeout(200)
+    A.click('#bvEdit'); A.wait_for_timeout(300)
     ok('при правке адрес и точка на месте', A.input_value('#bizStreet')=='ул. Айтакова, 12' and 'Точка поставлена' in A.inner_text('#bizGeo'))
     A.evaluate("window.APP_NAV.back();window.APP_NAV.back()"); A.wait_for_timeout(300)
     # рядом в сообществах

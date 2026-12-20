@@ -243,6 +243,8 @@
     }).catch(function (e) { note.hidden = false; note.textContent = why(e); });
   }
 
-  window.APP_ALBUMS = { open: open, back: back, hide: function () { page.hidden = true; viewClose(); sheetClose(); }, _state: function () { return { open: !page.hidden, album: cur ? cur.title : '', items: items.length, list: list.length, own: own }; } };
+  /* подготовка файла (сжатие фото, кадр из видео) нужна и странице дела */
+  function prep(f) { return /^video\//.test(f.type) ? prepVideo(f) : (/^image\//.test(f.type) ? prepPhoto(f) : Promise.reject(new Error('Можно добавить фото или видео.'))); }
+  window.APP_ALBUMS = { prep: prep, open: open, back: back, hide: function () { page.hidden = true; viewClose(); sheetClose(); }, _state: function () { return { open: !page.hidden, album: cur ? cur.title : '', items: items.length, list: list.length, own: own }; } };
   window.APP_FRIENDS = { open: friends };
 })();

@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="СЭМ">
-<link rel="stylesheet" href="css/app.css?v=12201201">
+<link rel="stylesheet" href="css/app.css?v=12201328">
 </head>
 <body>
 <div class="app" id="app">
@@ -68,7 +68,7 @@
   <!-- Лента «Рядом»: главный экран приложения -->
   <section class="feed" id="feed" aria-label="Лента">
     <div class="fd-top">
-      <small class="ver" id="ver">версия 20.12 12:01</small>
+      <small class="ver" id="ver">версия 20.12 13:28</small>
       <button type="button" class="fd-new" id="fdNew" aria-label="Новая публикация" hidden><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
       <div class="fd-tabs2" id="fdTabs" role="tablist" aria-label="Лента">
         <button type="button" role="tab" data-tab="friends">Друзья</button>
@@ -375,18 +375,32 @@
   <section class="page" id="biz" hidden aria-label="Моё дело">
     <div class="a-head">
       <button type="button" class="icon-btn" id="bizBack" aria-label="Назад"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"></path></svg></button>
-      <div class="a-title"><strong id="bizTitle">Моё дело</strong><span id="bizSub">Шаг 1 из 4</span></div>
-      <div class="bz-dots" id="bizDots" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      <div class="a-title"><strong id="bizTitle">Моё дело</strong><span id="bizSub">Одна анкета</span></div>
+      <div class="bz-dots" id="bizDots" aria-hidden="true" hidden><i></i><i></i><i></i><i></i></div>
     </div>
     <div class="page-body bz-body" id="bizBody">
-      <div class="bz-step" data-step="0">
-        <h3>Чем вы занимаетесь?</h3>
+      <div class="bz-step" data-step="3" id="bzName">
+        <h3><i>1</i>Название и фото</h3>
+        <p class="bz-hint">Так страница будет выглядеть в поиске. Своё имя указывать не обязательно.</p>
+        <div class="bz-face">
+          <button type="button" class="bz-pic" id="bizPic" aria-label="Выбрать фото или логотип"><span id="bizPicIn">Фото</span></button>
+          <input type="file" id="bizFile" accept="image/*" hidden>
+          <input type="text" class="bz-in" id="bizName" maxlength="50" placeholder="Название, например: Кафе «Айна»" aria-label="Название">
+        </div>
+        <div class="bz-more" id="bizMore">
+          <textarea class="bz-in" id="bizAbout" maxlength="300" rows="3" placeholder="Коротко о деле: чем вы лучше других" aria-label="О деле"></textarea>
+          <input type="text" class="bz-in" id="bizHours" maxlength="80" placeholder="Часы работы, например: каждый день 9–21" aria-label="Часы работы">
+        </div>
+      </div>
+      <div class="bz-step" data-step="0" id="bzKind">
+        <h3><i>2</i>Чем вы занимаетесь?</h3>
+        <div class="bz-chosen" id="bizChosen" hidden><strong id="bizChosenName"></strong><button type="button" id="bizChange">Изменить</button></div>
         <p class="bz-hint">По этому виду деятельности вас будут находить. Владелец страницы другим людям не виден.</p>
         <input type="text" class="bz-in" id="bizFind" maxlength="30" placeholder="Найти: кафе, сантехник, цветы…" aria-label="Найти вид деятельности" autocomplete="off">
         <div class="bz-kinds" id="bizKinds"></div>
       </div>
-      <div class="bz-step" data-step="1" hidden>
-        <h3>Что вы предлагаете?</h3>
+      <div class="bz-step" data-step="1" id="bzItems">
+        <h3><i>3</i>Что вы предлагаете?</h3>
         <p class="bz-hint" id="bizItemsHint">Добавьте услуги или товары, хотя бы одну строку. Цену можно не указывать.</p>
         <div class="bz-add">
           <input type="text" class="bz-in" id="bizItem" maxlength="60" placeholder="Например: замена смесителя" aria-label="Услуга или товар">
@@ -395,8 +409,8 @@
         </div>
         <div class="bz-items" id="bizItems"></div>
       </div>
-      <div class="bz-step" data-step="2" hidden>
-        <h3>Где вы работаете?</h3>
+      <div class="bz-step" data-step="2" id="bzWhere">
+        <h3><i>4</i>Где вы работаете?</h3>
         <p class="bz-hint">Город и район нужны, чтобы вас находили те, кто рядом.</p>
         <input type="text" class="bz-in" id="bizCity" maxlength="40" placeholder="Город" aria-label="Город" autocomplete="address-level2">
         <input type="text" class="bz-in" id="bizArea" maxlength="60" placeholder="Район или ориентир, например: Мир 2" aria-label="Район">
@@ -413,26 +427,20 @@
           <button type="button" role="radio" data-mode="both">И так, и так</button>
         </div>
       </div>
-      <div class="bz-step" data-step="3" hidden>
-        <h3>Название и фото</h3>
-        <p class="bz-hint">Так страница будет выглядеть в поиске. Своё имя указывать не обязательно.</p>
-        <div class="bz-face">
-          <button type="button" class="bz-pic" id="bizPic" aria-label="Выбрать фото или логотип"><span id="bizPicIn">Фото</span></button>
-          <input type="file" id="bizFile" accept="image/*" hidden>
-          <input type="text" class="bz-in" id="bizName" maxlength="50" placeholder="Название, например: Кафе «Айна»" aria-label="Название">
-        </div>
-        <div class="bz-more" id="bizMore" hidden>
-          <textarea class="bz-in" id="bizAbout" maxlength="300" rows="3" placeholder="Коротко о деле: чем вы лучше других" aria-label="О деле"></textarea>
-          <input type="text" class="bz-in" id="bizHours" maxlength="80" placeholder="Часы работы, например: каждый день 9–21" aria-label="Часы работы">
-        </div>
+      <div class="bz-step" data-step="4" id="bzMedia">
+        <h3><i>5</i>Фото и видео</h3>
+        <p class="bz-hint">Покажите свою работу: до 30 фото и видео. Можно выбрать сразу несколько. Этот блок необязательный.</p>
+        <div class="bz-media" id="bizMedia"></div>
+        <input type="file" id="bizMediaFile" accept="image/*,video/*" multiple hidden>
       </div>
       <p class="info" id="bizInfo" hidden></p>
     </div>
-    <button type="button" class="bz-next" id="bizNext">Дальше</button>
+    <button type="button" class="bz-next" id="bizNext">Опубликовать страницу</button>
   </section>
 
   <!-- Бизнес-страница -->
   <section class="page" id="bizView" hidden aria-label="Бизнес-страница">
+    <div class="al-view" id="bvZoom" hidden><div class="al-vtop"><span id="bvZoomN"></span><button type="button" class="rm-sh-x" id="bvZoomX" aria-label="Закрыть">×</button></div><div class="al-stage" id="bvStage"></div><button type="button" class="al-nav prev" id="bvPrev" aria-label="Предыдущее">‹</button><button type="button" class="al-nav next" id="bvNext" aria-label="Следующее">›</button></div>
     <div class="a-head" hidden></div>
     <div class="page-body bz-view" id="bizViewBody">
       <button type="button" class="icon-btn bz-close" id="bizViewClose" aria-label="Закрыть"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
@@ -443,6 +451,7 @@
         <p class="bz-where" id="bvWhere"></p>
         <p class="bz-addr-v" id="bvAddr" hidden></p>
       </div>
+      <div class="bz-gal" id="bvMedia" hidden></div>
       <div class="bz-power" id="bvPower" hidden>
         <div class="bz-bar"><i id="bvBar"></i></div>
         <strong id="bvPct"></strong><span id="bvTip"></span>
@@ -816,37 +825,37 @@
 
   <div class="toast" id="toast" role="status" hidden></div>
 </div>
-<script src="js/faq.js?v=12201201"></script>
-<script src="js/matcher.js?v=12201201"></script>
-<script src="js/region.js?v=12201201"></script>
-<script src="js/places.js?v=12201201"></script>
-<script src="js/catalog.js?v=12201201"></script>
-<script src="js/vendor/supabase.js?v=12201201"></script>
-<script src="js/config.js?v=12201201"></script>
-<script src="js/server.js?v=12201201"></script>
-<script src="js/app.js?v=12201201"></script>
-<script src="js/deals.js?v=12201201"></script>
-<script src="js/me.js?v=12201201"></script>
-<script src="js/biz.js?v=12201201"></script>
-<script src="js/forms.js?v=12201201"></script>
-<script src="js/geo.js?v=12201201"></script>
-<script src="js/subpics.js?v=12201201"></script>
-<script src="js/comm.js?v=12201201"></script>
-<script src="js/stars.js?v=12201201"></script>
-<script src="js/globe.js?v=12201201"></script>
-<script src="js/trust.js?v=12201201"></script>
-<script src="js/roomfind.js?v=12201201"></script>
-<script src="js/rooms.js?v=12201201"></script>
-<script src="js/social.js?v=12201201"></script>
-<script src="js/feed.js?v=12201201"></script>
-<script src="js/tell.js?v=12201201"></script>
-<script src="js/find.js?v=12201201"></script>
-<script src="js/ads.js?v=12201201"></script>
-<script src="js/chat.js?v=12201201"></script>
-<script src="js/auth.js?v=12201201"></script>
-<script src="js/call.js?v=12201201"></script>
-<script src="js/push.js?v=12201201"></script>
-<script src="js/settings.js?v=12201201"></script>
-<script src="js/home.js?v=12201201"></script>
+<script src="js/faq.js?v=12201328"></script>
+<script src="js/matcher.js?v=12201328"></script>
+<script src="js/region.js?v=12201328"></script>
+<script src="js/places.js?v=12201328"></script>
+<script src="js/catalog.js?v=12201328"></script>
+<script src="js/vendor/supabase.js?v=12201328"></script>
+<script src="js/config.js?v=12201328"></script>
+<script src="js/server.js?v=12201328"></script>
+<script src="js/app.js?v=12201328"></script>
+<script src="js/deals.js?v=12201328"></script>
+<script src="js/me.js?v=12201328"></script>
+<script src="js/biz.js?v=12201328"></script>
+<script src="js/forms.js?v=12201328"></script>
+<script src="js/geo.js?v=12201328"></script>
+<script src="js/subpics.js?v=12201328"></script>
+<script src="js/comm.js?v=12201328"></script>
+<script src="js/stars.js?v=12201328"></script>
+<script src="js/globe.js?v=12201328"></script>
+<script src="js/trust.js?v=12201328"></script>
+<script src="js/roomfind.js?v=12201328"></script>
+<script src="js/rooms.js?v=12201328"></script>
+<script src="js/social.js?v=12201328"></script>
+<script src="js/feed.js?v=12201328"></script>
+<script src="js/tell.js?v=12201328"></script>
+<script src="js/find.js?v=12201328"></script>
+<script src="js/ads.js?v=12201328"></script>
+<script src="js/chat.js?v=12201328"></script>
+<script src="js/auth.js?v=12201328"></script>
+<script src="js/call.js?v=12201328"></script>
+<script src="js/push.js?v=12201328"></script>
+<script src="js/settings.js?v=12201328"></script>
+<script src="js/home.js?v=12201328"></script>
 </body>
 </html>

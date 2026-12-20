@@ -765,6 +765,17 @@ ok('дружба снята: альбом для друзей снова зак�
 const dl = await q(R1,`select public.album_item_delete($1) p`,[ai.rows[0].id]); ok('удаление файла возвращает пути и чистит обложку', !dl.error && dl.rows[0].p[0] === F36 && (await q(R1,`select cover, items from public.albums_of($1) where id = '${AL}'`,[R1])).rows[0].cover === '', dl.error||'');
 ok('чужой альбом не изменить и не удалить', /не найден/.test((await q(R2,`select public.album_save($1,'Взлом','all')`,[AL])).error||'') && !(await q(R2,`select public.album_delete($1)`,[AL])).error && (await q(R1,`select * from public.albums_of($1)`,[R1])).rows.length === 3);
 ok('таблицы альбомов напрямую закрыты', !!(await q(R1,`select * from public.albums`)).error && !!(await q(R1,`select * from public.album_items`)).error);
+const m37 = fs.readFileSync('37-shop-media.txt','utf8').replace(/notify[^;]*;/,'');
+await db.exec(m37); await db.exec(m37);
+const SM = R1+'/'+SH1+'/a.jpg';
+const sm1 = await q(R1,`select public.shop_media_add($1,$2,$3,'photo',1600,900) id`,[SH1,SM,R1+'/'+SH1+'/a.t.jpg']); ok('дело: фото добавлено на свою страницу', !sm1.error, sm1.error||'');
+ok('дело: на чужую страницу добавить нельзя', /не найдена/.test((await q(R2,`select public.shop_media_add($1,$2,'','photo',1,1)`,[SH1,R2+'/'+SH1+'/x.jpg'])).error||''));
+ok('дело: файл из чужой папки не принять', /не в папке/.test((await q(R1,`select public.shop_media_add($1,$2,'','photo',1,1)`,[SH1,R2+'/'+SH1+'/x.jpg'])).error||''));
+ok('дело: фото видит любой вошедший', (await q(R3,`select * from public.shop_media_list($1)`,[SH1])).rows.length === 1);
+ok('дело: загрузка в хранилище только в папку своей страницы', !(await q(R1,`insert into storage.objects (bucket_id,name) values ('shops',$1)`,[SM])).error && !!(await q(R2,`insert into storage.objects (bucket_id,name) values ('shops',$1)`,[R2+'/'+SH1+'/x.jpg'])).error);
+ok('дело: чужое фото не удалить', /не найден/.test((await q(R2,`select public.shop_media_delete($1)`,[sm1.rows[0].id])).error||''));
+const smd = await q(R1,`select public.shop_media_delete($1) p`,[sm1.rows[0].id]); ok('дело: удаление возвращает пути файлов', !smd.error && smd.rows[0].p[0] === SM, smd.error||'');
+ok('дело: таблица напрямую закрыта', !!(await q(R1,`select * from public.shop_media`)).error);
 await db.query(`insert into public.wallets (person, balance) values ($1, 0) on conflict do nothing`,[R1]);
 ok('удаление учётной записи убирает и каналы человека', !(await q(R1,`select public.account_delete('')`)).error && (await db.query(`select count(*)::int n from public.rooms where id=$1`,[CH])).rows[0].n === 0);
 
@@ -772,7 +783,7 @@ ok('удаление учётной записи убирает и каналы 
 // ---------- 00: проверочный запрос ----------
 const chkSql = fs.readFileSync('00-check.txt','utf8');
 const c1 = (await db.query(chkSql)).rows;
-ok('проверка: 36 файлов, все выполнены', c1.length === 36 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
+ok('проверка: 37 файлов, все выполнены', c1.length === 37 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
 await db.exec(`drop function public.terms_mine(); drop function public.wallet_me(); drop function public.wallet_move(uuid,numeric,text,text); drop function public.topup_request(numeric,text); drop function public.topup_cancel(bigint); drop function public.topup_paid(bigint,boolean); drop function public.boost_pay_wallet(uuid); drop function public.wallet_total(); drop table public.topups, public.wallet_tx, public.wallets cascade;`);
 const c2 = (await db.query(chkSql)).rows;
 ok('проверка видит пропуски: 21 не полностью, 20 не выполнен', c2.find(r => r['файл'] === 'файл 21')['итог'].startsWith('⚠️') && c2.find(r => r['файл'] === 'файл 21')['чего не хватает'] === 'terms_mine' && c2.find(r => r['файл'] === 'файл 20')['итог'].startsWith('❌'), JSON.stringify(c2.slice(-2)));

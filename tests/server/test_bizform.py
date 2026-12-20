@@ -1,0 +1,61 @@
+from playwright.sync_api import sync_playwright
+import subprocess, time, json
+FAKE=open('sam/tests/server/fake_supabase.js',encoding='utf-8').read()
+srv=subprocess.Popen(['python3','-m','http.server','8777','--directory','sam'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); time.sleep(0.8)
+U='http://localhost:8777/index.html'; bad=0; errs=[]
+def ok(n,c,i=''):
+    global bad; bad+=(not c); print('ok ' if c else 'BAD',n,i)
+def side(pg): return pg.evaluate("document.documentElement.scrollWidth-document.documentElement.clientWidth")
+def shops(pg): return json.loads(pg.evaluate("localStorage.getItem('fake.db')") or '{}').get('shops',[])
+try:
+  with sync_playwright() as p:
+    b=p.chromium.launch(channel='chrome',args=['--no-sandbox'])
+    def user(w=800,h=1280,url=U):
+        ctx=b.new_context(viewport={'width':w,'height':h},has_touch=True)
+        ctx.route('**/js/vendor/supabase.js*',lambda r:r.fulfill(body=FAKE,content_type='application/javascript'))
+        pg=ctx.new_page(); pg.on('pageerror',lambda e:errs.append(str(e))); pg.goto(url); pg.wait_for_timeout(400); return pg
+    A=user()
+    A.evaluate("localStorage.setItem('me.profile',JSON.stringify({handle:'meko_dad',name:'Меко',city:'Ашхабад',photo:'',tags:[],synced:''}))"); A.reload(); A.wait_for_timeout(600)
+    A.evaluate("document.getElementById('meBtn').click()"); A.wait_for_timeout(500)
+    ok('на своей странице есть «Моё дело»', A.is_visible('#pfBiz') and 'Создать страницу для работы' in A.inner_text('#pfBiz'), A.inner_text('#pfBiz')); A.screenshot(path='shots/b_strip.png')
+    A.click('.pf-biz-chip.add'); A.wait_for_timeout(400)
+    steps=A.evaluate("Array.from(document.querySelectorAll('#biz .bz-step')).filter(x=>x.offsetParent).map(x=>x.querySelector('h3').innerText.replace(/\\n/g,' '))")
+    ok('одна анкета: пять блоков сразу на одной странице', len(steps)==5 and 'Название' in steps[0] and 'занимаетесь' in steps[1] and 'предлагаете' in steps[2] and 'работаете' in steps[3] and 'Фото и видео' in steps[4], steps)
+    ok('кнопка «Опубликовать» доступна сразу, счётчик заполнения', A.is_enabled('#bizNext') and A.inner_text('#bizNext')=='Опубликовать страницу' and 'заполнено 1 из 4' in A.inner_text('#bizSub'), A.inner_text('#bizSub'))
+    A.screenshot(path='shots/form_empty.png',full_page=False)
+    A.click('#bizNext'); A.wait_for_timeout(600)
+    need=A.evaluate("Array.from(document.querySelectorAll('#biz .bz-step.need')).map(x=>x.id)")
+    ok('пустая анкета: подсвечены три незаполненных блока, ничего не создано', need==['bzName','bzKind','bzItems'] and len(shops(A))==0 and 'блоков: 3' in A.inner_text('#bizInfo'), [need,A.inner_text('#bizInfo')])
+    A.fill('#bizName','Автостёкла Мир'); ok('ввод названия снимает подсветку', 'bzName' not in A.evaluate("Array.from(document.querySelectorAll('#biz .bz-step.need')).map(x=>x.id)") and 'заполнено 2 из 4' in A.inner_text('#bizSub'))
+    A.fill('#bizFind','автостекл'); A.wait_for_timeout(300); A.click('#bizKinds .bz-kind-b'); A.wait_for_timeout(300)
+    ok('вид выбран: свёрнут в одну строку с «Изменить»', A.is_visible('#bizChosen') and 'Автост' in A.inner_text('#bizChosenName') and not A.is_visible('#bizFind') and not A.is_visible('#bizKinds'), A.inner_text('#bizChosen'))
+    A.click('#bizChange'); A.wait_for_timeout(200); ok('«Изменить» снова открывает выбор', A.is_visible('#bizFind') and A.is_visible('#bizKinds')); A.fill('#bizFind','автостекл'); A.wait_for_timeout(300); A.click('#bizKinds .bz-kind-b'); A.wait_for_timeout(200)
+    A.fill('#bizItem','Замена стекла'); A.fill('#bizPrice','100'); A.click('#bizAdd'); A.fill('#bizItem','Тонировка')
+    A.fill('#bizArea','Мир 2'); A.click('#bizMode [data-mode=visit]'); A.fill('#bizAbout','Ставим стёкла за час'); A.fill('#bizHours','каждый день 9–20')
+    A.set_input_files('#bizMediaFile',['/tmp/alb/p0.jpg','/tmp/alb/p1.jpg','/tmp/alb/p2.jpg']); A.wait_for_timeout(2500)
+    ok('три фото выбраны и показаны в анкете до публикации', A.locator('#bizMedia .bz-mt:not(.add)').count()==3 and A.is_visible('#bizMediaAdd'))
+    A.click('#bizMedia .bz-mt:not(.add) >> nth=2 >> .bz-mx'); A.wait_for_timeout(200); ok('крестик убирает фото из анкеты', A.locator('#bizMedia .bz-mt:not(.add)').count()==2)
+    A.evaluate("document.getElementById('bizBody').scrollTop=0"); A.screenshot(path='shots/form_full.png')
+    A.evaluate("document.getElementById('bizBody').scrollTop=99999"); A.wait_for_timeout(200); A.screenshot(path='shots/form_full2.png')
+    A.click('#bizNext'); A.wait_for_timeout(3000)
+    sh=shops(A); d=json.loads(A.evaluate("localStorage.getItem('fake.db')"))
+    ok('страница опубликована одним нажатием, недописанная услуга добавлена', len(sh)==1 and sh[0]['name']=='Автостёкла Мир' and len(sh[0]['items'])==2 and sh[0]['city']=='Ашхабад' and sh[0]['mode']=='visit' and sh[0]['about']=='Ставим стёкла за час', sh)
+    ok('два фото загружены после публикации', len(d.get('shop_media',[]))==2 and all(m['thumb'] for m in d['shop_media']), d.get('shop_media'))
+    ok('на странице дела лента фото', A.is_visible('#bizView') and A.locator('#bvMedia .bz-gt').count()==2)
+    A.screenshot(path='shots/form_view.png')
+    A.click('#bvMedia .bz-gt >> nth=0'); A.wait_for_timeout(300); ok('фото открывается на весь экран', A.is_visible('#bvZoom') and A.inner_text('#bvZoomN')=='1 из 2'); A.click('#bvNext'); ok('листание', A.inner_text('#bvZoomN')=='2 из 2'); A.click('#bvZoomX')
+    A.click('#bvEdit'); A.wait_for_timeout(700)
+    ok('правка: вид свёрнут, фото на месте, кнопка «Сохранить», всё заполнено', A.is_visible('#bizChosen') and A.locator('#bizMedia .bz-mt:not(.add)').count()==2 and A.inner_text('#bizNext')=='Сохранить' and 'заполнено 4 из 4' in A.inner_text('#bizSub'), A.inner_text('#bizSub'))
+    A.click('#bizMedia .bz-mt:not(.add) >> nth=0 >> .bz-mx'); A.set_input_files('#bizMediaFile',['/tmp/alb/p3.jpg']); A.wait_for_timeout(1500); A.fill('#bizName','Автостёкла Мир 2'); A.click('#bizNext'); A.wait_for_timeout(2500)
+    d=json.loads(A.evaluate("localStorage.getItem('fake.db')"))
+    ok('после правки: одно фото убрано, одно добавлено, название новое', len(d['shop_media'])==2 and shops(A)[0]['name']=='Автостёкла Мир 2' and A.locator('#bvMedia .bz-gt').count()==2, d['shop_media'])
+    # без файла 37
+    A.evaluate("localStorage.setItem('fake.no37','1')"); A.click('#bvEdit'); A.wait_for_timeout(600); A.set_input_files('#bizMediaFile',['/tmp/alb/p0.jpg']); A.wait_for_timeout(1500); A.click('#bizNext'); A.wait_for_timeout(2000)
+    ok('без файла 37 страница сохраняется, про фото — подсказка', A.is_visible('#bizView') and 'файл 37' in A.inner_text('#toast'), A.inner_text('#toast')); A.evaluate("localStorage.removeItem('fake.no37')")
+    # телефон: ничего не вылезает вбок
+    A.set_viewport_size({'width':390,'height':844}); A.click('#bvEdit'); A.wait_for_timeout(600); ok('на телефоне анкета не шире экрана', side(A)==0, side(A)); A.screenshot(path='shots/form_phone.png')
+    print('ошибки страницы:',errs); bad+=len(errs)
+    b.close()
+finally:
+    srv.terminate()
+print('ИТОГ:', 'всё ok' if not bad else 'BAD %d'%bad)

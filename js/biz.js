@@ -63,51 +63,98 @@
 
   /* ---------- мастер из четырёх шагов ---------- */
   function start(page) {
-    cur = page; step = 0; group = null; info('');
+    cur = page; step = 0; group = null; info(''); choosing = !page; media = []; queue.forEach(function (x) { URL.revokeObjectURL(x.url); }); queue = []; gone = []; unmark();
+    if (page && page.id) { var pid = page.id; SRV.shopMediaList(pid).then(function (l) { if (cur && cur.id === pid) { media = l; drawMedia(); } }, function () { /* до файла 37 блок просто пуст */ }); }
     draft = page ? JSON.parse(JSON.stringify(page)) : { name: '', kind: '', items: [], city: '', area: '', street: '', mark: '', lat: null, lng: null, mode: 'place', about: '', hours: '', photo: '' };
     if (!page) { try { draft.city = (JSON.parse(window.localStorage.getItem('me.profile') || '{}') || {}).city || ''; } catch (e) { draft.city = ''; } }
     $('bizFind').value = ''; $('bizItem').value = ''; $('bizPrice').value = '';
     $('bizStreet').value = draft.street || ''; $('bizMark').value = draft.mark || ''; geoDraw('');
     $('bizCity').value = draft.city; $('bizArea').value = draft.area; $('bizName').value = draft.name; $('bizAbout').value = draft.about; $('bizHours').value = draft.hours;
-    $('bizMore').hidden = !page; $('bizTitle').textContent = page ? 'Изменить страницу' : 'Моё дело';
+    $('bizTitle').textContent = page ? 'Изменить страницу' : 'Моё дело';
     if (window.APP_ME) { window.APP_ME.hide(); }
-    $('bizView').hidden = true; $('biz').hidden = false; draw();
+    $('bizView').hidden = true; $('biz').hidden = false; draw(); $('bizBody').scrollTop = 0;
   }
-  function valid() {
-    if (step === 0) { return !!draft.kind; }
-    if (step === 1) { return draft.items.length > 0 || $('bizItem').value.trim().length > 1; }
-    if (step === 2) { return draft.city.trim().length > 1; }
-    return draft.name.trim().length > 1;
+  /* Одна анкета: все блоки на одной странице. Чего не хватает — подсвечивается при нажатии «Опубликовать». */
+  var choosing = true, media = [], queue = [], gone = [];
+  function lacks() {
+    var l = [];
+    if (draft.name.trim().length < 2) { l.push(['bzName', 'Напишите название: по нему вас запомнят.', 'bizName']); }
+    if (!draft.kind) { l.push(['bzKind', 'Выберите, чем вы занимаетесь.', 'bizFind']); }
+    if (!draft.items.length) { l.push(['bzItems', 'Добавьте хотя бы одну услугу или товар.', 'bizItem']); }
+    if (draft.city.trim().length < 2) { l.push(['bzWhere', 'Укажите город.', 'bizCity']); }
+    return l;
   }
+  function valid() { return !lacks().length; }
+  function unmark() { Array.prototype.slice.call($('biz').querySelectorAll('.bz-step.need')).forEach(function (n) { n.classList.remove('need'); }); }
+  function progress() { if (!busy) { $('bizSub').textContent = 'Одна анкета · заполнено ' + (4 - lacks().length) + ' из 4'; $('bizNext').disabled = false; } }
   function draw() {
-    Array.prototype.slice.call($('biz').querySelectorAll('.bz-step')).forEach(function (s) { s.hidden = Number(s.getAttribute('data-step')) !== step; });
-    Array.prototype.slice.call($('bizDots').children).forEach(function (d, i) { d.className = i < step ? 'done' : (i === step ? 'on' : ''); });
-    $('bizSub').textContent = 'Шаг ' + (step + 1) + ' из 4';
-    $('bizNext').textContent = step < 3 ? 'Дальше' : (cur ? 'Сохранить' : 'Опубликовать страницу');
-    $('bizNext').disabled = !valid() || busy;
-    if (step === 0) { drawKinds(); }
-    if (step === 1) { drawItems(); $('bizItemsHint').textContent = 'Вы выбрали: ' + (NAME[draft.kind] || 'своё дело') + '. Добавьте услуги или товары, хотя бы одну строку. Цену можно не указывать.'; }
-    if (step === 2) { Array.prototype.slice.call($('bizMode').children).forEach(function (b) { var on = b.getAttribute('data-mode') === draft.mode; b.classList.toggle('on', on); b.setAttribute('aria-checked', on ? 'true' : 'false'); }); }
-    if (step === 3) { drawPic(); }
-    $('bizBody').scrollTop = 0;
+    $('bizNext').textContent = cur ? 'Сохранить' : 'Опубликовать страницу'; $('bizNext').disabled = busy;
+    drawKinds(); drawItems(); drawPic(); drawMedia(); progress();
+    $('bizItemsHint').textContent = 'Добавьте услуги или товары, хотя бы одну строку. Цену можно не указывать.';
+    Array.prototype.slice.call($('bizMode').children).forEach(function (b) { var on = b.getAttribute('data-mode') === draft.mode; b.classList.toggle('on', on); b.setAttribute('aria-checked', on ? 'true' : 'false'); });
+  }
+  function pickKind(id) { draft.kind = id; choosing = false; group = null; $('bizFind').value = ''; info(''); $('bzKind').classList.remove('need'); drawKinds(); progress(); }
+  /* ---------- фото и видео для рекламы ---------- */
+  function drawMedia() {
+    var box = $('bizMedia'); box.textContent = '';
+    function tile(src, video, onX) {
+      var t = el('div', 'bz-mt' + (video ? ' video' : '')); if (src) { var im = el('img'); im.alt = ''; im.src = src; t.appendChild(im); }
+      if (video) { t.appendChild(el('span', 'bz-mplay', '▶')); }
+      var x = el('button', 'bz-mx', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Убрать'); x.addEventListener('click', onX); t.appendChild(x); box.appendChild(t);
+    }
+    media.forEach(function (m) { tile(SRV.shopMediaUrl(m.thumb || (m.kind === 'photo' ? m.path : '')), m.kind === 'video', function () { gone.push(m.id); media = media.filter(function (q) { return q !== m; }); drawMedia(); }); });
+    queue.forEach(function (x) { tile(x.url, x.kind === 'video', function () { URL.revokeObjectURL(x.url); queue = queue.filter(function (q) { return q !== x; }); drawMedia(); }); });
+    if (media.length + queue.length < 30) {
+      var add = el('button', 'bz-mt add'); add.type = 'button'; add.id = 'bizMediaAdd'; add.appendChild(el('b', '', '+')); add.appendChild(el('small', '', 'Фото и видео'));
+      add.addEventListener('click', function () { $('bizMediaFile').click(); }); box.appendChild(add);
+    }
+  }
+  $('bizMediaFile').addEventListener('change', function () {
+    var files = Array.prototype.slice.call(this.files || []), room = 30 - media.length - queue.length, bad = 0; this.value = '';
+    if (files.length > room) { toast('На странице может быть до 30 фото и видео. Лишние не добавлены.'); files = files.slice(0, Math.max(0, room)); }
+    if (!files.length || !window.APP_ALBUMS) { return; }
+    var box = $('bizMedia'), wait = el('p', 'bz-hint', 'Готовлю файлы…'); box.parentNode.insertBefore(wait, box);
+    files.reduce(function (chain, f) {
+      return chain.then(function () { return window.APP_ALBUMS.prep(f).then(function (x) { x.url = URL.createObjectURL(x.thumb || x.main); if (!x.thumb && x.kind === 'video') { URL.revokeObjectURL(x.url); x.url = ''; } queue.push(x); drawMedia(); }, function (e) { bad += 1; toast((e && e.message) || 'Файл не подошёл.'); }); });
+    }, Promise.resolve()).then(function () { if (wait.parentNode) { wait.parentNode.removeChild(wait); } void bad; });
+  });
+  /* после сохранения страницы: убрать снятые файлы и загрузить новые по одному */
+  function sendMedia(id) {
+    var todo = queue.slice(), total = todo.length, failed = 0, missing37 = false;
+    return Promise.all(gone.map(function (g) { return SRV.shopMediaDelete(g).catch(function () { /* файл уже убран */ }); })).then(function () {
+      return todo.reduce(function (chain, x, i) {
+        return chain.then(function () {
+          if (missing37) { return; }
+          $('bizNext').textContent = 'Загружаю фото ' + (i + 1) + ' из ' + total + '…';
+          var stamp = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+          return SRV.shopMediaUpload(id, x.main, stamp + '.' + x.ext, x.mime).then(function (path) {
+            return (x.thumb ? SRV.shopMediaUpload(id, x.thumb, stamp + '.t.jpg', 'image/jpeg').catch(function () { return ''; }) : Promise.resolve('')).then(function (th) { return SRV.shopMediaAdd(id, path, th, x.kind, x.w, x.h); });
+          }).catch(function (e) { failed += 1; if (e && e.noFn || /bucket/i.test(String(e && e.message))) { missing37 = true; } });
+        });
+      }, Promise.resolve());
+    }).then(function () {
+      queue.forEach(function (x) { if (x.url) { URL.revokeObjectURL(x.url); } }); queue = []; gone = [];
+      if (missing37) { toast('Страница сохранена. Фото и видео включатся после обновления базы: файл 37.'); } else if (failed) { toast('Страница сохранена. Не загрузилось файлов: ' + failed + '. Откройте «Изменить» и добавьте их ещё раз.'); }
+    });
   }
   function kindBtn(k) {
     var b = el('button', 'bz-kind-b' + (draft.kind === k.id ? ' on' : ''), k.name); b.type = 'button';
-    b.addEventListener('click', function () { draft.kind = k.id; step = 1; info(''); draw(); });
+    b.addEventListener('click', function () { pickKind(k.id); });
     return b;
   }
   function drawKinds() {
     var box = $('bizKinds'), q = $('bizFind').value.trim().toLowerCase().replace(/ё/g, 'е'); box.textContent = '';
+    var done = !!draft.kind && !choosing; $('bizChosen').hidden = !done; $('bizFind').hidden = done; box.hidden = done; if (done) { $('bizChosenName').textContent = NAME[draft.kind] || 'Своё дело'; return; }
     if (q.length > 1) {
       var hit = []; GROUPS.forEach(function (g) { g.kinds.forEach(function (k) { if (k.name.toLowerCase().replace(/ё/g, 'е').indexOf(q) >= 0) { hit.push(k); } }); });
       /* слова человека могут не совпасть с названием: спрашиваем тот же справочник, которым пользуется СЭМ */
       if (!hit.length && CAT && CAT.find) { try { var f = CAT.find(q); if (f && f.id && NAME[String(f.id).toLowerCase()]) { hit.push({ id: String(f.id).toLowerCase(), name: NAME[String(f.id).toLowerCase()] }); } } catch (e) { /* справочник не понял слово */ } }
-      if (!hit.length) { box.appendChild(el('p', 'bz-none', 'Такого вида в списке нет. Выберите «Другое дело» и назовите его сами на последнем шаге.')); hit = [{ id: 'other', name: 'Другое дело' }]; }
+      if (!hit.length) { box.appendChild(el('p', 'bz-none', 'Такого вида в списке нет. Выберите «Другое дело» и назовите его сами в поле «Название».')); hit = [{ id: 'other', name: 'Другое дело' }]; }
       hit.slice(0, 24).forEach(function (k) { box.appendChild(kindBtn(k)); });
       return;
     }
     if (!group) {
-      GROUPS.forEach(function (g) { var b = el('button', 'bz-group' + (g.kinds.some(function (k) { return k.id === draft.kind; }) ? ' on' : ''), g.name); b.type = 'button'; b.appendChild(el('i', '', String(g.kinds.length))); b.addEventListener('click', function () { if (g.kinds.length === 1) { draft.kind = g.kinds[0].id; step = 1; draw(); return; } group = g; drawKinds(); $('bizBody').scrollTop = 0; }); box.appendChild(b); });
+      GROUPS.forEach(function (g) { var b = el('button', 'bz-group' + (g.kinds.some(function (k) { return k.id === draft.kind; }) ? ' on' : ''), g.name); b.type = 'button'; b.appendChild(el('i', '', String(g.kinds.length))); b.addEventListener('click', function () { if (g.kinds.length === 1) { pickKind(g.kinds[0].id); return; } group = g; drawKinds(); }); box.appendChild(b); });
       return;
     }
     var back = el('button', 'bz-group back', '← ' + group.name); back.type = 'button'; back.addEventListener('click', function () { group = null; drawKinds(); }); box.appendChild(back);
@@ -119,7 +166,7 @@
       var row = el('div', 'bz-item'); row.appendChild(el('span', 'bz-item-t', it.t));
       if (it.p) { row.appendChild(el('span', 'bz-item-p', 'от ' + it.p)); }
       var x = el('button', 'bz-item-x', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Убрать: ' + it.t);
-      x.addEventListener('click', function () { draft.items.splice(i, 1); drawItems(); $('bizNext').disabled = !valid(); }); row.appendChild(x); box.appendChild(row);
+      x.addEventListener('click', function () { draft.items.splice(i, 1); drawItems(); progress(); }); row.appendChild(x); box.appendChild(row);
     });
     $('bizAdd').disabled = draft.items.length >= 12;
   }
@@ -129,7 +176,7 @@
     if (draft.items.length >= 12) { info('Не больше 12 строк: оставьте главное.', true); return false; }
     if (draft.items.some(function (x) { return x.t.toLowerCase() === t.toLowerCase(); })) { info('Такая строка уже есть.', true); return false; }
     draft.items.push(p ? { t: t, p: p } : { t: t }); $('bizItem').value = ''; $('bizPrice').value = ''; info('');
-    drawItems(); $('bizNext').disabled = !valid(); $('bizItem').focus(); return true;
+    drawItems(); $('bzItems').classList.remove('need'); progress(); $('bizItem').focus(); return true;
   }
   function drawPic() {
     var n = $('bizPicIn'); n.textContent = '';
@@ -151,11 +198,11 @@
     busy = true; $('bizNext').disabled = true; $('bizNext').textContent = 'Сохраняю…'; info('');
     var d = { name: draft.name.trim(), kind: draft.kind, items: draft.items, city: draft.city.trim(), area: draft.area.trim(), street: (draft.street || '').trim(), mark: (draft.mark || '').trim(), lat: draft.lat, lng: draft.lng, mode: draft.mode, about: draft.about.trim(), hours: draft.hours.trim(), photo: draft.photo };
     SRV.saveShop(cur ? cur.id : null, d).then(function (id) {
-      busy = false; d.id = id; d.created_at = cur ? cur.created_at : new Date().toISOString();
+      d.id = id; d.created_at = cur ? cur.created_at : new Date().toISOString();
       if (cur) { pages[pages.indexOf(cur)] = d; } else { pages.push(d); }
       var lost = SRV.hasAddress && !SRV.hasAddress() && (d.street || d.mark || typeof d.lat === 'number');
-      keep(); $('biz').hidden = true; openView(d, !cur);
-      if (lost) { toast('Страница сохранена. Улица, ориентир и точка сохранятся после обновления базы.'); }
+      var fresh = !cur; keep();
+      return sendMedia(id).then(function () { busy = false; $('biz').hidden = true; openView(d, fresh); if (lost) { toast('Страница сохранена. Улица, ориентир и точка сохранятся после обновления базы.'); } });
     }).catch(function (e) {
       busy = false; draw();
       var why = String((e && e.message) || '') + ' ' + String((e && e.code) || '');
@@ -166,23 +213,28 @@
     });
   }
   $('bizNext').addEventListener('click', function () {
-    if (step === 1 && $('bizItem').value.trim().length > 1) { addItem(); }
-    if (!valid() || (step === 1 && !draft.items.length)) { return; }
-    if (step < 3) { step += 1; info(''); draw(); if (step === 3 && !draft.name) { $('bizName').focus(); } return; }
+    if ($('bizItem').value.trim().length > 1) { addItem(); }
+    var l = lacks(); unmark();
+    if (l.length) {
+      l.forEach(function (x) { $(x[0]).classList.add('need'); });
+      info(l.length === 1 ? l[0][1] : 'Осталось заполнить блоков: ' + l.length + '. Они подсвечены.', true);
+      toast(l[0][1]); $(l[0][0]).scrollIntoView({ block: 'start', behavior: 'smooth' }); var f = $(l[0][2]); if (f && !f.hidden) { window.setTimeout(function () { f.focus({ preventScroll: true }); }, 350); }
+      return;
+    }
     publish();
   });
   $('bizBack').addEventListener('click', function () {
-    if (step === 0 && group && $('bizFind').value.trim().length < 2) { group = null; drawKinds(); return; }
-    if (step > 0) { step -= 1; info(''); draw(); return; }
+    if (choosing && group && $('bizFind').value.trim().length < 2) { group = null; drawKinds(); return; }
     $('biz').hidden = true; if (cur) { openView(cur); } else if (window.APP_COMM && window.APP_COMM.claim()) { return; } else if (window.APP_FEED && window.APP_FEED.claim()) { return; } else if (window.APP_ME) { window.APP_ME.open(); }
   });
+  $('bizChange').addEventListener('click', function () { choosing = true; group = null; drawKinds(); $('bizFind').focus(); });
   $('bizFind').addEventListener('input', drawKinds);
   $('bizAdd').addEventListener('click', addItem);
-  $('bizItem').addEventListener('input', function () { $('bizNext').disabled = !valid() || busy; });
+  $('bizItem').addEventListener('input', function () { progress(); });
   $('bizItem').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); addItem(); } });
   $('bizPrice').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); addItem(); } });
   $('bizPrice').addEventListener('input', function () { var v = this.value.replace(/[^0-9]/g, '').slice(0, 7); if (v !== this.value) { this.value = v; } });
-  $('bizCity').addEventListener('input', function () { draft.city = this.value; $('bizNext').disabled = !valid(); });
+  $('bizCity').addEventListener('input', function () { draft.city = this.value; $('bzWhere').classList.remove('need'); progress(); });
   /* подсказки района: человек набирает пару букв и выбирает готовое название, а не пишет как придётся */
   function sug() {
     var box = $('bizSug'), q = $('bizArea').value.trim(), list = window.APP_PLACES && q ? window.APP_PLACES.suggest(q, 6).filter(function (n) { return n !== q; }) : [];
@@ -211,7 +263,7 @@
       geoDraw(e && e.code === 1 ? 'Вы не разрешили определять место. Это можно включить в настройках браузера для этого сайта, или просто укажите район.' : 'Не получилось определить место. Попробуйте на улице или укажите район.', true);
     }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 });
   });
-  $('bizName').addEventListener('input', function () { draft.name = this.value; $('bizNext').disabled = !valid(); });
+  $('bizName').addEventListener('input', function () { draft.name = this.value; $('bzName').classList.remove('need'); progress(); });
   $('bizAbout').addEventListener('input', function () { draft.about = this.value; });
   $('bizHours').addEventListener('input', function () { draft.hours = this.value; });
   Array.prototype.slice.call($('bizMode').children).forEach(function (b) { b.addEventListener('click', function () { draft.mode = b.getAttribute('data-mode'); draw(); }); });
@@ -228,6 +280,29 @@
     var done = parts.filter(function (x) { return x[0]; }).length, next = parts.filter(function (x) { return !x[0]; })[0];
     return { pct: Math.round((2 + done) / (2 + parts.length) * 100), tip: next ? next[1] : 'Страница заполнена полностью.' };
   }
+  /* Фото и видео на странице дела: лента маленьких картинок, касание открывает на весь экран. */
+  var gal = [], galAt = 0;
+  function showMedia(p) {
+    var box = $('bvMedia'); box.textContent = ''; box.hidden = true; gal = []; if (!p.id) { return; }
+    SRV.shopMediaList(p.id).then(function (list) {
+      if (viewing !== p || !list.length) { return; } gal = list; box.hidden = false;
+      list.forEach(function (m, i) {
+        var t = el('button', 'bz-gt' + (m.kind === 'video' ? ' video' : '')); t.type = 'button'; t.setAttribute('aria-label', m.kind === 'video' ? 'Видео' : 'Фото'); t.style.animationDelay = (i * 0.040) + 's';
+        var src = SRV.shopMediaUrl(m.thumb || (m.kind === 'photo' ? m.path : '')); if (src) { var im = el('img'); im.loading = 'lazy'; im.alt = ''; im.src = src; t.appendChild(im); }
+        if (m.kind === 'video') { t.appendChild(el('span', 'bz-mplay', '▶')); }
+        t.addEventListener('click', function () { galAt = i; $('bvZoom').hidden = false; zoom(); }); box.appendChild(t);
+      });
+    }, function () { /* до файла 37 галереи нет */ });
+  }
+  function zoom() {
+    var m = gal[galAt], st = $('bvStage'); if (!m) { $('bvZoom').hidden = true; return; } st.textContent = '';
+    $('bvZoomN').textContent = (galAt + 1) + ' из ' + gal.length; $('bvPrev').hidden = galAt === 0; $('bvNext').hidden = galAt >= gal.length - 1;
+    var n; if (m.kind === 'video') { n = el('video'); n.controls = true; n.playsInline = true; n.preload = 'metadata'; if (m.thumb) { n.poster = SRV.shopMediaUrl(m.thumb); } } else { n = el('img'); n.alt = ''; }
+    n.src = SRV.shopMediaUrl(m.path); st.appendChild(n);
+  }
+  $('bvZoomX').addEventListener('click', function () { $('bvZoom').hidden = true; $('bvStage').textContent = ''; });
+  $('bvPrev').addEventListener('click', function () { if (galAt > 0) { galAt -= 1; zoom(); } });
+  $('bvNext').addEventListener('click', function () { if (galAt < gal.length - 1) { galAt += 1; zoom(); } });
   function openView(p, fresh) {
     viewing = p; var own = pages.indexOf(p) >= 0, pic = $('bvPic');
     pic.textContent = ''; if (p.photo) { var im = el('img'); im.src = p.photo; im.alt = ''; pic.appendChild(im); } else { pic.textContent = (p.name || 'Д').charAt(0).toUpperCase(); }
@@ -239,6 +314,7 @@
     $('bvHours').textContent = p.hours ? 'Часы работы: ' + p.hours : ''; $('bvHours').hidden = !p.hours;
     var box = $('bvItems'); box.textContent = '';
     (p.items || []).forEach(function (it, i) { var r = el('div', 'bz-line'); r.style.animationDelay = (i * 0.05) + 's'; r.appendChild(el('span', '', it.t)); if (it.p) { r.appendChild(el('strong', '', 'от ' + it.p + ' ман.')); } box.appendChild(r); });
+    showMedia(p);
     $('bvOwner').hidden = !own; $('bvSecret').hidden = !own; $('bvPower').hidden = !own;
     if (own) { var w = power(p); $('bvBar').style.width = w.pct + '%'; $('bvPct').textContent = 'Заполнено на ' + w.pct + '%'; $('bvTip').textContent = w.tip; }
     $('bvDel').textContent = 'Удалить'; $('bvDel').removeAttribute('data-sure');

@@ -444,6 +444,14 @@
         var map = {}; (r.data || []).forEach(function (x, i) { if (x && x.signedUrl) { map[x.path || paths[i]] = x.signedUrl; } }); return map;
       });
     },
+    /* фото и видео страницы дела (файл 37): открытое хранилище, папка «человек/страница» */
+    shopMediaList: function (shop) { return rpcN('shop_media_list', { s: shop }).then(function (d) { return d || []; }); },
+    shopMediaAdd: function (shop, path, thumb, kind, w, h) { return rpcN('shop_media_add', { s: shop, p: path, th: thumb || '', k: kind, ww: w || 0, hh: h || 0 }); },
+    shopMediaDelete: function (id) { return rpcN('shop_media_delete', { i: id }).then(function (paths) { var l = (paths || []).filter(Boolean); if (l.length) { client.storage.from('shops').remove(l).then(function () {}, function () {}); } }); },
+    shopMediaUpload: function (shop, blob, name, mime) {
+      return ready().then(function (u) { var path = u.id + '/' + shop + '/' + name; return client.storage.from('shops').upload(path, blob, { contentType: mime, upsert: false, cacheControl: '31536000' }).then(function (r) { if (r.error) { fail(r.error); } return path; }); });
+    },
+    shopMediaUrl: function (path) { return path ? client.storage.from('shops').getPublicUrl(path).data.publicUrl : ''; },
     roomSet: function (id, d) { return rpcN('room_set', { r: id, re: 'reacts' in d ? d.reacts : null, wa: 'write_all' in d ? d.write_all : null, ma: 'media_all' in d ? d.media_all : null, sg: 'sign' in d ? d.sign : null }); },
     roomPeople: function (id, what, q, skip) { return rpcN('room_people', { r: id, what: what || 'all', q: q || '', skip: skip || 0 }).then(function (d) { return d || []; }); },
     roomAdmin: function (id, person, make) { return rpcN('room_admin', { r: id, p: person, make: !!make }); },
