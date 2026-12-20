@@ -201,7 +201,7 @@
         q = afterId ? q.gt('id', afterId).order('id').limit(200) : q.order('id', { ascending: false }).limit(80);
         return rows(q).then(function (list) {
           if (!afterId) { list.reverse(); }
-          return list.map(function (m) { return { id: m.id, text: m.text, at: m.created_at, mine: m.sender === u.id, read: !!m.read_at, star: !!m.starred, kind: m.kind || 'text', file: m.file || '', dur: m.dur || 0, meta: m.meta || null }; });
+          return list.map(function (m) { return { id: m.id, text: m.text, at: m.created_at, mine: m.sender === u.id, read: !!m.read_at, star: !!m.starred, kind: m.kind || 'text', file: m.file || '', dur: m.dur || 0, meta: m.meta || null, reply: m.reply || null, fwd: m.fwd || '' }; });
         });
       });
     },
@@ -211,11 +211,24 @@
         return one(client.from('messages').select('id').eq('chat_id', chatId).eq('sender', u.id).not('read_at', 'is', null).order('id', { ascending: false }).limit(1));
       }).then(function (row) { return row ? row.id : 0; });
     },
-    sendMessage: function (chatId, text, media) {
-      var row = { chat_id: chatId, text: text };
+    /* extra: { reply: номер сообщения, на которое отвечаем; fwd: от кого переслано }. До файла 35 этих столбцов нет: тогда шлём без них. */
+    sendMessage: function (chatId, text, media, extra) {
+      var row = { chat_id: chatId, text: text }, plus = false;
       if (media) { row.kind = media.kind; if (media.file) { row.file = media.file; } if (media.dur) { row.dur = media.dur; } if (media.meta) { row.meta = media.meta; } }
-      return ready().then(function () { return one(client.from('messages').insert(row).select()); })
-        .then(function (m) { if (m.kind !== 'call') { api.notify(chatId, 'msg'); } return { id: m.id, text: m.text, at: m.created_at, mine: true, read: false, kind: m.kind || 'text', file: m.file || '', dur: m.dur || 0, meta: m.meta || null }; });
+      if (extra && extra.reply) { row.reply = extra.reply; plus = true; } if (extra && extra.fwd) { row.fwd = String(extra.fwd).slice(0, 80); plus = true; }
+      var put = function (r) { return one(client.from('messages').insert(r).select()); };
+      return ready().then(function () { return put(row); })
+        .catch(function (e) { if (plus && (noCol(e) || /permission denied/i.test(String(e.message)))) { delete row.reply; delete row.fwd; return put(row); } throw e; })
+        .then(function (m) { if (m.kind !== 'call') { api.notify(chatId, 'msg'); } return { id: m.id, text: m.text, at: m.created_at, mine: true, read: false, kind: m.kind || 'text', file: m.file || '', dur: m.dur || 0, meta: m.meta || null, reply: m.reply || null, fwd: m.fwd || '' }; });
+    },
+    msgPin: function (id, on) { return rpcN('msg_pin', { m: id, pin: !!on }); },
+    msgPins: function (chatId) { return rpcN('msg_pins_list', { c: chatId }).then(function (d) { return d || []; }); },
+    /* Копия файла в другой чат: без неё получатель пересланного не смог бы его открыть. */
+    copyChatFile: function (path, toChat) {
+      return ready().then(function (u) {
+        var to = toChat + '/' + u.id + '/' + Date.now().toString(36) + '-' + String(path).split('/').pop();
+        return client.storage.from('chat-files').copy(path, to).then(function (r) { if (r.error) { fail(r.error); } return to; });
+      });
     },
     /* Файл чата: лежит в закрытом хранилище в папке «чат/отправитель». Открыть его могут только двое собеседников. */
     uploadChatFile: function (chatId, blob, name, mime) {

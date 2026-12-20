@@ -9,7 +9,7 @@
     /* как база 22: писать может только тот, у кого есть учётная запись и согласие с условиями (проверка включается флагом fake.needreg) */
     function isReg() { var d0 = db(), u0 = me(); if (!u0) { return false; } if (u0.id === 'op') { return true; } var a0 = (d0.accounts || {})[u0.id]; return !!(a0 && (a0.phone || a0.email)) && (d0.terms_log || []).some(function (x) { return x.person === u0.id; }); }
     function regd() { return localStorage.getItem('fake.needreg') !== '1' || isReg(); }
-    var READS = /^(is_registered|terms_accept|terms_mine|account_save|my_|post_boosts$|post_counts$|post_stars_of$|promo_info$|wallet_me$|wallet_total$|room_search$|room_mine$|room_feed$|room_seen$|room_state$|room_info$|room_people$|room_pins_list$|room_bans_list$|person_trust$)/;
+    var READS = /^(is_registered|terms_accept|terms_mine|account_save|my_|post_boosts$|post_counts$|post_stars_of$|promo_info$|wallet_me$|wallet_total$|room_search$|room_mine$|room_feed$|room_seen$|room_state$|room_info$|room_people$|room_pins_list$|room_bans_list$|msg_pins_list$|person_trust$)/;
     function Q(t) { this.t = t; this.f = []; this.op = 'select'; }
     Q.prototype.select = function (c) { if (c) { this.cols = c; } return this; };
     Q.prototype.insert = function (o) { this.op = 'insert'; this.p = o; return this; };
@@ -73,11 +73,12 @@
           var card = Object.assign({ id: u.id, created_at: new Date().toISOString(), seen_at: new Date().toISOString() }, this.p); rows.push(card); put(d); return { data: [card], error: null };
         }
         if (this.t === 'messages') {
+          if (('reply' in this.p || 'fwd' in this.p) && localStorage.getItem('fake.nochat35') === '1') { return { data: null, error: { code: 'PGRST204', message: "Could not find the 'reply' column of 'messages' in the schema cache" } }; }
           var chat = (d.chats || []).filter(function (c) { return c.id === self.p.chat_id && (c.a === u.id || c.b === u.id); })[0];
           var other = chat && (chat.a === u.id ? chat.b : chat.a);
           if (!chat || (d.blocks || []).some(function (b) { return b.blocker === other && b.blocked === u.id; })) { return { data: null, error: { code: '42501', message: 'new row violates row-level security policy' } }; }
           var seq = Number(localStorage.getItem('fake.seq') || '0') + 1; localStorage.setItem('fake.seq', String(seq));
-          var msg = { id: seq, chat_id: chat.id, sender: u.id, created_at: new Date().toISOString(), text: this.p.text, read_at: null, kind: this.p.kind || 'text', file: this.p.file || null, dur: this.p.dur || null, meta: this.p.meta || null };
+          var msg = { id: seq, chat_id: chat.id, sender: u.id, created_at: new Date().toISOString(), text: this.p.text, read_at: null, kind: this.p.kind || 'text', file: this.p.file || null, dur: this.p.dur || null, meta: this.p.meta || null, reply: this.p.reply && (d.messages || []).some(function (x) { return x.id === self.p.reply && x.chat_id === chat.id; }) ? this.p.reply : null, fwd: this.p.fwd || '' };
           if (this.p.kind && localStorage.getItem('fake.nomedia') === '1') { return { data: null, error: { code: 'PGRST204', message: "Could not find the 'kind' column of 'messages' in the schema cache" } }; }
           if (msg.file && msg.file.indexOf(chat.id + '/' + u.id + '/') !== 0) { return { data: null, error: { code: '42501', message: 'new row violates row-level security policy' } }; }
           rows.push(msg); chat.last_at = msg.created_at; chat.last_text = msg.text; chat.last_sender = u.id; put(d); return { data: [msg], error: null };
@@ -128,6 +129,14 @@ rows = rows.filter(function (r) { return r.id === u.id; });
         if (name === 'is_registered') { if (localStorage.getItem('fake.noterms') === '1' || localStorage.getItem('fake.needreg') !== '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.is_registered' } }); } return Promise.resolve({ data: isReg(), error: null }); }
         if (!READS.test(name) && !regd()) { return Promise.resolve({ data: null, error: { code: 'P0001', message: 'Сначала зарегистрируйтесь: войдите по номеру или почте и примите условия.' } }); }
         if (name === 'my_posts') { if (localStorage.getItem('fake.noposts') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'no function' } }); } var pd = db(), pu = me(); return Promise.resolve({ data: (pd.posts || []).filter(function (r) { return r.author === pu.id; }).map(function (r) { return r.id; }), error: null }); }
+        if (name === 'msg_pin' || name === 'msg_pins_list') {
+          if (localStorage.getItem('fake.nochat35') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + name } }); }
+          var kd = db(), ku = me(); kd.msg_pins = kd.msg_pins || [];
+          if (name === 'msg_pins_list') { return Promise.resolve({ data: kd.msg_pins.filter(function (k) { return k.person === ku.id && k.chat_id === args.c; }).reverse().map(function (k) { var x = (kd.messages || []).filter(function (q) { return q.id === k.msg; })[0]; return x ? { id: x.id, body: String(x.text || '').slice(0, 140), kind: x.kind || 'text' } : null; }).filter(Boolean), error: null }); }
+          var km = (kd.messages || []).filter(function (q) { return q.id === args.m; })[0]; kd.msg_pins = kd.msg_pins.filter(function (k) { return !(k.person === ku.id && k.msg === args.m); });
+          if (args.pin !== false) { if (!km) { return Promise.resolve({ data: null, error: { code: 'P0001', message: 'Сообщение не найдено.' } }); } kd.msg_pins.push({ person: ku.id, msg: km.id, chat_id: km.chat_id }); }
+          put(kd); return Promise.resolve({ data: null, error: null });
+        }
         if (name === 'person_trust') { if (localStorage.getItem('fake.notrust') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.person_trust' } }); } var tp = (db().people || []).filter(function (x) { return x.id === args.p; })[0]; return Promise.resolve({ data: tp ? { since: tp.created_at, name_at: tp.name_at || null, photo_at: tp.photo_at || null, rooms: 1 } : null, error: null }); }
         if (/^room_/.test(name)) {
           if (localStorage.getItem('fake.norooms') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + name } }); }

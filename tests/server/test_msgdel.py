@@ -37,7 +37,7 @@ try:
     ok('у А четыре сообщения', texts(A)==['Первое','Второе','Третье','Ответ Айки'], texts(A))
     hold(A,'#chLog .ch-msg.mine >> nth=0')
     acts=A.locator('#chAct .ch-act-i').all_inner_texts()
-    ok('удержание своего: меню Копировать / Выбрать / Удалить', acts==['Копировать','Выбрать','Удалить'] and A.is_hidden('#chReactRow'), acts)
+    ok('удержание своего: меню Копировать / Выбрать / Удалить', acts==['Ответить','Копировать','Переслать','Закрепить у себя','Выбрать','Удалить'] and A.is_hidden('#chReactRow'), acts)
     ok('текст не выделился', A.evaluate("String(window.getSelection())")=='')
     A.screenshot(path='shots/md_menu.png')
     A.click('#chAct .ch-act-i >> text=Выбрать'); A.wait_for_timeout(250)

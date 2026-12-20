@@ -1,0 +1,66 @@
+-- СЭМ: личный чат — ответ на сообщение, пересылка и личные закрепления.
+-- Закрепление личное: каждый закрепляет у себя, собеседник этого не видит.
+-- Выполнять после файла 34. Можно запускать повторно.
+
+alter table public.messages add column if not exists reply bigint;
+alter table public.messages add column if not exists fwd text not null default '';
+alter table public.messages drop constraint if exists messages_fwd_len;
+alter table public.messages add constraint messages_fwd_len check (char_length(fwd) <= 80);
+grant insert (chat_id, text, kind, file, dur, meta, reply, fwd) on public.messages to authenticated;
+
+-- Отвечать можно только на сообщение из этого же чата: чужой номер просто отбрасывается.
+create or replace function public.msg_reply_guard() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.reply is not null and not exists (select 1 from public.messages m where m.id = new.reply and m.chat_id = new.chat_id) then new.reply := null; end if;
+  return new;
+end $$;
+drop trigger if exists msg_reply_guard on public.messages;
+create trigger msg_reply_guard before insert on public.messages for each row execute function public.msg_reply_guard();
+
+create table if not exists public.msg_pins (
+  person uuid not null references auth.users (id) on delete cascade,
+  msg bigint not null references public.messages (id) on delete cascade,
+  chat_id uuid not null references public.chats (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (person, msg)
+);
+create index if not exists msg_pins_mine on public.msg_pins (person, chat_id, created_at desc);
+alter table public.msg_pins enable row level security;
+revoke all on public.msg_pins from anon, authenticated;
+
+-- Закрепить или открепить у себя. Только в своём чате. Не больше 50 на чат.
+create or replace function public.msg_pin(m bigint, pin boolean) returns void
+language plpgsql security definer set search_path = public as $$
+declare c uuid;
+begin
+  if auth.uid() is null then raise exception 'нужен вход'; end if;
+  if not coalesce(pin, true) then delete from public.msg_pins where person = auth.uid() and msg = m; return; end if;
+  select chat_id into c from public.messages where id = m;
+  if c is null or public.chat_other(c) is null then raise exception 'Сообщение не найдено.'; end if;
+  if (select count(*) from public.msg_pins where person = auth.uid() and chat_id = c) >= 50 then raise exception 'Закреплено уже 50 сообщений. Открепите лишние.'; end if;
+  insert into public.msg_pins (person, msg, chat_id) values (auth.uid(), m, c) on conflict do nothing;
+end $$;
+
+-- Мои закрепления в чате: новые первыми
+create or replace function public.msg_pins_list(c uuid)
+returns table (id bigint, body text, kind text)
+language sql stable security definer set search_path = public as $$
+  select m.id, left(m.text, 140), coalesce(m.kind, 'text')
+  from public.msg_pins k join public.messages m on m.id = k.msg
+  where k.person = auth.uid() and k.chat_id = c and public.chat_other(c) is not null
+  order by k.created_at desc limit 50;
+$$;
+
+revoke all on function public.msg_pin(bigint, boolean), public.msg_pins_list(uuid) from public, anon;
+grant execute on function public.msg_pin(bigint, boolean), public.msg_pins_list(uuid) to authenticated;
+revoke all on function public.msg_reply_guard() from public, anon, authenticated;
+
+do $$
+begin
+  if to_regprocedure('public.need_registered()') is null then return; end if;
+  drop trigger if exists sam_registered on public.msg_pins;
+  create trigger sam_registered before insert or update or delete on public.msg_pins for each statement execute function public.need_registered();
+end $$;
+
+notify pgrst, 'reload schema';

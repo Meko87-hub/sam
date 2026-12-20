@@ -174,6 +174,14 @@
   }
 
   /* ---------- переписка ---------- */
+  /* Коротко о сообщении: для цитаты, полоски ответа и закреплений. */
+  var KIND_NAME = { photo: 'Фото', voice: 'Голосовое сообщение', file: 'Файл', music: 'Музыка', place: 'Место', contact: 'Контакт', call: 'Звонок' };
+  function brief(m) { return (!m.kind || m.kind === 'text') ? String(m.text || '').slice(0, 120) : (KIND_NAME[m.kind] || 'Вложение'); }
+  function jump(id) {
+    var o = $('chLog').querySelector('.ch-msg[data-id="' + id + '"]');
+    if (!o) { toast('Это сообщение выше в переписке.'); return; }
+    o.scrollIntoView({ block: 'center', behavior: 'smooth' }); o.classList.add('flash'); window.setTimeout(function () { o.classList.remove('flash'); }, 1400);
+  }
   function bubble(m, prev) {
     var frag = document.createDocumentFragment();
     if (!prev || dayKey(prev.at) !== dayKey(m.at)) { frag.appendChild(el('div', 'ch-day', dayName(m.at))); }
@@ -182,6 +190,12 @@
     b.setAttribute('data-id', m.id);
     /* после появления пузырь становится обычным: отметка «новый» нужна только на время эффекта */
     if (fresh) { window.setTimeout(function () { b.classList.remove('new'); }, 1300); }
+    if (m.fwd) { b.appendChild(el('span', 'ch-fwd', 'Переслано от: ' + m.fwd)); }
+    if (m.reply) {
+      var src = msgs.filter(function (x) { return x.id === m.reply; })[0], qt = el('button', 'ch-quote'); qt.type = 'button';
+      qt.appendChild(el('b', '', src ? (src.mine ? 'Вы' : (cur.other.name || 'Собеседник')) : 'Сообщение')); qt.appendChild(el('span', '', src ? brief(src) : 'выше в переписке'));
+      qt.addEventListener('click', function (ev) { ev.stopPropagation(); jump(m.reply); }); b.appendChild(qt);
+    }
     if (m.kind === 'photo') { b.classList.add('pic'); b.appendChild(photoNode(m)); }
     else if (m.kind === 'voice') { b.classList.add('voice'); b.appendChild(voiceNode(m)); }
     else if (KINDS[m.kind] && m.meta) { b.classList.add('att', 'att-' + m.kind); b.appendChild(KINDS[m.kind](m)); }
@@ -275,6 +289,9 @@
   var pressTimer = null, pressed = null;
   function closeReact() { $('chReact').hidden = true; if (pressed) { pressed.node.classList.remove('held'); pressed.node.removeAttribute('data-held'); } pressed = null; }
   var ICON = {
+    reply: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7L4 12l5 5M4 12h9a7 7 0 017 7"></path></svg>',
+    fwd: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 7l5 5-5 5M20 12h-9a7 7 0 00-7 7"></path></svg>',
+    pin: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4l5.5 5.5-3 1-3.5 3.5.5 4L12 20l-3.500-4.500L4 20l4.500-4.500L4 12l2-2 4 .5L13.5 7z"></path></svg>',
     copy: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="8.5" y="8.5" width="11" height="11" rx="2.5"></rect><path d="M15.5 5.5a2 2 0 00-2-2h-7a2 2 0 00-2 2v7a2 2 0 002 2"></path></svg>',
     pick: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"></circle><path d="M8.3 12.2l2.5 2.5 5-5.2"></path></svg>',
     del: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 7h15M9.5 7V4.8h5V7M6.5 7l.9 12.2a1.8 1.8 0 001.8 1.6h5.6a1.8 1.8 0 001.8-1.6L17.5 7M10.2 10.8v6.2M13.8 10.8v6.2"></path></svg>'
@@ -297,9 +314,17 @@
       b.appendChild(el('span', '', label)); var ic = el('i'); ic.innerHTML = icon; b.appendChild(ic);
       b.addEventListener('click', function (ev) { ev.stopPropagation(); closeReact(); fn(); }); act.appendChild(b);
     }
+    if (!m.pending && !m.failed && !cur.blocked) { item('Ответить', '', ICON.reply, function () { replyTo = m; replyDraw(); $('chText').focus(); }); }
     if ((!m.kind || m.kind === 'text') && m.text) {
       item('Копировать', '', ICON.copy, function () {
         if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(m.text).then(function () { toast('Текст скопирован.'); }, function () { toast('Не получилось скопировать.'); }); } else { toast('Этот браузер не даёт копировать.'); }
+      });
+    }
+    if (!m.pending && !m.failed && m.kind !== 'call') { item('Переслать', '', ICON.fwd, function () { forward(m); }); }
+    if (!m.pending && !m.failed) {
+      var on = pins.some(function (k) { return k.id === m.id; });
+      item(on ? 'Открепить' : 'Закрепить у себя', '', ICON.pin, function () {
+        SRV.msgPin(m.id, !on).then(function () { toast(on ? 'Откреплено.' : 'Закреплено. Это видите только вы.'); loadPins(); }).catch(function (e) { toast(e && e.noFn ? 'Закрепление включится после обновления базы: файл 35.' : ((e && e.message) || 'Не получилось.')); });
       });
     }
     item('Выбрать', '', ICON.pick, function () { startPick(m); });
@@ -462,7 +487,7 @@
   function openChat(id, other) {
     hideOthers(); people.hidden = true; $('chMenuBox').hidden = true; $('chMenu').setAttribute('aria-expanded', 'false');
     stopPick(); $('chAsk').hidden = true; attOpen(false); $('chContacts').hidden = true; $('chListNew').hidden = true;
-    cur = { id: id, other: other, blocked: false }; msgs = []; lastId = 0; drawn = {}; closeEmoji(); setMarks(null); starAt = 0; closeSky(); closeReact(); drawStars(); recEnd(false); stopPlay(); closeView();
+    cur = { id: id, other: other, blocked: false }; msgs = []; lastId = 0; drawn = {}; replyTo = null; replyDraw(); pins = []; pinAt = 0; pinDraw(); fwdBox.hidden = true; closeEmoji(); setMarks(null); starAt = 0; closeSky(); closeReact(); drawStars(); recEnd(false); stopPlay(); closeView();
     avatar($('chAva'), other); $('chName').textContent = other.name || 'Человек'; $('chStatus').textContent = status(other);
     $('chText').value = ''; grow(); sendDraw(); note('');
     $('chLog').textContent = ''; $('chLog').appendChild(el('div', 'ch-first', 'Загружаю переписку…'));
@@ -472,7 +497,7 @@
       msgs = list; lastId = list.length ? list[list.length - 1].id : 0;
       /* старая переписка появляется сразу, без эффектов: они только для новых сообщений */
       list.forEach(function (m) { drawn[m.id] = true; });
-      drawLog(true); loadStars(id);
+      drawLog(true); loadStars(id); loadPins();
       /* Незнакомый человек написал первым: показываем, давно ли он в приложении и менял ли имя и фото */
       var seenKey = 'chat.known.' + id, known = false; try { known = window.localStorage.getItem(seenKey) === '1'; } catch (e) { /* без памяти */ }
       var old = document.getElementById('chTrust'); if (old) { old.parentNode.removeChild(old); }
@@ -583,7 +608,7 @@
     msgs.push(tmp); drawLog(true); burst();
     SRV.uploadChatFile(id, blob, name, mime).then(function (path) {
       localUrl[path] = extra.local;
-      return SRV.sendMessage(id, text, { kind: kind, file: path, dur: extra.dur || 0, meta: extra.meta || null });
+      return SRV.sendMessage(id, text, { kind: kind, file: path, dur: extra.dur || 0, meta: extra.meta || null }, takeReply());
     }).then(function (m) {
       if (!cur || cur.id !== id) { return; }
       var i = msgs.indexOf(tmp), node = $('chLog').querySelector('[data-id="' + tmp.id + '"]');
@@ -652,7 +677,7 @@
     if (!cur) { return; }
     var id = cur.id, tmp = { id: 'tmp' + Date.now(), text: text, at: new Date().toISOString(), mine: true, read: false, pending: true, kind: kind, file: '', dur: 0, meta: meta };
     msgs.push(tmp); drawLog(true); burst();
-    SRV.sendMessage(id, text, { kind: kind, meta: meta }).then(function (m) {
+    SRV.sendMessage(id, text, { kind: kind, meta: meta }, takeReply()).then(function (m) {
       if (!cur || cur.id !== id) { return; }
       drawn[m.id] = true; lastId = Math.max(lastId, m.id); var i = msgs.indexOf(tmp);
       if (msgs.some(function (x) { return x.id === m.id; })) { if (i >= 0) { msgs.splice(i, 1); } } else if (i >= 0) { msgs[i] = m; }
@@ -845,11 +870,58 @@
     });
   }
   $('chRecCancel').addEventListener('click', function () { recEnd(false); note(''); });
+  /* ===== Ответ на сообщение, личные закрепления, пересылка ===== */
+  var replyTo = null, pins = [], pinAt = 0;
+  var replyBar = el('div', 'ch-reply'); replyBar.id = 'chReply'; replyBar.hidden = true; $('chForm').parentNode.insertBefore(replyBar, $('chForm'));
+  var pinBar = el('button', 'ch-pinbar'); pinBar.type = 'button'; pinBar.id = 'chPins'; pinBar.hidden = true; $('chLog').parentNode.insertBefore(pinBar, $('chLog'));
+  function replyDraw() {
+    replyBar.textContent = ''; replyBar.hidden = !replyTo; if (!replyTo) { return; }
+    var t = el('span', 'ch-reply-t'); t.appendChild(el('b', '', 'Ответ: ' + (replyTo.mine ? 'себе' : (cur.other.name || 'собеседнику')))); t.appendChild(el('span', '', brief(replyTo))); replyBar.appendChild(t);
+    var x = el('button', '', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Отменить ответ'); x.addEventListener('click', function () { replyTo = null; replyDraw(); }); replyBar.appendChild(x);
+  }
+  /* забрать ответ для отправки: полоска сразу убирается */
+  function takeReply() { var r = replyTo && typeof replyTo.id === 'number' ? { reply: replyTo.id } : null; replyTo = null; replyDraw(); return r; }
+  function pinDraw() {
+    pinBar.textContent = ''; pinBar.hidden = !pins.length; if (!pins.length) { return; }
+    if (pinAt >= pins.length) { pinAt = 0; } var k = pins[pinAt], t = el('span', 'ch-pin-t');
+    t.appendChild(el('b', '', 'Закреплено у вас' + (pins.length > 1 ? ' · ' + (pinAt + 1) + ' из ' + pins.length : ''))); t.appendChild(el('span', '', brief({ kind: k.kind, text: k.body }))); pinBar.appendChild(t);
+  }
+  function loadPins() {
+    if (!cur) { return; } var id = cur.id;
+    SRV.msgPins(id).then(function (list) { if (cur && cur.id === id) { pins = list; pinDraw(); } }).catch(function () { pins = []; pinDraw(); });
+  }
+  pinBar.addEventListener('click', function () { var k = pins[pinAt]; if (!k) { return; } jump(k.id); pinAt = (pinAt + 1) % pins.length; window.setTimeout(pinDraw, 600); });
+  /* Переслать: список моих чатов. Текст, место и контакт уходят как есть; файл сначала копируется в тот чат. */
+  var fwdBox = el('div', 'ch-fwdsheet'); fwdBox.id = 'chFwd'; fwdBox.hidden = true; chat.appendChild(fwdBox);
+  fwdBox.addEventListener('click', function (e) { if (e.target === fwdBox) { fwdBox.hidden = true; } });
+  function forward(m) {
+    fwdBox.textContent = ''; var card = el('div', 'ch-fwd-card'), head = el('div', 'ch-fwd-head'); head.appendChild(el('strong', '', 'Переслать'));
+    var x = el('button', '', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Закрыть'); x.addEventListener('click', function () { fwdBox.hidden = true; }); head.appendChild(x); card.appendChild(head);
+    var note2 = el('p', 'ch-fwd-note', 'Загружаю…'); card.appendChild(note2); fwdBox.appendChild(card); fwdBox.hidden = false;
+    var from = m.fwd || (m.mine ? '' : (cur.other.name || '')), src = cur.id;
+    SRV.chats().then(function (list) {
+      note2.textContent = list.length ? 'Кому переслать:' : 'Чатов пока нет.';
+      list.forEach(function (c) {
+        var r = el('button', 'ch-fwd-row'); r.type = 'button'; var a = el('span', 'ch-ava'); avatar(a, c.other); r.appendChild(a);
+        var t = el('span', 'ch-fwd-t'); t.appendChild(el('strong', '', c.other.name || 'Человек')); if (c.other.handle) { t.appendChild(el('small', '', '@' + c.other.handle)); } r.appendChild(t);
+        r.addEventListener('click', function () {
+          r.disabled = true;
+          var media = (!m.kind || m.kind === 'text') ? null : { kind: m.kind, dur: m.dur || 0, meta: m.meta || null };
+          (m.file ? SRV.copyChatFile(m.file, c.id).then(function (path) { media.file = path; }) : Promise.resolve())
+            .then(function () { return SRV.sendMessage(c.id, m.text, media, from ? { fwd: from } : null); })
+            .then(function () { fwdBox.hidden = true; toast('Переслано: ' + (c.other.name || 'человеку')); if (cur && c.id === src) { poll(); } })
+            .catch(function (e) { r.disabled = false; toast(m.file ? 'Этот файл переслать не получилось.' : ((e && e.message) || 'Не получилось переслать.')); });
+        });
+        card.appendChild(r);
+      });
+    }).catch(function () { note2.textContent = 'Не получилось загрузить чаты.'; });
+  }
   function post(text) {
     if (!cur) { return; }
-    var id = cur.id, tmp = { id: 'tmp' + Date.now(), text: text, at: new Date().toISOString(), mine: true, read: false, pending: true };
+    var rp = takeReply();
+    var id = cur.id, tmp = { id: 'tmp' + Date.now(), text: text, at: new Date().toISOString(), mine: true, read: false, pending: true, reply: rp ? rp.reply : null };
     msgs.push(tmp); drawLog(true); burst();
-    SRV.sendMessage(id, text).then(function (m) {
+    SRV.sendMessage(id, text, null, rp).then(function (m) {
       if (!cur || cur.id !== id) { return; }
       var i = msgs.indexOf(tmp);
       drawn[m.id] = true;   // это то же сообщение, что уже вылетело: второй раз не показываем

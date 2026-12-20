@@ -719,6 +719,19 @@ const bl = await q(R1,`select * from public.room_bans_list($1)`,[MG]); ok('чё�
 ok('чёрный список закрыт для читателя и напрямую', !!(await q(R3,`select * from public.room_bans_list($1)`,[MG])).error && !!(await q(R1,`select * from public.room_bans`)).error);
 ok('вернуть из чёрного списка — можно вступить снова', !(await q(R1,`select public.room_unban($1,$2)`,[MG,R3])).error && !(await q(R3,`select public.room_join($1)`,[MG])).error);
 ok('в канале по-прежнему пишет владелец, сторож не мешает', !(await q(R1,`select public.room_post(r => $1, b => 'после 34')`,[CH])).error);
+const m35 = fs.readFileSync('35-chat-reply-pins.txt','utf8').replace(/notify[^;]*;/,'');
+await db.exec(m35); await db.exec(m35);
+const pc = (await q(R1,`select public.open_chat($1) as id`,[R2])).rows[0].id, pc2 = (await q(R1,`select public.open_chat($1) as id`,[R3])).rows[0].id;
+const pm1 = (await q(R1,`insert into public.messages (chat_id,text) values ($1,'Первое') returning id`,[pc])).rows[0].id;
+const pm2 = await q(R2,`insert into public.messages (chat_id,text,reply) values ($1,'Ответ',$2) returning id, reply`,[pc,pm1]);
+ok('чат: ответ на сообщение сохраняется', !pm2.error && pm2.rows[0].reply == pm1, pm2.error||'');
+const pm3 = await q(R1,`insert into public.messages (chat_id,text,reply,fwd) values ($1,'Пересланное',$2,'Айна') returning reply, fwd`,[pc2,pm1]);
+ok('чат: ответ на сообщение из другого чата отбрасывается, пометка пересылки остаётся', !pm3.error && pm3.rows[0].reply === null && pm3.rows[0].fwd === 'Айна', pm3.error||JSON.stringify(pm3.rows));
+ok('чат: закрепить у себя', !(await q(R2,`select public.msg_pin($1,true)`,[pm1])).error && (await q(R2,`select * from public.msg_pins_list($1)`,[pc])).rows.length === 1);
+ok('чат: закрепление личное — у собеседника пусто', (await q(R1,`select * from public.msg_pins_list($1)`,[pc])).rows.length === 0);
+ok('чат: чужое сообщение закрепить нельзя', /не найдено/.test((await q(R3,`select public.msg_pin($1,true)`,[pm1])).error||''));
+ok('чат: открепить', !(await q(R2,`select public.msg_pin($1,false)`,[pm1])).error && (await q(R2,`select * from public.msg_pins_list($1)`,[pc])).rows.length === 0);
+ok('чат: таблица закреплений напрямую закрыта', !!(await q(R2,`select * from public.msg_pins`)).error);
 await db.query(`insert into public.wallets (person, balance) values ($1, 0) on conflict do nothing`,[R1]);
 ok('удаление учётной записи убирает и каналы человека', !(await q(R1,`select public.account_delete('')`)).error && (await db.query(`select count(*)::int n from public.rooms where id=$1`,[CH])).rows[0].n === 0);
 
@@ -726,7 +739,7 @@ ok('удаление учётной записи убирает и каналы 
 // ---------- 00: проверочный запрос ----------
 const chkSql = fs.readFileSync('00-check.txt','utf8');
 const c1 = (await db.query(chkSql)).rows;
-ok('проверка: 34 файла, все выполнены', c1.length === 34 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
+ok('проверка: 35 файлов, все выполнены', c1.length === 35 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
 await db.exec(`drop function public.terms_mine(); drop function public.wallet_me(); drop function public.wallet_move(uuid,numeric,text,text); drop function public.topup_request(numeric,text); drop function public.topup_cancel(bigint); drop function public.topup_paid(bigint,boolean); drop function public.boost_pay_wallet(uuid); drop function public.wallet_total(); drop table public.topups, public.wallet_tx, public.wallets cascade;`);
 const c2 = (await db.query(chkSql)).rows;
 ok('проверка видит пропуски: 21 не полностью, 20 не выполнен', c2.find(r => r['файл'] === 'файл 21')['итог'].startsWith('⚠️') && c2.find(r => r['файл'] === 'файл 21')['чего не хватает'] === 'terms_mine' && c2.find(r => r['файл'] === 'файл 20')['итог'].startsWith('❌'), JSON.stringify(c2.slice(-2)));

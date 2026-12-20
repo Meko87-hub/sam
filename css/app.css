@@ -2168,3 +2168,30 @@ html[data-stars] .page.rm-room { background: #02040C var(--stars) center top / c
 .rm-find { width: 100%; min-height: 46px; padding: 0 14px; border-radius: 14px; border: 1px solid rgba(148,163,184,0.22); background: rgba(8,13,34,0.9); color: #F1F5F9; font: inherit; font-size: 16px; }
 .rm-lock { margin: 0 0 8px; text-align: center; font-size: 14px; color: #9FB0CF; }
 @media (prefers-reduced-motion: reduce) { .rm-pop-box { animation: none; } .rm-sw, .rm-sw::after { transition: none; } }
+
+/* ---- личный чат: ответ, пересылка, закрепления ---- */
+.ch-fwd { display: block; margin-bottom: 3px; font-size: 13px; font-style: italic; color: #BAE6FD; white-space: normal; }
+.ch-quote { display: flex; flex-direction: column; width: 100%; margin-bottom: 5px; padding: 5px 9px; border: 0; border-left: 3px solid #7DD3FC; border-radius: 8px; background: rgba(3,7,22,0.32); color: inherit; font: inherit; text-align: left; white-space: normal; }
+.ch-quote b { font-size: 13px; color: #BAE6FD; }
+.ch-quote span { font-size: 14px; opacity: 0.900; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ch-msg.flash { animation: chflash 1.400s ease-out; }
+@keyframes chflash { 0%, 40% { box-shadow: 0 0 0 3px rgba(125,211,252,0.8); } 100% { box-shadow: 0 0 0 3px rgba(125,211,252,0); } }
+.ch-reply { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-top: 1px solid rgba(186,230,253,0.16); border-left: 3px solid #7DD3FC; background: rgba(8,13,36,0.96); }
+.ch-reply[hidden], .ch-pinbar[hidden], .ch-fwdsheet[hidden] { display: none; }
+.ch-reply-t, .ch-pin-t { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.ch-reply-t b, .ch-pin-t b { font-size: 13px; color: #7DD3FC; }
+.ch-reply-t span, .ch-pin-t span { font-size: 14.500px; color: #DCE7FA; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ch-reply button { flex: 0 0 36px; width: 36px; height: 36px; border: 0; border-radius: 50%; background: rgba(148,163,184,0.18); color: #E2E8F0; font-size: 20px; line-height: 1; }
+.ch-pinbar { flex: 0 0 auto; display: flex; align-items: center; width: 100%; min-height: 48px; padding: 6px 14px; border: 0; border-bottom: 1px solid rgba(186,230,253,0.16); border-left: 3px solid #7DD3FC; background: rgba(8,13,36,0.96); color: inherit; font: inherit; text-align: left; }
+.ch-fwdsheet { position: absolute; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(1,3,12,0.62); }
+.ch-fwd-card { width: 100%; max-width: 420px; max-height: 80%; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; padding: 14px; border-radius: 22px; background: #0A1030; border: 1px solid rgba(125,211,252,0.22); }
+.ch-fwd-head { display: flex; align-items: center; justify-content: space-between; }
+.ch-fwd-head strong { font-size: 18px; }
+.ch-fwd-head button { width: 38px; height: 38px; border: 0; border-radius: 50%; background: rgba(148,163,184,0.18); color: #E2E8F0; font-size: 21px; line-height: 1; }
+.ch-fwd-note { margin: 4px 2px; font-size: 14px; color: #9FB0CF; }
+.ch-fwd-row { flex: 0 0 auto; display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 6px 8px; border: 0; border-radius: 14px; background: none; color: #F1F5F9; font: inherit; text-align: left; }
+.ch-fwd-row:active { background: rgba(125,211,252,0.12); }
+.ch-fwd-row .ch-ava { flex: 0 0 44px; width: 44px; height: 44px; }
+.ch-fwd-t { min-width: 0; display: flex; flex-direction: column; }
+.ch-fwd-t strong, .ch-fwd-t small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ch-fwd-t small { font-size: 13px; color: #9FB0CF; }
