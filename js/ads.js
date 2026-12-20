@@ -19,7 +19,9 @@
   var st = null, sending = false;
   function info(t, warn) { var n = $('poInfo'); n.textContent = t || ''; n.hidden = !t; n.classList.toggle('warn', !!warn); }
   function groups() { return window.APP_COMM.groups(); }
-  function qs() { return st.form ? st.form.q : []; }
+  /* Вопрос с меткой on задаётся только тому, кто так ответил на вопрос «Я»: опыт спрашиваем у мастера, а не у заказчика. */
+  function asked(q) { var me = st.ans && st.ans['Я']; return !q.on || !me || me.indexOf(q.on) === 0; }
+  function qs() { return st.form ? st.form.q.filter(asked) : []; }
   function total() { return 3 + qs().length + 1; }
   function pos() { return st.ph === 'topic' || st.ph === 'tell' ? 0 : (st.ph === 'comm' ? 1 : (st.ph === 'sub' ? 2 : (st.ph === 'q' ? 3 + st.qi : total() - 1))); }
   function opt(text, on, fn, extra) { var b = el('button', 'po-opt' + (on ? ' on' : '') + (extra ? ' ' + extra : ''), text); b.type = 'button'; b.addEventListener('click', fn); return b; }

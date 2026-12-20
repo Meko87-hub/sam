@@ -113,6 +113,11 @@
     'Отдам даром и помощь': 'give', 'Забота о питомцах': 'pet', 'Свои сообщества': 'talk', 'Игры и команды': 'talk', 'Афиша города': 'talk', 'Такси': 'service', 'Грузоперевозки': 'service', 'Автосервис': 'service', 'Автошколы': 'service' };
   var BYSUB = { 'Дома и коттеджи': 'house', 'Участки': 'land', 'Коммерческая недвижимость': 'commerce', 'Офисы и магазины': 'rent', 'Грузовые и автобусы': 'vehicle', 'Мото и вело': 'vehicle' };
   var SERVICE = { masters: 1, beauty: 1, health: 1, services: 1, biz: 1, kids: 1, sport: 1, fun: 1, travel: 1, food: 1 };
-  function pick(topic, comm, sub) { return FORMS[BYSUB[sub] || BY[comm] || (SERVICE[topic] ? 'service' : 'goods')]; }
+  /* Сначала своя полка из js/shelves.js (у каждого подраздела свои вопросы), потом общие опросники. */
+  function pick(topic, comm, sub) {
+    var own = window.APP_SHELVES && window.APP_SHELVES.forms[comm + ' › ' + sub];
+    if (own) { return typeof own === 'string' ? FORMS[own] : own; }
+    return FORMS[BYSUB[sub] || BY[comm] || (SERVICE[topic] ? 'service' : 'goods')];
+  }
   window.APP_FORMS = { pick: pick, currencies: CUR, colors: COLORS, forms: FORMS };
 }());

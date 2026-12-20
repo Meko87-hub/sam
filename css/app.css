@@ -2425,3 +2425,7 @@ html[data-stars] .ad-one { background: #02040C var(--stars) center top / cover n
 .ad-one .fd-text > .fd-who { order: 0; } .ad-one .fd-text > .fd-sub { order: 1; } .ad-one .fd-text > .fd-price { order: 2; } .ad-one .fd-text > .fd-facts { order: 3; } .ad-one .fd-text > .fd-body { order: 4; } .ad-one .fd-text > .fd-lines { order: 5; } .ad-one .fd-text > .fd-btns { order: 6; }
 /* Планшет: общее правило «.page > *» сжимало окна чата, лежащие поверх страницы (звёздный фон, просмотр фото, панель действий сообщения). */
 .page.chat > .ch-sky, .page.chat > .ch-view, .page.chat > .ch-react { width: auto; max-width: none; align-self: stretch; justify-self: stretch; }
+
+/* Жалоба на объявление: флажка на панели нет, остаётся тихая строка внизу страницы объявления. В ленте её не видно. */
+.fd-report { display: none; }
+.ad-one .fd-text > .fd-report { display: block; order: 9; align-self: center; margin-top: 14px; padding: 10px 14px; min-height: 44px; border: 0; background: transparent; color: #64748B; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }

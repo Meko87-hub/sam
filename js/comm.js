@@ -108,6 +108,14 @@
       { n: 'Свои сообщества', p: 1, u: ['Мой дом и двор', 'Родители класса', 'Клуб по интересам', 'Коллеги'] },
       { n: 'Отдам даром и помощь', p: 1, u: ['Отдам даром', 'Нужна помощь', 'Потеряно и найдено'] } ] }
   ];
+  /* Новые подразделы и сообщества из js/shelves.js встают в конец списков: картинки привязаны к порядковым номерам. */
+  (function () {
+    var X = window.APP_SHELVES; if (!X) { return; }
+    G.forEach(function (g) {
+      g.s.forEach(function (c) { (X.add[c.n] || []).forEach(function (u) { if (c.u.indexOf(u) < 0) { c.u.push(u); } }); });
+      (X.fresh[g.id] || []).forEach(function (c) { g.s.push({ n: c.n, k: c.k, p: c.p, u: c.u.slice() }); });
+    });
+  }());
   G.forEach(function (g) { g.s.forEach(function (c) { c.kinds = c.k ? c.k.split(',') : []; c.u = c.u.map(function (x) { var a = x.split('|'); return { n: a[0], kinds: a[1] ? a[1].split(',') : [] }; }); c.u.forEach(function (u) { u.kinds.forEach(function (k) { if (c.kinds.indexOf(k) < 0) { c.kinds.push(k); } }); }); c.g = g; }); });
 
   var shops = [], at = 0, lvl = 0, grp = null, com = null, sb = null, away = false;

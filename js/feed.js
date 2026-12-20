@@ -255,10 +255,16 @@
       side.appendChild(sideBtn('Удалить публикацию', '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12M10 11v5M14 11v5"></path></svg>', function (b) {
         twice(b, 'Коснитесь ещё раз, чтобы удалить публикацию.', function () { SRV.removePost(p).then(function () { c.remove(); if (window.APP_SAM) { window.APP_SAM.toast('Публикация удалена.'); } }).catch(function () { if (window.APP_SAM) { window.APP_SAM.toast('Не получилось удалить: нет связи.'); } }); });
       }));
-    } else {
+    } else if (!p.sub) {
       side.appendChild(sideBtn('Пожаловаться', '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 21V4M6 5h10l-1.500 3.500L16 12H6"></path></svg>', function (b) {
         twice(b, 'Коснитесь ещё раз, чтобы пожаловаться на публикацию.', function () { SRV.reportPost(p.id, '').then(function () { c.remove(); if (window.APP_SAM) { window.APP_SAM.toast('Спасибо. Вы больше не увидите эту публикацию, мы её проверим.'); } hide(p.id); }).catch(function () { if (window.APP_SAM) { window.APP_SAM.toast('Жалоба не отправилась: нет связи.'); } }); });
       }));
+    }
+    /* У объявлений флажка жалобы на панели нет. Жалоба остаётся тихой строкой в самом низу страницы объявления: без неё нельзя убирать обман и запрещённое. */
+    if (p.sub && mine.indexOf(p.id) < 0) {
+      var tx = c.querySelector('.fd-text'), rp = el('button', 'fd-report', 'Пожаловаться на объявление'); rp.type = 'button';
+      rp.addEventListener('click', function (e) { e.stopPropagation(); twice(rp, 'Коснитесь ещё раз, чтобы пожаловаться на объявление.', function () { SRV.reportPost(p.id, '').then(function () { c.remove(); if (window.APP_SAM) { window.APP_SAM.toast('Спасибо. Вы больше не увидите это объявление, мы его проверим.'); } hide(p.id); if (!$('adView').hidden && !$('adBody').firstChild) { $('adView').hidden = true; } }).catch(function () { if (window.APP_SAM) { window.APP_SAM.toast('Жалоба не отправилась: нет связи.'); } }); }); });
+      if (tx) { tx.appendChild(rp); }
     }
     return c;
   }
