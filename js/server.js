@@ -418,6 +418,32 @@
     roomNotifyAsk: function (id) { if (make() && id) { ready().then(function () { return client.functions.invoke('notify', { body: { ask: id } }); }).catch(function () {}); } },
     roomNotifyAccepted: function (id, person) { if (make() && id && person) { ready().then(function () { return client.functions.invoke('notify', { body: { accepted: id, person: person } }); }).catch(function () {}); } },
     personTrust: function (id) { return rpcN('person_trust', { p: id }); },
+    /* ===== страница человека: счётчики, друзья, альбомы (файл 36) ===== */
+    personStats: function (id) { return ready().then(function (u) { return rpcN('person_stats', { p: id || u.id }); }).catch(function (e) { if (e && e.noFn) { return null; } throw e; }); },
+    friendAsk: function (id) { return rpcN('friend_ask', { p: id }); },
+    friendRemove: function (id) { return rpcN('friend_remove', { p: id }); },
+    friendList: function () { return rpcN('friend_list', {}).then(function (d) { return d || []; }); },
+    albumsOf: function (id) { return ready().then(function (u) { return rpcN('albums_of', { p: id || u.id }); }).then(function (d) { return d || []; }); },
+    albumSave: function (id, title, access) { return rpcN('album_save', { a: id || null, t: title, acc: access || 'all' }); },
+    albumDelete: function (id) { return rpcN('album_delete', { a: id }); },
+    albumList: function (id) { return rpcN('album_list', { a: id }).then(function (d) { return d || []; }); },
+    albumAdd: function (id, path, thumb, kind, w, h) { return rpcN('album_add', { a: id, p: path, th: thumb || '', k: kind, ww: w || 0, hh: h || 0 }); },
+    albumItemDelete: function (id) { return rpcN('album_item_delete', { i: id }).then(function (paths) { var list = (paths || []).filter(Boolean); if (list.length) { client.storage.from('albums').remove(list).then(function () {}, function () {}); } }); },
+    /* файл альбома: закрытое хранилище, папка «человек/альбом» */
+    albumUpload: function (albumId, blob, name, mime) {
+      return ready().then(function (u) {
+        var path = u.id + '/' + albumId + '/' + name;
+        return client.storage.from('albums').upload(path, blob, { contentType: mime, upsert: false, cacheControl: '31536000' }).then(function (r) { if (r.error) { fail(r.error); } return path; });
+      });
+    },
+    albumFilesRemove: function (paths) { return ready().then(function () { return client.storage.from('albums').remove(paths); }).then(function () {}, function () {}); },
+    /* временные ссылки сразу на много файлов: путь → ссылка. Живут час. */
+    albumUrls: function (paths) {
+      paths = (paths || []).filter(Boolean); if (!paths.length) { return Promise.resolve({}); }
+      return ready().then(function () { return client.storage.from('albums').createSignedUrls(paths, 3600); }).then(function (r) {
+        var map = {}; (r.data || []).forEach(function (x, i) { if (x && x.signedUrl) { map[x.path || paths[i]] = x.signedUrl; } }); return map;
+      });
+    },
     roomSet: function (id, d) { return rpcN('room_set', { r: id, re: 'reacts' in d ? d.reacts : null, wa: 'write_all' in d ? d.write_all : null, ma: 'media_all' in d ? d.media_all : null, sg: 'sign' in d ? d.sign : null }); },
     roomPeople: function (id, what, q, skip) { return rpcN('room_people', { r: id, what: what || 'all', q: q || '', skip: skip || 0 }).then(function (d) { return d || []; }); },
     roomAdmin: function (id, person, make) { return rpcN('room_admin', { r: id, p: person, make: !!make }); },

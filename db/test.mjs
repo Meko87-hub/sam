@@ -732,6 +732,39 @@ ok('чат: закрепление личное — у собеседника п
 ok('чат: чужое сообщение закрепить нельзя', /не найдено/.test((await q(R3,`select public.msg_pin($1,true)`,[pm1])).error||''));
 ok('чат: открепить', !(await q(R2,`select public.msg_pin($1,false)`,[pm1])).error && (await q(R2,`select * from public.msg_pins_list($1)`,[pc])).rows.length === 0);
 ok('чат: таблица закреплений напрямую закрыта', !!(await q(R2,`select * from public.msg_pins`)).error);
+const m36 = fs.readFileSync('36-albums-friends.txt','utf8').replace(/notify[^;]*;/,'');
+await db.exec(m36); await db.exec(m36);
+ok('друзья: заявка отправлена', (await q(R1,`select public.friend_ask($1) s`,[R2])).rows[0].s === 'out');
+let ps = (await q(R2,`select public.person_stats($1) j`,[R2])).rows[0].j;
+ok('друзья: у получателя счётчик заявок 1, друзей 0', ps.asks === 1 && ps.friends === 0, JSON.stringify(ps));
+ok('друзья: чужой видит «заявка от него» как in/out правильно', (await q(R2,`select public.person_stats($1) j`,[R1])).rows[0].j.friend === 'in' && (await q(R1,`select public.person_stats($1) j`,[R2])).rows[0].j.friend === 'out');
+ok('друзья: в списке получателя заявка стоит первой', (await q(R2,`select * from public.friend_list()`)).rows[0].state === 'in');
+ok('друзья: встречная заявка подтверждает дружбу', (await q(R2,`select public.friend_ask($1) s`,[R1])).rows[0].s === 'ok' && (await q(R1,`select public.person_stats($1) j`,[R2])).rows[0].j.friend === 'ok');
+ok('друзья: себя добавить нельзя', /Себя/.test((await q(R1,`select public.friend_ask($1)`,[R1])).error||''));
+ok('друзья: таблица напрямую закрыта', !!(await q(R1,`select * from public.friends`)).error);
+await q(R2,`select public.follow('person',$1,true)`,[R1]);
+ps = (await q(R3,`select public.person_stats($1) j`,[R1])).rows[0].j;
+ok('счётчики: подписчик 1, друг 1, я не подписан', ps.followers === 1 && ps.friends === 1 && ps.i_follow === false && ps.friend === '', JSON.stringify(ps));
+const al1 = await q(R1,`select public.album_save(null,'Семья','friends') id`); ok('альбом для друзей создан', !al1.error, al1.error||''); const AL = al1.rows[0].id;
+const al2 = (await q(R1,`select public.album_save(null,'Путешествия','all') id`)).rows[0].id, al3 = (await q(R1,`select public.album_save(null,'Личное','me') id`)).rows[0].id;
+ok('альбом без названия не создать', /название/.test((await q(R1,`select public.album_save(null,'  ','all')`)).error||''));
+const F36 = R1+'/'+AL+'/a.jpg';
+const ai = await q(R1,`select public.album_add($1,$2,$3,'photo',1600,1200) id`,[AL,F36,R1+'/'+AL+'/a.t.jpg']); ok('фото добавлено в альбом', !ai.error, ai.error||'');
+ok('файл из чужой папки добавить нельзя', /не в этом альбоме/.test((await q(R1,`select public.album_add($1,$2,'','photo',1,1)`,[AL,R2+'/'+AL+'/x.jpg'])).error||''));
+ok('в чужой альбом добавить нельзя', /не найден/.test((await q(R2,`select public.album_add($1,$2,'','photo',1,1)`,[AL,R2+'/'+AL+'/x.jpg'])).error||''));
+ok('владелец видит все три альбома, обложка проставлена', (await q(R1,`select * from public.albums_of($1)`,[R1])).rows.length === 3 && (await q(R1,`select cover, items from public.albums_of($1) where id = '${AL}'`,[R1])).rows[0].items === 1);
+ok('друг видит открытый и альбом для друзей, но не личный', (await q(R2,`select * from public.albums_of($1)`,[R1])).rows.length === 2);
+ok('посторонний видит только открытый', (await q(R3,`select * from public.albums_of($1)`,[R1])).rows.map(x=>x.title).join() === 'Путешествия');
+ok('друг открывает альбом для друзей, посторонний получает пусто', (await q(R2,`select * from public.album_list($1)`,[AL])).rows.length === 1 && (await q(R3,`select * from public.album_list($1)`,[AL])).rows.length === 0);
+ok('файл в хранилище: друг может, посторонний нет, владелец да', (await q(R2,`select public.album_file_ok($1) v`,[F36])).rows[0].v === true && (await q(R3,`select public.album_file_ok($1) v`,[F36])).rows[0].v === false && (await q(R1,`select public.album_file_ok($1) v`,[F36])).rows[0].v === true);
+ok('личный альбом: файл закрыт даже для друга', (await q(R2,`select public.album_file_ok($1) v`,[R1+'/'+al3+'/z.jpg'])).rows[0].v === false);
+ok('кривой путь файла не открывает ничего', (await q(R3,`select public.album_file_ok('что-то/не то') v`)).rows[0].v === false);
+ok('загрузка в хранилище: только в свой альбом', !(await q(R1,`insert into storage.objects (bucket_id,name) values ('albums',$1)`,[F36])).error && !!(await q(R2,`insert into storage.objects (bucket_id,name) values ('albums',$1)`,[R2+'/'+AL+'/x.jpg'])).error);
+await q(R2,`select public.friend_remove($1)`,[R1]);
+ok('дружба снята: альбом для друзей снова закрыт', (await q(R2,`select * from public.albums_of($1)`,[R1])).rows.length === 1 && (await q(R2,`select public.album_file_ok($1) v`,[F36])).rows[0].v === false);
+const dl = await q(R1,`select public.album_item_delete($1) p`,[ai.rows[0].id]); ok('удаление файла возвращает пути и чистит обложку', !dl.error && dl.rows[0].p[0] === F36 && (await q(R1,`select cover, items from public.albums_of($1) where id = '${AL}'`,[R1])).rows[0].cover === '', dl.error||'');
+ok('чужой альбом не изменить и не удалить', /не найден/.test((await q(R2,`select public.album_save($1,'Взлом','all')`,[AL])).error||'') && !(await q(R2,`select public.album_delete($1)`,[AL])).error && (await q(R1,`select * from public.albums_of($1)`,[R1])).rows.length === 3);
+ok('таблицы альбомов напрямую закрыты', !!(await q(R1,`select * from public.albums`)).error && !!(await q(R1,`select * from public.album_items`)).error);
 await db.query(`insert into public.wallets (person, balance) values ($1, 0) on conflict do nothing`,[R1]);
 ok('удаление учётной записи убирает и каналы человека', !(await q(R1,`select public.account_delete('')`)).error && (await db.query(`select count(*)::int n from public.rooms where id=$1`,[CH])).rows[0].n === 0);
 
@@ -739,7 +772,7 @@ ok('удаление учётной записи убирает и каналы 
 // ---------- 00: проверочный запрос ----------
 const chkSql = fs.readFileSync('00-check.txt','utf8');
 const c1 = (await db.query(chkSql)).rows;
-ok('проверка: 35 файлов, все выполнены', c1.length === 35 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
+ok('проверка: 36 файлов, все выполнены', c1.length === 36 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
 await db.exec(`drop function public.terms_mine(); drop function public.wallet_me(); drop function public.wallet_move(uuid,numeric,text,text); drop function public.topup_request(numeric,text); drop function public.topup_cancel(bigint); drop function public.topup_paid(bigint,boolean); drop function public.boost_pay_wallet(uuid); drop function public.wallet_total(); drop table public.topups, public.wallet_tx, public.wallets cascade;`);
 const c2 = (await db.query(chkSql)).rows;
 ok('проверка видит пропуски: 21 не полностью, 20 не выполнен', c2.find(r => r['файл'] === 'файл 21')['итог'].startsWith('⚠️') && c2.find(r => r['файл'] === 'файл 21')['чего не хватает'] === 'terms_mine' && c2.find(r => r['файл'] === 'файл 20')['итог'].startsWith('❌'), JSON.stringify(c2.slice(-2)));

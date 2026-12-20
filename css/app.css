@@ -2195,3 +2195,72 @@ html[data-stars] .page.rm-room { background: #02040C var(--stars) center top / c
 .ch-fwd-t { min-width: 0; display: flex; flex-direction: column; }
 .ch-fwd-t strong, .ch-fwd-t small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ch-fwd-t small { font-size: 13px; color: #9FB0CF; }
+
+/* ---- страница человека: кнопка «Альбомы», четыре счётчика, «Подписаться» и «В друзья» ---- */
+.pf-albumbtn { position: relative; display: inline-flex; align-items: center; gap: 9px; min-height: 46px; margin-top: 14px; padding: 0 22px; border-radius: 999px; border: 1px solid rgba(125,211,252,0.5); background: linear-gradient(135deg, rgba(56,189,248,0.22), rgba(99,102,241,0.22)); color: #E0F2FE; font: inherit; font-size: 15.500px; font-weight: 600; box-shadow: 0 0 22px rgba(56,189,248,0.22); }
+.pf-albumbtn svg { color: #7DD3FC; }
+.pf-albumbtn:active { transform: scale(0.970); }
+.pf-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 12px; }
+.pf-stat { position: relative; border: 0; background: none; color: inherit; font: inherit; }
+button.pf-stat:active { background: rgba(125,211,252,0.1); }
+.pf-stat span { white-space: nowrap; }
+.pf-ask { position: absolute; top: 6px; right: 8px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px; background: #FBBF24; color: #1B1300; font-style: normal; font-size: 12px; font-weight: 700; line-height: 20px; text-align: center; }
+.pf-social { position: relative; display: flex; gap: 10px; width: 100%; max-width: 460px; margin-top: 12px; }
+.pf-social[hidden] { display: none; }
+.pf-sbtn { flex: 1 1 0; min-width: 0; min-height: 46px; padding: 0 10px; border-radius: 16px; border: 1px solid rgba(186,230,253,0.3); background: rgba(4,9,28,0.5); color: #E2E8F0; font: inherit; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pf-sbtn.prime { border: 0; background: linear-gradient(135deg, #38BDF8, #6366F1); color: #fff; box-shadow: 0 6px 22px rgba(56,189,248,0.3); }
+.pf-sbtn.gold { border-color: rgba(251,191,36,0.7); color: #FDE68A; }
+.pf-sbtn.on { color: #9FB0CF; }
+.pf-sbtn[data-sure] { border-color: rgba(252,165,165,0.6); color: #FCA5A5; }
+/* ---- альбомы ---- */
+.page.al { padding: 0; z-index: 30; background: #02040C; -webkit-backdrop-filter: none; backdrop-filter: none; }
+html[data-stars] .page.al { background: #02040C var(--stars) center top / cover no-repeat; }
+.al-head { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; padding: max(12px, env(safe-area-inset-top)) 14px 10px; border-bottom: 1px solid rgba(186,230,253,0.14); }
+.al-names { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.al-names strong { font-size: 19px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.al-names small { font-size: 13px; color: #9FB0CF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.al-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 14px 14px max(20px, env(safe-area-inset-bottom)); }
+.al-body.in { padding: 3px 3px max(20px, env(safe-area-inset-bottom)); }
+.al-note { margin: 18px auto; max-width: 420px; text-align: center; font-size: 15px; line-height: 1.450; color: #9FB0CF; }
+.al-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; max-width: 980px; margin: 0 auto; }
+.al-card { position: relative; aspect-ratio: 4 / 5; padding: 0; border-radius: 22px; border: 1px solid rgba(186,230,253,0.22); background: #0B1330 center / cover no-repeat; color: #fff; font: inherit; overflow: hidden; text-align: left; box-shadow: 0 10px 30px rgba(0,0,0,0.4); animation: alin 0.400s ease-out both; }
+@keyframes alin { from { opacity: 0; transform: translateY(14px) scale(0.960); } to { opacity: 1; transform: none; } }
+.al-card:active { transform: scale(0.970); }
+.al-card.blank { background: linear-gradient(145deg, #1E3A8A, #312E81 55%, #0B1330); }
+.al-letter { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding-bottom: 28px; font-size: 64px; font-weight: 700; color: rgba(255,255,255,0.22); }
+.al-cap { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; gap: 1px; padding: 34px 14px 12px; background: linear-gradient(transparent, rgba(2,4,14,0.9)); }
+.al-cap strong { font-size: 16.500px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.al-cap small { font-size: 13px; color: #CBD5E1; }
+.al-lock { position: absolute; top: 10px; right: 10px; display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 999px; background: rgba(2,4,14,0.72); font-size: 12.500px; font-weight: 600; color: #FDE68A; }
+.al-card.add, .al-tile.add { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; border: 1.500px dashed rgba(125,211,252,0.55); background: rgba(56,189,248,0.08); color: #BAE6FD; text-align: center; box-shadow: none; }
+.al-plus { width: 54px; height: 54px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 32px; font-weight: 300; line-height: 1; background: linear-gradient(135deg, #38BDF8, #6366F1); color: #fff; }
+.al-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; max-width: 980px; margin: 0 auto; }
+@media (min-width: 700px) { .al-tiles { grid-template-columns: repeat(5, minmax(0, 1fr)); } .al-grid { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 16px; } }
+.al-tile { position: relative; aspect-ratio: 1; padding: 0; border: 0; border-radius: 4px; background: linear-gradient(145deg, #16224A, #0B1330); overflow: hidden; color: #fff; font: inherit; }
+.al-tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.al-tile.add .al-plus { width: 44px; height: 44px; font-size: 27px; }
+.al-tile.add small { font-size: 12.500px; }
+.al-play { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(2,4,14,0.18); }
+.al-play svg { padding: 9px; width: 46px; height: 46px; border-radius: 50%; background: rgba(2,4,14,0.62); }
+.al-progress { margin: 6px 10px 10px; padding: 10px 14px; border-radius: 14px; background: rgba(56,189,248,0.16); border: 1px solid rgba(125,211,252,0.4); color: #E0F2FE; font-size: 14.500px; text-align: center; }
+.al-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.al-chip { min-height: 38px; padding: 0 14px; border-radius: 999px; border: 1px solid rgba(148,163,184,0.28); background: rgba(15,23,52,0.8); color: #E2E8F0; font: inherit; font-size: 14.500px; }
+.al-chip.on { border-color: #7DD3FC; background: rgba(56,189,248,0.22); color: #E0F2FE; }
+.al-dot { flex: 0 0 22px; width: 22px; height: 22px; border-radius: 50%; border: 2px solid rgba(148,163,184,0.6); }
+.al-acc[aria-checked="true"] .al-dot { border-color: #38BDF8; background: radial-gradient(circle, #38BDF8 0 45%, transparent 50%); }
+.al-fname { border: 0; background: none; color: inherit; font: inherit; text-align: left; padding: 0; }
+.al-view { position: absolute; inset: 0; z-index: 50; display: flex; flex-direction: column; background: #000; }
+.al-view[hidden] { display: none; }
+.al-vtop { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; padding: max(12px, env(safe-area-inset-top)) 14px 10px; color: #E2E8F0; font-size: 15px; }
+.al-vtop span { flex: 1 1 auto; }
+.al-vdel { min-height: 38px; padding: 0 14px; border-radius: 12px; border: 0; background: rgba(148,163,184,0.18); color: #FCA5A5; font: inherit; font-size: 14.500px; font-weight: 600; }
+.al-vdel[hidden] { display: none; }
+.al-vdel[data-sure] { background: rgba(239,68,68,0.3); }
+.al-stage { position: relative; flex: 1 1 auto; min-height: 0; display: flex; align-items: center; justify-content: center; }
+.al-stage img, .al-stage video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.al-stage img.pre { filter: blur(6px); }
+.al-nav { position: absolute; top: 50%; width: 46px; height: 64px; margin-top: -32px; border: 0; border-radius: 14px; background: rgba(2,4,14,0.45); color: #fff; font-size: 34px; line-height: 1; }
+.al-nav[hidden] { display: none; }
+.al-nav.prev { left: 8px; } .al-nav.next { right: 8px; }
+@media (prefers-reduced-motion: reduce) { .al-card { animation: none; } }
+.rm-sheet.al-sheet { z-index: 60; }

@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="СЭМ">
-<link rel="stylesheet" href="css/app.css?v=12201034">
+<link rel="stylesheet" href="css/app.css?v=12201201">
 </head>
 <body>
 <div class="app" id="app">
@@ -68,7 +68,7 @@
   <!-- Лента «Рядом»: главный экран приложения -->
   <section class="feed" id="feed" aria-label="Лента">
     <div class="fd-top">
-      <small class="ver" id="ver">версия 20.12 10:34</small>
+      <small class="ver" id="ver">версия 20.12 12:01</small>
       <button type="button" class="fd-new" id="fdNew" aria-label="Новая публикация" hidden><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
       <div class="fd-tabs2" id="fdTabs" role="tablist" aria-label="Лента">
         <button type="button" role="tab" data-tab="friends">Друзья</button>
@@ -266,6 +266,7 @@
         <div class="pf-nrow"><h2 class="pf-name" id="pfName"></h2><button type="button" class="pf-edit" id="pfEdit" hidden aria-label="Изменить страницу"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></button></div>
         <p class="pf-sub" id="pfSub"></p>
         <p class="pf-about" id="pfAbout"></p>
+        <button type="button" class="pf-albumbtn" id="pfAlbumBtn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.500" y="6.500" width="14" height="13" rx="2.500"></rect><path d="M7 4h11a2.500 2.500 0 012.500 2.500V16M5.500 16.500l3.500-3.500 3 3 2-2 3.500 3.500"></path></svg><span>Альбомы</span></button>
         <div class="pf-stats" id="pfStats"></div>
         <div class="pf-actions" id="pfActions"></div>
       </div>
@@ -284,6 +285,25 @@
       <p class="d-empty" id="pfEmpty" hidden></p>
     </div>
   </section>
+
+  <!-- Альбомы: фото и видео по темам -->
+  <section class="page al" id="albums" hidden aria-label="Альбомы">
+    <div class="al-head">
+      <button type="button" class="icon-btn" id="alBack" aria-label="Назад"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"><path d="M14.500 5.500L8 12l6.500 6.500"></path></svg></button>
+      <div class="al-names"><strong id="alTitle">Альбомы</strong><small id="alSub"></small></div>
+      <button type="button" class="icon-btn" id="alMore" hidden aria-label="Действия с альбомом"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.900"></circle><circle cx="12" cy="12" r="1.900"></circle><circle cx="19" cy="12" r="1.900"></circle></svg></button>
+    </div>
+    <div class="al-body" id="alBody"></div>
+    <input type="file" id="alFile" accept="image/*,video/*" multiple hidden>
+    <div class="al-view" id="alView" hidden>
+      <div class="al-vtop"><span id="alCount"></span><button type="button" class="al-vdel" id="alDel" hidden>Удалить</button><button type="button" class="rm-sh-x" id="alViewX" aria-label="Закрыть">×</button></div>
+      <div class="al-stage" id="alStage"></div>
+      <button type="button" class="al-nav prev" id="alPrev" aria-label="Предыдущее">‹</button>
+      <button type="button" class="al-nav next" id="alNext" aria-label="Следующее">›</button>
+    </div>
+  </section>
+
+  <div class="rm-sheet al-sheet" id="alSheet" hidden><div class="rm-sheet-box" id="alSheetBox"></div></div>
 
   <!-- Настройки: всё техническое в одном месте -->
   <section class="page st" id="settings" hidden aria-label="Настройки">
@@ -796,36 +816,37 @@
 
   <div class="toast" id="toast" role="status" hidden></div>
 </div>
-<script src="js/faq.js?v=12201034"></script>
-<script src="js/matcher.js?v=12201034"></script>
-<script src="js/region.js?v=12201034"></script>
-<script src="js/places.js?v=12201034"></script>
-<script src="js/catalog.js?v=12201034"></script>
-<script src="js/vendor/supabase.js?v=12201034"></script>
-<script src="js/config.js?v=12201034"></script>
-<script src="js/server.js?v=12201034"></script>
-<script src="js/app.js?v=12201034"></script>
-<script src="js/deals.js?v=12201034"></script>
-<script src="js/me.js?v=12201034"></script>
-<script src="js/biz.js?v=12201034"></script>
-<script src="js/forms.js?v=12201034"></script>
-<script src="js/geo.js?v=12201034"></script>
-<script src="js/subpics.js?v=12201034"></script>
-<script src="js/comm.js?v=12201034"></script>
-<script src="js/stars.js?v=12201034"></script>
-<script src="js/globe.js?v=12201034"></script>
-<script src="js/trust.js?v=12201034"></script>
-<script src="js/roomfind.js?v=12201034"></script>
-<script src="js/rooms.js?v=12201034"></script>
-<script src="js/feed.js?v=12201034"></script>
-<script src="js/tell.js?v=12201034"></script>
-<script src="js/find.js?v=12201034"></script>
-<script src="js/ads.js?v=12201034"></script>
-<script src="js/chat.js?v=12201034"></script>
-<script src="js/auth.js?v=12201034"></script>
-<script src="js/call.js?v=12201034"></script>
-<script src="js/push.js?v=12201034"></script>
-<script src="js/settings.js?v=12201034"></script>
-<script src="js/home.js?v=12201034"></script>
+<script src="js/faq.js?v=12201201"></script>
+<script src="js/matcher.js?v=12201201"></script>
+<script src="js/region.js?v=12201201"></script>
+<script src="js/places.js?v=12201201"></script>
+<script src="js/catalog.js?v=12201201"></script>
+<script src="js/vendor/supabase.js?v=12201201"></script>
+<script src="js/config.js?v=12201201"></script>
+<script src="js/server.js?v=12201201"></script>
+<script src="js/app.js?v=12201201"></script>
+<script src="js/deals.js?v=12201201"></script>
+<script src="js/me.js?v=12201201"></script>
+<script src="js/biz.js?v=12201201"></script>
+<script src="js/forms.js?v=12201201"></script>
+<script src="js/geo.js?v=12201201"></script>
+<script src="js/subpics.js?v=12201201"></script>
+<script src="js/comm.js?v=12201201"></script>
+<script src="js/stars.js?v=12201201"></script>
+<script src="js/globe.js?v=12201201"></script>
+<script src="js/trust.js?v=12201201"></script>
+<script src="js/roomfind.js?v=12201201"></script>
+<script src="js/rooms.js?v=12201201"></script>
+<script src="js/social.js?v=12201201"></script>
+<script src="js/feed.js?v=12201201"></script>
+<script src="js/tell.js?v=12201201"></script>
+<script src="js/find.js?v=12201201"></script>
+<script src="js/ads.js?v=12201201"></script>
+<script src="js/chat.js?v=12201201"></script>
+<script src="js/auth.js?v=12201201"></script>
+<script src="js/call.js?v=12201201"></script>
+<script src="js/push.js?v=12201201"></script>
+<script src="js/settings.js?v=12201201"></script>
+<script src="js/home.js?v=12201201"></script>
 </body>
 </html>

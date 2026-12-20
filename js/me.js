@@ -258,6 +258,39 @@
   function num(n) { return n >= 10000 ? Math.round(n / 1000) + ' тыс.' : (n >= 1000 ? (Math.round(n / 100) / 10).toString().replace('.', ',') + ' тыс.' : String(n)); }
   function btn(text, cls, fn) { var b = el('button', cls, text); b.type = 'button'; b.addEventListener('click', fn); return b; }
   function soon(text) { return function () { if (window.APP_SAM && window.APP_SAM.toast) { window.APP_SAM.toast(text); } }; }
+  /* Счётчики и отношения с человеком: публикации, подписчики, подписки, друзья. Для чужой страницы — «Подписаться» и «В друзья». */
+  var social = null;
+  function drawStats(p, own) {
+    var st = $('pfStats'), d = social, demo = p.stats || [0, 0, 0]; st.textContent = '';
+    [['Публикации', d ? d.posts : demo[0]], ['Подписчики', d ? d.followers : demo[1]], ['Подписки', d ? d.following : demo[2]], ['Друзья', d ? d.friends : (p.demo ? 27 : 0), 'friends']].forEach(function (x) {
+      var c = el(x[2] && own ? 'button' : 'div', 'pf-stat'); if (c.tagName === 'BUTTON') { c.type = 'button'; c.id = 'pfFriends'; c.addEventListener('click', function () { if (window.APP_FRIENDS) { window.APP_FRIENDS.open(function () { loadSocial(p, own); }); } }); }
+      c.appendChild(el('strong', '', num(x[1] || 0))); c.appendChild(el('span', '', x[0]));
+      if (x[2] && own && d && d.asks > 0) { c.appendChild(el('i', 'pf-ask', String(d.asks))); c.setAttribute('aria-label', 'Друзья. Новых заявок: ' + d.asks); }
+      st.appendChild(c);
+    });
+  }
+  function drawSocial(p, own) {
+    var row = $('pfSocial'); if (!row) { row = el('div', 'pf-social'); row.id = 'pfSocial'; $('pfStats').parentNode.insertBefore(row, $('pfStats').nextSibling); }
+    row.textContent = ''; row.hidden = own || !p.remote || !social; if (row.hidden) { return; }
+    var d = social;
+    var f = btn(d.i_follow ? 'Вы подписаны' : 'Подписаться', 'pf-sbtn' + (d.i_follow ? ' on' : ' prime'), function () {
+      f.disabled = true;
+      SRV.follow('person', p.id, !d.i_follow).then(function (n) { d.i_follow = !d.i_follow; if (typeof n === 'number') { d.followers = n; } drawStats(p, own); drawSocial(p, own); soon(d.i_follow ? 'Вы подписались: публикации этого человека появятся в вашей ленте.' : 'Подписка отменена.')(); })
+        .catch(function (e) { f.disabled = false; soon((e && e.message) || 'Не получилось.')(); });
+    }); f.id = 'pfFollow'; row.appendChild(f);
+    var label = { '': 'В друзья', out: 'Заявка отправлена', 'in': 'Принять в друзья', ok: 'Друзья ✓' }[d.friend || ''];
+    var fr = btn(label, 'pf-sbtn' + (d.friend === 'ok' || d.friend === 'out' ? ' on' : (d.friend === 'in' ? ' gold' : '')), function () {
+      if ((d.friend === 'ok' || d.friend === 'out') && fr.getAttribute('data-sure') !== '1') { fr.setAttribute('data-sure', '1'); fr.textContent = d.friend === 'ok' ? 'Убрать из друзей?' : 'Отозвать заявку?'; window.setTimeout(function () { if (fr.getAttribute('data-sure')) { drawSocial(p, own); } }, 4000); return; }
+      fr.disabled = true;
+      (d.friend === 'ok' || d.friend === 'out' ? SRV.friendRemove(p.id).then(function () { return ''; }) : SRV.friendAsk(p.id))
+        .then(function (state) { soon(state === 'ok' ? 'Теперь вы друзья.' : (state === 'out' ? 'Заявка отправлена. Человек увидит её на своей странице.' : 'Готово.'))(); loadSocial(p, own); })
+        .catch(function (e) { fr.disabled = false; soon(e && e.noFn ? 'Друзья включатся после обновления базы: файл 36.' : ((e && e.message) || 'Не получилось.'))(); });
+    }); fr.id = 'pfFriend'; row.appendChild(fr);
+  }
+  function loadSocial(p, own) {
+    if (p.demo || !ONLINE || (!own && !p.remote)) { return; }
+    SRV.personStats(own ? null : p.id).then(function (d) { if (shown !== p || !d) { return; } social = d; drawStats(p, own); drawSocial(p, own); }).catch(function () { /* без счётчиков страница тоже работает */ });
+  }
   function drawView(p) {
     shown = p;
     var own = !p.demo && !p.remote, pic = $('pfPic');
@@ -273,24 +306,23 @@
     $('pfSub').hidden = !$('pfSub').textContent;
     $('pfAbout').textContent = p.about || (own ? 'Расскажите о себе в двух словах: так вас легче запомнить.' : '');
     $('pfAbout').classList.toggle('blank', !p.about);
-    var st = $('pfStats'); st.textContent = '';
-    [['Публикации', p.stats ? p.stats[0] : 0], ['Подписчики', p.stats ? p.stats[1] : 0], ['Подписки', p.stats ? p.stats[2] : 0]].forEach(function (x) {
-      var c = el('div', 'pf-stat'); c.appendChild(el('strong', '', num(x[1]))); c.appendChild(el('span', '', x[0])); st.appendChild(c);
-    });
+    drawStats(p, own);
+    $('pfAlbumBtn').onclick = function () { if (p.demo) { soon('Это пример страницы. На своей странице здесь будут ваши альбомы.')(); return; } if (window.APP_ALBUMS) { window.APP_ALBUMS.open(p, own); } };
     var act = $('pfActions'); act.textContent = '';
     /* под именем кнопок нет: изменить страницу — карандаш у имени или «Настройки» → «Мой профиль» */
     act.hidden = true;
     drawRail(p, own);
+    social = null; drawSocial(p, own); loadSocial(p, own);
     /* своя страница: вверху слева «Пригласить» (это же и «Поделиться»), справа «Выйти»; карандаш у имени. Крестика нет: выйти можно взмахом или через сферу. */
     $('meClose').hidden = own; $('pfEdit').hidden = !own || !!p.demo; $('pfInvite').hidden = !own || !!p.demo; $('pfSettings').hidden = !own || !!p.demo;
-    var al = $('pfAlbums'); al.textContent = '';
+    var al = $('pfAlbums'); al.textContent = ''; al.hidden = !p.demo;
     (p.albums || []).forEach(function (a) {
-      var b = btn('', 'pf-album', soon('Альбомы появятся вместе с публикациями.'));
+      var b = btn('', 'pf-album', soon('Это пример страницы. Свои альбомы откройте кнопкой «Альбомы».'));
       var r = el('span', 'pf-album-pic ' + a[1]); if (a[2]) { r.appendChild(el('span', 'pf-lock', '')); }
       b.appendChild(r); b.appendChild(el('span', 'pf-album-name', a[0])); b.setAttribute('aria-label', 'Альбом ' + a[0] + (a[2] ? ', только для своих' : ''));
       al.appendChild(b);
     });
-    if (own) { var add = btn('', 'pf-album add', soon('Альбомы появятся вместе с публикациями.')); add.appendChild(el('span', 'pf-album-pic', '+')); add.appendChild(el('span', 'pf-album-name', 'Альбом')); al.appendChild(add); }
+    if (false) { var add = btn('', 'pf-album add', soon('')); add.appendChild(el('span', 'pf-album-pic', '+')); add.appendChild(el('span', 'pf-album-name', 'Альбом')); al.appendChild(add); }
     var tg = $('pfTags'); tg.textContent = '';
     /* Созвездие интересов: общие с вами стоят первыми и светятся. */
     var mineTags = own ? [] : (me.tags || []).map(function (t) { return String(t).toLowerCase(); });
@@ -416,7 +448,7 @@
 
   /* Страница, которая не дошла до сервера, уходит сама при следующем открытии приложения, без захода в настройки. */
   window.setTimeout(function () { if (ONLINE && me.handle && me.name.trim() && me.synced !== card()) { if (me.photo && me.photo.length > PHOTO_MAX) { refit(); } checkHandle(); } }, 1500);
-  window.APP_ME = { city: function () { return me.city || ''; }, hide: function () { view.hidden = true; page.hidden = true; fromPeople = false; }, open: open, close: close, demo: function (viaPeople) { fromPeople = !!viaPeople; openDemo(); }, edit: openEdit, show: show, ready: ready, saved: saved, readPost: readPost, nets: NETS,
+  window.APP_ME = { city: function () { return me.city || ''; }, hide: function () { view.hidden = true; page.hidden = true; fromPeople = false; if (window.APP_ALBUMS) { window.APP_ALBUMS.hide(); } }, open: open, close: close, demo: function (viaPeople) { fromPeople = !!viaPeople; openDemo(); }, edit: openEdit, show: show, ready: ready, saved: saved, readPost: readPost, nets: NETS,
     card: function () { return { handle: me.handle, name: me.name, city: me.city, photo: me.photo }; },
     setCity: function (c) { if (c && me.city !== c) { me.city = c; save(); } } };
 })();

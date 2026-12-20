@@ -934,6 +934,7 @@
       if (window.APP_AUTH && window.APP_AUTH.back()) { return true; }
       if (window.APP_CALL && window.APP_CALL.back()) { return true; }
       if (window.APP_SETTINGS && window.APP_SETTINGS.back()) { return true; }
+      if (window.APP_ALBUMS && window.APP_ALBUMS.back()) { return true; }
       if (window.APP_ROOMS && window.APP_ROOMS.back()) { return true; }
       if (shown('diag')) { $('diag').parentNode.removeChild($('diag')); return true; }
       if (shown('voiceSheet')) { tap('vsDone'); return true; }
