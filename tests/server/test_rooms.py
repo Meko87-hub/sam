@@ -126,7 +126,7 @@ try:
     ok('фото в шапке канала', 'url(' in pg.evaluate("document.getElementById('rrAva').style.background"))
     ok('запись в канале', 'Скидка 20%' in pg.inner_text('#rrFeed')); pg.screenshot(path='shots/rooms_channel.png')
     # фото с подписью и ссылкой, оценки
-    pg.set_input_files('#rrFile',{'name':'tovar.jpg','mimeType':'image/jpeg','buffer':buf.getvalue()}); pg.wait_for_timeout(700)
+    pg.set_input_files('#rrFile',{'name':'tovar.jpg','mimeType':'image/jpeg','buffer':buf.getvalue()}); pg.wait_for_selector('.rm-prev img', timeout=8000); pg.wait_for_timeout(200)
     ok('выбранное фото показано над полем', pg.is_visible('.rm-prev img') and 'Фото' in pg.inner_text('.rm-prev'))
     pg.fill('#rrText','Новый товар, подробности: https://example.com/tovar и www.sam.tm.'); pg.click('#rrSend'); pg.wait_for_timeout(1200)
     post=pg.locator('#rrFeed .rm-post.has-media').last
