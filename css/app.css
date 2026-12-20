@@ -2084,3 +2084,23 @@ html[data-stars] .page.rm-room { background: #02040C var(--stars) center top / c
 .rm-pick { position: static; flex: 0 0 auto; align-self: flex-start; display: flex; justify-content: space-between; gap: 2px; max-width: 100%; margin: -2px 0 2px; padding: 6px; }
 .rm-pick.me { align-self: flex-end; }
 .rm-pick.wide { align-self: center; }
+
+/* ---- ответ на сообщение и панель смайликов ---- */
+.rm-quote { display: flex; flex-direction: column; gap: 1px; width: 100%; margin: 0 0 6px; padding: 5px 9px; border: 0; border-left: 3px solid #7DD3FC; border-radius: 8px; background: rgba(125,211,252,0.12); color: inherit; font: inherit; text-align: left; }
+.rm-quote b { font-size: 13px; font-weight: 600; color: #7DD3FC; }
+.rm-quote span { font-size: 13.500px; color: #CBD5E1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rm-post.has-media > .rm-quote { width: auto; margin: 8px 12px 8px; }
+.rm-post.flash { animation: rmflash 1.4s ease; }
+@keyframes rmflash { 0%, 60% { box-shadow: 0 0 0 3px rgba(125,211,252,0.85); } 100% { box-shadow: 0 0 0 3px rgba(125,211,252,0); } }
+.rm-reply { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; padding: 6px 6px 6px 12px; border-left: 3px solid #7DD3FC; border-radius: 10px; background: rgba(12,18,44,0.95); }
+.rm-reply[hidden], .rm-emo[hidden] { display: none; }
+.rm-reply-t { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.rm-reply-t b { font-size: 13px; color: #7DD3FC; }
+.rm-reply-t span { font-size: 14px; color: #CBD5E1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rm-emo-btn { flex: 0 0 44px; width: 44px; height: 48px; display: flex; align-items: center; justify-content: center; border: 0; background: none; color: #9FB0CF; }
+.rm-emo-btn.on { color: #7DD3FC; }
+.rm-emo { display: grid; grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); gap: 2px; max-height: 210px; overflow-y: auto; margin-bottom: 8px; padding: 6px; border-radius: 16px; background: rgba(12,18,44,0.97); border: 1px solid rgba(125,211,252,0.25); }
+.rm-emo button { height: 42px; border: 0; border-radius: 10px; background: none; font-size: 24px; line-height: 1; }
+.rm-emo button:active { background: rgba(56,189,248,0.25); }
+.rm-write { gap: 6px; }
+.rm-post.talk.me { background: linear-gradient(135deg, #15406A, #2A2F78); }

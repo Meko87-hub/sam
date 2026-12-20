@@ -661,6 +661,17 @@ ok('владелец привязывает канал к своей рабоч�
 ok('к чужой рабочей странице привязать нельзя', /не ваша/.test((await q(R1,`select public.room_shop($1,$2)`,[CH,SH2])).error||''));
 ok('не владелец не меняет', !!(await q(R2,`select public.room_shop($1,$2)`,[CH,SH2])).error);
 ok('отвязать можно', !(await q(R1,`select public.room_shop($1,null)`,[CH])).error && (await q(R3,`select shop from public.rooms where id=$1`,[CH])).rows[0].shop === null);
+const m32 = fs.readFileSync('32-room-reply.txt','utf8').replace(/notify[^;]*;/,'');
+await db.exec(m32); await db.exec(m32);
+const g1 = (await q(R1,`select public.room_post($1,'Кто идёт на встречу?') id`,[SG])).rows[0].id;
+const g2 = await q(R2,`select public.room_post(r => $1, b => 'Я иду', re => $2) id`,[SG,g1]); ok('ответ на сообщение', !g2.error, g2.error||'');
+let rf = (await q(R1,`select * from public.room_feed($1)`,[SG])).rows.find(x => x.id === g2.rows[0].id);
+ok('в ленте видно, на что ответили: имя и текст', Number(rf.reply) === Number(g1) && rf.reply_name === 'Мерет Новый' && rf.reply_text === 'Кто идёт на встречу?', JSON.stringify(rf));
+const g3 = (await q(R2,`select public.room_post(r => $1, b => 'Чужое', re => $2) id`,[SG,mp.rows[0].id])).rows[0].id;
+ok('ответ на сообщение из другого канала не привязывается', (await q(R1,`select * from public.room_feed($1)`,[SG])).rows.find(x => x.id === g3).reply === null);
+await q(R1,`select public.room_post_delete($1)`,[g1]);
+rf = (await q(R1,`select * from public.room_feed($1)`,[SG])).rows.find(x => x.id === g2.rows[0].id); ok('исходное удалили — ответ остался, без цитаты', rf && rf.reply === null && rf.reply_text === '');
+ok('прежние вызовы (без ответа, с файлом) работают', !(await q(R1,`select public.room_post(r => $1, b => 'Текст')`,[SG])).error && !(await q(R1,`select public.room_post($1,'С фото',$2,'photo',10,10)`,[SG,R1 + '/' + 'd'.repeat(32) + '.jpg'])).error);
 await db.query(`insert into public.wallets (person, balance) values ($1, 0) on conflict do nothing`,[R1]);
 ok('удаление учётной записи убирает и каналы человека', !(await q(R1,`select public.account_delete('')`)).error && (await db.query(`select count(*)::int n from public.rooms where id=$1`,[CH])).rows[0].n === 0);
 
@@ -668,7 +679,7 @@ ok('удаление учётной записи убирает и каналы 
 // ---------- 00: проверочный запрос ----------
 const chkSql = fs.readFileSync('00-check.txt','utf8');
 const c1 = (await db.query(chkSql)).rows;
-ok('проверка: 31 файл, все выполнены', c1.length === 31 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
+ok('проверка: 32 файла, все выполнены', c1.length === 32 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
 await db.exec(`drop function public.terms_mine(); drop function public.wallet_me(); drop function public.wallet_move(uuid,numeric,text,text); drop function public.topup_request(numeric,text); drop function public.topup_cancel(bigint); drop function public.topup_paid(bigint,boolean); drop function public.boost_pay_wallet(uuid); drop function public.wallet_total(); drop table public.topups, public.wallet_tx, public.wallets cascade;`);
 const c2 = (await db.query(chkSql)).rows;
 ok('проверка видит пропуски: 21 не полностью, 20 не выполнен', c2.find(r => r['файл'] === 'файл 21')['итог'].startsWith('⚠️') && c2.find(r => r['файл'] === 'файл 21')['чего не хватает'] === 'terms_mine' && c2.find(r => r['файл'] === 'файл 20')['итог'].startsWith('❌'), JSON.stringify(c2.slice(-2)));

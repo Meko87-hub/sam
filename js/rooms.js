@@ -200,7 +200,8 @@
   }
 
   /* ================= внутри канала или группы ================= */
-  var cur = null, posts = [], poll = 0, feed = $('rrFeed'), foot = $('rrFoot');
+  var cur = null, posts = [], poll = 0, feed = $('rrFeed'), foot = $('rrFoot'), replyTo = null, replyDraw = function () {};
+  var SMILES = ('😀 😁 😂 🤣 😊 😇 🙂 😉 😍 🥰 😘 😋 😎 🤩 🥳 🤗 🤔 🤨 😐 😴 😌 😢 😭 😡 🤯 😱 🥶 🤒 🤝 👍 👎 👏 🙏 💪 👌 ✌️ 🤞 👋 🙌 🫶 ❤️ 🧡 💛 💚 💙 💜 🖤 💔 🔥 ⭐ ✨ 🎉 🎁 🎂 🌹 🌷 🌞 🌙 ☔ ❄️ ⚽ 🏀 🏆 🎮 🎵 🎬 📷 📱 💻 📚 ✏️ 📌 📍 ⏰ 💰 💳 🛒 🚗 🚕 🚚 ✈️ 🏠 🏢 🍕 🍔 🍟 🌯 🍗 🍰 🍉 🍎 ☕ 🍵 ✅ ❌ ❗ ❓ 💯 🆗 🔔 🔒').split(' ');
   function canPost() { return cur && (cur.kind === 'group' ? !!cur.role : (cur.role === 'owner' || cur.role === 'admin')); }
   /* Колокольчик в шапке: уведомления этого канала или группы включаются и выключаются отдельно от остальных. */
   var BELL_ON = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0112 0v5l1.500 2h-15zM10 20a2 2 0 004 0"/></svg>';
@@ -264,6 +265,12 @@
   function bubble(p) {
     var me = p.author === cur.me, b = el('div', 'rm-post' + (cur.kind === 'group' ? ' talk' : '') + (me ? ' me' : '') + (p.media ? ' has-media' : ''));
     if (cur.kind === 'group' && !me) { b.appendChild(el('span', 'rm-who', p.name || 'Участник')); }
+    b.setAttribute('data-id', p.id);
+    if (p.reply) {
+      var qt = el('button', 'rm-quote'); qt.type = 'button'; qt.appendChild(el('b', '', p.reply_name || 'Сообщение')); qt.appendChild(el('span', '', p.reply_text || ''));
+      qt.addEventListener('click', function (e) { e.stopPropagation(); var o = feed.querySelector('.rm-post[data-id="' + p.reply + '"]'); if (!o) { toast('Это сообщение выше в ленте.'); return; } o.scrollIntoView({ block: 'center', behavior: 'smooth' }); o.classList.add('flash'); window.setTimeout(function () { o.classList.remove('flash'); }, 1400); });
+      b.appendChild(qt);
+    }
     if (p.media) { b.appendChild(mediaBox(p)); }
     if (p.body) { var t = el('p'); rich(t, p.body); b.appendChild(t); }
     var foot = el('div', 'rm-pfoot'); foot.appendChild(reacts(p)); foot.appendChild(el('time', '', when(p.created_at))); b.appendChild(foot);
@@ -307,6 +314,20 @@
       var f = file.files && file.files[0]; file.value = ''; if (!f) { return; }
       prepare(f).then(function (m) { if (pick) { URL.revokeObjectURL(pick.url); } pick = m; prevDraw(); ta.placeholder = 'Подпись (необязательно)'; }).catch(function (e) { toast(String(e.message || 'Этот файл не открылся. Выберите другой.')); });
     });
+    /* ответ на сообщение: полоска над полем */
+    var rbar = el('div', 'rm-reply'); rbar.hidden = true;
+    replyDraw = function () {
+      rbar.textContent = ''; rbar.hidden = !replyTo; if (!replyTo) { return; }
+      var t = el('span', 'rm-reply-t'); t.appendChild(el('b', '', 'Ответ: ' + (replyTo.author === cur.me ? 'себе' : (replyTo.name || 'сообщение')))); t.appendChild(el('span', '', replyTo.body || (replyTo.mtype === 'video' ? 'Видео' : 'Фото'))); rbar.appendChild(t);
+      var x = el('button', 'rm-prev-x', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Не отвечать'); x.addEventListener('click', function () { replyTo = null; replyDraw(); }); rbar.appendChild(x);
+    };
+    /* смайлики: панель над полем; клавиатура при этом не поднимается */
+    var emoBtn = el('button', 'rm-emo-btn'); emoBtn.type = 'button'; emoBtn.id = 'rrEmo'; emoBtn.setAttribute('aria-label', 'Смайлики');
+    emoBtn.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.500 14.500c1 1.200 2.200 1.800 3.500 1.800s2.500-.600 3.500-1.800M9 10h.010M15 10h.010"/></svg>';
+    var emo = el('div', 'rm-emo'); emo.hidden = true;
+    SMILES.forEach(function (e) { var b = el('button', '', e); b.type = 'button'; b.addEventListener('click', function () { var a = ta.selectionStart === null ? ta.value.length : ta.selectionStart, z = ta.selectionEnd === null ? a : ta.selectionEnd; ta.value = ta.value.slice(0, a) + e + ta.value.slice(z); try { ta.setSelectionRange(a + e.length, a + e.length); } catch (x) { /* не страшно */ } fit(); }); emo.appendChild(b); });
+    emoBtn.addEventListener('click', function () { emo.hidden = !emo.hidden; emoBtn.classList.toggle('on', !emo.hidden); if (!emo.hidden) { ta.blur(); feed.scrollTop = feed.scrollHeight; } });
+    ta.addEventListener('focus', function () { emo.hidden = true; emoBtn.classList.remove('on'); });
     var send = el('button', 'rm-send'); send.type = 'button'; send.id = 'rrSend'; send.setAttribute('aria-label', 'Отправить');
     send.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13M12 5l7 7-7 7"/></svg>';
     function fit() { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 120) + 'px'; }
@@ -316,15 +337,17 @@
       send.disabled = true; var id = cur.id;
       var up = m ? (prev.classList.add('busy'), SRV.roomUpload(m.blob, m.ext, m.mime).then(function (path) { return { path: path, type: m.type, w: m.w, h: m.h }; })) : Promise.resolve(null);
       up.then(function (att) {
-        return SRV.roomPost(id, t, att).catch(function (e) { if (att) { SRV.roomFileRemove(att.path); } if (att && (e.noFn || /function|argument/i.test(String(e.message)))) { throw new Error('Фото и видео включатся после обновления базы: файл 27.'); } throw e; });
+        var re = replyTo ? replyTo.id : null;
+        return SRV.roomPost(id, t, att, re).catch(function (e) { if (re && (e.noFn || /function|argument/i.test(String(e.message)))) { return SRV.roomPost(id, t, att); } throw e; }).catch(function (e) { if (att) { SRV.roomFileRemove(att.path); } if (att && (e.noFn || /function|argument/i.test(String(e.message)))) { throw new Error('Фото и видео включатся после обновления базы: файл 27.'); } throw e; });
       }).then(function () {
-        SRV.roomNotify(id);
+        SRV.roomNotify(id); replyTo = null; replyDraw(); emo.hidden = true; emoBtn.classList.remove('on');
         ta.value = ''; fit(); ta.placeholder = cur && cur.kind === 'channel' ? 'Новость для подписчиков' : 'Сообщение'; if (m) { URL.revokeObjectURL(m.url); pick = null; prevDraw(); }
         prev.classList.remove('busy'); send.disabled = false; return loadFeed(true);
       }).catch(function (e) { prev.classList.remove('busy'); send.disabled = false; toast(/row-level|policy|Bucket not found|bucket/i.test(String(e.message)) ? 'Фото и видео включатся после обновления базы: файл 27.' : why(e)); });
     }
     send.addEventListener('click', fire);
-    wrap.appendChild(clip); wrap.appendChild(ta); wrap.appendChild(send); foot.appendChild(prev); foot.appendChild(wrap); foot.appendChild(file);
+    wrap.appendChild(clip); wrap.appendChild(ta); wrap.appendChild(emoBtn); wrap.appendChild(send); foot.appendChild(rbar); foot.appendChild(prev); foot.appendChild(emo); foot.appendChild(wrap); foot.appendChild(file); replyDraw();
+    wrap.addEventListener('rm:reply', function () { ta.focus(); });
   }
   /* Готовим файл на телефоне, чтобы не грузить сервер: фото уменьшаем до 1600 точек, гифку и видео берём как есть, но с пределом размера. */
   var MAX_VIDEO = 25, MAX_GIF = 8;
@@ -414,7 +437,7 @@
   var sideTick = 0;
   function openRoom(id, invite) {
     if (!ONLINE) { return; }
-    window.clearInterval(poll); cur = { id: id, title: '…', kind: tab, members: 0, role: '' }; posts = [];
+    window.clearInterval(poll); cur = { id: id, title: '…', kind: tab, members: 0, role: '' }; posts = []; replyTo = null;
     view.hidden = false; feed.textContent = ''; foot.textContent = ''; $('rrTitle').textContent = '…'; $('rrSub').textContent = ''; $('rrAva').textContent = ''; $('rrBell').hidden = true;
     sideDraw(); sideLoad();
     reload(true).then(function () { sideDraw(); if (invite) { share(); } }).catch(function (e) { feed.textContent = ''; feed.appendChild(el('p', 'rm-empty', why(e))); });
@@ -479,6 +502,7 @@
   function postMenu(p) {
     var b = sheetOpen('Сообщение'), admin = cur.role === 'owner' || cur.role === 'admin';
     if (p.body) { b.appendChild(el('p', 'rm-about', p.body.slice(0, 200))); }
+    if (canPost()) { var rp = row('Ответить', 'accent', function () { replyTo = p; sheetClose(); replyDraw(); var w = foot.querySelector('.rm-write'); if (w) { w.dispatchEvent(new CustomEvent('rm:reply')); } }); rp.id = 'rrReply'; b.appendChild(rp); }
     if (p.body) b.appendChild(row('Скопировать', '', function () { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(p.body).then(function () { toast('Скопировано.'); }, function () { /* нет доступа */ }); } sheetClose(); }));
     if (p.author !== cur.me) { b.appendChild(row('Пожаловаться', '', function () { report(p); })); }
     if (p.author === cur.me || admin) { b.appendChild(sure('Удалить', 'Нажмите ещё раз, чтобы удалить', function () { SRV.roomPostDelete(p.id).then(function () { if (p.media && p.author === cur.me) { SRV.roomFileRemove(p.media); } sheetClose(); return loadFeed(false); }).catch(function (e) { toast(why(e)); }); })); }

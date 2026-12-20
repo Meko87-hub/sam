@@ -1,0 +1,51 @@
+-- СЭМ: ответ на конкретное сообщение в каналах и группах (как в чате: сверху видно, на что отвечают).
+-- Выполнять после файла 31. Можно запускать повторно.
+
+alter table public.room_posts add column if not exists reply bigint references public.room_posts (id) on delete set null;
+
+-- Написать: теперь можно указать, на какое сообщение это ответ. Старую версию убираем, иначе их станет две.
+drop function if exists public.room_post(uuid, text, text, text, integer, integer);
+create or replace function public.room_post(r uuid, b text, m text default '', mt text default '', w integer default 0, h integer default 0, re bigint default null) returns bigint
+language plpgsql security definer set search_path = public as $$
+declare x public.rooms; role text := public.room_role(r); nid bigint; txt text := trim(coalesce(b, '')); mm text := coalesce(m, ''); rr bigint := re;
+begin
+  select * into x from public.rooms where id = r;
+  if x.id is null or x.closed then raise exception 'Не найдено.'; end if;
+  if role = '' then raise exception 'Сначала вступите.'; end if;
+  if x.kind = 'channel' and role not in ('owner', 'admin') then raise exception 'В канале пишет только владелец.'; end if;
+  if char_length(txt) < 1 and mm = '' then raise exception 'Пустое сообщение.'; end if;
+  if mm <> '' and mm not like auth.uid()::text || '/%' then raise exception 'Чужой файл приложить нельзя.'; end if;
+  -- отвечать можно только на сообщение из этого же канала; иначе ответ просто не привязывается
+  if rr is not null and not exists (select 1 from public.room_posts where id = rr and room = r) then rr := null; end if;
+  insert into public.room_posts (room, author, body, media, mtype, mw, mh, reply)
+    values (r, auth.uid(), left(txt, 4000), mm, case when mm = '' then '' else coalesce(mt, '') end, greatest(coalesce(w, 0), 0), greatest(coalesce(h, 0), 0), rr) returning id into nid;
+  update public.rooms set posts = posts + 1, last_at = now(),
+    last_text = left(case when txt <> '' then txt when mt = 'video' then 'Видео' when mt = 'gif' then 'GIF' else 'Фото' end, 120) where id = r;
+  update public.room_members set seen_at = now() where room = r and person = auth.uid();
+  return nid;
+end $$;
+
+-- Лента: вместе с тем, на что отвечают (имя автора и начало текста)
+drop function if exists public.room_feed(uuid, bigint);
+create function public.room_feed(r uuid, before bigint default null)
+returns table (id bigint, author uuid, name text, body text, created_at timestamptz, media text, mtype text, mw integer, mh integer, reacts jsonb, my text, reply bigint, reply_name text, reply_text text)
+language sql stable security definer set search_path = public as $$
+  select p.id, p.author, coalesce(pe.name, ''), p.body, p.created_at, p.media, p.mtype, p.mw, p.mh,
+    coalesce((select jsonb_object_agg(q.emoji, q.n) from (select emoji, count(*) as n from public.room_reacts where post = p.id group by emoji) q), '{}'::jsonb),
+    coalesce((select emoji from public.room_reacts where post = p.id and person = auth.uid()), ''),
+    p.reply, coalesce(qe.name, ''),
+    case when o.id is null then '' when o.body <> '' then left(o.body, 120) when o.mtype = 'video' then 'Видео' when o.mtype = 'gif' then 'GIF' else 'Фото' end
+  from public.room_posts p
+    left join public.people pe on pe.id = p.author
+    left join public.room_posts o on o.id = p.reply
+    left join public.people qe on qe.id = o.author
+  where p.room = r and (before is null or p.id < before)
+    and exists (select 1 from public.rooms x where x.id = r and (public.is_operator() or (not x.closed and (x.open or public.room_is_member(x.id)))))
+  order by p.id desc
+  limit 40;
+$$;
+
+revoke all on function public.room_post(uuid, text, text, text, integer, integer, bigint), public.room_feed(uuid, bigint) from public, anon;
+grant execute on function public.room_post(uuid, text, text, text, integer, integer, bigint), public.room_feed(uuid, bigint) to authenticated;
+
+notify pgrst, 'reload schema';

@@ -373,7 +373,11 @@
     roomMute: function (id, on) { return rpcN('room_mute', { r: id, m: !!on }); },
     roomSeen: function (id) { return rpcN('room_seen', { r: id }); },
     /* m — приложенный файл: { path, type: photo|video|gif, w, h }. Без файла вызов прежний: он работает и до файла 27. */
-    roomPost: function (id, text, m) { return rpcN('room_post', m ? { r: id, b: text || '', m: m.path, mt: m.type, w: m.w || 0, h: m.h || 0 } : { r: id, b: text }); },
+    roomPost: function (id, text, m, re) {
+      var a = m ? { r: id, b: text || '', m: m.path, mt: m.type, w: m.w || 0, h: m.h || 0 } : { r: id, b: text };
+      if (re) { a.re = re; }                                   // ответ на сообщение: появляется после файла 32
+      return rpcN('room_post', a);
+    },
     /* Файл в хранилище: своя папка, случайное имя. Срок хранения в памяти телефона — год: второй раз он с сервера не качается. */
     roomUpload: function (blob, ext, mime) {
       return ready().then(function (u) {
