@@ -219,13 +219,20 @@
     c.classList.add('fd-post', 'fd-media'); if (m.w > m.h * 1.150) { c.classList.add('wide'); }
     return c;
   }
+  /* Уходим со страницы объявления или из ленты в чат либо на чью-то страницу. Окно объявления на это время прячется,
+     иначе оно остаётся лежать поверх чата; при возврате «назад» оно открывается снова на том же месте. */
+  var adHeld = false, adUnder = '';
+  function leave() {
+    fromFeed = true;
+    if (!$('adView').hidden) { adHeld = true; $('adView').hidden = true; adUnder = !$('comm').hidden ? 'comm' : ''; if (adUnder) { $('comm').hidden = true; } }
+  }
   function postCard(p) {
     var shop = p.shop ? shopsById[p.shop] : null, man = p.person ? peopleById[p.person] : null; if (!shop && !man) { return null; }
     var size = /_(\d+)x(\d+)\./.exec(p.photo || '') || [0, 3, 4], tp = topic(p.topic), btns = [], isAd = !!p.sub, name = shop ? shop.name : man.name;
     var facts = (p.facts || []).filter(function (x) { return x && x[0] && x[0].charAt(0) !== '_' && x[1]; }), unit = ((p.facts || []).filter(function (x) { return x && x[0] === '_unit'; })[0] || [])[1] || '';
     var price = typeof p.price === 'number' ? ((unit === 'от' ? 'от ' : '') + String(p.price).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' ' + (p.cur || '') + (unit && unit !== 'от' ? ' ' + unit : '')) : '';
-    if (shop) { btns.push(action('Открыть страницу', function () { fromFeed = true; window.APP_BIZ.view(shop); }, true)); }
-    else if (mine.indexOf(p.id) < 0) { btns.push(action('Написать', function () { fromFeed = true; window.APP_CHAT.openWith(man); }, true)); btns.push(action('Страница', function () { fromFeed = true; window.APP_ME.show(man); })); }
+    if (shop) { btns.push(action('Открыть страницу', function () { leave(); window.APP_BIZ.view(shop); }, true)); }
+    else if (mine.indexOf(p.id) < 0) { btns.push(action('Написать', function () { leave(); window.APP_CHAT.openWith(man); }, true)); btns.push(action('Страница', function () { leave(); window.APP_ME.show(man); })); }
     var wideOf = function (f) { var z = /_(\d+)x(\d+)\./.exec(f || ''); return !!z && +z[1] > +z[2] * 1.150; };
     var c = card({ key: p.id, photo: p.url, video: p.vurl || '', wide: wideOf(p.photo), more: (p.more || []).map(function (x) { return { url: x.url, wide: wideOf(x.file) }; }), title: isAd ? (p.title || tp.name) : name, tag: shop ? 'Дело' : '', gold: !!shop,
       sub: [isAd ? name : '', isAd ? String(p.sub).split(' › ').pop() : tp.name, placeOf(p), ago(p.created_at)].filter(Boolean).join(' · '), price: price, facts: isAd ? facts.slice(0, 8) : null, body: p.body, buttons: btns });
@@ -361,7 +368,7 @@
     var shop = p.shop ? shopsById[p.shop] : null, man = p.person ? peopleById[p.person] : null, who = shop || man || {};
     var b = el('button', 'fd-ava'); b.type = 'button'; b.setAttribute('aria-label', 'Страница автора: ' + (who.name || ''));
     if (who.photo) { var im = el('img'); im.src = who.photo; im.alt = ''; b.appendChild(im); } else { b.appendChild(el('span', '', String(who.name || '?').charAt(0).toUpperCase())); }
-    b.addEventListener('click', function (e) { e.stopPropagation(); fromFeed = true; if (shop) { window.APP_BIZ.view(shop); } else if (man) { window.APP_ME.show(man); } });
+    b.addEventListener('click', function (e) { e.stopPropagation(); leave(); if (shop) { window.APP_BIZ.view(shop); } else if (man) { window.APP_ME.show(man); } });
     var plus = el('button', 'fd-follow'); plus.type = 'button'; plus.setAttribute('aria-label', 'Подписаться'); plus.textContent = '+';
     plus.addEventListener('click', function (e) { e.stopPropagation(); doFollow(p, true); });
     var w = el('div', 'fd-avawrap'); w.appendChild(b); w.appendChild(plus); return w;
@@ -663,7 +670,7 @@
   window.setInterval(function () { if (document.visibilityState === 'visible' && cur === 'feed' && Date.now() - loadedAt > 120000) { refresh(); } }, 30000);
 
   $('fdNew').addEventListener('click', function () { close(); window.APP_ADS.open(); });
-  $('adClose').addEventListener('click', function () { $('adView').hidden = true; $('adBody').textContent = ''; });
+  $('adClose').addEventListener('click', function () { $('adView').hidden = true; $('adBody').textContent = ''; adHeld = false; adUnder = ''; });
 
   /* Первое знакомство: сфера один раз сама раскрывает разделы. */
   /* в автоматических проверках знакомство не мешает нажатиям, если проверка не просит его явно */
@@ -682,5 +689,5 @@
     price: function (p) { var u = ((p.facts || []).filter(function (x) { return x && x[0] === '_unit'; })[0] || [])[1] || ''; return typeof p.price === 'number' ? ((u === 'от' ? 'от ' : '') + String(p.price).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' ' + (p.cur || '') + (u && u !== 'от' ? ' ' + u : '')) : ''; },
     ago: ago,
     /* экран, открытый из ленты, при закрытии возвращает в ленту */
-    claim: function () { var f = fromFeed; fromFeed = false; return f; } };
+    claim: function () { var f = fromFeed; fromFeed = false; if (f && adHeld) { adHeld = false; if (adUnder) { $(adUnder).hidden = false; adUnder = ''; } if ($('adBody').firstChild) { $('adView').hidden = false; } } else if (!f) { adHeld = false; adUnder = ''; } return f; } };
 }());
