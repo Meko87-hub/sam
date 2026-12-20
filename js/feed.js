@@ -57,7 +57,7 @@
     if (where === 'feed') { if (Date.now() - loadedAt > 60000) { refresh(); } return; }
     if (where === 'new') { window.APP_COMM.open(); cur = 'new'; return; }
     if (where === 'comm') { if (window.APP_ROOMS) { window.APP_ROOMS.open(); } else { $('groups').hidden = false; } return; }
-    if (where === 'find') { window.APP_COMM.open(); cur = 'new'; window.setTimeout(function () { $('cmFind').focus(); }, 80); return; }
+    if (where === 'find') { window.APP_COMM.open({ find: true }); cur = 'new'; window.setTimeout(function () { $('cmFind').focus(); }, 80); return; }
     if (where === 'chats') { $('dockPeople').click(); return; }
     if (where === 'me') { $('meBtn').click(); }
   }

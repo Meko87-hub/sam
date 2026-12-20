@@ -498,7 +498,7 @@
       return;
     }
     reply('Открываю: ' + name + '.', true);
-    window.setTimeout(function () { panel.hidden = true; if (go) { go.go('new'); } if (C) { C.shelf(p.g.id, p.c ? p.c.n : '', p.u ? p.u.n : ''); } }, 350);
+    window.setTimeout(function () { panel.hidden = true; if (go) { go.go('new'); } if (C) { C.mode(true); C.shelf(p.g.id, p.c ? p.c.n : '', p.u ? p.u.n : ''); } }, 350);   /* «найди…» — это поиск: без кнопок подачи */
   }
 
   /* Фраза похожа на задачу для мастера («течёт кран», «сломалась стиральная машина»), а не на вопрос. */

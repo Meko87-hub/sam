@@ -45,7 +45,7 @@ try:
     say('хочу пиццу'); ok('пицца', pg.inner_text('#cmTitle')=='Пицца и бургеры', pg.inner_text('#cmTitle')); pg.screenshot(path='shots/find_pizza.png')
     say('джинсы'); ok('раздел целиком', pg.inner_text('#cmTitle')=='Одежда и обувь', pg.inner_text('#cmTitle'))
     pg.evaluate("window.APP_NAV && window.APP_NAV.back()"); pg.wait_for_timeout(300)
-    ok('назад из раздела → все объявления', pg.inner_text('#cmTitle')=='Объявления', pg.inner_text('#cmTitle'))
+    ok('назад из раздела → общий экран поиска', pg.inner_text('#cmTitle')=='Поиск', pg.inner_text('#cmTitle'))
     say('нужен сантехник'); ok('мастер — по-прежнему запрос', pg.is_visible('#assistant') and 'Сантехник' in pg.inner_text('#log'))
     say('отмена'); pg.evaluate("document.getElementById('closeAssistant') ? document.getElementById('closeAssistant').click() : (document.getElementById('assistant').hidden=true)")
     # поиск в Объявлениях

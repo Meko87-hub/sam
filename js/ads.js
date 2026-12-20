@@ -317,6 +317,7 @@
     SRV.createPost(d).then(function () {
       sending = false; shut(true);
       window.APP_FEED.fresh();
+      window.APP_COMM.mode(false);
       if (ad && window.APP_COMM.shelf(keep.topic, keep.comm, keep.sub)) { toast('Объявление стоит на полке «' + keep.sub + '» и в ленте.'); } else { toast('Опубликовано.'); }
     }).catch(function (e) {
       sending = false; draw(); var why = String((e && e.message) || '') + ' ' + String((e && e.code) || '');

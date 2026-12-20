@@ -22,7 +22,7 @@
     groups.forEach(function (g, i) {
       if (i % 3 === 0 && f < FEATURES.length) { list.push(FEATURES[f]); f += 1; }
       var names = (g.s || []).slice(0, 3).map(function (c) { return c.n; }).join(', ');
-      list.push({ tag: 'Раздел', title: g.n, text: (g.s && g.s.length ? 'Внутри: ' + names + (g.s.length > 3 ? ' и ещё ' + (g.s.length - 3) : '') + '.' : 'Загляните в этот раздел.'), pic: g.id, color: g.c, go: function () { if (window.APP_COMM) { window.APP_COMM.shelf(g.id); } } });
+      list.push({ tag: 'Раздел', title: g.n, text: (g.s && g.s.length ? 'Внутри: ' + names + (g.s.length > 3 ? ' и ещё ' + (g.s.length - 3) : '') + '.' : 'Загляните в этот раздел.'), pic: g.id, color: g.c, go: function () { if (window.APP_COMM) { window.APP_COMM.mode(true); window.APP_COMM.shelf(g.id); } } });
     });
     while (f < FEATURES.length) { list.push(FEATURES[f]); f += 1; }
     return list;

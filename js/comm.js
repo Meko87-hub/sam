@@ -115,7 +115,9 @@
   function count(kinds) { return kinds.length ? shops.filter(function (s) { return kinds.indexOf(s.kind) >= 0; }).length : 0; }
   function gKinds(g) { var k = []; g.s.forEach(function (c) { c.kinds.forEach(function (x) { if (k.indexOf(x) < 0) { k.push(x); } }); }); return k; }
   function pages(n) { var m = n % 100, k = n % 10; return n + ' ' + (m > 10 && m < 20 ? 'страниц' : (k === 1 ? 'страница' : (k > 1 && k < 5 ? 'страницы' : 'страниц'))); }
-  function head(title, sub, back) { $('cmPost').hidden = lvl !== 0; $('cmTitle').textContent = title; $('cmSub').textContent = sub || ''; $('cmSub').hidden = !sub; $('cmBack').hidden = !back; $('cmFindBox').hidden = lvl !== 0; $('cmTabs').hidden = lvl !== 0 || $('cmFind').value.trim().length > 1; $('cmBody').scrollTop = 0; }
+  /* Два входа в один каталог. «Объявления» — здесь подают и добавляют своё дело. «Поиск» — только ищут и смотрят: кнопок подачи нет нигде. */
+  var seek = false;
+  function head(title, sub, back) { $('cmPost').hidden = lvl !== 0 || seek; $('cmTitle').textContent = title; $('cmSub').textContent = sub || ''; $('cmSub').hidden = !sub; $('cmBack').hidden = !back; $('cmFindBox').hidden = lvl !== 0; $('cmTabs').hidden = lvl !== 0 || $('cmFind').value.trim().length > 1; $('cmBody').scrollTop = 0; }
   /* Картинки разделов: у раздела несколько вариантов, раз в несколько секунд одна плитка плавно меняет свою. */
   var PICS = { food: 13, grocery: 17, malls: 10, clothes: 15, beauty: 9, health: 8, home: 7, tech: 8, build: 8, masters: 8, auto: 8, realty: 8, gifts: 8, services: 8, sport: 8, fun: 8, kids: 8, jobs: 8, travel: 9, biz: 8, pets: 8, neighbors: 8 }, picAt = {}, live = [], turn = 0;
   function picUrl(g, k) { return 'img/tiles/' + g.id + '-' + (k + 1) + '.webp'; }
@@ -196,7 +198,7 @@
     if (tg && !topics.some(function (g) { return g.id === tg; })) { tg = ''; }
     if (!act.length) {
       var e = el('div', 'cm-empty'); e.appendChild(el('strong', '', 'Пока тихо')); e.appendChild(el('p', '', 'Здесь появятся сообщества, где есть объявления и дела. Станьте первым или загляните в каталог.'));
-      var bs = el('div', 'cm-btns'); if (ONLINE) { bs.appendChild(btn('Подать объявление', function () { window.APP_ADS.open(); }, true)); } bs.appendChild(btn('Открыть каталог', function () { tab = 'cat'; picked = true; draw(); }, false)); e.appendChild(bs); list.className = 'cm-rows'; list.appendChild(e); return;
+      var bs = el('div', 'cm-btns'); if (ONLINE && !seek) { bs.appendChild(btn('Подать объявление', function () { window.APP_ADS.open(); }, true)); } bs.appendChild(btn('Открыть каталог', function () { tab = 'cat'; picked = true; draw(); }, false)); e.appendChild(bs); list.className = 'cm-rows'; list.appendChild(e); return;
     }
     if (topics.length > 1) {
       chips.hidden = false;
@@ -230,7 +232,7 @@
     var list = $('cmList'), chips = $('cmChips'); list.textContent = ''; list.className = ''; chips.hidden = true; chips.textContent = '';
     if (lvl === 0) {
       var q = $('cmFind').value.trim().toLowerCase().replace(/ё/g, 'е');
-      head('Объявления', 'Всё, что есть в городе, по полкам. Выберите, что вам нужно.', false);
+      head(seek ? 'Поиск' : 'Объявления', seek ? 'Товары и услуги города. Напишите, что ищете, или выберите раздел.' : 'Всё, что есть в городе, по полкам. Выберите, куда подать объявление.', false);
       if (q.length > 1) {
         var hit = []; G.forEach(function (g) { g.s.forEach(function (c) { if ((g.n + ' ' + c.n + ' ' + c.u.map(function (x) { return x.n; }).join(' ')).toLowerCase().replace(/ё/g, 'е').indexOf(q) >= 0) { hit.push(c); } }); });
         /* «кеды», «кастрюля», «шаурма»: такого слова нет в названиях, но СЭМ знает, где это лежит */
@@ -270,7 +272,7 @@
     /* Подать объявление и добавить своё дело можно только в последнем подразделе: так каждое объявление встаёт на свою полку.
        Кнопки стоят сверху, над списком. В сообществе с полками кнопок нет — сначала выбирают полку. */
     var leaf = !!sb || !com.u.length;
-    if (leaf && ONLINE) {
+    if (leaf && ONLINE && !seek) {
       var top = el('div', 'cm-acts');
       top.appendChild(btn('Подать объявление', function () { window.APP_ADS.open({ topic: grp.id, comm: com.n, sub: sb ? sb.n : '' }); }, true));
       if (kinds.length) { top.appendChild(btn('Добавить своё дело', function () { away = true; $('comm').hidden = true; window.APP_BIZ.start(); }, false)); }
@@ -290,7 +292,8 @@
     loadAds(grp.id);
     if (!found.length && !mineAds.length) {
       var box = el('div', 'cm-empty');
-      if (leaf) { box.appendChild(el('strong', '', 'Здесь пока пусто')); box.appendChild(el('p', '', 'Станьте первым в разделе «' + (sb ? sb.n : com.n) + '»: первое объявление видят все, кто сюда заходит.')); }
+      if (seek) { box.appendChild(el('strong', '', 'Здесь пока пусто')); box.appendChild(el('p', '', leaf ? 'В разделе «' + (sb ? sb.n : com.n) + '» пока нет ни объявлений, ни дел. Загляните позже или поищите в соседнем разделе.' : 'Откройте подраздел выше: объявления лежат по полкам.')); }
+      else if (leaf) { box.appendChild(el('strong', '', 'Здесь пока пусто')); box.appendChild(el('p', '', 'Станьте первым в разделе «' + (sb ? sb.n : com.n) + '»: первое объявление видят все, кто сюда заходит.')); }
       else { box.appendChild(el('strong', '', 'Здесь пока пусто')); box.appendChild(el('p', '', 'Чтобы подать объявление или добавить своё дело, откройте нужный подраздел выше.')); }
       list.appendChild(box);
     }
@@ -322,11 +325,14 @@
   $('cmFind').addEventListener('input', draw);
   Array.prototype.forEach.call($('cmTabs').children, function (b) { b.addEventListener('click', function () { tab = b.getAttribute('data-tab'); picked = true; draw(); }); });
   window.APP_COMM = {
-    open: function () { lvl = 0; grp = com = sb = null; via = false; $('cmFind').value = ''; away = false; draw(); $('comm').hidden = false; refresh(); loadAll(); },
+    open: function (o) { seek = !!(o && o.find); lvl = 0; grp = com = sb = null; via = false; $('cmFind').value = ''; away = false; draw(); $('comm').hidden = false; refresh(); loadAll(); },
     back: back,
     /* страница дела, открытая с полки, при закрытии возвращает на ту же полку */
     claim: function () { if (!away) { return false; } away = false; at = 0; $('comm').hidden = false; refresh(); draw(); return true; },
     groups: function () { return G; },
+    /* режим каталога: true — «Поиск» (только смотреть), false — «Объявления» */
+    mode: function (find) { seek = !!find; },
+    seeking: function () { return seek; },
     /* после нового объявления полка обновляется и открывается */
     shelf: function (topic, commName, subName) { all.at = 0; via = false; var g = G.filter(function (x) { return x.id === topic; })[0]; if (!g) { return false; } if (!commName) { grp = g; com = sb = null; lvl = 1; away = false; draw(); $('comm').hidden = false; return true; } var c = g.s.filter(function (x) { return x.n === commName; })[0]; if (!c) { return false; } grp = g; com = c; sb = c.u.filter(function (x) { return x.n === subName; })[0] || null; lvl = 2; away = false; loadAds(topic, true); draw(); $('comm').hidden = false; return true; },
     /* темы публикаций — те же группы, что и полки сообществ */
