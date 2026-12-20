@@ -36,6 +36,7 @@
     r.on = function (on) { r.classList.toggle('on', !!on); r.setAttribute('aria-checked', on ? 'true' : 'false'); };
     return r;
   }
+  function introOff() { try { return window.localStorage.getItem('intro.off') === '1'; } catch (e) { return false; } }
   function group(rows, note, head) {
     var g = el('div', 'st-group'); if (head) { g.appendChild(el('h3', 'st-gh', head)); } rows.forEach(function (r) { g.appendChild(r); });
     var w = el('div', 'st-block'); w.appendChild(g); if (note) { w.appendChild(el('p', 'st-note', note)); }
@@ -94,7 +95,9 @@
 
     rows.push = row({ title: 'Уведомления', sub: 'Звонки и сообщения в фоне', icon: 'bell', color: '#EF4444', toggle: true, id: 'stPush', click: togglePush });
     rows.voice = row({ title: 'Голос СЭМа', sub: '', icon: 'voice', color: '#8B5CF6', id: 'stVoice', click: function () { close(); if (window.APP_SAM && window.APP_SAM.voice) { window.APP_SAM.voice(); } } });
-    body.appendChild(group([rows.push, rows.voice]));
+    rows.intro = row({ title: 'Открытия при запуске', sub: 'Каждый раз новая карточка об одном из разделов', icon: 'info', color: '#6366F1', toggle: true, id: 'stIntro', click: function () { var on = introOff(); try { if (on) { window.localStorage.removeItem('intro.off'); } else { window.localStorage.setItem('intro.off', '1'); } } catch (e) { /* хранилище закрыто */ } rows.intro.on(on); } });
+    rows.intro.on(!introOff());
+    body.appendChild(group([rows.push, rows.voice, rows.intro]));
 
     rows.mic = permRow('mic', 'Микрофон', 'mic', '#F97316');
     rows.cam = permRow('cam', 'Камера', 'cam', '#22C55E');
