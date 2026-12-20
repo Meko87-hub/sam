@@ -2290,3 +2290,8 @@ html[data-stars] .page.al { background: #02040C var(--stars) center top / cover 
 .bz-gal::-webkit-scrollbar { display: none; }
 .bz-gal[hidden] { display: none; }
 .bz-gt { position: relative; flex: 0 0 132px; height: 132px; padding: 0; border: 0; border-radius: 16px; overflow: hidden; background: linear-gradient(145deg, #16224A, #0B1330); color: #fff; animation: alin 0.400s ease-out both; }
+
+/* ---- раздел: кнопки «Подать объявление» и «Добавить своё дело» сверху, только в последнем подразделе ---- */
+.cm-acts { grid-column: 1 / -1; display: flex; gap: 10px; }
+.cm-acts button { flex: 1 1 0; min-width: 0; padding: 0 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cm-empty { grid-column: 1 / -1; }

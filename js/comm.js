@@ -267,6 +267,15 @@
     }
     var kinds = sb ? sb.kinds : com.kinds, found = kinds.length ? shops.filter(function (s) { return kinds.indexOf(s.kind) >= 0; }) : [];
     list.className = 'cm-rows';
+    /* Подать объявление и добавить своё дело можно только в последнем подразделе: так каждое объявление встаёт на свою полку.
+       Кнопки стоят сверху, над списком. В сообществе с полками кнопок нет — сначала выбирают полку. */
+    var leaf = !!sb || !com.u.length;
+    if (leaf && ONLINE) {
+      var top = el('div', 'cm-acts');
+      top.appendChild(btn('Подать объявление', function () { window.APP_ADS.open({ topic: grp.id, comm: com.n, sub: sb ? sb.n : '' }); }, true));
+      if (kinds.length) { top.appendChild(btn('Добавить своё дело', function () { away = true; $('comm').hidden = true; window.APP_BIZ.start(); }, false)); }
+      list.appendChild(top);
+    }
     var G0 = window.APP_GEO, pts = found.filter(function (p) { return typeof p.lat === 'number'; }).length;
     if (found.length > 1 && pts && G0) {
       var nb = el('button', 'cm-near' + (G0.here() ? ' on' : ''), G0.here() ? 'Сначала ближние к вам' : 'Показать, кто ближе ко мне'); nb.type = 'button';
@@ -279,14 +288,12 @@
     var shelf = com.n + ' › ', mineAds = (ads[grp.id] || { list: [] }).list.filter(function (p) { return sb ? p.sub === shelf + sb.n : String(p.sub).indexOf(shelf) === 0; });
     mineAds.forEach(function (p) { list.appendChild(adRow(p)); });
     loadAds(grp.id);
-    var box = el('div', 'cm-empty'), none = !found.length && !mineAds.length;
-    if (none) { box.appendChild(el('strong', '', 'Здесь пока пусто')); box.appendChild(el('p', '', 'Станьте первым в разделе «' + (sb ? sb.n : com.n) + '»: первое объявление видят все, кто сюда заходит.')); }
-    else { box.appendChild(el('p', '', 'Есть что предложить или нужно что-то найти? Объявление встанет на эту полку.')); }
-    var bs = el('div', 'cm-btns');
-    if (ONLINE) { bs.appendChild(btn('Подать объявление', function () { window.APP_ADS.open({ topic: grp.id, comm: com.n, sub: sb ? sb.n : '' }); }, true)); }
-    if (ONLINE && kinds.length) { bs.appendChild(btn('Добавить своё дело', function () { away = true; $('comm').hidden = true; window.APP_BIZ.start(); }, false)); }
-    bs.appendChild(btn('Сказать СЭМу, что нужно', function () { $('dockMic').click(); }, false));
-    box.appendChild(bs); list.appendChild(box);
+    if (!found.length && !mineAds.length) {
+      var box = el('div', 'cm-empty');
+      if (leaf) { box.appendChild(el('strong', '', 'Здесь пока пусто')); box.appendChild(el('p', '', 'Станьте первым в разделе «' + (sb ? sb.n : com.n) + '»: первое объявление видят все, кто сюда заходит.')); }
+      else { box.appendChild(el('strong', '', 'Здесь пока пусто')); box.appendChild(el('p', '', 'Чтобы подать объявление или добавить своё дело, откройте нужный подраздел выше.')); }
+      list.appendChild(box);
+    }
   }
   var ads = {};
   function loadAds(topic, force) {
