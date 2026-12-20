@@ -252,8 +252,8 @@
     if (lvl === 1) {
       head(grp.n, 'Выберите сообщество', true); list.className = 'cm-grid';
       grp.s.forEach(function (c, i) {
-        var p = subPics(c), k = p.have.length ? p.have[Math.floor(Math.random() * p.have.length)] : 0;
-        list.appendChild(miniTile(c.n, note(count(c.kinds), adsOn(c), c.u.length + ' ' + (c.u.length === 1 ? 'полка' : (c.u.length < 5 ? 'полки' : 'полок'))), grp, k ? subSrc(c, k) : '', i, function () { com = c; sb = null; lvl = 2; via = false; draw(); }));
+        var p = subPics(c), cover = p.have.indexOf(0) >= 0, k = cover ? 0 : (p.have.length ? p.have[Math.floor(Math.random() * p.have.length)] : 0);   /* у сообщества своя общая картинка (номер 0), иначе случайная из его полок */
+        list.appendChild(miniTile(c.n, note(count(c.kinds), adsOn(c), c.u.length + ' ' + (c.u.length === 1 ? 'полка' : (c.u.length < 5 ? 'полки' : 'полок'))), grp, (k || cover) ? subSrc(c, k) : '', i, function () { com = c; sb = null; lvl = 2; via = false; draw(); }));
       });
       loadAds(grp.id);
       return;
