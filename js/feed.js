@@ -90,6 +90,22 @@
   var TINTS = [['#0B2340', '#1F5C8C'], ['#2B1840', '#7A3E8C'], ['#3B1F0E', '#8A4A1C'], ['#0F2A26', '#1D7A66'], ['#2A1020', '#8C2F4F'], ['#14213D', '#3F51B5']];
   function tint(key) { var h = 0, s = String(key || ''); for (var i = 0; i < s.length; i += 1) { h = (h * 31 + s.charCodeAt(i)) % 997; } var t = TINTS[h % TINTS.length]; return 'linear-gradient(165deg,' + t[0] + ' 0%,' + t[1] + ' 55%,#05070F 100%)'; }
   function action(text, fn, main) { var b = el('button', 'fd-btn' + (main ? ' main' : ''), text); b.type = 'button'; b.addEventListener('click', function (e) { e.stopPropagation(); fn(); }); return b; }
+  /* Ролик уходит файлом: его можно выложить в TikTok или отправить другу. Подпись со ссылкой на приложение заранее
+     кладётся в буфер, потому что TikTok чужой текст не берёт: человек вставляет её в описание сам. */
+  var sharing = false;
+  function shareVideo(title, vurl, url) {
+    url = url || window.location.href.split('?')[0].split('#')[0];
+    var note = title + '. Все объявления города — в приложении СЭМ: ' + url;
+    if (sharing) { return; }
+    if (!navigator.share || !navigator.canShare || !window.File) { share(title, url); return; }
+    sharing = true; if (window.APP_SAM) { window.APP_SAM.toast('Готовлю видео…'); }
+    fetch(vurl).then(function (r) { if (!r.ok) { throw new Error('нет файла'); } return r.blob(); }).then(function (b) {
+      var ext = /webm/.test(b.type) ? 'webm' : (/quicktime/.test(b.type) ? 'mov' : 'mp4'), f = new window.File([b], 'sam-video.' + ext, { type: b.type || 'video/mp4' });
+      if (!navigator.canShare({ files: [f] })) { throw new Error('файлом нельзя'); }
+      var copied = navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(note).catch(function () {}) : Promise.resolve();
+      return copied.then(function () { if (window.APP_SAM) { window.APP_SAM.toast('Подпись со ссылкой скопирована: вставьте её в описание ролика.'); } return navigator.share({ files: [f], title: title, text: note }); });
+    }).catch(function (e) { if (!e || e.name !== 'AbortError') { share(title, url); } }).then(function () { sharing = false; });
+  }
   function share(title, url) {
     url = url || window.location.href.split('?')[0].split('#')[0];
     if (navigator.share) { navigator.share({ title: title, text: title + ' — в приложении СЭМ', url: url }).catch(function () { /* человек передумал */ }); return; }
@@ -120,7 +136,7 @@
     var side = el('div', 'fd-side');
     var sh = el('button', 'fd-act'); sh.type = 'button'; sh.setAttribute('aria-label', 'Поделиться');
     sh.innerHTML = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4M5 13v5a2 2 0 002 2h10a2 2 0 002-2v-5"></path></svg>';
-    sh.addEventListener('click', function (e) { e.stopPropagation(); share(o.title); }); side.appendChild(sh); c.appendChild(side);
+    sh.addEventListener('click', function (e) { e.stopPropagation(); if (o.video) { shareVideo(o.title, o.video, o.link || ''); } else { share(o.title, o.link || ''); } }); side.appendChild(sh); c.appendChild(side);
     var t = el('div', 'fd-text');
     var who = el('div', 'fd-who'); who.appendChild(el('span', '', o.title)); if (o.tag) { who.appendChild(el('span', 'fd-tag' + (o.gold ? ' gold' : ''), o.tag)); } t.appendChild(who);
     if (o.sub) { t.appendChild(el('div', 'fd-sub', o.sub)); }
@@ -226,15 +242,18 @@
     fromFeed = true;
     if (!$('adView').hidden) { adHeld = true; $('adView').hidden = true; adUnder = !$('comm').hidden ? 'comm' : ''; if (adUnder) { $('comm').hidden = true; } }
   }
+  /* ссылка, которая открывает приложение сразу на этой публикации */
+  function plink(p) { return window.location.href.split('?')[0].split('#')[0] + '?p=' + encodeURIComponent(p.id); }
   function postCard(p) {
     var shop = p.shop ? shopsById[p.shop] : null, man = p.person ? peopleById[p.person] : null; if (!shop && !man) { return null; }
     var size = /_(\d+)x(\d+)\./.exec(p.photo || '') || [0, 3, 4], tp = topic(p.topic), btns = [], isAd = !!p.sub, name = shop ? shop.name : man.name;
     var facts = (p.facts || []).filter(function (x) { return x && x[0] && x[0].charAt(0) !== '_' && x[1]; }), unit = ((p.facts || []).filter(function (x) { return x && x[0] === '_unit'; })[0] || [])[1] || '';
     var price = typeof p.price === 'number' ? ((unit === 'от' ? 'от ' : '') + String(p.price).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' ' + (p.cur || '') + (unit && unit !== 'от' ? ' ' + unit : '')) : '';
     if (shop) { btns.push(action('Открыть страницу', function () { leave(); window.APP_BIZ.view(shop); }, true)); }
+    else if (mine.indexOf(p.id) >= 0 && p.vurl) { btns.push(action('Видео для TikTok', function () { shareVideo(isAd ? (p.title || name) : name, p.vurl, plink(p)); }, true)); }
     else if (mine.indexOf(p.id) < 0) { btns.push(action('Написать', function () { leave(); window.APP_CHAT.openWith(man); }, true)); btns.push(action('Страница', function () { leave(); window.APP_ME.show(man); })); }
     var wideOf = function (f) { var z = /_(\d+)x(\d+)\./.exec(f || ''); return !!z && +z[1] > +z[2] * 1.150; };
-    var c = card({ key: p.id, photo: p.url, video: p.vurl || '', wide: wideOf(p.photo), more: (p.more || []).map(function (x) { return { url: x.url, wide: wideOf(x.file) }; }), title: isAd ? (p.title || tp.name) : name, tag: shop ? 'Дело' : '', gold: !!shop,
+    var c = card({ key: p.id, link: plink(p), photo: p.url, video: p.vurl || '', wide: wideOf(p.photo), more: (p.more || []).map(function (x) { return { url: x.url, wide: wideOf(x.file) }; }), title: isAd ? (p.title || tp.name) : name, tag: shop ? 'Дело' : '', gold: !!shop,
       sub: [isAd ? name : '', isAd ? String(p.sub).split(' › ').pop() : tp.name, placeOf(p), ago(p.created_at)].filter(Boolean).join(' · '), price: price, facts: isAd ? facts.slice(0, 8) : null, body: p.body, buttons: btns });
     if (isAd) { c.classList.add('fd-ad'); }
     c.classList.add('fd-post'); if (+size[1] > +size[2] * 1.15) { c.classList.add('wide'); }
@@ -285,14 +304,25 @@
     pool = (data.posts || []).filter(function (x) { return gone.indexOf(x.id) < 0; }).map(function (x) {
       var c = postCard(x); if (!c) { return null; }
       var promo = (x.facts || []).some(function (f) { return f && (f[0] === '_promo' || f[0] === '_old'); });
-      return { el: c, id: x.id, topic: x.topic, person: x.person, shopId: x.shop, promo: promo, t: new Date(x.created_at).getTime() + Math.min(liked[x.topic] || 0, 5) * H6 };
+      return { el: c, id: x.id, topic: x.topic, person: x.person, shopId: x.shop, promo: promo, v: !!x.vurl, bare: !!x.sub && !x.vurl && !x.url && !promo && mine.indexOf(x.id) < 0, t: new Date(x.created_at).getTime() + Math.min(liked[x.topic] || 0, 5) * H6 };
     }).filter(Boolean).sort(function (a, b) { return b.t - a.t; });
     /* фото и видео со страниц дел встают в ленту по времени вместе с публикациями */
-    (data.media || []).forEach(function (m) { var mc = mediaCard(m); if (mc) { seen[m.shop] = 1; pool.push({ el: mc, topic: '', shopId: m.shop, t: new Date(m.created_at).getTime() }); } });
+    (data.media || []).forEach(function (m) { var mc = mediaCard(m); if (mc) { seen[m.shop] = 1; pool.push({ el: mc, topic: '', shopId: m.shop, v: !!m.vurl, t: new Date(m.created_at).getTime() }); } });
     pool.sort(function (a, b) { return (b.t || 0) - (a.t || 0); });
     data.shops.filter(function (x) { return !seen[x.id]; }).forEach(function (x) { pool.push({ el: shopCard(x), topic: '', shopId: x.id }); });
     people = data.people.length ? peopleCard(data.people) : null;
     tabs(); render(); loadCounts(); loadMine(); if (tab === 'friends') { loadFriends(); }
+    openLinked();
+  }
+  /* Человек пришёл по ссылке на публикацию (?p=…), например из описания ролика в TikTok: открываем её сразу. */
+  var linked = (/[?&]p=([A-Za-z0-9_-]{4,60})/.exec(window.location.search) || [])[1] || '';
+  function openLinked() {
+    if (!linked) { return; }
+    var id = linked, p = postsById[id]; linked = '';
+    try { window.history.replaceState(null, '', window.location.pathname); } catch (e) { /* не страшно */ }
+    if (!p) { if (window.APP_SAM) { window.APP_SAM.toast('Этой публикации уже нет. Посмотрите другие в ленте.'); } return; }
+    var c = postCard(p); if (!c) { return; }
+    var b = $('adBody'); b.textContent = ''; b.appendChild(c); $('adView').hidden = false;
   }
   /* ---------- вкладки: Друзья · Подписки · Для вас · Акции, флажок «Избранное» ---------- */
   var pool = [], people = null, tab = load('feed.tab', 'all'), savedMode = false, follows = { people: [], shops: [] }, friends = [], saves = [], feedOff = false;
@@ -323,7 +353,11 @@
   $('fdFind').addEventListener('click', function () { go('find'); });
   function render() {
     quiet(); playing = null; list.textContent = '';
-    var items = pool.filter(inTab).map(function (x) { return x.el; });
+    var shown = pool.filter(inTab);
+    /* «Для вас»: люди идут в ленту за видео. Сначала всё с видео, потом остальное. Объявление без фото и видео в ленту
+       не попадает: оно стоит на своей полке в каталоге и находится поиском. */
+    if (tab === 'all' && !savedMode) { shown = shown.filter(function (x) { return !x.bare; }); shown = shown.filter(function (x) { return x.v; }).concat(shown.filter(function (x) { return !x.v; })); }
+    var items = shown.map(function (x) { return x.el; });
     if (tab === 'all' && !savedMode && people) { items.splice(Math.min(2, items.length), 0, people); }
     if (!items.length) { list.appendChild(pool.length || tab !== 'all' || savedMode ? emptyTab() : emptyCard()); return; }
     items.forEach(function (c) { list.appendChild(c); });
@@ -429,7 +463,8 @@
   }
   function spread(c, p, title) {
     var me = load('me.profile', {}) || {}, base = window.location.href.split('?')[0].split('#')[0];
-    share(title, promos[p.id] && me.handle ? base + '?ref=' + encodeURIComponent(me.handle) + '&p=' + encodeURIComponent(p.id) : '');
+    var url = promos[p.id] && me.handle ? base + '?ref=' + encodeURIComponent(me.handle) + '&p=' + encodeURIComponent(p.id) : plink(p);
+    if (p.vurl) { shareVideo(title, p.vurl, url); } else { share(title, url); }
     if (feedOff || !SRV.sharePost) { return; }
     bump(p.id, 'shares', null, true); paintCounts(c);
     SRV.sharePost(p.id).then(function (n) { if (typeof n === 'number') { counts[p.id].shares = n; paintCounts(c); } }).catch(function () { /* счётчик не главное */ });

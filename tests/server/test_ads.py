@@ -100,9 +100,9 @@ try:
     pl=[q for q in D(A)['posts'] if q['topic']=='life']; ok('простая публикация уходит в ленту, не на полку', len(pl)==1 and not pl[0].get('sub') and A.is_hidden('#comm') and 'Закат' in A.locator('.fd-card').first.inner_text())
     # ---- чужой человек, жалоба, удаление ----
     B=user(); sync(A,B); page(B,'Айлар','aylar'); B.reload(); B.wait_for_timeout(1300)
-    ok('Б видит 5 публикаций', B.locator('.fd-post').count()==5)
+    nB=B.locator('.fd-post').count(); withPic=len([q for q in D(B)['posts'] if q.get('photo') or q.get('video')]); ok('Б видит в ленте публикации с фото и видео, объявления без фото остаются в каталоге', nB==withPic and nB<5, (nB,withPic))
     c2=B.locator('.fd-ad').first; ok('у чужого объявления «Написать», флажка жалобы нет', 'Написать' in c2.inner_text() and c2.locator('[aria-label="Пожаловаться"]').count()==0 and B.locator('.fd-ad [aria-label="Пожаловаться"]').count()==0)
-    fl=B.locator('.fd-post:not(.fd-ad)').first.locator('[aria-label="Пожаловаться"]'); fl.click(); B.wait_for_timeout(300); fl.click(); B.wait_for_timeout(700); ok('жалоба в два касания убирает публикацию', len(D(B)['post_reports'])==1 and B.locator('.fd-post').count()==4)
+    fl=B.locator('.fd-post:not(.fd-ad)').first.locator('[aria-label="Пожаловаться"]'); fl.click(); B.wait_for_timeout(300); fl.click(); B.wait_for_timeout(700); ok('жалоба в два касания убирает публикацию', len(D(B)['post_reports'])==1 and B.locator('.fd-post').count()==nB-1)
     dl=A.locator('.fd-post').first.locator('[aria-label="Удалить публикацию"]'); dl.click(); A.wait_for_timeout(300); dl.click(); A.wait_for_timeout(800); ok('автор удаляет свою в два касания', len(D(A)['posts'])==4)
     # ---- сбои ----
     A.evaluate("window.APP_ADS.open({topic:'jobs',comm:'Ищу работу',sub:'Водители'})"); A.wait_for_timeout(300); ok('с полки «Работа» сразу вопросы: должности этой полки', Q(A)=='Кем хотите работать?' and 'Водитель-экспедитор' in A.locator('#poA .po-opt').all_inner_texts())
