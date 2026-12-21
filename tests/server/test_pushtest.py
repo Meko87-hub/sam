@@ -32,6 +32,7 @@ try:
       P.sup=function(){return o.sup!==false}; P.perm=function(){return o.perm||'granted'};
       P.reg=function(){return Promise.resolve(o.reg===false?null:{})}; P.sub=function(){return Promise.resolve(o.sub===false?null:{endpoint:'https://fcm.googleapis.com/fcm/send/abc'})};
       P.log=function(){return Promise.resolve(window.__log)}; P.poll=o.poll||1500;
+      P.place=function(){return o.place||'icon'};
       window.__send0=window.__send0||P.send; var send=window.__send0; P.send=function(id,delay){window.__last={id:id,delay:delay}; if(o.arrive!==false&&!delay){setTimeout(function(){window.__log.push({id:id,at:Date.now()})},300)} return send(id,delay)};
       if(o.clock){P.now=function(){return window.__now||Date.now()}} }"""
     def openTest(pg,o):
@@ -43,10 +44,19 @@ try:
     ok('в настройках есть строка «Проверить уведомления»', A.locator('#stPushTest').count()==1 and 'опоздан' in A.inner_text('#stPushTest'), A.locator('#stPushTest').count())
     A.evaluate(STUB,{}); A.click('#stPushTest'); A.wait_for_timeout(1400)
     ok('всё работает: семь шагов зелёные, время доставки показано', st(A)==['ok']*7 and 'Дошло за' in A.inner_text('#ptStep7') and 'fcm.googleapis.com' in A.inner_text('#ptStep4'), st(A)); A.screenshot(path='shots/pushtest_ok.png')
+    ok('восьмой шаг спрашивает человека: увидел ли он уведомление', 'Вы его увидели?' in A.inner_text('#ptStep8') and A.is_visible('#ptSeenYes') and A.is_visible('#ptSeenNo'), A.inner_text('#ptStep8'))
+    A.click('#ptSeenYes'); A.wait_for_timeout(200); ok('«Да, увидел»: шаг зелёный', 'ok' in A.get_attribute('#ptStep8','class') and A.locator('#ptSeenYes').count()==0)
+    A.click('#ptAgain'); A.wait_for_timeout(1400); A.click('#ptSeenNo'); A.wait_for_timeout(200)
+    ok('«Нет»: со значка Chrome совет про уведомления Chrome', 'bad' in A.get_attribute('#ptStep8','class') and 'Приложения → Chrome → Уведомления' in A.inner_text('#ptStep8'), A.inner_text('#ptStep8')[:160])
+    ok('в отчёте видно, откуда запущено и что не показалось', 'Запущено: значок на экране от Chrome' in A.evaluate("window.APP_PUSHTEST._report()") and 'Показалось на экране: нет' in A.evaluate("window.APP_PUSHTEST._report()"))
+    A.evaluate("window.APP_NAV.back()"); A.evaluate(STUB,{'place':'apk'}); A.evaluate("window.APP_PUSHTEST.open()"); A.wait_for_timeout(1400); A.click('#ptSeenNo'); A.wait_for_timeout(200)
+    ok('«Нет» в APK: совет про уведомления самого приложения СЭМ', 'Приложения → СЭМ → Уведомления' in A.inner_text('#ptStep8') and 'Xiaomi' in A.inner_text('#ptStep8') and 'Запущено: приложение из APK' in A.evaluate("window.APP_PUSHTEST._report()"), A.inner_text('#ptStep8')[:200]); A.screenshot(path='shots/pushtest_apk.png')
+    A.evaluate(STUB,{})
     ok('после успеха предлагается проверка с выключенным экраном', A.is_visible('#ptSleep') and A.is_visible('#ptCopy'))
     A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(150); ok('«назад» закрывает проверку', A.is_hidden('#pushTest'))
     # ---- обрывы на каждом шаге ----
     openTest(A,{'sup':False}); ok('браузер не умеет: обрыв на шаге 1, остальные пропущены', st(A)==['bad']+['skip']*6, st(A))
+    openTest(A,{'perm':'denied','place':'apk'}); ok('запрещено в APK: подсказка ведёт в настройки приложения СЭМ', 'Приложения → СЭМ → Уведомления' in A.inner_text('#ptStep2'), A.inner_text('#ptStep2'))
     openTest(A,{'perm':'denied'}); ok('запрещено: шаг 2, подсказка где разрешить', st(A)[:2]==['ok','bad'] and 'Настройки телефона' in A.inner_text('#ptStep2') and A.locator('#ptStep2 .pt-fix').count()==0, st(A))
     openTest(A,{'perm':'default'}); ok('не спрашивали: шаг 2 с кнопкой «Разрешить уведомления»', st(A)[1]=='bad' and A.inner_text('#ptStep2 .pt-fix')=='Разрешить уведомления')
     openTest(A,{'reg':False}); ok('нет фонового помощника: шаг 3', st(A)[:3]==['ok','ok','bad'], st(A))
@@ -54,7 +64,7 @@ try:
     A.evaluate("localStorage.setItem('fake.pushsubs','0')"); openTest(A,{}); ok('на сервере нет подписки: шаг 5, «Подписать телефон заново»', st(A)[:5]==['ok']*4+['bad'] and A.inner_text('#ptStep5 .pt-fix')=='Подписать телефон заново', st(A)); A.evaluate("localStorage.removeItem('fake.pushsubs')")
     A.evaluate("localStorage.setItem('fake.pushcode','410')"); openTest(A,{}); ok('подписка устарела (410): шаг 6', st(A)[:6]==['ok']*5+['bad'] and '410' in A.inner_text('#ptStep6'), st(A)); A.evaluate("localStorage.removeItem('fake.pushcode')")
     openTest(A,{'arrive':False,'poll':900,'wait':2200}); ok('сервис принял, телефон не получил: шаг 7, совет про VPN', st(A)==['ok']*6+['bad'] and 'VPN' in A.inner_text('#ptStep7'), st(A)); A.screenshot(path='shots/pushtest_fail7.png')
-    ok('в отчёте видно, где обрыв', 'Шаги: 1+ 2+ 3+ 4+ 5+ 6+ 7!' in A.evaluate("window.APP_PUSHTEST._report()"), A.evaluate("window.APP_PUSHTEST._report()")[:200])
+    ok('в отчёте видно, где обрыв', 'Шаги: 1+ 2+ 3+ 4+ 5+ 6+ 7! 8-' in A.evaluate("window.APP_PUSHTEST._report()"), A.evaluate("window.APP_PUSHTEST._report()")[:200])
     A.evaluate("localStorage.setItem('fake.oldfn','1')"); openTest(A,{}); ok('старая функция на сервере: понятная подсказка', 'старая функция notify' in A.inner_text('#ptList, .pt-list'), A.inner_text('.pt-list')[-160:]); A.evaluate("localStorage.removeItem('fake.oldfn')")
     # ---- проверка с выключенным экраном ----
     def sleep(pg,when):

@@ -24,6 +24,20 @@
     poll: 20000
   };
 
+  /* Откуда запущено: из установленного APK, со значка, который сделал Chrome, или просто в браузере.
+     Android передаёт это только при первом открытии, поэтому запоминаем на время работы приложения. */
+  try { if (/^android-app:\/\//.test(document.referrer || '')) { window.sessionStorage.setItem('sam.apk', '1'); } } catch (e) { /* закрытое хранилище */ }
+  function place() {
+    var apk = false; try { apk = window.sessionStorage.getItem('sam.apk') === '1'; } catch (e) { apk = false; }
+    if (probe.place) { return probe.place(); }
+    return apk ? 'apk' : (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches ? 'icon' : 'browser');
+  }
+  var PLACE = { apk: 'приложение из APK', icon: 'значок на экране от Chrome', browser: 'браузер' };
+  function showHow() {
+    return place() === 'apk'
+      ? 'В приложении из APK уведомления показывает само приложение СЭМ, а не Chrome. Настройки телефона → Приложения → СЭМ → Уведомления: включите «Показывать уведомления», внутри все категории, «Всплывающие уведомления» и «На экране блокировки». На Xiaomi у приложений, установленных не из магазина, это часто выключено.'
+      : 'Настройки телефона → Приложения → Chrome → Уведомления: включите «Показывать уведомления», «Всплывающие уведомления» и «На экране блокировки». Проверьте, что в списке сайтов у СЭМ уведомления разрешены.';
+  }
   var HOW = 'Настройки телефона → Приложения → СЭМ (или Chrome) → Уведомления → разрешить.';
   var SLEEP = [
     'Настройки телефона → Приложения → Chrome → Батарея (или «Контроль активности») → «Нет ограничений».',
@@ -40,6 +54,10 @@
       r.appendChild(el('span', 'pt-mark', s.st === 'ok' ? '✓' : (s.st === 'bad' ? '!' : (s.st === 'run' ? '…' : String(i + 1)))));
       var t = el('div', 'pt-txt'); t.appendChild(el('b', '', s.title)); if (s.note) { t.appendChild(el('span', '', s.note)); }
       if (s.fix) { var b = el('button', 'pt-fix', s.fix.title); b.type = 'button'; b.addEventListener('click', s.fix.go); t.appendChild(b); }
+      if (s.ask) {
+        var q = el('div', 'pt-ask'), y = el('button', 'pt-fix', 'Да, увидел'), nn = el('button', 'pt-fix no', 'Нет, не было'); y.type = 'button'; nn.type = 'button'; y.id = 'ptSeenYes'; nn.id = 'ptSeenNo';
+        y.addEventListener('click', function () { seen(true); }); nn.addEventListener('click', function () { seen(false); }); q.appendChild(y); q.appendChild(nn); t.appendChild(q);
+      }
       r.appendChild(t); list.appendChild(r);
     });
   }
@@ -54,13 +72,13 @@
   /* ---------- первая проверка: приложение открыто ---------- */
   function run() {
     if (busy) { return; } busy = true; report = { at: new Date().toISOString(), ua: navigator.userAgent };
-    steps = ['Телефон умеет уведомления', 'Разрешение дано', 'Фоновый помощник работает', 'Телефон подписан', 'Подписка записана на сервере', 'Сервис доставки принял сигнал', 'Уведомление дошло до телефона']
+    steps = ['Телефон умеет уведомления', 'Разрешение дано', 'Фоновый помощник работает', 'Телефон подписан', 'Подписка записана на сервере', 'Сервис доставки принял сигнал', 'Сигнал дошёл до телефона', 'Уведомление показалось на экране']
       .map(function (t) { return { title: t, st: 'wait', note: '' }; });
-    draw(); tail(false);
+    report.place = place(); draw(); tail(false);
     if (!probe.sup()) { report.fail = 1; stop(0, 'Этот браузер не присылает уведомления. Установите приложение СЭМ или откройте его в Chrome.'); return; }
     set(0, 'ok');
     var p = probe.perm(); report.perm = p;
-    if (p !== 'granted') { report.fail = 2; stop(1, p === 'denied' ? 'Уведомления запрещены. ' + HOW : 'Вы ещё не разрешили уведомления.', p === 'denied' ? null : enableFix('Разрешить уведомления')); return; }
+    if (p !== 'granted') { report.fail = 2; stop(1, p === 'denied' ? 'Уведомления запрещены. ' + (place() === 'apk' ? 'Настройки телефона → Приложения → СЭМ → Уведомления → разрешить.' : HOW) : 'Вы ещё не разрешили уведомления.', p === 'denied' ? null : enableFix('Разрешить уведомления')); return; }
     set(1, 'ok'); set(2, 'run');
     var id = uid(), t0 = 0;
     probe.reg().then(function (reg) {
@@ -88,7 +106,7 @@
               return null;
             }
             report.lag = Math.max(0, Math.round((hit.at - t0) / 100) / 10);
-            set(6, 'ok', 'Дошло за ' + report.lag + ' с.'); busy = false; tail(true); return null;
+            set(6, 'ok', 'Дошло за ' + report.lag + ' с.'); busy = false; askSeen(); tail(true); return null;
           });
         });
       });
@@ -99,6 +117,14 @@
     });
   }
 
+  /* Сигнал до телефона дошёл. Показал ли его Android на экране, знает только человек: спрашиваем. */
+  function askSeen() {
+    steps[7].st = 'run'; steps[7].note = 'Только что должно было появиться уведомление «СЭМ: проверка уведомлений». Вы его увидели?'; steps[7].fix = null; steps[7].ask = true; draw();
+  }
+  function seen(yes) {
+    steps[7].ask = false; report.seen = yes ? 'да' : 'нет';
+    if (yes) { set(7, 'ok', 'Телефон показывает уведомления.'); } else { set(7, 'bad', 'Сигнал до телефона дошёл, но Android его не показал. ' + showHow() + ' Потом нажмите «Проверить ещё раз».'); }
+  }
   /* ---------- вторая проверка: экран выключен ---------- */
   var hiddenAt = 0, shownAt = 0;
   document.addEventListener('visibilitychange', function () {
@@ -160,6 +186,8 @@
   }
   function text() {
     var L = ['СЭМ, проверка уведомлений', 'Время: ' + (report.at || ''), 'Шаги: ' + steps.map(function (s, i) { return (i + 1) + (s.st === 'ok' ? '+' : (s.st === 'bad' ? '!' : '-')); }).join(' ')];
+    L.push('Запущено: ' + (PLACE[report.place || place()] || '?'));
+    if (report.seen) { L.push('Показалось на экране: ' + report.seen); }
     if (report.host) { L.push('Сервис доставки: ' + report.host); }
     if (report.subs !== undefined) { L.push('Подписок на сервере: ' + report.subs + ', ответы: ' + (report.codes || []).join(',')); }
     if (report.lag !== undefined) { L.push('При открытом приложении дошло за ' + report.lag + ' с'); }
