@@ -2429,3 +2429,31 @@ html[data-stars] .ad-one { background: #02040C var(--stars) center top / cover n
 /* Жалоба на объявление: флажка на панели нет, остаётся тихая строка внизу страницы объявления. В ленте её не видно. */
 .fd-report { display: none; }
 .ad-one .fd-text > .fd-report { display: block; order: 9; align-self: center; margin-top: 14px; padding: 10px 14px; min-height: 44px; border: 0; background: transparent; color: #64748B; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
+
+/* Проверка уведомлений: окно поверх всего приложения, шаги сверху вниз. */
+.pt { position: fixed; inset: 0; z-index: 400; display: flex; flex-direction: column; background: #050818; color: #F1F5F9; }
+.pt[hidden] { display: none; }
+.pt-head { display: flex; align-items: center; gap: 12px; padding: calc(12px + env(safe-area-inset-top)) 16px 12px; border-bottom: 1px solid rgba(148,163,184,0.14); }
+.pt-head b { display: block; font-size: 18px; } .pt-head span { display: block; font-size: 13px; color: #94A3B8; }
+.pt-back { width: 44px; height: 44px; border-radius: 14px; border: 1px solid rgba(148,163,184,0.25); background: rgba(15,23,52,0.7); color: #F1F5F9; font-size: 26px; line-height: 1; }
+.pt-body { flex: 1; overflow-y: auto; padding: 16px 16px calc(28px + env(safe-area-inset-bottom)); width: 100%; max-width: 760px; margin: 0 auto; }
+.pt-list { border-radius: 16px; background: rgba(15,23,52,0.72); border: 1px solid rgba(148,163,184,0.14); overflow: hidden; }
+.pt-step { display: flex; gap: 12px; padding: 12px 14px; align-items: flex-start; }
+.pt-step + .pt-step { border-top: 1px solid rgba(148,163,184,0.12); }
+.pt-mark { flex: 0 0 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 14px; font-weight: 700; background: rgba(148,163,184,0.16); color: #94A3B8; }
+.pt-step.ok .pt-mark { background: rgba(34,197,94,0.2); color: #4ADE80; } .pt-step.bad .pt-mark { background: rgba(239,68,68,0.22); color: #F87171; } .pt-step.run .pt-mark { background: rgba(56,189,248,0.2); color: #7DD3FC; }
+.pt-step.skip { opacity: 0.45; }
+.pt-txt { min-width: 0; flex: 1; } .pt-txt b { display: block; font-size: 16px; font-weight: 600; } .pt-txt span { display: block; margin-top: 3px; font-size: 14px; line-height: 1.4; color: #CBD5E1; }
+.pt-step.bad .pt-txt span { color: #FCA5A5; }
+.pt-fix, .pt-btn, .pt-again, .pt-copy { min-height: 44px; padding: 10px 16px; border-radius: 14px; font-size: 15px; font-weight: 600; }
+.pt-fix { margin-top: 10px; border: 0; background: #F1F5F9; color: #0B1020; }
+.pt-again { margin-top: 12px; width: 100%; border: 1px solid rgba(148,163,184,0.3); background: transparent; color: #F1F5F9; }
+.pt-foot h3 { margin: 24px 0 6px; font-size: 17px; } .pt-foot p { margin: 0 0 12px; font-size: 15px; line-height: 1.45; color: #CBD5E1; }
+.pt-btn { width: 100%; border: 0; background: linear-gradient(135deg, #38BDF8, #6366F1); color: #fff; }
+.pt-wait { padding: 12px 14px; border-radius: 14px; background: rgba(56,189,248,0.12); border: 1px solid rgba(56,189,248,0.3); color: #E0F2FE !important; }
+.pt-res { padding: 12px 14px; border-radius: 14px; border: 1px solid rgba(148,163,184,0.25); }
+.pt-res.ok { background: rgba(34,197,94,0.12); border-color: rgba(34,197,94,0.35); color: #BBF7D0 !important; }
+.pt-res.bad, .pt-res.slow { background: rgba(239,68,68,0.12); border-color: rgba(239,68,68,0.35); color: #FECACA !important; }
+.pt-tips { margin-top: 14px; padding: 14px; border-radius: 16px; background: rgba(15,23,52,0.72); border: 1px solid rgba(148,163,184,0.14); font-size: 14px; line-height: 1.45; color: #CBD5E1; }
+.pt-tips b { font-size: 15px; color: #F1F5F9; } .pt-tips ol { margin: 8px 0 10px; padding-left: 20px; } .pt-tips li + li { margin-top: 6px; }
+.pt-copy { margin-top: 16px; width: 100%; border: 1px dashed rgba(148,163,184,0.4); background: transparent; color: #93C5FD; }

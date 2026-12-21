@@ -7,6 +7,7 @@
 //   { op: 'key' }                                  → открытый ключ для подписки телефона
 //   { op: 'send', chat, kind: 'msg' }              → «новое сообщение» собеседнику
 //   { op: 'send', chat, kind: 'call', id, video }  → «входящий звонок» собеседнику
+//   { op: 'test', id, delay }                      → проверочное уведомление самому себе
 import webpush from 'npm:web-push@3.6.7';
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
@@ -56,6 +57,37 @@ Deno.serve(async (req) => {
     const { data: who } = await db.auth.getUser(jwt);
     const me = who?.user;
     if (!me) return reply({ error: 'нужен вход' }, 401);
+
+    // Проверка уведомлений: человек шлёт уведомление самому себе, сразу или с задержкой (чтобы успеть выключить экран).
+    // В ответе видно, сколько телефонов подписано и принял ли сигнал сервис доставки каждого из них.
+    if (body.op === 'test') {
+      const wait = Math.max(0, Math.min(90, Number(body.delay) || 0));
+      const id = String(body.id || '').slice(0, 40);
+      const { data: mine } = await db.from('push_subs').select('endpoint, p256dh, auth').eq('person', me.id);
+      const run = async () => {
+        if (wait) await new Promise((r) => setTimeout(r, wait * 1000));
+        webpush.setVapidDetails(SITE, k.public_key, k.private_key);
+        const out: { host: string; code: number }[] = [];
+        for (const s of mine || []) {
+          let host = ''; try { host = new URL(s.endpoint).host; } catch (_) { host = '?'; }
+          try {
+            const r = await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
+              JSON.stringify({ type: 'test', id, title: 'СЭМ: проверка уведомлений', body: 'Уведомление дошло до телефона.', tag: 'test', url: SITE }), { TTL: 600, urgency: 'high' });
+            out.push({ host, code: r.statusCode || 201 });
+          } catch (e) {
+            const code = (e as { statusCode?: number }).statusCode || 0;
+            if (code === 404 || code === 410) await db.from('push_subs').delete().eq('endpoint', s.endpoint);
+            out.push({ host, code });
+          }
+        }
+        return out;
+      };
+      if (wait) {
+        const bg = (globalThis as { EdgeRuntime?: { waitUntil(p: Promise<unknown>): void } }).EdgeRuntime;
+        if (bg && bg.waitUntil) { bg.waitUntil(run()); return reply({ test: true, subs: (mine || []).length, queued: wait }); }
+      }
+      return reply({ test: true, subs: (mine || []).length, results: await run() });
+    }
 
     // Разослать одно уведомление нескольким людям
     const sendTo = async (ids: string[], payload: Record<string, unknown>) => {

@@ -156,6 +156,8 @@
     pushKey: function () { return ready().then(function () { return client.functions.invoke('notify', { body: { op: 'key' } }); }).then(function (r) { if (r.error || !r.data || !r.data.key) { var x = new Error((r.error && r.error.message) || 'нет ключа'); x.noNotify = true; throw x; } return r.data.key; }); },
     pushSave: function (endpoint, p256dh, auth) { return rpcN('push_save', { endpoint: endpoint, p256dh: p256dh, auth: auth }); },
     pushDrop: function (endpoint) { return rpcN('push_drop', { endpoint: endpoint }); },
+    /* проверочное уведомление самому себе; delay — через сколько секунд сервер его отправит */
+    pushTest: function (id, delay) { return ready().then(function () { return client.functions.invoke('notify', { body: { op: 'test', id: id, delay: delay || 0 } }); }).then(function (r) { if (r.error) { var x = new Error((r.error && r.error.message) || 'ошибка'); x.noFn = true; throw x; } if (!r.data || !r.data.test) { var y = new Error('старая функция'); y.old = true; throw y; } return r.data; }); },
     /* Сигнал собеседнику: «новое сообщение» (с задержкой 1,5 с, чтобы серия сообщений дала одно уведомление) или «звонок». Ошибки молча. */
     notify: (function () {
       var wait = {};

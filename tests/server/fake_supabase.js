@@ -432,6 +432,13 @@ rows = rows.filter(function (r) { return r.id === u.id; });
         var b = (o && o.body) || {}, d = db();
         if (localStorage.getItem('fake.nofn') === '1') { return Promise.resolve({ data: null, error: { message: 'Function not found' } }); }
         if (b.op === 'key') { return Promise.resolve({ data: { key: 'BEVeY3VYd8BL5cvWzKH3U28Pp1MBAIIFqViRwFfEz8dG_8zpnPvRZTRnbpNRqYuH0jtLAZ0D5-GY8-X3qvdNONg' }, error: null }); }
+        if (b.op === 'test') {
+          if (localStorage.getItem('fake.oldfn') === '1') { return Promise.resolve({ data: { error: 'нет такого чата' }, error: null }); }
+          var code = +(localStorage.getItem('fake.pushcode') || 201), subs = +(localStorage.getItem('fake.pushsubs') || 1), res = [];
+          for (var q = 0; q < subs; q += 1) { res.push({ host: 'fcm.googleapis.com', code: code }); }
+          d.tests = d.tests || []; d.tests.push({ id: b.id, delay: b.delay || 0 }); put(d);
+          return Promise.resolve({ data: b.delay ? { test: true, subs: subs, queued: b.delay } : { test: true, subs: subs, results: res }, error: null });
+        }
         d.notifies = d.notifies || []; d.notifies.push({ from: me().id, chat: b.chat, room: b.room, ask: b.ask, accepted: b.accepted, person: b.person, kind: b.kind, video: !!b.video }); put(d);
         return Promise.resolve({ data: { sent: 1 }, error: null });
       } },

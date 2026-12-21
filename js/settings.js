@@ -97,7 +97,8 @@
     rows.voice = row({ title: 'Голос СЭМа', sub: '', icon: 'voice', color: '#8B5CF6', id: 'stVoice', click: function () { close(); if (window.APP_SAM && window.APP_SAM.voice) { window.APP_SAM.voice(); } } });
     rows.intro = row({ title: 'Открытия при запуске', sub: 'Каждый раз новая карточка об одном из разделов', icon: 'info', color: '#6366F1', toggle: true, id: 'stIntro', click: function () { var on = introOff(); try { if (on) { window.localStorage.removeItem('intro.off'); } else { window.localStorage.setItem('intro.off', '1'); } } catch (e) { /* хранилище закрыто */ } rows.intro.on(on); } });
     rows.intro.on(!introOff());
-    body.appendChild(group([rows.push, rows.voice, rows.intro]));
+    rows.pushTest = row({ title: 'Проверить уведомления', sub: 'Если звонки и сообщения приходят с опозданием', icon: 'bell', color: '#F59E0B', id: 'stPushTest', click: function () { if (window.APP_PUSHTEST) { window.APP_PUSHTEST.open(); } } });
+    body.appendChild(group([rows.push, rows.pushTest, rows.voice, rows.intro]));
 
     rows.mic = permRow('mic', 'Микрофон', 'mic', '#F97316');
     rows.cam = permRow('cam', 'Камера', 'cam', '#22C55E');

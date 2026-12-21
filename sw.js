@@ -61,6 +61,19 @@ self.addEventListener('push', function (e) {
   var d = {};
   try { d = e.data ? e.data.json() : {}; } catch (x) { d = { title: 'СЭМ', body: e.data ? e.data.text() : '' }; }
   var call = d.type === 'call';
+  /* Проверка уведомлений: записываем, когда сигнал дошёл до телефона, и показываем его всегда, даже при открытом приложении. */
+  if (d.type === 'test') {
+    e.waitUntil(Promise.all([
+      caches.open('sam-diag').then(function (c) {
+        return c.match('/__pushlog').then(function (r) { return r ? r.json() : []; }).catch(function () { return []; }).then(function (log) {
+          log.push({ id: d.id || '', at: Date.now() }); log = log.slice(-12);
+          return c.put('/__pushlog', new Response(JSON.stringify(log), { headers: { 'Content-Type': 'application/json' } }));
+        });
+      }).catch(function () {}),
+      self.registration.showNotification(d.title || 'СЭМ', { body: d.body || '', tag: 'test', renotify: true, icon: 'assets/icon-192.png', badge: 'assets/badge-96.png', data: { url: d.url || './' }, vibrate: [120, 60, 120] })
+    ]));
+    return;
+  }
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (list) {
     /* приложение открыто и на экране — оно само покажет сообщение или звонок */
     if (list.some(function (c) { return c.visibilityState === 'visible' && c.focused; })) { return null; }
