@@ -267,9 +267,9 @@
     /* null означает, что база ещё без публикаций: лента работает по-старому, кнопка «+» не показывается. */
     /* null означает, что база ещё без публикаций: лента работает по-старому, кнопка «+» не показывается.
        topic задан — это полки одной группы сообществ: только объявления этой темы. */
-    posts: function (topic) {
+    posts: function (topic, person) {
       var base = 'id, created_at, person, shop, topic, body, photo, city', ad = ', sub, title, facts, price, cur';
-      function ask(cols) { var q = client.from('posts').select(cols); if (topic) { q = q.eq('topic', topic); } return q.order('created_at', { ascending: false }).limit(topic ? 200 : 60); }
+      function ask(cols) { var q = client.from('posts').select(cols); if (topic) { q = q.eq('topic', topic); } if (person) { q = q.eq('person', person); } return q.order('created_at', { ascending: false }).limit(topic ? 200 : (person ? 90 : 60)); }
       var vid = ', video, vdur';   /* ролики появляются после файла 38; без него лента грузится как раньше */
       var gal = ', pics';         /* несколько фото появляются после файла 39 */
       function cols() { return base + (adsOk ? ad : '') + (videoOk ? vid : '') + (picsOk ? gal : ''); }
@@ -446,6 +446,10 @@
     roomNotifyAccepted: function (id, person) { if (make() && id && person) { ready().then(function () { return client.functions.invoke('notify', { body: { accepted: id, person: person } }); }).catch(function () {}); } },
     personTrust: function (id) { return rpcN('person_trust', { p: id }); },
     /* ===== страница человека: счётчики, друзья, альбомы (файл 36) ===== */
+    /* списки страницы: kind — followers, following или friends; по 30 строк, off — с какой продолжать */
+    peopleList: function (id, kind, q, off) { return rpcN('people_list', { p: id, kind: kind, q: q || '', off: off || 0 }).then(function (d) { return d || []; }); },
+    /* что скрыто на моей странице от других: набор из posts, followers, following, friends */
+    socialHide: function (h) { return rpcN('social_hide_set', { h: h || [] }).then(function (d) { return d || []; }); },
     personStats: function (id) { return ready().then(function (u) { return rpcN('person_stats', { p: id || u.id }); }).catch(function (e) { if (e && e.noFn) { return null; } throw e; }); },
     friendAsk: function (id) { return rpcN('friend_ask', { p: id }); },
     friendRemove: function (id) { return rpcN('friend_remove', { p: id }); },

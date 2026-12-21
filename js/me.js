@@ -262,10 +262,15 @@
   var social = null;
   function drawStats(p, own) {
     var st = $('pfStats'), d = social, demo = p.stats || [0, 0, 0]; st.textContent = '';
-    [['Публикации', d ? d.posts : demo[0]], ['Подписчики', d ? d.followers : demo[1]], ['Подписки', d ? d.following : demo[2]], ['Друзья', d ? d.friends : (p.demo ? 27 : 0), 'friends']].forEach(function (x) {
-      var c = el(x[2] && own ? 'button' : 'div', 'pf-stat'); if (c.tagName === 'BUTTON') { c.type = 'button'; c.id = 'pfFriends'; c.addEventListener('click', function () { if (window.APP_FRIENDS) { window.APP_FRIENDS.open(function () { loadSocial(p, own); }); } }); }
-      c.appendChild(el('strong', '', num(x[1] || 0))); c.appendChild(el('span', '', x[0]));
-      if (x[2] && own && d && d.asks > 0) { c.appendChild(el('i', 'pf-ask', String(d.asks))); c.setAttribute('aria-label', 'Друзья. Новых заявок: ' + d.asks); }
+    [['Публикации', d ? d.posts : demo[0], 'posts'], ['Подписчики', d ? d.followers : demo[1], 'followers'], ['Подписки', d ? d.following : demo[2], 'following'], ['Друзья', d ? d.friends : (p.demo ? 27 : 0), 'friends']].forEach(function (x) {
+      /* все четыре счётчика открывают страницу списков: и у себя, и у другого человека */
+      var live = !!d && !p.demo && (own || p.remote) && !!window.APP_PEOPLE, c = el(live ? 'button' : 'div', 'pf-stat'), locked = live && !own && (d.hide || []).indexOf(x[2]) >= 0;
+      if (live) {
+        c.type = 'button'; c.id = 'pfStat-' + x[2]; if (x[2] === 'friends') { c.setAttribute('data-friends', '1'); }
+        c.addEventListener('click', function () { window.APP_PEOPLE.open(own ? { name: p.name, handle: p.handle } : p, own, x[2], d, function () { loadSocial(p, own); }); });
+      }
+      c.appendChild(el('strong', '', num(x[1] || 0))); c.appendChild(el('span', '', x[0] + (locked ? ' 🔒' : '')));
+      if (x[2] === 'friends' && own && d && d.asks > 0) { c.appendChild(el('i', 'pf-ask', String(d.asks))); c.setAttribute('aria-label', 'Друзья. Новых заявок: ' + d.asks); }
       st.appendChild(c);
     });
   }

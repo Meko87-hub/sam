@@ -805,6 +805,31 @@ ok('галерея: чужеродное имя в списке не приня�
 ok('галерея: без обложки дополнительные фото не принять', !!(await q(R2,`insert into public.posts (person,topic,sub,title,pics) values ($1,'auto','Авто › Легковые','Камри',$2)`,[R2,[PX(2)]])).error);
 ok('галерея: читатель видит список фото', (await q(R3,`select pics from public.posts where id = $1`,[gal1.rows[0].id])).rows[0].pics.length === 8);
 ok('галерея: обычная публикация по-прежнему проходит, список пустой', (await q(R2,`insert into public.posts (person,topic,photo) values ($1,'auto',$2) returning pics`,[R2,PX(1)])).rows[0].pics.length === 0);
+const m40 = fs.readFileSync('40-social-lists.txt','utf8').replace(/notify[^;]*;/,'');
+await db.exec(m40); await db.exec(m40);
+await db.exec(`delete from public.follows; delete from public.friends;`);
+await q(R2,`select public.follow('person',$1,true)`,[R1]); await q(R3,`select public.follow('person',$1,true)`,[R1]); await q(R1,`select public.follow('person',$1,true)`,[R2]); await q(R1,`select public.follow('shop',$1,true)`,[SH2]);
+await q(R2,`select public.friend_ask($1)`,[R1]); await q(R1,`select public.friend_ask($1)`,[R2]); await q(R3,`select public.friend_ask($1)`,[R1]);
+const z40L = async (who, p, kind, qq='', off=0) => await q(who,`select * from public.people_list($1,$2,$3,$4)`,[p,kind,qq,off]);
+const z40fl1 = await z40L(R1,R1,'followers'); ok('списки: свои подписчики, с пометкой на кого подписан я', !z40fl1.error && z40fl1.rows.length === 2 && z40fl1.rows.find(x=>x.id===R2).i_follow === true && z40fl1.rows.find(x=>x.id===R3).i_follow === false, z40fl1.error||JSON.stringify(z40fl1.rows.map(x=>[x.name,x.i_follow])));
+const z40fg1 = await z40L(R1,R1,'following'); ok('списки: мои подписки — человек и страница дела', !z40fg1.error && z40fg1.rows.length === 2 && z40fg1.rows.some(x=>x.what==='shop'&&x.id===SH2&&x.i_follow) && z40fg1.rows.some(x=>x.what==='person'&&x.id===R2&&x.follows_me), z40fg1.error||JSON.stringify(z40fg1.rows.map(x=>[x.what,x.name])));
+const z40fr1 = await z40L(R1,R1,'friends'); ok('списки: свои друзья и входящая заявка первой', !z40fr1.error && z40fr1.rows.length === 2 && z40fr1.rows[0].id === R3 && z40fr1.rows[0].friend === 'in' && z40fr1.rows[1].friend === 'ok', z40fr1.error||JSON.stringify(z40fr1.rows.map(x=>[x.name,x.friend])));
+const z40fr2 = await z40L(R2,R1,'friends'); ok('списки: чужой видит только подтверждённых друзей', !z40fr2.error && z40fr2.rows.length === 1 && z40fr2.rows[0].id === R2, z40fr2.error||z40fr2.rows.length);
+const z40fl2 = await z40L(R3,R1,'followers'); ok('списки: чужой видит подписчиков открытой страницы', !z40fl2.error && z40fl2.rows.length === 2, z40fl2.error||'');
+const z40nm = (await db.query(`select name, handle from public.people where id=$1`,[R2])).rows[0];
+ok('списки: поиск по имени и по @имени', (await z40L(R1,R1,'followers',z40nm.name.slice(0,3).toUpperCase())).rows.some(x=>x.id===R2) && (await z40L(R1,R1,'followers','@'+z40nm.handle)).rows.length === 1 && (await z40L(R1,R1,'followers','нет такого')).rows.length === 0);
+ok('списки: продолжение со второй строки', (await z40L(R1,R1,'followers','',1)).rows.length === 1);
+const z40hs = await q(R1,`select public.social_hide_set($1) h`,[['followers','friends','мусор']]); ok('скрытие: лишние слова отбрасываются', !z40hs.error && z40hs.rows[0].h.sort().join() === 'followers,friends', z40hs.error||'');
+const z40fl3 = await z40L(R3,R1,'followers'); ok('скрытие: чужому список подписчиков закрыт', !!z40fl3.error && /скрыт/.test(String(z40fl3.error)), z40fl3.error||'открыт');
+ok('скрытие: закрыты и друзья, а подписки открыты', !!(await z40L(R3,R1,'friends')).error && !(await z40L(R3,R1,'following')).error);
+ok('скрытие: владелец свои списки видит', (await z40L(R1,R1,'followers')).rows.length === 2 && (await z40L(R1,R1,'friends')).rows.length === 2);
+const z40ps = await q(R3,`select public.person_stats($1) s`,[R1]); ok('скрытие: счётчики остаются, в них пометка что скрыто', !z40ps.error && z40ps.rows[0].s.followers === 2 && z40ps.rows[0].s.hide.sort().join() === 'followers,friends', z40ps.error||JSON.stringify(z40ps.rows[0]));
+ok('скрытие: чужую страницу настроить нельзя', (await q(R3,`select public.social_hide_set($1)`,[['posts']])).error === undefined && (await db.query(`select hide from public.people where id=$1`,[R1])).rows[0].hide.length === 2);
+ok('скрытие: пустой набор всё открывает', (await q(R1,`select public.social_hide_set('{}') h`)).rows[0].h.length === 0 && !(await z40L(R3,R1,'followers')).error);
+ok('списки: неизвестный вид списка не принять', !!(await z40L(R1,R1,'всё')).error);
+await db.query(`insert into public.blocks (blocker, blocked) values ($1,$2) on conflict do nothing`,[R3,R1]);
+const z40fl4 = await z40L(R1,R1,'followers'); ok('списки: кто меня заблокировал, в списке не виден', !z40fl4.error && z40fl4.rows.every(x=>x.id!==R3), z40fl4.error||'');
+await db.exec(`delete from public.blocks`);
 await db.query(`insert into public.wallets (person, balance) values ($1, 0) on conflict do nothing`,[R1]);
 ok('удаление учётной записи убирает и каналы человека', !(await q(R1,`select public.account_delete('')`)).error && (await db.query(`select count(*)::int n from public.rooms where id=$1`,[CH])).rows[0].n === 0);
 
@@ -812,7 +837,7 @@ ok('удаление учётной записи убирает и каналы 
 // ---------- 00: проверочный запрос ----------
 const chkSql = fs.readFileSync('00-check.txt','utf8');
 const c1 = (await db.query(chkSql)).rows;
-ok('проверка: 39 файлов, все выполнены', c1.length === 39 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
+ok('проверка: 40 файлов, все выполнены', c1.length === 40 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
 await db.exec(`drop function public.terms_mine(); drop function public.wallet_me(); drop function public.wallet_move(uuid,numeric,text,text); drop function public.topup_request(numeric,text); drop function public.topup_cancel(bigint); drop function public.topup_paid(bigint,boolean); drop function public.boost_pay_wallet(uuid); drop function public.wallet_total(); drop table public.topups, public.wallet_tx, public.wallets cascade;`);
 const c2 = (await db.query(chkSql)).rows;
 ok('проверка видит пропуски: 21 не полностью, 20 не выполнен', c2.find(r => r['файл'] === 'файл 21')['итог'].startsWith('⚠️') && c2.find(r => r['файл'] === 'файл 21')['чего не хватает'] === 'terms_mine' && c2.find(r => r['файл'] === 'файл 20')['итог'].startsWith('❌'), JSON.stringify(c2.slice(-2)));
