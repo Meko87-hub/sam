@@ -40,7 +40,17 @@
   function strip() {
     var box = $('pfBiz'); if (!box) { return; }
     box.textContent = '';
+    /* Круглая кнопка у земного шара: пока дела нет — «+ Открой свой бизнес», когда есть — его фото и название. */
+    var round = $('pfBizBtn');
+    if (round) {
+      var first = pages[0], pic = $('pfBizPic'), cap = $('pfBizCap');
+      round.hidden = !ONLINE || (!first && off); round.classList.toggle('has', !!first);
+      pic.textContent = ''; if (first && first.photo) { var ri = el('img'); ri.src = first.photo; ri.alt = ''; pic.appendChild(ri); } else { pic.textContent = first ? (first.name || 'Д').charAt(0).toUpperCase() : '+'; }
+      cap.textContent = first ? first.name : 'Открой свой бизнес'; round.setAttribute('aria-label', first ? 'Моё дело: ' + first.name : 'Открой свой бизнес');
+      round.onclick = function () { if (first) { openView(first); } else { start(null); } };
+    }
     if (!ONLINE) { box.hidden = true; return; }
+    box.hidden = !pages.length;   /* полоса под страницей нужна, только когда дел уже несколько или можно добавить ещё */
     box.appendChild(el('span', 'pf-biz-t', 'Моё дело'));
     pages.forEach(function (p) {
       var b = el('button', 'pf-biz-chip'); b.type = 'button';
@@ -57,8 +67,8 @@
   function refresh() {
     if (!ONLINE) { return Promise.resolve(); }
     loaded = true;
-    return SRV.myShops().then(function (list) { pages = list; off = false; keep(); if (!$('pfBiz').hidden) { strip(); } })
-      .catch(function (e) { if (missing(e)) { off = true; pages = []; if (!$('pfBiz').hidden) { strip(); $('pfBiz').hidden = true; } } else { loaded = false; } });
+    return SRV.myShops().then(function (list) { pages = list; off = false; keep(); if ($('pfBiz').getAttribute('data-own') === '1') { strip(); } })
+      .catch(function (e) { if (missing(e)) { off = true; pages = []; if ($('pfBiz').getAttribute('data-own') === '1') { strip(); $('pfBiz').hidden = true; } } else { loaded = false; } });
   }
 
   /* ---------- мастер из четырёх шагов ---------- */

@@ -2457,3 +2457,10 @@ html[data-stars] .ad-one { background: #02040C var(--stars) center top / cover n
 .pt-tips { margin-top: 14px; padding: 14px; border-radius: 16px; background: rgba(15,23,52,0.72); border: 1px solid rgba(148,163,184,0.14); font-size: 14px; line-height: 1.45; color: #CBD5E1; }
 .pt-tips b { font-size: 15px; color: #F1F5F9; } .pt-tips ol { margin: 8px 0 10px; padding-left: 20px; } .pt-tips li + li { margin-top: 6px; }
 .pt-copy { margin-top: 16px; width: 100%; border: 1px dashed rgba(148,163,184,0.4); background: transparent; color: #93C5FD; }
+
+/* «Открой свой бизнес»: круглая кнопка чуть ниже земного шара слева. Когда дело создано, в круге его фото, под ним название. */
+.pf-corner.biz { top: 262px; left: 0; width: 86px; }
+.pf-corner.biz i { width: 56px; height: 56px; font-style: normal; font-size: 30px; font-weight: 300; line-height: 1; color: #FDE68A; border: 1.5px solid rgba(253,230,138,0.7); background: radial-gradient(circle at 35% 30%, rgba(253,230,138,0.28), rgba(6,10,28,0.7) 70%); box-shadow: 0 0 18px rgba(250,204,21,0.4), 0 6px 18px rgba(0,0,0,0.45); overflow: hidden; }
+.pf-corner.biz.has i { font-size: 22px; font-weight: 700; }
+.pf-corner.biz i img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pf-corner.biz span { color: #FDE68A; line-height: 1.2; text-align: center; max-width: 86px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }

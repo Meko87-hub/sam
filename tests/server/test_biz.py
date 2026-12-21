@@ -17,8 +17,8 @@ try:
     A=user()
     A.evaluate("localStorage.setItem('me.profile',JSON.stringify({handle:'meko_dad',name:'Меко',city:'Ашхабад',photo:'',tags:[],synced:''}))"); A.reload(); A.wait_for_timeout(600)
     A.evaluate("document.getElementById('meBtn').click()"); A.wait_for_timeout(500)
-    ok('на своей странице есть «Моё дело»', A.is_visible('#pfBiz') and 'Создать страницу для работы' in A.inner_text('#pfBiz'), A.inner_text('#pfBiz')); A.screenshot(path='shots/b_strip.png')
-    A.click('.pf-biz-chip.add'); A.wait_for_timeout(300)
+    ok('у земного шара круглая кнопка «Открой свой бизнес», полосы «Моё дело» пока нет', A.is_visible('#pfBizBtn') and A.inner_text('#pfBizCap')=='Открой свой бизнес' and A.inner_text('#pfBizPic')=='+' and A.is_hidden('#pfBiz'), A.inner_text('#pfBizBtn'))
+    A.click('#pfBizBtn'); A.wait_for_timeout(300)
     ok('анкета открыта, заполнен 1 блок из 4 (город)', A.is_visible('#biz') and A.is_hidden('#me') and 'заполнено 1 из 4' in A.inner_text('#bizSub') and A.is_enabled('#bizNext'))
     ok('25 групп', A.locator('#bizKinds .bz-group').count()==25); A.screenshot(path='shots/b_step1.png')
     A.click('#bizKinds .bz-group >> text="Еда и кафе"'); A.wait_for_timeout(200); ok('группа раскрыта', A.locator('#bizKinds .bz-kind-b').count()==9)
@@ -78,7 +78,7 @@ try:
     # режим показа
     D=user(url=U+'?demo'); D.evaluate("document.getElementById('meBtn').click()"); D.wait_for_timeout(500); ok('в режиме показа «Моё дело» нет', D.is_hidden('#pfBiz'))
     # планшет
-    T=user(800,1280); T.evaluate("([d])=>{localStorage.setItem('fake.db',d)}",[A.evaluate("localStorage.getItem('fake.db')")]); T.evaluate("localStorage.setItem('me.profile',JSON.stringify({handle:'tab',name:'Планшет',photo:'',tags:[],synced:''}))"); T.reload(); T.wait_for_timeout(500); T.evaluate("document.getElementById('meBtn').click()"); T.wait_for_timeout(600); T.click('.pf-biz-chip.add'); T.wait_for_timeout(300)
+    T=user(800,1280); T.evaluate("([d])=>{localStorage.setItem('fake.db',d)}",[A.evaluate("localStorage.getItem('fake.db')")]); T.evaluate("localStorage.setItem('me.profile',JSON.stringify({handle:'tab',name:'Планшет',photo:'',tags:[],synced:''}))"); T.reload(); T.wait_for_timeout(500); T.evaluate("document.getElementById('meBtn').click()"); T.wait_for_timeout(600); T.click('#pfBizBtn'); T.wait_for_timeout(300)
     ok('планшет: мастер не ползёт вбок', side(T)==0); T.screenshot(path='shots/b_tab.png')
     ok('ошибок в консоли нет', not errs, str(errs[:3]))
 finally:
