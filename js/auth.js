@@ -505,7 +505,7 @@
 
   /* ---------- выход ---------- */
   /* На телефоне остаются только настройки устройства; всё личное уходит вместе со входом. */
-  var KEEP = /^(app\.|orb\.|fake\.|auth\.seen$|chat\.(emoji|reacthint|starhint)$|sam\.(voice|wake)$|feed\.tab$)/;
+  var KEEP = /^(app\.|orb\.|fake\.|auth\.seen$|auth\.mail$|chat\.(emoji|reacthint|starhint)$|sam\.(voice|wake)$|feed\.tab$)/;
   function mask(ct) {
     if (ct && ct.phone) { var d = String(ct.phone).replace(/\D/g, ''); return 'номеру +' + d.slice(0, Math.max(3, d.length - 6)) + '••••' + d.slice(-2); }
     if (ct && ct.email) { var m = String(ct.email).split('@'); return 'почте ' + m[0].slice(0, 2) + '•••@' + (m[1] || ''); }

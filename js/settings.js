@@ -112,6 +112,7 @@
     ], '', 'Помощь'));
 
     body.appendChild(group([
+      (rows.lock = row({ title: 'Вход по отпечатку или лицу', sub: 'Замок при открытии приложения', icon: 'shield', color: '#0EA5E9', toggle: true, id: 'stLock', click: toggleLock })),
       row({ title: 'Пароль для входа', sub: 'Задать или сменить. Пришлём код на почту', icon: 'shield', color: '#6366F1', id: 'stPass', click: function () { if (window.APP_AUTH) { window.APP_AUTH.password(); } } }),
       row({ title: 'Выйти', icon: 'out', color: '#475569', danger: true, id: 'stLogout', click: function () { if (window.APP_AUTH) { window.APP_AUTH.logout(); } } }),
       row({ title: 'Удалить учётную запись', icon: 'trash', color: '#DC2626', danger: true, id: 'stDelete', click: function () { if (window.APP_AUTH) { window.APP_AUTH.del(); } } })
@@ -128,11 +129,25 @@
   }
   function paint() {
     var P = window.APP_PUSH, st = P ? P.state() : 'unsupported';
+    if (rows.lock) { rows.lock.on(!!(window.APP_LOCK && window.APP_LOCK.on())); }
     rows.push.on(st === 'on'); rows.push.sub(st === 'denied' ? 'Запрещены в настройках телефона' : (st === 'unsupported' ? 'Этот браузер не умеет' : 'Звонки и сообщения в фоне'), st === 'denied' ? 'bad' : '');
     var vk = ''; try { var v = JSON.parse(window.localStorage.getItem('sam.voice') || 'null'); vk = v && v.kind === 'm' ? 'Мужской' : (v && v.kind === 'f' ? 'Женский' : ''); } catch (e) { /* нет */ }
     var wake = false; try { wake = JSON.parse(window.localStorage.getItem('sam.wake') || 'false') === true; } catch (e) { /* нет */ }
     rows.voice.sub([vk ? vk + ' голос' : 'Выбрать голос', wake ? '«Привет, Сэм»' : ''].filter(Boolean).join(' · '));
     ['mic', 'cam', 'geo'].forEach(function (k) { permState(k).then(function (s) { paintPerm(rows[k], k, s); }); });
+  }
+  /* замок по отпечатку или лицу: включить можно только на своей странице с паролем — он запасной путь */
+  function toggleLock() {
+    var L = window.APP_LOCK; if (!L) { return; }
+    if (L.on()) { L.disable(); rows.lock.on(false); toast('Замок выключен.'); return; }
+    window.APP_SERVER.myLogin().then(function (me) {
+      if (!me.email) { toast('Сначала зарегистрируйтесь: замок работает на своей странице.'); return; }
+      if (!me.pw) { toast('Сначала задайте пароль в строке «Пароль для входа»: он нужен как запасной путь.'); return; }
+      return L.enable().then(function () { rows.lock.on(true); toast('Замок включён. Теперь приложение открывается по отпечатку или лицу.'); });
+    }).catch(function (e) {
+      rows.lock.on(false);
+      toast(e && e.none ? e.message : (e && e.name === 'NotAllowedError' ? 'Проверка отменена, замок не включён.' : 'Замок не включился. ' + ((e && e.message) || '')));
+    });
   }
   function togglePush() {
     var P = window.APP_PUSH; if (!P) { return; }
