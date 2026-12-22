@@ -23,6 +23,14 @@ try:
     # запись на месте: второй раз не выходим
     r2=pg.evaluate("APP_SERVER.authStart('email','two@test.tm').then(r=>({ok:1,mode:r.mode}),e=>({ok:0,m:e.message}))")
     ok('живая запись не сбрасывается', pg.evaluate("APP_SERVER.myId()")==new and r2.get('ok')==1, json.dumps(r2,ensure_ascii=False))
+    # запуск с удалённой записью: приложение само выходит и открывается заново
+    cur=pg.evaluate("APP_SERVER.myId()"); pg.evaluate("id=>localStorage.setItem('fake.gone',id)",cur); pg.evaluate("sessionStorage.removeItem('sam.gone')")
+    pg.reload(); pg.wait_for_timeout(1800)
+    after=pg.evaluate("APP_SERVER.myId()")
+    ok('при запуске удалённая запись заменена новой', bool(after) and after!=cur, f'{cur} -> {after}')
+    ok('новая запись гостевая', pg.evaluate("APP_SERVER.registered()") is False)
+    pg.reload(); pg.wait_for_timeout(1200)
+    ok('дальше запись не меняется', pg.evaluate("APP_SERVER.myId()")==after)
     ok('ошибок на странице нет', not errs, str(errs[:2]))
 finally:
     srv.terminate()

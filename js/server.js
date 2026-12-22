@@ -22,13 +22,26 @@
     return false;
   }
   function fail(error) { needReg(error); var e = new Error(error && error.message ? error.message : String(error)); e.code = error && error.code; throw e; }
+  /* Запись на устройстве есть, а на сервере её удалили: один раз за запуск спрашиваем сервер, не мешая открытию.
+     Если записи нет — выходим и открываем приложение заново уже без неё. Нет связи — ничего не трогаем. */
+  var checked = false;
+  function goneErr(e) { return /user_not_found|session_not_found|sub claim|does not exist|bad_jwt/i.test(String((e && e.code) || '') + ' ' + String((e && e.message) || '')); }
+  function alive() {
+    if (checked || !client.auth.getUser) { return; }
+    checked = true;
+    client.auth.getUser().then(function (u) {
+      if (!u || !u.error || !goneErr(u.error)) { return; }
+      var again = function () { userPromise = null; try { if (sessionStorage.getItem('sam.gone') === '1') { return; } sessionStorage.setItem('sam.gone', '1'); } catch (x) { return; } window.location.reload(); };
+      client.auth.signOut({ scope: 'local' }).then(again, again);
+    }, function () {});
+  }
   /* Вход: если устройство уже знакомо серверу, берём прежнюю учётную запись; иначе заводим новую без регистрации. */
   function ready() {
     if (!make()) { return Promise.reject(new Error('Сервер не настроен')); }
     if (!userPromise) {
       userPromise = client.auth.getSession().then(function (r) {
         if (r.error) { fail(r.error); }
-        if (r.data && r.data.session) { return r.data.session.user; }
+        if (r.data && r.data.session) { alive(); return r.data.session.user; }
         return client.auth.signInAnonymously().then(function (s) { if (s.error) { fail(s.error); } return s.data.user; });
       }).catch(function (e) { userPromise = null; throw e; });
     }

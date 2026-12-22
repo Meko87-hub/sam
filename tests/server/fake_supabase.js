@@ -464,6 +464,7 @@ rows = rows.filter(function (r) { return r.id === u.id; });
       removeChannel: function (ch) { if (ch && ch._close) { ch._close(); } return Promise.resolve('ok'); },
       auth: {
         getSession: function () { var u = me(); return Promise.resolve({ data: { session: u ? { user: u } : null }, error: null }); },
+        getUser: function () { var u = me(); if (u && localStorage.getItem('fake.gone') === u.id) { return Promise.resolve({ data: { user: null }, error: { status: 403, code: 'user_not_found', message: 'User from sub claim in JWT does not exist' } }); } return Promise.resolve({ data: { user: u }, error: null }); },
         signInAnonymously: function () {
           if (localStorage.getItem('fake.offline') === '1') { return Promise.resolve({ data: {}, error: { message: 'Failed to fetch' } }); }
           var u = { id: uid() }; localStorage.setItem(key, JSON.stringify(u)); return Promise.resolve({ data: { user: u }, error: null });
