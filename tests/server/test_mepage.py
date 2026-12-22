@@ -45,7 +45,7 @@ try:
     A.screenshot(path='shots/me_out_guest.png')
     A.click('#outNo'); A.wait_for_timeout(200); ok('«Отмена» ничего не делает', A.is_hidden('#outAsk') and A.is_visible('#settings')); A.click('#stBack'); A.wait_for_timeout(200)
     # регистрируемся и выходим
-    A.evaluate("APP_AUTH.open({join:true})"); A.wait_for_timeout(200); A.fill('#auPhone','65123456'); (A.is_checked('#auTerms') or A.check('#auTerms')); A.click('#auGo'); A.wait_for_timeout(400); A.fill('#auOtp','123456'); A.wait_for_timeout(600)
+    A.evaluate("APP_AUTH.open({join:true})"); A.wait_for_timeout(200); A.click('#auTabs [data-m=phone]'); A.fill('#auPhone','65123456'); (A.is_checked('#auTerms') or A.check('#auTerms')); A.click('#auGo'); A.wait_for_timeout(400); A.fill('#auOtp','123456'); A.wait_for_timeout(600)
     A.click('#auRegion .au-chip >> text=Ашхабад'); A.wait_for_timeout(100)
     if A.locator('#auCity .au-chip').count(): A.click('#auCity .au-chip >> nth=0')
     A.click('#auDone'); A.wait_for_timeout(600)
