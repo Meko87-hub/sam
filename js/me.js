@@ -44,7 +44,7 @@
         /* вторая часть страницы; если база ещё не обновлена (нет файла 43), основная часть всё равно сохранена */
         return SRV.pageSave(ownPart(), pubPart()).catch(function (e) { if (!e || !e.noFn) { throw e; } });
       }).then(function () {
-        me.synced = sent; me.h0 = me.handle; save(true); handleNote('Свободно. Вас можно найти как @' + me.handle + '.', 'ok');
+        me.synced = sent; me.h0 = me.handle; save(true); if (!draft) { handleNote('Вас можно найти как @' + me.handle + '.', 'ok'); }
         if (window.APP_AUTH) { window.APP_AUTH.claim(); }
         $('meInfo').textContent = 'Страница сохранена. Её видят люди, которые найдут вас по имени.'; $('meInfo').classList.remove('warn');
       }).catch(function (e) {
