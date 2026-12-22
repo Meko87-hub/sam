@@ -830,6 +830,20 @@ ok('списки: неизвестный вид списка не принять
 await db.query(`insert into public.blocks (blocker, blocked) values ($1,$2) on conflict do nothing`,[R3,R1]);
 const z40fl4 = await z40L(R1,R1,'followers'); ok('списки: кто меня заблокировал, в списке не виден', !z40fl4.error && z40fl4.rows.every(x=>x.id!==R3), z40fl4.error||'');
 await db.exec(`delete from public.blocks`);
+const m41 = fs.readFileSync('41-ad-text-rules.txt','utf8').replace(/notify[^;]*;/,'');
+await db.exec(m41); await db.exec(m41);
+const PV = (i) => R2+'/'+('f'.repeat(31)+i.toString(16)).slice(-32)+'.mp4';
+const AD41 = async (title, body, extra='', vals=[]) => await q(R2,`insert into public.posts (person,topic,sub,title,body${extra?','+extra:''}) values ($1,'masters','Мастера по дому › Сантехники',$2,$3${vals.map((_,i)=>',$'+(i+4)).join('')}) returning id`,[R2,title,body,...vals]);
+ok('текст объявления: обычное проходит, цены и пробег не мешают', !(await AD41('Устранить протечку','Опыт 10 лет, выезд сегодня. 120 000 км, 25 000 USD, 2016 год')).error);
+ok('текст объявления: номер с кодом страны не принять', /Номер телефона/.test(String((await AD41('Сантехник','Звоните +993 65 12 34 56')).error)));
+ok('текст объявления: номер без кода и через дефисы не принять', !!(await AD41('Сантехник','тел 8-65-123456')).error && !!(await AD41('Сантехник 65123456','быстро')).error);
+ok('текст объявления: ссылку не принять', /Ссылки/.test(String((await AD41('Сантехник','смотрите https://example.com/x')).error)) && !!(await AD41('Сантехник','мой сайт master.tm')).error && !!(await AD41('Сантехник','пишите t.me/master')).error);
+ok('текст объявления: @имя из других сетей не принять', !!(await AD41('Сантехник','инстаграм @master_tm')).error);
+ok('текст объявления: ссылка в ответах на вопросы тоже не проходит', !!(await AD41('Сантехник','быстро','facts',[JSON.stringify([['Марка','www.site.com']])])).error);
+ok('текст объявления: точка в обычной фразе не считается ссылкой', !(await AD41('Сантехник','Работаю с 9.00 до 18.00. Гарантия. Опыт.')).error);
+ok('текст объявления: у объявления с видео подпись до 80 знаков', /до 80 знаков/.test(String((await AD41('Сантехник','я'.repeat(81),'photo,video,vdur',[PX(7),PV(7),20])).error)) && !(await AD41('Сантехник','я'.repeat(80),'photo,video,vdur',[PX(8),PV(8),20])).error);
+ok('текст объявления: без видео длинное описание по-прежнему можно', !(await AD41('Сантехник','я'.repeat(300))).error);
+ok('текст объявления: личная публикация правилами не затронута', !(await q(R2,`insert into public.posts (person,topic,photo,body) values ($1,'auto',$2,'мой номер 65123456')`,[R2,PX(9)])).error);
 await db.query(`insert into public.wallets (person, balance) values ($1, 0) on conflict do nothing`,[R1]);
 ok('удаление учётной записи убирает и каналы человека', !(await q(R1,`select public.account_delete('')`)).error && (await db.query(`select count(*)::int n from public.rooms where id=$1`,[CH])).rows[0].n === 0);
 
@@ -837,7 +851,7 @@ ok('удаление учётной записи убирает и каналы 
 // ---------- 00: проверочный запрос ----------
 const chkSql = fs.readFileSync('00-check.txt','utf8');
 const c1 = (await db.query(chkSql)).rows;
-ok('проверка: 40 файлов, все выполнены', c1.length === 40 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
+ok('проверка: 41 файл, все выполнены', c1.length === 41 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
 await db.exec(`drop function public.terms_mine(); drop function public.wallet_me(); drop function public.wallet_move(uuid,numeric,text,text); drop function public.topup_request(numeric,text); drop function public.topup_cancel(bigint); drop function public.topup_paid(bigint,boolean); drop function public.boost_pay_wallet(uuid); drop function public.wallet_total(); drop table public.topups, public.wallet_tx, public.wallets cascade;`);
 const c2 = (await db.query(chkSql)).rows;
 ok('проверка видит пропуски: 21 не полностью, 20 не выполнен', c2.find(r => r['файл'] === 'файл 21')['итог'].startsWith('⚠️') && c2.find(r => r['файл'] === 'файл 21')['чего не хватает'] === 'terms_mine' && c2.find(r => r['файл'] === 'файл 20')['итог'].startsWith('❌'), JSON.stringify(c2.slice(-2)));

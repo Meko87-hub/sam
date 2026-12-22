@@ -959,6 +959,7 @@
       }
       if (shown('peAsk')) { tap('peAskNo'); return true; }
       if (shown('fdSheet')) { tap('fdSheetClose'); return true; }
+      if (shown('fdSend')) { document.getElementById('fdSend').hidden = true; return true; }
       if (shown('adView')) { tap('adClose'); return true; }
       if (shown('post')) { tap('poBack'); return true; }
       if (shown('biz')) { tap('bizBack'); return true; }

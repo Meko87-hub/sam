@@ -1,0 +1,42 @@
+-- СЭМ: правила текста объявления.
+-- В объявлении нельзя оставлять номер телефона и ссылки: с автором связываются через «Написать» и его страницу.
+-- У объявления с видео подпись от себя короткая, до 80 знаков: она стоит поверх ролика.
+-- Правила действуют на новые и изменённые объявления; старые остаются как были.
+-- Выполнять после файла 40. Можно запускать повторно.
+
+-- Похоже ли на номер телефона: восемь и больше цифр подряд, между ними допускаются пробелы, дефисы, скобки и точки.
+create or replace function public.has_phone(t text) returns boolean
+language sql immutable as $$
+  select coalesce(t, '') ~ '\+?\d([\s\-().]*\d){7,}';
+$$;
+
+-- Похоже ли на ссылку или чужой адрес: http, www, имя сайта с окончанием, t.me и wa.me, а также @имя.
+create or replace function public.has_link(t text) returns boolean
+language sql immutable as $$
+  select lower(coalesce(t, '')) ~ '(https?://|www\.|\m(t|wa)\.me\M|\m[a-z0-9][a-z0-9-]*\.(com|ru|tm|net|org|me|io|app|biz|info|xyz|site|online|shop|store|link|by|kz|uz|tr)\M|@[a-z0-9_.]{3,})';
+$$;
+
+create or replace function public.posts_text_guard() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare ad boolean := coalesce(new.sub, '') <> '';
+begin
+  if not ad then return new; end if;
+  if tg_op = 'UPDATE' and new.title is not distinct from old.title and new.body is not distinct from old.body and new.facts is not distinct from old.facts and new.video is not distinct from old.video then return new; end if;
+  if public.has_phone(new.title) or public.has_phone(new.body) then
+    raise exception 'Номер телефона в объявлении не пишут: с вами свяжутся через «Написать».';
+  end if;
+  if public.has_link(new.title) or public.has_link(new.body) or public.has_link(new.facts::text) then
+    raise exception 'Ссылки и адреса других сайтов в объявлении не пишут: с вами свяжутся через «Написать».';
+  end if;
+  if coalesce(new.video, '') <> '' and char_length(coalesce(new.body, '')) > 80 then
+    raise exception 'У объявления с видео подпись короткая: до 80 знаков.';
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists posts_text_guard on public.posts;
+create trigger posts_text_guard before insert or update on public.posts for each row execute function public.posts_text_guard();
+
+revoke all on function public.posts_text_guard() from public, anon, authenticated;
+
+notify pgrst, 'reload schema';

@@ -2512,3 +2512,33 @@ html[data-stars] .ad-one { background: #02040C var(--stars) center top / cover n
 .pv-row.on .pv-sw { background: #22C55E; } .pv-row.on .pv-sw::after { transform: translateX(20px); }
 .ppl-no { flex: 0 0 40px; height: 40px; border-radius: 12px; border: 1px solid rgba(148,163,184,0.35); background: transparent; color: #94A3B8; font-size: 15px; }
 .pt-ask { display: flex; gap: 8px; flex-wrap: wrap; } .pt-fix.no { background: transparent; border: 1px solid rgba(148,163,184,0.4); color: #F1F5F9; }
+
+/* Счётчик и правила под описанием объявления */
+.po-count { margin: 4px 2px 0; font-size: 13px; line-height: 1.35; color: #94A3B8; } .po-count.warn { color: #FCA5A5; } .po-count[hidden] { display: none; }
+
+/* Подпись объявления в ленте: левый нижний угол, полупрозрачная подложка, не больше четырёх коротких строк. */
+.fd-cap { display: flex; flex-direction: column; gap: 3px; align-self: flex-start; max-width: 100%; padding: 10px 12px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.14); background: rgba(5,8,24,0.42); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); color: #F8FAFC; text-align: left; text-shadow: 0 1px 6px rgba(0,0,0,0.55); }
+.fd-cap-t { font-size: 17px; font-weight: 700; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fd-cap-p { font-size: 16px; font-weight: 700; color: #FDE68A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fd-cap-k { font-size: 13.5px; color: #E2E8F0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fd-cap-n { font-size: 13.5px; line-height: 1.3; color: #CBD5E1; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+/* в ленте у объявления остаётся подпись и одна кнопка «Написать»; всё остальное — на странице объявления */
+.fd-post.has-cap:not(.ad-one *) .fd-text > :not(.fd-cap):not(.fd-btns) { display: none; }
+.fd-post.has-cap:not(.ad-one *) .fd-btns { align-self: flex-start; } .fd-post.has-cap:not(.ad-one *) .fd-btns .fd-btn:nth-child(n+2) { display: none; }
+.fd-post.has-cap:not(.ad-one *) .fd-btns .fd-btn { flex: 0 0 auto; min-width: 132px; }
+.ad-one .fd-post.has-cap .fd-cap { display: none; }
+/* «Переслать другу» */
+.fd-send { position: fixed; inset: 0; z-index: 390; display: flex; align-items: flex-end; justify-content: center; background: rgba(2,4,14,0.6); }
+.fd-send[hidden] { display: none; }
+.fd-send-card { width: 100%; max-width: 560px; max-height: 76vh; display: flex; flex-direction: column; padding: 14px 16px calc(16px + env(safe-area-inset-bottom)); border-radius: 22px 22px 0 0; background: #0B1026; border: 1px solid rgba(148,163,184,0.2); color: #F1F5F9; }
+.fd-send-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; } .fd-send-head strong { font-size: 18px; } .fd-send-head button { width: 40px; height: 40px; border: 0; background: transparent; color: #94A3B8; font-size: 26px; }
+.fd-send-list { flex: 1; overflow-y: auto; min-height: 80px; } .fd-send-note { margin: 18px 4px; text-align: center; font-size: 15px; line-height: 1.4; color: #94A3B8; }
+.fd-send-row { width: 100%; display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 6px 0; border: 0; background: transparent; color: inherit; text-align: left; }
+.fd-send-ava { flex: 0 0 46px; height: 46px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; font-weight: 700; font-size: 18px; background: linear-gradient(135deg, #1E3A8A, #6D28D9); } .fd-send-ava img { width: 100%; height: 100%; object-fit: cover; }
+.fd-send-t { flex: 1; min-width: 0; } .fd-send-t b { display: block; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .fd-send-t small { display: block; font-size: 13px; color: #94A3B8; }
+.fd-send-go { flex: 0 0 auto; padding: 8px 14px; border-radius: 12px; font-style: normal; font-size: 14px; font-weight: 600; color: #fff; background: linear-gradient(135deg, #38BDF8, #6366F1); }
+.fd-send-row.done .fd-send-go { background: transparent; border: 1px solid rgba(34,197,94,0.5); color: #4ADE80; }
+.fd-send-out { margin-top: 10px; min-height: 48px; border-radius: 14px; border: 1px solid rgba(148,163,184,0.3); background: transparent; color: #E2E8F0; font-size: 15px; font-weight: 600; }
+/* объявление, пересланное в чат */
+.ch-adlink { display: block; width: 100%; min-width: 180px; padding: 2px 0; border: 0; background: transparent; color: inherit; text-align: left; }
+.ch-adlink b { display: block; font-size: 16px; font-weight: 600; line-height: 1.3; } .ch-adlink span { display: block; margin-top: 4px; font-size: 14px; font-weight: 600; color: #7DD3FC; } .ch-msg.mine .ch-adlink span { color: #E0F2FE; text-decoration: underline; }

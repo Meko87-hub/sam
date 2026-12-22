@@ -256,6 +256,19 @@
     var c = card({ key: p.id, link: plink(p), photo: p.url, video: p.vurl || '', wide: wideOf(p.photo), more: (p.more || []).map(function (x) { return { url: x.url, wide: wideOf(x.file) }; }), title: isAd ? (p.title || tp.name) : name, tag: shop ? 'Дело' : '', gold: !!shop,
       sub: [isAd ? name : '', isAd ? String(p.sub).split(' › ').pop() : tp.name, placeOf(p), ago(p.created_at)].filter(Boolean).join(' · '), price: price, facts: isAd ? facts.slice(0, 8) : null, body: p.body, buttons: btns });
     if (isAd) { c.classList.add('fd-ad'); }
+    /* Подпись объявления в ленте: три короткие строки и одна от себя, в левом нижнем углу на полупрозрачной подложке.
+       Видео остаётся открытым; полные сведения открываются по нажатию на подпись. */
+    if (isAd && p.topic !== 'promo') {
+      var cut = function (t, n) { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1).replace(/[\s,.;:·-]+$/, '') + '…' : t; };
+      var tx0 = c.querySelector('.fd-text'), cap = el('button', 'fd-cap'); cap.type = 'button'; cap.setAttribute('aria-label', 'Открыть объявление: ' + (p.title || tp.name));
+      cap.appendChild(el('b', 'fd-cap-t', cut(p.title || tp.name, 40)));
+      cap.appendChild(el('span', 'fd-cap-p', price || 'Цена по договорённости'));
+      var skip = { 'Я': 1, 'Кто вы': 1, 'Район': 1, 'Доставка': 1, 'Название': 1 }, head3 = facts.filter(function (x) { return !skip[x[0]] && String(p.title || '').indexOf(x[1]) < 0 && String(x[1]).length <= 22; }).slice(0, 3).map(function (x) { return x[1]; });
+      var keyLine = head3.concat([placeOf(p)]).filter(Boolean).join(' · '); if (keyLine) { cap.appendChild(el('span', 'fd-cap-k', keyLine)); }
+      if (p.body) { cap.appendChild(el('span', 'fd-cap-n', cut(p.body, 80))); }
+      cap.addEventListener('click', function (e) { e.stopPropagation(); if (c.closest('#adBody')) { return; } var full = postCard(p); if (!full) { return; } var b0 = $('adBody'); b0.textContent = ''; b0.appendChild(full); $('adView').hidden = false; });
+      tx0.insertBefore(cap, tx0.firstChild); c.classList.add('has-cap');
+    }
     c.classList.add('fd-post'); if (+size[1] > +size[2] * 1.15) { c.classList.add('wide'); }
     var side = c.querySelector('.fd-side');
     c.setAttribute('data-post', p.id); c.setAttribute('data-topic', p.topic || '');
@@ -461,10 +474,37 @@
       saves = !put ? [p.id].concat(saves) : saves.filter(function (x) { return x !== p.id; }); bump(p.id, 'saves', 'saved', !put); paintCounts(c); toast(e && e.noFn ? 'Избранное включится после обновления базы.' : 'Не сохранилось: нет связи.');
     });
   }
+  /* «Поделиться»: сверху друзья и собеседники из СЭМ, одно касание — и публикация у человека в чате.
+     Ниже — отправка в другие приложения: ролик уходит файлом, чтобы выложить его в TikTok. */
+  var sendBox = null;
+  function sendSheet(p, title, url) {
+    if (!sendBox) { sendBox = el('div', 'fd-send'); sendBox.id = 'fdSend'; sendBox.hidden = true; document.body.appendChild(sendBox); sendBox.addEventListener('click', function (e) { if (e.target === sendBox) { sendBox.hidden = true; } }); }
+    sendBox.textContent = ''; var card0 = el('div', 'fd-send-card'), head = el('div', 'fd-send-head'); head.appendChild(el('strong', '', 'Переслать другу'));
+    var x = el('button', '', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Закрыть'); x.addEventListener('click', function () { sendBox.hidden = true; }); head.appendChild(x); card0.appendChild(head);
+    var list = el('div', 'fd-send-list'); list.id = 'fdSendList'; list.appendChild(el('p', 'fd-send-note', 'Загружаю…')); card0.appendChild(list);
+    var out = el('button', 'fd-send-out', p.vurl ? 'В другое приложение: TikTok, мессенджеры' : 'В другое приложение'); out.type = 'button'; out.id = 'fdSendOut';
+    out.addEventListener('click', function () { sendBox.hidden = true; if (p.vurl) { shareVideo(title, p.vurl, url); } else { share(title, url); } }); card0.appendChild(out);
+    sendBox.appendChild(card0); sendBox.hidden = false;
+    SRV.chats().then(function (chats) {
+      list.textContent = '';
+      if (!chats.length) { list.appendChild(el('p', 'fd-send-note', 'Чатов пока нет. Напишите человеку с его страницы, и он появится здесь.')); return; }
+      chats.slice(0, 30).forEach(function (ch) {
+        var r = el('button', 'fd-send-row'); r.type = 'button'; var a = el('span', 'fd-send-ava'), o = ch.other || {};
+        if (o.photo) { var im = el('img'); im.src = o.photo; im.alt = ''; a.appendChild(im); } else { a.textContent = (o.name || '?').charAt(0).toUpperCase(); }
+        var t = el('span', 'fd-send-t'); t.appendChild(el('b', '', o.name || 'Человек')); if (o.handle) { t.appendChild(el('small', '', '@' + o.handle)); } r.appendChild(a); r.appendChild(t); r.appendChild(el('i', 'fd-send-go', 'Отправить'));
+        r.addEventListener('click', function () {
+          if (r.disabled) { return; } r.disabled = true;
+          SRV.sendMessage(ch.id, '📌 ' + title + '\n' + plink(p)).then(function () { r.classList.add('done'); r.querySelector('.fd-send-go').textContent = 'Отправлено'; if (window.APP_SAM) { window.APP_SAM.toast('Отправлено: ' + (o.name || 'человеку')); } })
+            .catch(function (e) { r.disabled = false; if (window.APP_SAM) { window.APP_SAM.toast((e && e.message) || 'Не получилось отправить. Проверьте связь.'); } });
+        });
+        list.appendChild(r);
+      });
+    }).catch(function () { list.textContent = ''; list.appendChild(el('p', 'fd-send-note', 'Не получилось загрузить чаты. Проверьте связь.')); });
+  }
   function spread(c, p, title) {
     var me = load('me.profile', {}) || {}, base = window.location.href.split('?')[0].split('#')[0];
     var url = promos[p.id] && me.handle ? base + '?ref=' + encodeURIComponent(me.handle) + '&p=' + encodeURIComponent(p.id) : plink(p);
-    if (p.vurl) { shareVideo(title, p.vurl, url); } else { share(title, url); }
+    sendSheet(p, title, url);
     if (feedOff || !SRV.sharePost) { return; }
     bump(p.id, 'shares', null, true); paintCounts(c);
     SRV.sharePost(p.id).then(function (n) { if (typeof n === 'number') { counts[p.id].shares = n; paintCounts(c); } }).catch(function () { /* счётчик не главное */ });
@@ -711,7 +751,8 @@
   window.setInterval(function () { if (document.visibilityState === 'visible' && cur === 'feed' && Date.now() - loadedAt > 120000) { refresh(); } }, 30000);
 
   $('fdNew').addEventListener('click', function () { close(); window.APP_ADS.open(); });
-  $('adClose').addEventListener('click', function () { $('adView').hidden = true; $('adBody').textContent = ''; adHeld = false; adUnder = ''; });
+  var heldPage = '';
+  $('adClose').addEventListener('click', function () { $('adView').hidden = true; $('adBody').textContent = ''; adHeld = false; adUnder = ''; if (heldPage) { $(heldPage).hidden = false; heldPage = ''; } });
 
   /* Первое знакомство: сфера один раз сама раскрывает разделы. */
   /* в автоматических проверках знакомство не мешает нажатиям, если проверка не просит его явно */
@@ -726,6 +767,14 @@
     fresh: function (t) { hideAll(); cur = 'feed'; if (t) { tab = t; save('feed.tab', t); savedMode = false; tabs(); } loadedAt = 0; refresh(); list.scrollTop = 0; },
     coupons: coupons, redeem: redeem, wallet: wallet, topup: topup,
     /* объявление, открытое с полки сообщества */
+    /* открыть публикацию по её номеру: так открывается объявление, пересланное в чат */
+    openId: function (id, under) {
+      return SRV.posts('', '', id).then(function (d) {
+        var p = d && (d.list || []).filter(function (x) { return x.id === id; })[0];
+        if (!p) { if (window.APP_SAM) { window.APP_SAM.toast('Этого объявления уже нет.'); } return false; }
+        window.APP_FEED.view(p, d); if (under && !$(under).hidden) { $(under).hidden = true; heldPage = under; } return true;
+      }).catch(function () { if (window.APP_SAM) { window.APP_SAM.toast('Не получилось открыть. Проверьте связь.'); } return false; });
+    },
     view: function (p, data) { (data.people || []).forEach(function (x) { peopleById[x.id] = x; }); (data.shops || []).forEach(function (x) { shopsById[x.id] = x; }); if (data.me) { peopleById[data.me.id] = data.me; } mine = data.mine || mine; var c = postCard(p); if (!c) { return; } var b = $('adBody'); b.textContent = ''; b.appendChild(c); $('adView').hidden = false; },
     price: function (p) { var u = ((p.facts || []).filter(function (x) { return x && x[0] === '_unit'; })[0] || [])[1] || ''; return typeof p.price === 'number' ? ((u === 'от' ? 'от ' : '') + String(p.price).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' ' + (p.cur || '') + (u && u !== 'от' ? ' ' + u : '')) : ''; },
     ago: ago,

@@ -199,7 +199,16 @@
     if (m.kind === 'photo') { b.classList.add('pic'); b.appendChild(photoNode(m)); }
     else if (m.kind === 'voice') { b.classList.add('voice'); b.appendChild(voiceNode(m)); }
     else if (KINDS[m.kind] && m.meta) { b.classList.add('att', 'att-' + m.kind); b.appendChild(KINDS[m.kind](m)); }
-    else { b.appendChild(el('span', 'ch-text', m.text)); }
+    else {
+      /* Пересланное объявление: вместо голой ссылки — название и кнопка, которая открывает его прямо в приложении. */
+      var pm = /(?:^|\n)\S*[?&]p=([A-Za-z0-9_-]{4,60})\s*$/.exec(m.text || '');
+      if (pm && window.APP_FEED && window.APP_FEED.openId) {
+        var ttl = String(m.text).slice(0, pm.index).trim() || 'Объявление', ab = el('button', 'ch-adlink'); ab.type = 'button';
+        ab.appendChild(el('b', '', ttl)); ab.appendChild(el('span', '', 'Открыть объявление ›'));
+        ab.addEventListener('click', function (e) { e.stopPropagation(); ab.disabled = true; window.APP_FEED.openId(pm[1], 'chat').then(function () { ab.disabled = false; }); });
+        b.appendChild(ab);
+      } else { b.appendChild(el('span', 'ch-text', m.text)); }
+    }
     var meta = el('span', 'ch-meta', hm(m.at));
     if (m.mine) { var t = el('i', 'ch-tick' + (m.read ? ' read' : '')); t.setAttribute('aria-label', m.failed ? 'не отправлено' : (m.pending ? 'отправляется' : (m.read ? 'прочитано' : 'доставлено'))); meta.appendChild(t); }
     b.appendChild(meta);

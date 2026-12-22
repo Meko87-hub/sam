@@ -17,6 +17,17 @@
   function load(k, d) { try { var v = window.localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }
   function save(k, v) { try { window.localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* память занята */ } }
   var st = null, sending = false;
+  /* Правила текста объявления. Номера телефона и ссылок в объявлении нет: с автором связываются через «Написать» и его страницу.
+     У объявления с видео подпись от себя короткая: она стоит поверх ролика. Те же правила проверяет сервер (файл базы 41). */
+  var PHONE = /\+?\d(?:[\s\-().]*\d){7,}/, LINK = /(https?:\/\/|www\.|\b(?:t|wa)\.me\b|\b[a-z0-9][a-z0-9-]*\.(?:com|ru|tm|net|org|me|io|app|biz|info|xyz|site|online|shop|store|link|by|kz|uz|tr)\b|@[a-z0-9_.]{3,})/i, SHORT = 80;
+  function banned(t) { t = String(t || ''); return PHONE.test(t) ? 'Номер телефона в объявлении не пишут: с вами свяжутся через «Написать».' : (LINK.test(t) ? 'Ссылки и адреса других сайтов в объявлении не пишут: с вами свяжутся через «Написать».' : ''); }
+  function ruleFail() {
+    var bad = banned(st.text), k;
+    for (k in st.ans) { if (!bad && Object.prototype.hasOwnProperty.call(st.ans, k)) { bad = LINK.test(st.ans[k]) ? banned(st.ans[k]) : ''; } }
+    if (!bad && st.form) { bad = banned(title()); }
+    if (!bad && st.video && (st.text || '').length > SHORT) { bad = 'У объявления с видео подпись короткая: до ' + SHORT + ' знаков. Сейчас ' + st.text.length + '.'; }
+    return bad;
+  }
   function info(t, warn) { var n = $('poInfo'); n.textContent = t || ''; n.hidden = !t; n.classList.toggle('warn', !!warn); }
   function groups() { return window.APP_COMM.groups(); }
   /* Вопрос с меткой on задаётся только тому, кто так ответил на вопрос «Я»: опыт спрашиваем у мастера, а не у заказчика. */
@@ -214,7 +225,15 @@
     ph.hidden = st.pics.length >= 9 && !!st.video;
     ph.addEventListener('click', function () { $('poFile').click(); }); media.appendChild(ph); A.appendChild(media);
     A.appendChild(el('p', 'po-hint', 'Фото: ' + st.pics.length + ' из 9 · видео: ' + (st.video ? '1' : '0') + ' из 1. Можно выбрать сразу несколько. Первое фото станет обложкой.'));
-    var ta = el('textarea', 'bz-in'); ta.id = 'poText'; ta.maxLength = 500; ta.rows = 3; ta.placeholder = ad ? 'Описание от себя: что важно знать' : 'Подпись: что на фото или в ролике'; ta.value = st.text; ta.setAttribute('aria-label', 'Описание'); ta.addEventListener('input', function () { st.text = ta.value; }); A.appendChild(ta);
+    var short = ad && !!st.video, ta = el('textarea', 'bz-in'); ta.id = 'poText'; ta.maxLength = 500; ta.rows = short ? 2 : 3;
+    ta.placeholder = short ? 'Одна строка от себя, до ' + SHORT + ' знаков: торг, срочно, с гарантией' : (ad ? 'Описание от себя: что важно знать' : 'Подпись: что на фото или в ролике'); ta.value = st.text; ta.setAttribute('aria-label', 'Описание'); A.appendChild(ta);
+    var cnt = el('p', 'po-count'); cnt.id = 'poCount'; A.appendChild(cnt);
+    var count = function () {
+      var n = ta.value.length, bad = ad ? banned(ta.value) : '';
+      cnt.textContent = bad || (short ? n + ' из ' + SHORT + (n > SHORT ? '. Сократите: подпись стоит поверх видео.' : '') : (ad ? 'Без номера телефона и ссылок: вам напишут в приложении.' : ''));
+      cnt.classList.toggle('warn', !!bad || (short && n > SHORT)); cnt.hidden = !cnt.textContent;
+    };
+    ta.addEventListener('input', function () { st.text = ta.value; count(); }); count();
     if (st.from.length > 1) { A.appendChild(el('p', 'po-lab', 'От кого?')); var w = el('div', 'po-opts tight'); w.id = 'poWho'; st.from.forEach(function (f) { w.appendChild(opt(f.name, st.who === f.id, function () { st.who = f.id; draw(); })); }); A.appendChild(w); }
     var need = !ad && !st.pics.length && !st.video;
     foot(false, true, sending ? (st.video ? 'Загружаю видео…' : (st.pics.length > 1 ? 'Загружаю фото…' : 'Публикую…')) : (need ? 'Сначала выберите фото или видео' : 'Опубликовать'), need || sending);
@@ -316,6 +335,7 @@
     if (st.ph === 'q') { if (st.read && st.read()) { nextQ(); } return; }
     if (st.ph !== 'final') { return; }
     var ad = !st.plain; if (!ad && !st.pics.length && !st.video) { return; }
+    if (ad) { var why0 = ruleFail(); if (why0) { info(why0, true); return; } }
     sending = true; draw(); info('');
     var hex = ''; for (var i = 0; i < 32; i += 1) { hex += Math.floor(Math.random() * 16).toString(16); }
     var w = where();
@@ -346,6 +366,7 @@
       if (ad && window.APP_COMM.shelf(keep.topic, keep.comm, keep.sub)) { toast('Объявление стоит на полке «' + keep.sub + '» и в ленте.'); } else { toast('Опубликовано.'); }
     }).catch(function (e) {
       sending = false; draw(); var why = String((e && e.message) || '') + ' ' + String((e && e.code) || '');
+      if (/Номер телефона|Ссылки и адреса|до 80 знаков/.test(why)) { info(String(e.message).replace(/^.*?(Номер телефона|Ссылки и адреса|У объявления)/, '$1'), true); return; }
       if (e && e.noPics) { info('Несколько фото включатся после обновления базы: файл 39. Пока оставьте одно фото.', true); return; }
       if (e && e.noVideo) { info('Видео включится после обновления базы: файл 38. Пока можно выложить фото.', true); return; }
       if (/5 роликов/.test(why)) { info('Сегодня вы уже выложили 5 роликов. Продолжите завтра.', true); return; }

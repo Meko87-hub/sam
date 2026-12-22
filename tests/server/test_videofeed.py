@@ -59,12 +59,12 @@ try:
     # ---- «Поделиться» у видео отдаёт сам ролик и кладёт подпись со ссылкой в буфер ----
     SHARE="""()=>{window.__sh=[];window.__clip='';navigator.canShare=function(d){return !!(d&&d.files&&d.files.length)};navigator.share=function(d){window.__sh.push({files:(d.files||[]).map(function(f){return [f.name,f.type,f.size]}),text:d.text||'',url:d.url||''});return Promise.resolve()};
       Object.defineProperty(navigator,'clipboard',{value:{writeText:function(t){window.__clip=t;return Promise.resolve()}},configurable:true});}"""
-    B.evaluate(SHARE); vc=B.locator('#feed .fd-post:has(video)').first; vc.locator('[aria-label="Поделиться"]').click(); B.wait_for_timeout(1500)
+    B.evaluate(SHARE); vc=B.locator('#feed .fd-post:has(video)').first; vc.locator('[aria-label="Поделиться"]').click(); B.wait_for_timeout(600); B.click('#fdSendOut'); B.wait_for_timeout(1500)
     sh=B.evaluate("window.__sh"); clip=B.evaluate("window.__clip")
     ok('ролик уходит файлом', len(sh)==1 and len(sh[0]['files'])==1 and sh[0]['files'][0][0].startswith('sam-video.') and sh[0]['files'][0][2]>1000, sh)
     ok('подпись со ссылкой на публикацию скопирована в буфер', '?p=' in clip and 'в приложении СЭМ' in clip, clip)
     link=clip.split(': ')[-1].strip()
-    B.evaluate("window.__sh=[]"); B.locator('#feed .fd-post:not(:has(video))').first.locator('[aria-label="Поделиться"]').click(); B.wait_for_timeout(500); sh=B.evaluate("window.__sh")
+    B.evaluate("window.__sh=[]"); B.locator('#feed .fd-post:not(:has(video))').first.locator('[aria-label="Поделиться"]').click(); B.wait_for_timeout(600); B.click('#fdSendOut'); B.wait_for_timeout(500); sh=B.evaluate("window.__sh")
     ok('у фото уходит ссылка на эту публикацию, без файла', len(sh)==1 and sh[0]['files']==[] and '?p=' in sh[0]['url'], sh)
     # ---- своё объявление с видео: кнопка «Видео для TikTok» ----
     A.evaluate(SHARE); mine=A.locator('#feed .fd-ad:has(video)').first
