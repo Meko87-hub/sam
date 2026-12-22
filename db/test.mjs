@@ -905,6 +905,36 @@ await db.exec(m43); await db.exec(m43);
   await db.exec(`delete from public.blocks where blocker='${R1}' and blocked='${R3}'`);
   ok('страница: у кого ничего нет — пусто, без ошибки', JSON.stringify((await q(R1,`select public.page_extra_of($1) v`,[R3])).rows[0].v) === '{}');
 }
+const m44 = fs.readFileSync('44-handle-rules.txt','utf8').replace(/notify[^;]*;/,'');
+await db.exec(m44); await db.exec(m44);
+{
+  const hc = async (who, h) => (await q(who,`select public.handle_check($1) v`,[h])).rows[0].v;
+  const setH = async (who, h) => await q(who,`update public.people set handle = $2 where id = $1 returning handle`,[who,h]);
+  let c = await hc(R1,'room_one');
+  ok('имя: своё имя — mine, первые сутки правки свободны', c.state === 'mine' && c.can === true && c.grace === true, JSON.stringify(c));
+  ok('имя: чужое — занято', (await hc(R1,'room_two')).state === 'taken');
+  ok('имя: в первые сутки меняется свободно и не считается', !(await setH(R1,'meret_first')).error && !(await setH(R1,'room_one')).error && (await db.query(`select count(*)::int n from public.handle_log where person=$1`,[R1])).rows[0].n === 0);
+  await db.query(`update public.people set created_at = now() - interval '3 days' where id in ($1,$2,$3)`,[R1,R2,R3]);
+  c = await hc(R1,'meret_new'); ok('имя: через сутки свободное имя видно как free, менять можно', c.state === 'free' && c.can === true && c.grace === false, JSON.stringify(c));
+  const ch = await setH(R1,'meret_new');
+  ok('имя: первая смена проходит', !ch.error && ch.rows[0].handle === 'meret_new', ch.error||'');
+  ok('имя: старое записано как освободившееся', (await db.query(`select handle from public.handle_log where person=$1`,[R1])).rows[0].handle === 'room_one');
+  const ch2 = await setH(R1,'meret_again');
+  ok('имя: вторая смена раньше 180 дней отклонена с датой', /180 дней/.test(ch2.error||'') && /\d\d\.\d\d\.\d{4}/.test(ch2.error||''), ch2.error||'прошла');
+  c = await hc(R1,'meret_again'); ok('имя: проверка говорит «нельзя» и называет день', c.can === false && /^\d\d\.\d\d\.\d{4}$/.test(c.next||''), JSON.stringify(c));
+  ok('имя: остальные поля страницы при этом меняются', !(await q(R1,`update public.people set about = 'привет' where id = $1`,[R1])).error);
+  ok('имя: освободившееся имя другой занять не может', /недавно освободилось/.test((await setH(R2,'room_one')).error||''));
+  ok('имя: проверка показывает его как held', (await hc(R2,'room_one')).state === 'held');
+  ok('имя: новый человек с этим именем страницу не создаст', !!(await db.query(`select 1`)) && /недавно освободилось/.test((await (async()=>{ const id=(await db.query(`insert into auth.users (email) values ('h44@x') returning id`)).rows[0].id; return await tryq(`insert into public.people (id,handle,name) values ($1,'room_one','Чужой')`,[id]); })()).error||''));
+  await db.query(`update public.handle_log set freed_at = now() - interval '100 days' where person=$1`,[R1]);
+  ok('имя: через 90 дней имя снова свободно для всех', (await hc(R2,'room_one')).state === 'free');
+  ok('имя: но менять своё ещё рано (100 дней < 180)', (await hc(R1,'x_name')).can === false);
+  await db.query(`update public.handle_log set freed_at = now() - interval '181 days' where person=$1`,[R1]);
+  ok('имя: через 180 дней смена снова разрешена', (await hc(R1,'meret_again')).can === true && !(await setH(R1,'meret_again')).error);
+  ok('имя: чужое имя поменять нельзя', ((await q(R2,`update public.people set handle = 'hack_name' where id = $1 returning id`,[R1])).rows||[]).length === 0);
+  ok('имя: сервер (без входа) меняет без ограничений', !(await tryq(`update public.people set handle = 'room_one' where id = $1`,[R1])).error);
+  ok('имя: журнал напрямую не прочитать', !!(await q(R2,`select * from public.handle_log`)).error);
+}
 await db.query(`insert into public.wallets (person, balance) values ($1, 0) on conflict do nothing`,[R1]);
 ok('удаление учётной записи убирает и каналы человека', !(await q(R1,`select public.account_delete('')`)).error && (await db.query(`select count(*)::int n from public.rooms where id=$1`,[CH])).rows[0].n === 0);
 
@@ -912,7 +942,7 @@ ok('удаление учётной записи убирает и каналы 
 // ---------- 00: проверочный запрос ----------
 const chkSql = fs.readFileSync('00-check.txt','utf8');
 const c1 = (await db.query(chkSql)).rows;
-ok('проверка: 43 файла, все выполнены', c1.length === 43 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
+ok('проверка: 44 файла, все выполнены', c1.length === 44 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
 await db.exec(`drop function public.terms_mine(); drop function public.wallet_me(); drop function public.wallet_move(uuid,numeric,text,text); drop function public.topup_request(numeric,text); drop function public.topup_cancel(bigint); drop function public.topup_paid(bigint,boolean); drop function public.boost_pay_wallet(uuid); drop function public.wallet_total(); drop table public.topups, public.wallet_tx, public.wallets cascade;`);
 const c2 = (await db.query(chkSql)).rows;
 ok('проверка видит пропуски: 21 не полностью, 20 не выполнен', c2.find(r => r['файл'] === 'файл 21')['итог'].startsWith('⚠️') && c2.find(r => r['файл'] === 'файл 21')['чего не хватает'] === 'terms_mine' && c2.find(r => r['файл'] === 'файл 20')['итог'].startsWith('❌'), JSON.stringify(c2.slice(-2)));

@@ -1,0 +1,69 @@
+-- СЭМ: правила смены «@имени для поиска».
+-- 1) Менять имя можно не чаще одного раза в 180 дней.
+-- 2) Освободившееся имя 90 дней никому другому не выдаётся: чтобы никто не выдал себя за прежнего хозяина.
+-- 3) В первые сутки после создания страницы имя меняется свободно: человек ещё выбирает, такие правки не считаются.
+-- Публикации, объявления, альбомы, чаты и подписчики к имени не привязаны и при смене остаются у человека.
+-- Выполнять после файла 43. Можно запускать повторно.
+
+create table if not exists public.handle_log (
+  id bigint generated always as identity primary key,
+  person uuid not null references auth.users (id) on delete cascade,
+  handle text not null,
+  freed_at timestamptz not null default now()
+);
+create index if not exists handle_log_handle on public.handle_log (handle, freed_at desc);
+create index if not exists handle_log_person on public.handle_log (person, freed_at desc);
+alter table public.handle_log enable row level security;
+revoke all on public.handle_log from public, anon, authenticated;
+
+create or replace function public.handle_guard() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare last_at timestamptz;
+begin
+  if tg_op = 'UPDATE' and new.handle is not distinct from old.handle then return new; end if;
+  -- имя, которое недавно освободил другой человек, занять нельзя
+  if exists (select 1 from public.handle_log l where l.handle = new.handle and l.person <> new.id and l.freed_at > now() - interval '90 days') then
+    raise exception 'Это имя недавно освободилось и пока никому не выдаётся. Выберите другое.' using errcode = '23505';
+  end if;
+  if tg_op = 'UPDATE' and auth.uid() is not null then
+    if old.created_at > now() - interval '24 hours' then return new; end if;      -- первые сутки: человек ещё выбирает
+    select max(l.freed_at) into last_at from public.handle_log l where l.person = new.id;
+    if last_at is not null and last_at > now() - interval '180 days' then
+      raise exception 'Имя для поиска можно менять раз в 180 дней. Следующая смена — после %.', to_char(last_at + interval '180 days', 'DD.MM.YYYY') using errcode = 'P0001';
+    end if;
+    insert into public.handle_log (person, handle) values (new.id, old.handle);
+  end if;
+  return new;
+end $$;
+revoke all on function public.handle_guard() from public, anon, authenticated;
+
+drop trigger if exists people_handle_guard on public.people;
+create trigger people_handle_guard before insert or update of handle on public.people
+  for each row execute function public.handle_guard();
+
+-- Что с именем h: свободно ли оно и можно ли мне сейчас менять своё.
+-- state: mine — это моё нынешнее имя; taken — занято; held — недавно освободилось, пока не выдаётся; free — свободно.
+-- can — можно ли мне менять имя сейчас; next — с какого дня можно (ДД.ММ.ГГГГ); grace — идут первые сутки, правки не считаются.
+create or replace function public.handle_check(h text) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare me public.people; last_at timestamptz; st text; ok boolean := true; nx text := null; gr boolean := false;
+begin
+  if auth.uid() is null then return jsonb_build_object('state', 'taken', 'can', false, 'next', null, 'grace', false); end if;
+  select * into me from public.people p where p.id = auth.uid();
+  if me.id is not null and me.handle = h then st := 'mine';
+  elsif exists (select 1 from public.people p where p.handle = h) then st := 'taken';
+  elsif exists (select 1 from public.handle_log l where l.handle = h and l.person <> auth.uid() and l.freed_at > now() - interval '90 days') then st := 'held';
+  else st := 'free'; end if;
+  if me.id is not null then
+    gr := me.created_at > now() - interval '24 hours';
+    if not gr then
+      select max(l.freed_at) into last_at from public.handle_log l where l.person = auth.uid();
+      if last_at is not null and last_at > now() - interval '180 days' then ok := false; nx := to_char(last_at + interval '180 days', 'DD.MM.YYYY'); end if;
+    end if;
+  else gr := true; end if;
+  return jsonb_build_object('state', st, 'can', ok, 'next', nx, 'grace', gr);
+end $$;
+revoke all on function public.handle_check(text) from public, anon;
+grant execute on function public.handle_check(text) to authenticated;
+
+notify pgrst, 'reload schema';

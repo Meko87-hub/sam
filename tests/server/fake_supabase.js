@@ -9,7 +9,7 @@
     /* как база 22: писать может только тот, у кого есть учётная запись и согласие с условиями (проверка включается флагом fake.needreg) */
     function isReg() { var d0 = db(), u0 = me(); if (!u0) { return false; } if (u0.id === 'op') { return true; } var a0 = (d0.accounts || {})[u0.id]; return !!(a0 && (a0.phone || a0.email)) && (d0.terms_log || []).some(function (x) { return x.person === u0.id; }); }
     function regd() { return localStorage.getItem('fake.needreg') !== '1' || isReg(); }
-    var READS = /^(page_extra_mine$|page_extra_of$|birthday_mine$|birthdays_today$|is_registered|terms_accept|terms_mine|account_save|my_|post_boosts$|post_counts$|post_stars_of$|promo_info$|wallet_me$|wallet_total$|room_search$|room_mine$|room_feed$|room_seen$|room_state$|room_info$|room_people$|room_pins_list$|room_bans_list$|msg_pins_list$|shop_media_list$|feed_media$|person_stats$|people_list$|friend_list$|albums_of$|album_list$|person_trust$)/;
+    var READS = /^(handle_check$|page_extra_mine$|page_extra_of$|birthday_mine$|birthdays_today$|is_registered|terms_accept|terms_mine|account_save|my_|post_boosts$|post_counts$|post_stars_of$|promo_info$|wallet_me$|wallet_total$|room_search$|room_mine$|room_feed$|room_seen$|room_state$|room_info$|room_people$|room_pins_list$|room_bans_list$|msg_pins_list$|shop_media_list$|feed_media$|person_stats$|people_list$|friend_list$|albums_of$|album_list$|person_trust$)/;
     function Q(t) { this.t = t; this.f = []; this.op = 'select'; }
     Q.prototype.select = function (c) { if (c) { this.cols = c; } return this; };
     Q.prototype.insert = function (o) { this.op = 'insert'; this.p = o; return this; };
@@ -145,6 +145,15 @@ rows = rows.filter(function (r) { return r.id === u.id; });
           if (name === 'shop_media_list') { return Promise.resolve({ data: md.shop_media.filter(function (x) { return x.shop === args.s; }), error: null }); }
           if (name === 'shop_media_add') { if (!(md.shops || []).some(function (x) { return x.id === args.s && x.owner === mu.id; })) { return Promise.resolve({ data: null, error: { code: 'P0001', message: 'Страница не найдена.' } }); } var nm = { id: md.shop_media.reduce(function (a, x) { return Math.max(a, x.id); }, 0) + 1, shop: args.s, owner: mu.id, path: args.p, thumb: args.th || '', kind: args.k === 'video' ? 'video' : 'photo', w: args.ww, h: args.hh }; md.shop_media.push(nm); put(md); return Promise.resolve({ data: nm.id, error: null }); }
           var dm = md.shop_media.filter(function (x) { return x.id === args.i && x.owner === mu.id; })[0]; if (!dm) { return Promise.resolve({ data: null, error: { code: 'P0001', message: 'Файл не найден.' } }); } md.shop_media = md.shop_media.filter(function (x) { return x !== dm; }); put(md); return Promise.resolve({ data: [dm.path, dm.thumb], error: null });
+        }
+        if (name === 'handle_check') {
+          /* fake.no44 = файл 44 ещё не выполнен. Журнал смен — d.hlog: [{person, handle, at}] */
+          if (localStorage.getItem('fake.no44') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.handle_check' } }); }
+          var hd = db(), hu = me(), DAY = 86400000, hl = hd.hlog || [], mine = (hd.people || []).filter(function (x) { return hu && x.id === hu.id; })[0];
+          var st = mine && mine.handle === args.h ? 'mine' : ((hd.people || []).some(function (x) { return x.handle === args.h; }) ? 'taken' : (hl.some(function (l) { return l.handle === args.h && (!hu || l.person !== hu.id) && Date.now() - new Date(l.at).getTime() < 90 * DAY; }) ? 'held' : 'free'));
+          var gr = !mine || Date.now() - new Date(mine.created_at).getTime() < DAY, can = true, nx = null;
+          if (mine && !gr) { var lastT = 0; hl.forEach(function (l) { if (l.person === hu.id) { lastT = Math.max(lastT, new Date(l.at).getTime()); } }); if (lastT && Date.now() - lastT < 180 * DAY) { can = false; var dn = new Date(lastT + 180 * DAY); nx = ('0' + dn.getDate()).slice(-2) + '.' + ('0' + (dn.getMonth() + 1)).slice(-2) + '.' + dn.getFullYear(); } }
+          return Promise.resolve({ data: { state: st, can: can, next: nx, grace: gr }, error: null });
         }
         if (name.indexOf('page_extra') === 0) {
           /* fake.no43 = файл 43 ещё не выполнен */

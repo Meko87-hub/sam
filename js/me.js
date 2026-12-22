@@ -18,7 +18,7 @@
 
   function load() {
     var d = {}; try { d = JSON.parse(window.localStorage.getItem(KEY) || '{}') || {}; } catch (e) { d = {}; }
-    return { handle: d.handle || '', synced: d.synced || '', name: d.name || '', about: d.about || '', city: d.city || '', photo: d.photo || '', tags: d.tags || [], nets: d.nets || {}, pins: d.pins || [],
+    return { handle: d.handle || '', h0: d.h0 || '', synced: d.synced || '', name: d.name || '', about: d.about || '', city: d.city || '', photo: d.photo || '', tags: d.tags || [], nets: d.nets || {}, pins: d.pins || [],
       vis: { tags: !d.vis || d.vis.tags !== false, nets: !d.vis || d.vis.nets !== false, pins: !d.vis || d.vis.pins !== false } };
   }
   var me = load();
@@ -44,11 +44,15 @@
         /* вторая часть страницы; если база ещё не обновлена (нет файла 43), основная часть всё равно сохранена */
         return SRV.pageSave(ownPart(), pubPart()).catch(function (e) { if (!e || !e.noFn) { throw e; } });
       }).then(function () {
-        me.synced = sent; save(true); handleNote('Свободно. Вас можно найти как @' + me.handle + '.', 'ok');
+        me.synced = sent; me.h0 = me.handle; save(true); handleNote('Свободно. Вас можно найти как @' + me.handle + '.', 'ok');
         if (window.APP_AUTH) { window.APP_AUTH.claim(); }
         $('meInfo').textContent = 'Страница сохранена. Её видят люди, которые найдут вас по имени.'; $('meInfo').classList.remove('warn');
       }).catch(function (e) {
-        if (e.code === '23505') { handleOk = false; handleNote('Это имя уже занято. Попробуйте другое.', 'bad'); }
+        if (/180 дней/.test(String(e && e.message))) {
+          /* сервер не дал сменить имя: возвращаем прежнее, остальное на странице сохранится */
+          var why = String(e.message).replace(/^.*?(Имя для поиска)/, '$1'); me.handle = me.h0 || me.handle; $('meHandle').value = me.handle; handleOk = true; save(true); handleNote(why, 'bad'); push();
+        }
+        else if (e.code === '23505') { handleOk = false; handleNote(/недавно освободилось/.test(String(e.message)) ? 'Это имя недавно освободилось и пока никому не выдаётся. Выберите другое.' : 'Это имя уже занято. Попробуйте другое.', 'bad'); }
         else if (e.code === '23514' || e.code === '22001') {
           /* сервер отказал из-за размера: раньше это выдавалось за «нет связи», и страница не уходила никогда */
           if (me.photo && me.photo.length > PHOTO_MAX) { refit(); return; }
@@ -78,7 +82,7 @@
       var old = JSON.stringify([me.handle, me.name, me.about, me.city, me.photo, me.tags]);
       var dirty = (!!me.name || !!me.handle || !!me.photo) && (touched || (me.synced !== card() && me.synced !== old));
       if (dirty) { push(); return false; }
-      me.handle = row.handle || ''; me.name = row.name || ''; me.about = row.about || ''; me.city = row.city || ''; me.photo = row.photo || '';
+      me.handle = row.handle || ''; me.h0 = me.handle; me.name = row.name || ''; me.about = row.about || ''; me.city = row.city || ''; me.photo = row.photo || '';
       me.tags = Array.isArray(own.tags) ? own.tags : (row.tags || []);
       if (own.nets && typeof own.nets === 'object') { me.nets = own.nets; }
       if (Array.isArray(own.pins)) { me.pins = own.pins; }
@@ -113,6 +117,7 @@
     img.src = me.photo;
   }
   function handleNote(text, kind) { var n = $('meHandleNote'); n.textContent = text; n.classList.toggle('warn', kind === 'bad'); n.classList.toggle('good', kind === 'ok'); }
+  var heldName = '';
   function checkHandle() {
     var h = me.handle;
     window.clearTimeout(handleTimer); handleOk = false;
@@ -122,8 +127,9 @@
     if (!ONLINE) { handleOk = true; handleNote('В режиме показа имя не проверяется.'); return; }
     handleNote('Проверяю…');
     handleTimer = window.setTimeout(function () {
-      SRV.handleFree(h).then(function (free) {
+      (SRV.handleInfo ? SRV.handleInfo(h).then(function (i) { if (i.state === 'held') { heldName = h; } return i.state === 'free' || i.state === 'mine'; }, function (e) { if (e && e.noFn) { return SRV.handleFree(h); } throw e; }) : SRV.handleFree(h)).then(function (free) {
         if (me.handle !== h) { return; }
+        if (!free && heldName === h && !autoHandle) { handleOk = false; handleNote('Это имя недавно освободилось и пока никому не выдаётся. Выберите другое.', 'bad'); return; }
         if (!free && autoHandle) { me.handle = ''; suggest(); return; }
         handleOk = free; handleNote(free ? 'Свободно. Вас можно будет найти как @' + h + '.' : 'Это имя уже занято. Попробуйте другое.', free ? 'ok' : 'bad');
         if (free) { push(); }
@@ -245,6 +251,7 @@
     Array.prototype.forEach.call(page.querySelectorAll('[data-vis]'), function (b) { b.setAttribute('aria-checked', me.vis[b.getAttribute('data-vis')] ? 'true' : 'false'); });
   }
   function draw() {
+    if ($('meHAsk')) { $('meHAsk').hidden = true; } if (typeof draft !== 'undefined') { draft = ''; }
     $('meName').value = me.name; $('meAbout').value = me.about; $('meCity').value = me.city; $('meHandle').value = me.handle;
     if (me.photo && me.photo.length > PHOTO_MAX) { refit(); }
     if (me.handle && me.synced) { handleOk = true; handleNote('Вас можно найти как @' + me.handle + '.', 'ok'); } else if (me.handle) { checkHandle(); }
@@ -298,8 +305,38 @@
     autoHandle = false;
     var v = this.value.toLowerCase().replace(/^@+/, '').replace(/[^a-z0-9_]/g, '').slice(0, 20);
     if (v !== this.value) { this.value = v; }
+    /* У страницы уже есть имя на сервере: новое не применяем молча. Спрашиваем сервер, можно ли менять,
+       и просим подтвердить: смена разрешена раз в 180 дней. Остальные поля в это время сохраняются как обычно. */
+    if (ONLINE && me.h0 && SRV.handleInfo) { draftHandle(v); return; }
     me.handle = v; save(true); checkHandle();
   });
+  var draft = '', draftTimer = null;
+  function hideAsk() { $('meHAsk').hidden = true; draft = ''; }
+  function draftHandle(v) {
+    window.clearTimeout(draftTimer); window.clearTimeout(handleTimer); $('meHAsk').hidden = true; draft = v;
+    if (v === me.h0) { me.handle = v; handleOk = true; draft = ''; handleNote('Вас можно найти как @' + v + '.', 'ok'); return; }
+    if (!/^[a-z]/.test(v)) { handleNote(v ? 'Имя начинается с латинской буквы.' : 'Имя для поиска не может быть пустым. Сейчас оно @' + me.h0 + '.', 'bad'); return; }
+    if (v.length < 4) { handleNote('Нужно не меньше четырёх знаков.', 'bad'); return; }
+    handleNote('Проверяю…');
+    draftTimer = window.setTimeout(function () {
+      SRV.handleInfo(v).then(function (i) {
+        if (draft !== v) { return; }
+        if (i.grace) { draft = ''; me.handle = v; save(true); checkHandle(); return; }                 // первые сутки: человек ещё выбирает
+        if (!i.can) { handleNote('Имя для поиска можно менять раз в 180 дней. Следующая смена — после ' + (i.next || 'этого срока') + '. Сейчас оно @' + me.h0 + '.', 'bad'); return; }
+        if (i.state === 'taken') { handleNote('Это имя уже занято. Попробуйте другое.', 'bad'); return; }
+        if (i.state === 'held') { handleNote('Это имя недавно освободилось и пока никому не выдаётся. Выберите другое.', 'bad'); return; }
+        handleNote('Имя @' + v + ' свободно.', 'ok');
+        $('meHAskText').textContent = 'Сменить @' + me.h0 + ' на @' + v + '? Менять имя можно раз в 180 дней. Прежнее имя 90 дней никому не достанется. Ссылки-приглашения со старым именем перестанут работать. Публикации, объявления, чаты и подписчики останутся с вами.';
+        $('meHAsk').hidden = false;
+      }).catch(function (e) {
+        if (draft !== v) { return; }
+        if (e && e.noFn) { draft = ''; me.handle = v; save(true); checkHandle(); return; }               // база ещё без файла 44: как раньше
+        handleNote('Нет связи: имя проверится, когда связь появится.', 'bad');
+      });
+    }, 500);
+  }
+  $('meHYes').addEventListener('click', function () { var v = draft; if (!v) { hideAsk(); return; } hideAsk(); me.handle = v; handleOk = true; handleNote('Меняю имя…'); save(); });
+  $('meHNo').addEventListener('click', function () { hideAsk(); $('meHandle').value = me.h0; me.handle = me.h0; handleOk = true; handleNote('Имя осталось прежним: @' + me.h0 + '.', 'ok'); });
   $('meAbout').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); this.blur(); } });
   $('meNetSave').addEventListener('click', saveNet);
   $('meNetInput').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); saveNet(); } });

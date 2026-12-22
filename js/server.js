@@ -498,6 +498,8 @@
     /* списки страницы: kind — followers, following или friends; по 30 строк, off — с какой продолжать */
     peopleList: function (id, kind, q, off) { return rpcN('people_list', { p: id, kind: kind, q: q || '', off: off || 0 }).then(function (d) { return d || []; }); },
     /* что скрыто на моей странице от других: набор из posts, followers, following, friends */
+    /* что с именем: { state: mine|free|taken|held, can, next, grace } */
+    handleInfo: function (h) { return rpcN('handle_check', { h: h }).then(function (d) { return d && typeof d === 'object' ? d : { state: 'free', can: true, next: null, grace: true }; }); },
     /* ---------- остальная часть страницы: сети, витрина, переключатели, закреплённые люди ---------- */
     pageOwn: function () { return rpcN('page_extra_mine', {}).then(function (d) { return d && typeof d === 'object' ? d : {}; }); },
     pageSave: function (own, pub) { return rpcN('page_extra_set', { pown: own || {}, ppub: pub || {} }).then(function () { return true; }); },
