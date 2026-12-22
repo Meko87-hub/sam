@@ -162,6 +162,35 @@
       }); }
       return go(false);
     },
+    /* ---------- пароль ---------- */
+    /* Вход по почте и паролю. bad — не подошли почта или пароль, wait — слишком часто. */
+    passLogin: function (email, pw) {
+      if (!make()) { return Promise.reject(new Error('Сервер не настроен')); }
+      return client.auth.signInWithPassword({ email: email, password: pw }).then(function (r) {
+        if (r.error) { var x = new Error(r.error.message || 'ошибка'); x.code = r.error.code; x.bad = /invalid.*credential|invalid_grant|not.?confirmed/i.test(String(x.message) + ' ' + String(x.code || '')); x.wait = /rate|too many|over_.*limit/i.test(String(x.message) + ' ' + String(x.code || '')); throw x; }
+        userPromise = null; return true;
+      });
+    },
+    /* Код на почту уже существующей страницы: для нового пароля. none — такой почты нет. */
+    passCode: function (email) {
+      if (!make()) { return Promise.reject(new Error('Сервер не настроен')); }
+      return client.auth.signInWithOtp({ email: email, options: { shouldCreateUser: false } }).then(function (r) {
+        if (r.error) { var x = new Error(r.error.message || 'ошибка'); x.code = r.error.code; x.none = /signups not allowed|otp_disabled|user not found|not.?found/i.test(String(x.message) + ' ' + String(x.code || '')); x.wait = /rate|too many|seconds|over_.*limit/i.test(String(x.message) + ' ' + String(x.code || '')); throw x; }
+        return true;
+      });
+    },
+    /* Сохранить пароль своей страницы. weak — слишком простой, same — такой же, как был, again — сервер просит подтвердить кодом. */
+    passSet: function (pw) {
+      return ready().then(function () { return client.auth.updateUser({ password: pw, data: { has_pw: true } }); }).then(function (r) {
+        if (r.error) { var x = new Error(r.error.message || 'ошибка'); x.code = r.error.code; var t = String(x.message) + ' ' + String(x.code || ''); x.weak = /weak|at least|characters|pwned/i.test(t); x.same = /same_password|different from the old/i.test(t); x.again = /reauth/i.test(t); throw x; }
+        userPromise = null; return true;
+      });
+    },
+    /* Почта моей страницы и есть ли у неё пароль (отметку ставим сами при сохранении). */
+    myLogin: function () {
+      if (!make()) { return Promise.resolve({ email: '', pw: false }); }
+      return client.auth.getSession().then(function (r) { var u = r.data && r.data.session && r.data.session.user; return { email: (u && u.email) || '', pw: !!(u && u.user_metadata && u.user_metadata.has_pw) }; }).catch(function () { return { email: '', pw: false }; });
+    },
     authVerify: function (kind, value, code, mode) {
       var o = { token: code, type: kind === 'phone' ? (mode === 'login' ? 'sms' : 'phone_change') : (mode === 'login' ? 'email' : 'email_change') }; o[kind] = value;
       return ready().then(function () { return client.auth.verifyOtp(o); }).then(function (r) {

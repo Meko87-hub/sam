@@ -59,7 +59,7 @@
   function refresh() { if (!ONLINE) { return Promise.resolve(false); } return SRV.registered().then(function (r) { reg = r; return r; }); }
 
   /* ---------- окно входа ---------- */
-  function step(id) { ['auStart', 'auCode', 'auPlace', 'auPerm'].forEach(function (s) { $(s).hidden = s !== id; }); $('auth').scrollTop = 0; }
+  function step(id) { ['auStart', 'auLogin', 'auPass', 'auCode', 'auPlace', 'auPerm'].forEach(function (s) { $(s).hidden = s !== id; }); $('auth').scrollTop = 0; }
   function drawCc() { $('auCc').textContent = cc.f + (cc.c ? ' +' + cc.c : ' +'); $('auPhone').placeholder = cc.other ? cc.ex : cc.ex; check(); }
   function setMethod(m) {
     method = m; Array.prototype.forEach.call($('auTabs').children, function (b) { var on = b.getAttribute('data-m') === m; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
@@ -130,18 +130,93 @@
     SRV.authVerify(sent.kind, sent.value, code, sent.mode).then(function (r) {
       reg = true; put('auth.pending', null); pendingOk = null;
       if (r.mode === 'login') {
+        /* просили новый пароль: сначала он, потом своя страница */
+        if (sent.reset) { askPass(true, function () { $('auPNote').textContent = 'Пароль сохранён. Открываем вашу страницу…'; restart(); }); return; }
         /* вошли в уже существующую запись: перезапускаем приложение с её данными */
         $('auCodeNote').textContent = 'Готово! Открываем вашу страницу…';
-        try { ['me.profile', 'me.saved', 'feed.likes'].forEach(function (k) { window.localStorage.removeItem(k); }); } catch (e) { /* не важно */ }
-        window.setTimeout(function () { window.location.reload(); }, 700); return;
+        restart(); return;
       }
       place.country = place.country || (sent.kind === 'phone' ? ((detect(sent.value.slice(1)) || {}).n || '') : '');
       if (place.country === 'Другая страна') { place.country = ''; }
       $('auOk').hidden = false; $('auOk').textContent = sent.kind === 'phone' ? 'Номер подтверждён ✓' : 'Почта подтверждена ✓';
+      /* почта подтверждена: придумываем пароль, потом место. По номеру пароль появится вместе с СМС. */
+      if (sent.kind === 'email') { askPass(false, function () { step('auPlace'); drawPlace(); }); return; }
       step('auPlace'); drawPlace();
     }).catch(function (e) {
       $('auCheck').disabled = false; $('auCodeNote').classList.add('warn');
       $('auCodeNote').textContent = /expired|invalid|token/i.test(e.message) ? 'Код не подошёл или устарел. Проверьте цифры или отправьте новый.' : 'Не получилось проверить.' + why(e);
+    });
+  }
+  /* ---------- пароль ---------- */
+  var passNext = null, passMail = '';
+  /* вошли в существующую страницу: убираем чужие данные с устройства и открываем приложение заново */
+  function restart() {
+    try { ['me.profile', 'me.saved', 'feed.likes'].forEach(function (k) { window.localStorage.removeItem(k); }); } catch (e) { /* не важно */ }
+    window.setTimeout(function () { window.location.reload(); }, 700);
+  }
+  function passOk(v) { return v.length >= 8 && /[A-Za-zА-Яа-яЁё]/.test(v) && /\d/.test(v); }
+  function askPass(fresh, next) {
+    passNext = next;
+    $('auPTitle').textContent = fresh ? 'Новый пароль' : 'Придумайте пароль';
+    $('auPNew').value = ''; $('auPNew').type = 'password'; $('auPNote').textContent = ''; $('auPNote').classList.remove('warn'); $('auPGo').disabled = true;
+    step('auPass'); window.setTimeout(function () { $('auPNew').focus(); }, 80);
+  }
+  function savePass() {
+    var v = $('auPNew').value; if (!passOk(v)) { return; }
+    $('auPGo').disabled = true; $('auPNote').classList.remove('warn'); $('auPNote').textContent = 'Сохраняем…';
+    SRV.passSet(v).then(function () {
+      $('auPNote').textContent = ''; var n = passNext; passNext = null; if (n) { n(); }
+    }).catch(function (e) {
+      /* тот же пароль, что и был: он уже действует, идём дальше */
+      if (e.same) { $('auPNote').textContent = ''; var n = passNext; passNext = null; if (n) { n(); } return; }
+      $('auPGo').disabled = false; $('auPNote').classList.add('warn');
+      $('auPNote').textContent = e.weak ? 'Пароль слишком простой. Сделайте его длиннее или добавьте знаки.' : (e.again ? 'Сервер просит подтвердить почту ещё раз. Выйдите на шаг назад и запросите новый код.' : 'Пароль не сохранился.' + why(e));
+    });
+  }
+  /* вход по почте и паролю */
+  function mailOk(v) { return /^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(v); }
+  function lmail() { return $('auLEmail').value.trim().toLowerCase(); }
+  function lnote(t, bad) { $('auLNote').textContent = t || ''; $('auLNote').classList.toggle('warn', !!bad); }
+  function lcheck() { $('auLGo').disabled = !mailOk(lmail()) || $('auLPass').value.length < 6; }
+  function showLogin() {
+    if (emailOk() && !$('auLEmail').value) { $('auLEmail').value = $('auEmail').value.trim(); }
+    $('auLPass').value = ''; $('auLPass').type = 'password'; lnote(''); lcheck(); step('auLogin');
+    window.setTimeout(function () { ($('auLEmail').value ? $('auLPass') : $('auLEmail')).focus(); }, 80);
+  }
+  function doLogin() {
+    var m = lmail(), pw = $('auLPass').value; if (!mailOk(m) || pw.length < 6) { return; }
+    $('auLGo').disabled = true; lnote('Входим…');
+    SRV.passLogin(m, pw).then(function () {
+      reg = true; put('auth.pending', null); lnote('Готово! Открываем вашу страницу…'); restart();
+    }).catch(function (e) {
+      lcheck();
+      lnote(e.bad ? 'Почта или пароль не подошли. Проверьте их или нажмите «Забыли пароль?».' : (e.wait ? 'Слишком много попыток. Подождите минуту.' : 'Войти не получилось.' + why(e)), true);
+    });
+  }
+  /* код на почту, потом новый пароль. mail — своя почта (из настроек) или та, что в поле входа */
+  function forgot(mail) {
+    var m = mail || lmail();
+    if (!mailOk(m)) { lnote('Сначала введите почту своей страницы.', true); $('auLEmail').focus(); return; }
+    $('auForgot').disabled = true; lnote('Отправляем код…');
+    SRV.passCode(m).then(function () {
+      $('auForgot').disabled = false; lnote('');
+      sent = { kind: 'email', value: m, mode: 'login', reset: true }; passMail = m;
+      $('auSent').textContent = 'Код отправлен на почту ' + m + '. После него вы зададите новый пароль.';
+      $('auBack').textContent = 'Назад';
+      $('auOtp').value = ''; $('auCodeNote').textContent = ''; $('auCheck').disabled = true; step('auCode'); timer(); window.setTimeout(function () { $('auOtp').focus(); }, 80);
+    }).catch(function (e) {
+      $('auForgot').disabled = false;
+      lnote(e.none ? 'Страницы с такой почтой нет. Проверьте адрес или создайте страницу.' : (e.wait ? 'Слишком часто. Подождите минуту и попробуйте снова.' : 'Не получилось отправить код.' + why(e)), true);
+    });
+  }
+  /* из настроек: задать или сменить пароль своей страницы */
+  function password() {
+    if (!ONLINE) { toast('В режиме показа вход выключен.'); return; }
+    SRV.myLogin().then(function (me) {
+      if (!me.email) { toast('Пароль доступен для страницы с почтой.'); return; }
+      $('auLEmail').value = me.email; $('auLPass').value = ''; lnote(''); step('auLogin');
+      $('auth').hidden = false; document.documentElement.classList.add('au-open');
+      forgot(me.email);
     });
   }
   /* ---------- место ---------- */
@@ -474,8 +549,24 @@
   $('auGo').addEventListener('click', startCode);
   $('auOtp').addEventListener('input', function () { var d = this.value.replace(/\D/g, '').slice(0, 6); this.value = d; $('auCheck').disabled = d.length !== 6; if (d.length === 6) { verify(); } });
   $('auCheck').addEventListener('click', verify);
-  $('auAgain').addEventListener('click', function () { if (!sent) { return; } method = sent.kind; startCode(); });
-  $('auBack').addEventListener('click', function () { window.clearInterval(againTimer); step('auStart'); });
+  $('auAgain').addEventListener('click', function () { if (!sent) { return; } if (sent.reset) { forgot(sent.value); return; } method = sent.kind; startCode(); });
+  $('auBack').addEventListener('click', function () { window.clearInterval(againTimer); if (sent && sent.reset) { if (reg) { close(); } else { step('auLogin'); } return; } step('auStart'); });
+  $('auHave').addEventListener('click', showLogin);
+  $('auNew').addEventListener('click', function () { step('auStart'); if (mailOk(lmail()) && !$('auEmail').value) { $('auEmail').value = lmail(); } setMethod('email'); });
+  $('auLEmail').addEventListener('input', function () { lnote(''); lcheck(); });
+  $('auLPass').addEventListener('input', function () { lnote(''); lcheck(); });
+  [$('auLEmail'), $('auLPass')].forEach(function (i) { i.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !$('auLGo').disabled) { doLogin(); } }); });
+  $('auLGo').addEventListener('click', doLogin);
+  $('auForgot').addEventListener('click', function () { forgot(''); });
+  $('auPNew').addEventListener('input', function () {
+    var v = this.value, ok = passOk(v); $('auPGo').disabled = !ok; $('auPNote').classList.remove('warn');
+    $('auPNote').textContent = !v || ok ? '' : (v.length < 8 ? 'Ещё ' + (8 - v.length) + ' зн.' : 'Добавьте ' + (/\d/.test(v) ? 'букву' : 'цифру') + '.');
+  });
+  $('auPNew').addEventListener('keydown', function (e) { if (e.key === 'Enter' && !$('auPGo').disabled) { savePass(); } });
+  $('auPGo').addEventListener('click', savePass);
+  Array.prototype.forEach.call(document.querySelectorAll('.au-eye'), function (b) {
+    b.addEventListener('click', function () { var i = $(b.getAttribute('data-for')), show = i.type === 'password'; i.type = show ? 'text' : 'password'; b.setAttribute('aria-pressed', show ? 'true' : 'false'); b.setAttribute('aria-label', show ? 'Скрыть пароль' : 'Показать пароль'); i.focus(); });
+  });
   $('auCountryOther').addEventListener('input', doneCheck);
   $('auCityOther').addEventListener('input', doneCheck);
   $('auDone').addEventListener('click', done);
@@ -512,7 +603,7 @@
     }).catch(function () {});
   }
   window.APP_AUTH = {
-    open: open, close: close, terms: showTerms, del: del, invite: invite, claim: claim, scan: scan, logout: logout,
+    open: open, close: close, terms: showTerms, del: del, invite: invite, claim: claim, scan: scan, logout: logout, password: password,
     registered: function () { return reg; },
     place: function () { return get('me.place', null); },
     back: function () {
@@ -523,7 +614,7 @@
       if (!$('invite').hidden) { closeInvite(); return true; }
       if (!$('termsView').hidden) { hideTerms(); return true; }
       if (!$('termsAsk').hidden) { return true; }
-      if (!$('auth').hidden) { if (!$('auPerm').hidden) { return true; } if (!$('auCode').hidden) { step('auStart'); return true; } if (!$('auPlace').hidden && reg) { return true; } if (reg || (navigator.webdriver && !get('auth.test', false))) { close(); } return true; }
+      if (!$('auth').hidden) { if (!$('auPerm').hidden || !$('auPass').hidden) { return true; } if (!$('auLogin').hidden) { if (reg) { close(); } else { step('auStart'); } return true; } if (!$('auCode').hidden) { if (sent && sent.reset) { if (reg) { close(); } else { step('auLogin'); } return true; } step('auStart'); return true; } if (!$('auPlace').hidden && reg) { return true; } if (reg || (navigator.webdriver && !get('auth.test', false))) { close(); } return true; }
       return false;
     }
   };

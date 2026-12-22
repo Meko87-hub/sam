@@ -112,6 +112,7 @@
     ], '', 'Помощь'));
 
     body.appendChild(group([
+      row({ title: 'Пароль для входа', sub: 'Задать или сменить. Пришлём код на почту', icon: 'shield', color: '#6366F1', id: 'stPass', click: function () { if (window.APP_AUTH) { window.APP_AUTH.password(); } } }),
       row({ title: 'Выйти', icon: 'out', color: '#475569', danger: true, id: 'stLogout', click: function () { if (window.APP_AUTH) { window.APP_AUTH.logout(); } } }),
       row({ title: 'Удалить учётную запись', icon: 'trash', color: '#DC2626', danger: true, id: 'stDelete', click: function () { if (window.APP_AUTH) { window.APP_AUTH.del(); } } })
     ]));

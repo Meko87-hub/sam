@@ -470,12 +470,23 @@ rows = rows.filter(function (r) { return r.id === u.id; });
           var u = { id: uid() }; localStorage.setItem(key, JSON.stringify(u)); return Promise.resolve({ data: { user: u }, error: null });
         },
         signInWithPassword: function (c) {
-          if (c.email !== 'op@test' || c.password !== 'pw') { return Promise.resolve({ data: {}, error: { message: 'Invalid login credentials' } }); }
+          var dd = db(), rowp = (dd.auth || []).filter(function (x) { return x.email === c.email && x.pw && x.pw === c.password; })[0];
+          if (rowp) { var up = { id: rowp.id, is_anonymous: false, email: rowp.email, user_metadata: { has_pw: true } }; localStorage.setItem(key, JSON.stringify(up)); return Promise.resolve({ data: { user: up }, error: null }); }
+          if (c.email !== 'op@test' || c.password !== 'pw') { return Promise.resolve({ data: {}, error: { code: 'invalid_credentials', message: 'Invalid login credentials' } }); }
           var u = { id: 'op' }; localStorage.setItem(key, JSON.stringify(u)); return Promise.resolve({ data: { user: u }, error: null });
         },
         signOut: function () { localStorage.removeItem(key); return Promise.resolve({ error: null }); },
         /* вход по коду: код всегда 123456; fake.sms=off / fake.mail=off — сервис не подключён */
         updateUser: function (a) {
+          if (a.password) {
+            var d0 = db(), u0 = me(); d0.auth = d0.auth || []; var r0 = d0.auth.filter(function (x) { return x.id === u0.id; })[0];
+            if (!r0 || !r0.email) { return Promise.resolve({ data: {}, error: { code: 'validation_failed', message: 'User has no email' } }); }
+            if (localStorage.getItem('fake.reauth') === '1') { localStorage.removeItem('fake.reauth'); return Promise.resolve({ data: {}, error: { code: 'reauthentication_needed', message: 'Password update requires reauthentication' } }); }
+            if (a.password.length < 6) { return Promise.resolve({ data: {}, error: { code: 'weak_password', message: 'Password should be at least 6 characters' } }); }
+            if (r0.pw === a.password) { return Promise.resolve({ data: {}, error: { code: 'same_password', message: 'New password should be different from the old password.' } }); }
+            r0.pw = a.password; put(d0); u0.user_metadata = { has_pw: true }; localStorage.setItem(key, JSON.stringify(u0));
+            return Promise.resolve({ data: { user: u0 }, error: null });
+          }
           var kind = a.phone ? 'phone' : 'email', v = a.phone || a.email, d = db(), u = me(); d.auth = d.auth || [];
           /* fake.gone = id записи, которую удалили на сервере */
           if (u && localStorage.getItem('fake.gone') === u.id) { return Promise.resolve({ data: {}, error: { status: 403, code: 'user_not_found', message: 'User from sub claim in JWT does not exist' } }); }
@@ -492,7 +503,7 @@ rows = rows.filter(function (r) { return r.id === u.id; });
           var pend = JSON.parse(localStorage.getItem('fake.pending') || 'null'), d = db(), u = me(); d.auth = d.auth || [];
           if (!pend || a.token !== '123456') { return Promise.resolve({ data: {}, error: { code: 'otp_expired', message: 'Token has expired or is invalid' } }); }
           if (pend.mode === 'link') { u[pend.kind] = pend.v; u.is_anonymous = false; var row = d.auth.filter(function (x) { return x.id === u.id; })[0]; if (!row) { row = { id: u.id }; d.auth.push(row); } row[pend.kind] = pend.v; }
-          else { var hit = d.auth.filter(function (x) { return x[pend.kind] === pend.v; })[0]; u = { id: hit.id, is_anonymous: false }; u[pend.kind] = pend.v; }
+          else { var hit = d.auth.filter(function (x) { return x[pend.kind] === pend.v; })[0]; u = { id: hit.id, is_anonymous: false }; u[pend.kind] = pend.v; if (hit.pw) { u.user_metadata = { has_pw: true }; } }
           localStorage.setItem(key, JSON.stringify(u)); put(d); localStorage.removeItem('fake.pending');
           return Promise.resolve({ data: { session: { user: u }, user: u }, error: null });
         },

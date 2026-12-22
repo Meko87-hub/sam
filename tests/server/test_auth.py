@@ -62,7 +62,9 @@ try:
     # почта и другая страна
     E=user(); sync(D,E); E.evaluate("APP_AUTH.open()"); E.wait_for_timeout(200); E.click('#auTabs [data-m=email]'); E.fill('#auEmail','Ayka@Mail.com'); (E.is_checked('#auTerms') or E.check('#auTerms')); E.click('#auGo'); E.wait_for_timeout(400)
     ok('почта: код', E.is_visible('#auCode') and 'ayka@mail.com' in E.inner_text('#auSent')); E.fill('#auOtp','123456'); E.wait_for_timeout(600)
-    ok('почта подтверждена, страна не выбрана', 'Почта подтверждена' in E.inner_text('#auOk') and E.locator('#auCountry .au-chip.on').count()==0)
+    ok('почта: после кода просит пароль', E.is_visible('#auPass') and E.is_disabled('#auPGo'))
+    E.fill('#auPNew','Parol2026'); E.wait_for_timeout(100); E.click('#auPGo'); E.wait_for_timeout(500)
+    ok('почта подтверждена, страна не выбрана', E.is_visible('#auPlace') and 'Почта подтверждена' in E.inner_text('#auOk') and E.locator('#auCountry .au-chip.on').count()==0)
     E.click('#auCountry .au-chip >> text=Другая страна'); E.fill('#auCountryOther','Германия'); E.wait_for_timeout(100); E.fill('#auCityOther','Берлин'); E.wait_for_timeout(100)
     ok('другая страна и город вручную', E.is_enabled('#auDone')); E.click('#auDone'); E.wait_for_timeout(500)
     # приглашение
