@@ -52,5 +52,56 @@
   D.addEventListener('change', save); M.addEventListener('change', save);
   Y.addEventListener('input', function () { var v = this.value.replace(/\D/g, '').slice(0, 4); if (v !== this.value) { this.value = v; } save(); });
   SW.addEventListener('click', function () { SW.setAttribute('aria-checked', shown() ? 'false' : 'true'); save(); });
-  window.APP_BDAY = { load: load, months: MONTHS };
+
+  /* ---------- у кого сегодня праздник ---------- */
+  var list = [], ids = {}, at = 0, day = '', card = null, cardTimer = 0;
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) { e.className = cls; } if (text !== undefined) { e.textContent = text; } return e; }
+  function todayKey() { var t = new Date(); return t.getFullYear() + '-' + (t.getMonth() + 1) + '-' + t.getDate(); }
+  function lsGet(k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } }
+  function lsPut(k, v) { try { window.localStorage.setItem(k, v); } catch (e) { /* нет места */ } }
+  function busy() {   // не лезем поверх входа, замка и открытых окон
+    if (document.documentElement.classList.contains('locked') || document.documentElement.classList.contains('au-open')) { return true; }
+    var a = $('auth'); return !!(a && !a.hidden);
+  }
+  function hideCard() { window.clearTimeout(cardTimer); if (card) { card.classList.remove('on'); var c = card; card = null; window.setTimeout(function () { if (c.parentNode) { c.parentNode.removeChild(c); } }, 300); } }
+  function showCard(fresh) {
+    if (!fresh.length || card) { return; }
+    if (busy()) { window.setTimeout(function () { if (day === todayKey()) { showCard(fresh); } }, 4000); return; }
+    var p = fresh[0], more = fresh.length - 1;
+    card = el('div', 'bd-card'); card.id = 'bdCard'; card.setAttribute('role', 'status');
+    var a = el('button', 'bd-ava'); a.type = 'button'; a.setAttribute('aria-label', 'Открыть чат и поздравить');
+    if (p.photo) { a.style.backgroundImage = 'url("' + String(p.photo).replace(/"/g, '') + '")'; } else { a.textContent = (p.name || '?').slice(0, 1).toUpperCase(); }
+    var mid = el('div', 'bd-mid');
+    mid.appendChild(el('strong', '', (p.name || '@' + p.handle) + (more ? ' и ещё ' + more : '') + (more ? ' сегодня отмечают день рождения' : ' сегодня отмечает день рождения')));
+    mid.appendChild(el('span', '', more ? 'Поздравьте их лично — это приятно.' : (p.friend ? 'Ваш друг. Поздравьте лично — это приятно.' : 'Вы подписаны. Поздравьте лично — это приятно.')));
+    var go = el('button', 'bd-go', 'Поздравить'); go.type = 'button'; go.id = 'bdGo';
+    var x = el('button', 'bd-x', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Закрыть');
+    var open = function () { hideCard(); if (!window.APP_CHAT) { return; } if (more) { window.APP_CHAT.open(); } else { window.APP_CHAT.openWith(p); } };
+    a.addEventListener('click', open); go.addEventListener('click', open); x.addEventListener('click', hideCard);
+    card.appendChild(a); card.appendChild(mid); card.appendChild(go); card.appendChild(x);
+    document.body.appendChild(card); window.setTimeout(function () { if (card) { card.classList.add('on'); } }, 30);
+    cardTimer = window.setTimeout(hideCard, 12000);
+    lsPut('bday.told', todayKey() + ':' + list.map(function (q) { return q.id; }).join(','));
+  }
+  /* Спрашиваем сервер не чаще раза в 10 минут; новый день — список заново. */
+  function refresh(force) {
+    if (!ONLINE || !SRV.birthdaysToday) { return Promise.resolve(list); }
+    var k = todayKey(); if (k !== day) { day = k; list = []; ids = {}; at = 0; }
+    if (!force && at && Date.now() - at < 600000) { return Promise.resolve(list); }
+    at = Date.now();
+    return SRV.birthdaysToday().then(function (rows) {
+      var was = Object.keys(ids).join(',');
+      list = rows || []; ids = {}; list.forEach(function (p) { ids[p.id] = true; });
+      if (Object.keys(ids).join(',') !== was && window.APP_CHAT && window.APP_CHAT.redraw) { window.APP_CHAT.redraw(); }
+      /* карточку показываем один раз за день; появился новый именинник — покажем ещё раз только про него */
+      var told = lsGet('bday.told') || '', seen = told.indexOf(k + ':') === 0 ? told.slice(k.length + 1).split(',') : [];
+      showCard(list.filter(function (p) { return seen.indexOf(p.id) < 0; }));
+      return list;
+    }).catch(function () { return list; });
+  }
+  window.APP_BDAY = { load: load, months: MONTHS, today: function () { return day === todayKey() ? list : []; }, is: function (id) { return day === todayKey() && !!ids[id]; }, refresh: refresh, _hide: hideCard };
+  /* при запуске: чуть позже, чтобы не мешать открытию; и когда вернулись в приложение */
+  window.setTimeout(function () { refresh(); }, 2500);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) { refresh(); } });
+
 }());

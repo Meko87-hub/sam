@@ -49,7 +49,8 @@
     var live = p && p.seen_at && (Date.now() - new Date(p.seen_at).getTime()) < 180000;
     var b = el('button', 'pe-row' + (live ? ' on' : '') + (unread ? ' unread' : '')); b.type = 'button';
     var a = el('span', 'ch-ava'); avatar(a, p); b.appendChild(a);
-    var mid = el('span', 'pe-mid'); mid.appendChild(el('strong', '', p.name || 'Человек')); mid.appendChild(el('span', '', sub)); b.appendChild(mid);
+    var nm = el('strong', '', p.name || 'Человек'); if (p && window.APP_BDAY && window.APP_BDAY.is(p.id)) { nm.classList.add('bd-name'); nm.setAttribute('title', 'Сегодня день рождения'); }
+    var mid = el('span', 'pe-mid'); mid.appendChild(nm); mid.appendChild(el('span', '', sub)); b.appendChild(mid);
     var right = el('span', 'pe-right'); if (time) { right.appendChild(el('span', 'pe-time', time)); } if (unread) { right.appendChild(el('span', 'pe-badge', unread > 99 ? '99+' : String(unread))); }
     b.appendChild(right);
     b.addEventListener('click', onTap);
@@ -57,6 +58,20 @@
   }
   function drawChats() {
     var box = $('peList'); box.textContent = '';
+    /* у кого из друзей и подписок сегодня день рождения: нажал — сразу чат с ним */
+    var born = window.APP_BDAY ? window.APP_BDAY.today() : [];
+    if (born.length) {
+      var bw = el('div', 'pe-bd'); bw.id = 'peBday';
+      bw.appendChild(el('div', 'pe-bd-title', born.length === 1 ? 'Сегодня день рождения' : 'Сегодня дни рождения'));
+      var bs = el('div', 'pe-pins pe-bd-strip'); bs.setAttribute('aria-label', 'У них сегодня день рождения');
+      born.forEach(function (p) {
+        var b = el('button', 'pe-pin pe-bd-one'); b.type = 'button'; b.setAttribute('aria-label', 'Поздравить: ' + (p.name || '@' + p.handle));
+        var a = el('span', 'ch-ava'); avatar(a, p); b.appendChild(a); b.appendChild(el('span', '', p.name || '@' + p.handle)); b.appendChild(el('em', '', 'Поздравить'));
+        b.addEventListener('click', function () { openWith(p); });
+        bs.appendChild(b);
+      });
+      bw.appendChild(bs); box.appendChild(bw);
+    }
     var pinned = window.APP_ME && window.APP_ME.saved ? window.APP_ME.saved() : [];
     if (pinned.length) {
       var strip = el('div', 'pe-pins'); strip.setAttribute('aria-label', 'Закреплённые люди');
@@ -168,7 +183,7 @@
     $('peGate').hidden = !gate; $('peQ').disabled = gate || !ONLINE;
     if (!ONLINE) { $('peGate').hidden = true; info('В режиме показа чат выключен.'); }
     people.hidden = false; drawChats();
-    loadChats();
+    loadChats(); if (window.APP_BDAY) { window.APP_BDAY.refresh(); }
     window.clearInterval(listTimer);
     listTimer = window.setInterval(function () { if (!document.hidden && (!people.hidden || chat.hidden)) { loadChats(true); } }, 12000);
   }
@@ -1068,7 +1083,7 @@
     window.setTimeout(function () { if (hasPage()) { SRV.seen().catch(function () {}); loadChats(true); } }, 2500);
   }
 
-  window.APP_CHAT = { open: openPeople, back: back, openWith: openWith, hide: function () { recEnd(false); stopPlay(); people.hidden = true; chat.hidden = true; stopPolling(); }, online: ONLINE,
+  window.APP_CHAT = { open: openPeople, back: back, openWith: openWith, redraw: function () { if (!people.hidden && !$('peQ').value) { drawChats(); } }, hide: function () { recEnd(false); stopPlay(); people.hidden = true; chat.hidden = true; stopPolling(); }, online: ONLINE,
     unread: function () { return chats.reduce(function (s, c) { return s + c.unread; }, 0); },
     /* для звонков: есть ли переписка с человеком, текущий открытый чат, записать звонок в переписку */
     /* открыть чат по номеру (из уведомления): если списка ещё нет — загрузить */
