@@ -9,7 +9,7 @@
     /* как база 22: писать может только тот, у кого есть учётная запись и согласие с условиями (проверка включается флагом fake.needreg) */
     function isReg() { var d0 = db(), u0 = me(); if (!u0) { return false; } if (u0.id === 'op') { return true; } var a0 = (d0.accounts || {})[u0.id]; return !!(a0 && (a0.phone || a0.email)) && (d0.terms_log || []).some(function (x) { return x.person === u0.id; }); }
     function regd() { return localStorage.getItem('fake.needreg') !== '1' || isReg(); }
-    var READS = /^(is_registered|terms_accept|terms_mine|account_save|my_|post_boosts$|post_counts$|post_stars_of$|promo_info$|wallet_me$|wallet_total$|room_search$|room_mine$|room_feed$|room_seen$|room_state$|room_info$|room_people$|room_pins_list$|room_bans_list$|msg_pins_list$|shop_media_list$|feed_media$|person_stats$|people_list$|friend_list$|albums_of$|album_list$|person_trust$)/;
+    var READS = /^(page_extra_mine$|page_extra_of$|birthday_mine$|birthdays_today$|is_registered|terms_accept|terms_mine|account_save|my_|post_boosts$|post_counts$|post_stars_of$|promo_info$|wallet_me$|wallet_total$|room_search$|room_mine$|room_feed$|room_seen$|room_state$|room_info$|room_people$|room_pins_list$|room_bans_list$|msg_pins_list$|shop_media_list$|feed_media$|person_stats$|people_list$|friend_list$|albums_of$|album_list$|person_trust$)/;
     function Q(t) { this.t = t; this.f = []; this.op = 'select'; }
     Q.prototype.select = function (c) { if (c) { this.cols = c; } return this; };
     Q.prototype.insert = function (o) { this.op = 'insert'; this.p = o; return this; };
@@ -145,6 +145,15 @@ rows = rows.filter(function (r) { return r.id === u.id; });
           if (name === 'shop_media_list') { return Promise.resolve({ data: md.shop_media.filter(function (x) { return x.shop === args.s; }), error: null }); }
           if (name === 'shop_media_add') { if (!(md.shops || []).some(function (x) { return x.id === args.s && x.owner === mu.id; })) { return Promise.resolve({ data: null, error: { code: 'P0001', message: 'Страница не найдена.' } }); } var nm = { id: md.shop_media.reduce(function (a, x) { return Math.max(a, x.id); }, 0) + 1, shop: args.s, owner: mu.id, path: args.p, thumb: args.th || '', kind: args.k === 'video' ? 'video' : 'photo', w: args.ww, h: args.hh }; md.shop_media.push(nm); put(md); return Promise.resolve({ data: nm.id, error: null }); }
           var dm = md.shop_media.filter(function (x) { return x.id === args.i && x.owner === mu.id; })[0]; if (!dm) { return Promise.resolve({ data: null, error: { code: 'P0001', message: 'Файл не найден.' } }); } md.shop_media = md.shop_media.filter(function (x) { return x !== dm; }); put(md); return Promise.resolve({ data: [dm.path, dm.thumb], error: null });
+        }
+        if (name.indexOf('page_extra') === 0) {
+          /* fake.no43 = файл 43 ещё не выполнен */
+          if (localStorage.getItem('fake.no43') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + name } }); }
+          var ed = db(), eu = me(); ed.extra = ed.extra || {};
+          if (!eu) { return Promise.resolve({ data: null, error: { code: 'P0001', message: 'Нужно войти.' } }); }
+          if (name === 'page_extra_mine') { return Promise.resolve({ data: (ed.extra[eu.id] || {}).own || {}, error: null }); }
+          if (name === 'page_extra_of') { return Promise.resolve({ data: (ed.extra[args.p] || {}).pub || {}, error: null }); }
+          if (name === 'page_extra_set') { ed.extra[eu.id] = { own: JSON.parse(JSON.stringify(args.pown || {})), pub: JSON.parse(JSON.stringify(args.ppub || {})) }; put(ed); return Promise.resolve({ data: null, error: null }); }
         }
         if (name.indexOf('birthday') === 0) {
           /* fake.no42 = файл 42 ещё не выполнен; fake.today = «сегодня» как ДД.ММ для проверок */

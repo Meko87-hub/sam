@@ -498,6 +498,10 @@
     /* списки страницы: kind — followers, following или friends; по 30 строк, off — с какой продолжать */
     peopleList: function (id, kind, q, off) { return rpcN('people_list', { p: id, kind: kind, q: q || '', off: off || 0 }).then(function (d) { return d || []; }); },
     /* что скрыто на моей странице от других: набор из posts, followers, following, friends */
+    /* ---------- остальная часть страницы: сети, витрина, переключатели, закреплённые люди ---------- */
+    pageOwn: function () { return rpcN('page_extra_mine', {}).then(function (d) { return d && typeof d === 'object' ? d : {}; }); },
+    pageSave: function (own, pub) { return rpcN('page_extra_set', { pown: own || {}, ppub: pub || {} }).then(function () { return true; }); },
+    pagePub: function (id) { return rpcN('page_extra_of', { p: id }).then(function (d) { return d && typeof d === 'object' ? d : {}; }).catch(function () { return {}; }); },
     /* ---------- день рождения ---------- */
     birthdayMine: function () { return rpcN('birthday_mine', {}).then(function (d) { var r = Array.isArray(d) ? d[0] : d; return r ? { d: r.d, m: r.m, y: r.y || null, show: r.show !== false } : null; }); },
     birthdaySet: function (d, m, y, show) { return rpcN('birthday_set', { pd: d, pm: m, py: y || null, pshow: show !== false }).then(function () { return true; }); },

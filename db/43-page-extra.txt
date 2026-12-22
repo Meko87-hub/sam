@@ -1,0 +1,48 @@
+-- СЭМ: страница человека хранится на сервере целиком.
+-- Раньше ссылки на соцсети, витрина публикаций, переключатели «Видно всем» и закреплённые люди лежали
+-- только в памяти телефона и пропадали после выхода. Теперь они сохраняются на сервере и возвращаются при входе.
+-- own — всё, что видит только хозяин; pub — то, что он сам разрешил показывать другим.
+-- Выполнять после файла 42. Можно запускать повторно.
+
+create table if not exists public.page_extra (
+  id uuid primary key references auth.users (id) on delete cascade,
+  own jsonb not null default '{}'::jsonb check (jsonb_typeof(own) = 'object' and pg_column_size(own) <= 16000),
+  pub jsonb not null default '{}'::jsonb check (jsonb_typeof(pub) = 'object' and pg_column_size(pub) <= 8000),
+  updated_at timestamptz not null default now()
+);
+alter table public.page_extra enable row level security;
+revoke all on public.page_extra from public, anon, authenticated;   -- только через функции ниже
+
+-- Сохранить: личную часть и ту, что видна другим.
+create or replace function public.page_extra_set(pown jsonb, ppub jsonb) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'Нужно войти.'; end if;
+  if not (public.is_registered() or public.is_operator()) then raise exception 'Сначала зарегистрируйтесь.'; end if;
+  if jsonb_typeof(coalesce(pown, '{}'::jsonb)) <> 'object' or jsonb_typeof(coalesce(ppub, '{}'::jsonb)) <> 'object' then raise exception 'Неверные данные страницы.'; end if;
+  insert into public.page_extra (id, own, pub) values (auth.uid(), coalesce(pown, '{}'::jsonb), coalesce(ppub, '{}'::jsonb))
+  on conflict (id) do update set own = excluded.own, pub = excluded.pub, updated_at = now();
+end $$;
+
+-- Моя личная часть: возвращается при входе на любом устройстве.
+create or replace function public.page_extra_mine() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce((select e.own from public.page_extra e where e.id = auth.uid()), '{}'::jsonb);
+$$;
+
+-- Открытая часть чужой страницы. Тому, кого хозяин заблокировал, не отдаётся.
+create or replace function public.page_extra_of(p uuid) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select case when auth.uid() is null or exists (select 1 from public.blocks b where b.blocker = p and b.blocked = auth.uid())
+              then '{}'::jsonb
+              else coalesce((select e.pub from public.page_extra e where e.id = p), '{}'::jsonb) end;
+$$;
+
+revoke all on function public.page_extra_set(jsonb, jsonb) from public, anon;
+revoke all on function public.page_extra_mine() from public, anon;
+revoke all on function public.page_extra_of(uuid) from public, anon;
+grant execute on function public.page_extra_set(jsonb, jsonb) to authenticated;
+grant execute on function public.page_extra_mine() to authenticated;
+grant execute on function public.page_extra_of(uuid) to authenticated;
+
+notify pgrst, 'reload schema';

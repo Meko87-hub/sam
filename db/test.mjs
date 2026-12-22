@@ -885,6 +885,26 @@ await db.exec(m42); await db.exec(m42);
   ok('др: убрал день — пусто у всех', (await q(R1,`select * from public.birthday_mine()`)).rows.length === 0 && (await bt(R2)).rows.length === 0);
   ok('др: гость список не получает', !!(await as(null,'anon',()=>tryq(`select * from public.birthdays_today(1,1)`))).error);
 }
+const m43 = fs.readFileSync('43-page-extra.txt','utf8').replace(/notify[^;]*;/,'');
+await db.exec(m43); await db.exec(m43);
+{
+  const own = { nets: { tg: 'meret_tm' }, pins: [{ net: 'tg', key: 'a/1' }], vis: { tags: true, nets: false, pins: true }, tags: ['Футбол'], saved: ['x'] }, pub = { pins: [{ net: 'tg', key: 'a/1' }] };
+  ok('страница: гость сохранить не может', !!(await as(null,'anon',()=>tryq(`select public.page_extra_set('{}'::jsonb,'{}'::jsonb)`))).error);
+  const s1 = await q(R1,`select public.page_extra_set($1::jsonb,$2::jsonb)`,[JSON.stringify(own),JSON.stringify(pub)]);
+  ok('страница: хозяин сохраняет', !s1.error, s1.error||'');
+  const mine = (await q(R1,`select public.page_extra_mine() v`)).rows[0].v;
+  ok('страница: хозяин получает личную часть целиком', mine.nets.tg === 'meret_tm' && mine.vis.nets === false && mine.saved[0] === 'x', JSON.stringify(mine));
+  { const pv = (await q(R2,`select public.page_extra_of($1) v`,[R1])).rows[0].v; ok('страница: чужой получает только открытую часть', Object.keys(pv).join() === 'pins' && pv.pins[0].key === 'a/1' && !('nets' in pv) && !('saved' in pv), JSON.stringify(pv)); }
+  ok('страница: чужая личная часть через «моё» не достать', JSON.stringify((await q(R2,`select public.page_extra_mine() v`)).rows[0].v) === '{}');
+  ok('страница: таблицу напрямую не прочитать', !!(await q(R2,`select * from public.page_extra`)).error);
+  ok('страница: не объект не принять', !!(await q(R1,`select public.page_extra_set('[1,2]'::jsonb,'{}'::jsonb)`)).error);
+  ok('страница: слишком большое не принять', !!(await q(R1,`select public.page_extra_set($1::jsonb,'{}'::jsonb)`,[JSON.stringify({ a: Array.from({length:4000},(_, i)=>'x'+i+Math.random()) })])).error);
+  ok('страница: после отказа прежние данные целы', (await q(R1,`select public.page_extra_mine() v`)).rows[0].v.nets.tg === 'meret_tm');
+  await db.query(`insert into public.blocks (blocker, blocked) values ($1,$2)`,[R1,R3]);
+  ok('страница: заблокированному открытая часть не отдаётся', JSON.stringify((await q(R3,`select public.page_extra_of($1) v`,[R1])).rows[0].v) === '{}');
+  await db.exec(`delete from public.blocks where blocker='${R1}' and blocked='${R3}'`);
+  ok('страница: у кого ничего нет — пусто, без ошибки', JSON.stringify((await q(R1,`select public.page_extra_of($1) v`,[R3])).rows[0].v) === '{}');
+}
 await db.query(`insert into public.wallets (person, balance) values ($1, 0) on conflict do nothing`,[R1]);
 ok('удаление учётной записи убирает и каналы человека', !(await q(R1,`select public.account_delete('')`)).error && (await db.query(`select count(*)::int n from public.rooms where id=$1`,[CH])).rows[0].n === 0);
 
@@ -892,7 +912,7 @@ ok('удаление учётной записи убирает и каналы 
 // ---------- 00: проверочный запрос ----------
 const chkSql = fs.readFileSync('00-check.txt','utf8');
 const c1 = (await db.query(chkSql)).rows;
-ok('проверка: 42 файла, все выполнены', c1.length === 42 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
+ok('проверка: 43 файла, все выполнены', c1.length === 43 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
 await db.exec(`drop function public.terms_mine(); drop function public.wallet_me(); drop function public.wallet_move(uuid,numeric,text,text); drop function public.topup_request(numeric,text); drop function public.topup_cancel(bigint); drop function public.topup_paid(bigint,boolean); drop function public.boost_pay_wallet(uuid); drop function public.wallet_total(); drop table public.topups, public.wallet_tx, public.wallets cascade;`);
 const c2 = (await db.query(chkSql)).rows;
 ok('проверка видит пропуски: 21 не полностью, 20 не выполнен', c2.find(r => r['файл'] === 'файл 21')['итог'].startsWith('⚠️') && c2.find(r => r['файл'] === 'файл 21')['чего не хватает'] === 'terms_mine' && c2.find(r => r['файл'] === 'файл 20')['итог'].startsWith('❌'), JSON.stringify(c2.slice(-2)));

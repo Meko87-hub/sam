@@ -22,12 +22,17 @@
       vis: { tags: !d.vis || d.vis.tags !== false, nets: !d.vis || d.vis.nets !== false, pins: !d.vis || d.vis.pins !== false } };
   }
   var me = load();
-  function save(silent) { try { window.localStorage.setItem(KEY, JSON.stringify(me)); if (!silent) { push(); } return true; } catch (e) { note('meInfo', 'Не получилось сохранить: на устройстве нет места.', true); return false; } }
+  function save(silent) { try { window.localStorage.setItem(KEY, JSON.stringify(me)); if (!silent) { touched = true; push(); } return true; } catch (e) { note('meInfo', 'Не получилось сохранить: на устройстве нет места.', true); return false; } }
   /* ---------- сервер: карточка, по которой человека находят и пишут ему ---------- */
   var SRV = window.APP_SERVER;
   var ONLINE = !!(SRV && SRV.available && SRV.available()) && !/[?&]demo(?:[=&]|$)/.test(window.location.search);
   var pushTimer = null, handleTimer = null, handleOk = true;
-  function card() { return JSON.stringify([me.handle, me.name, me.about, me.city, me.photo, me.tags]); }
+  function savedIds() { return saved().map(function (x) { return x.id; }); }
+  function card() { return JSON.stringify([me.handle, me.name, me.about, me.city, me.photo, me.tags, me.nets, me.pins, me.vis, savedIds()]); }
+  /* что видят другие: скрытое переключателем «Видно всем» на сервер в открытом виде не уходит */
+  function pubTags() { return me.vis.tags ? me.tags : []; }
+  function ownPart() { return { tags: me.tags, nets: me.nets, pins: me.pins, vis: me.vis, saved: savedIds() }; }
+  function pubPart() { var o = {}; if (me.vis.nets && Object.keys(me.nets).length) { o.nets = me.nets; } if (me.vis.pins && me.pins.length) { o.pins = me.pins; } return o; }
   function ready() { return !!(me.handle && me.name && me.synced); }
   /* Карточка уходит на сервер через секунду после последней правки, если есть имя и свободное @имя. */
   function push() {
@@ -35,7 +40,10 @@
     if (!ONLINE || !me.name.trim() || !/^[a-z][a-z0-9_]{3,19}$/.test(me.handle) || !handleOk || me.synced === card()) { return; }
     pushTimer = window.setTimeout(function () {
       var sent = card();
-      SRV.saveCard({ handle: me.handle, name: me.name.trim(), about: me.about, city: me.city, photo: me.photo, tags: me.tags }).then(function () {
+      SRV.saveCard({ handle: me.handle, name: me.name.trim(), about: me.about, city: me.city, photo: me.photo, tags: pubTags() }).then(function () {
+        /* вторая часть страницы; если база ещё не обновлена (нет файла 43), основная часть всё равно сохранена */
+        return SRV.pageSave(ownPart(), pubPart()).catch(function (e) { if (!e || !e.noFn) { throw e; } });
+      }).then(function () {
         me.synced = sent; save(true); handleNote('Свободно. Вас можно найти как @' + me.handle + '.', 'ok');
         if (window.APP_AUTH) { window.APP_AUTH.claim(); }
         $('meInfo').textContent = 'Страница сохранена. Её видят люди, которые найдут вас по имени.'; $('meInfo').classList.remove('warn');
@@ -56,6 +64,42 @@
     }, 1000);
   }
   var retryTimer = null;
+  /* Страница возвращается с сервера: после входа, на новом устройстве, после очистки данных.
+     Если на устройстве есть правки, которые ещё не ушли на сервер, они важнее — их не затираем, а отправляем. */
+  var pulled = false, touched = false;
+  function blank() { return !me.name && !me.handle && !me.photo && !me.about && !me.city; }
+  function pull() {
+    if (!ONLINE || pulled) { return Promise.resolve(false); }
+    pulled = true;
+    return Promise.all([SRV.myCard(), SRV.pageOwn().catch(function () { return {}; })]).then(function (r) {
+      var row = r[0], own = r[1] || {};
+      if (!row) { if (!blank()) { push(); } return false; }
+      /* прежняя версия помнила страницу короче: такую отметку тоже считаем «всё отправлено» */
+      var old = JSON.stringify([me.handle, me.name, me.about, me.city, me.photo, me.tags]);
+      var dirty = (!!me.name || !!me.handle || !!me.photo) && (touched || (me.synced !== card() && me.synced !== old));
+      if (dirty) { push(); return false; }
+      me.handle = row.handle || ''; me.name = row.name || ''; me.about = row.about || ''; me.city = row.city || ''; me.photo = row.photo || '';
+      me.tags = Array.isArray(own.tags) ? own.tags : (row.tags || []);
+      if (own.nets && typeof own.nets === 'object') { me.nets = own.nets; }
+      if (Array.isArray(own.pins)) { me.pins = own.pins; }
+      if (own.vis && typeof own.vis === 'object') { me.vis = { tags: own.vis.tags !== false, nets: own.vis.nets !== false, pins: own.vis.pins !== false }; }
+      handleOk = true;
+      var ids = Array.isArray(own.saved) ? own.saved.slice(0, 30) : [], need = ids.filter(function (id) { return !isSaved(id); });
+      var after = function () { me.synced = card(); save(true); redraw(); return true; };
+      if (!need.length || savedIds().length) { return after(); }
+      /* закреплённые люди: на сервере хранятся только их номера, карточки берём свежие */
+      return Promise.all(need.map(function (id) { return SRV.person(id).catch(function () { return null; }); })).then(function (list) {
+        var keep = list.filter(Boolean).map(function (x) { return { id: x.id, handle: x.handle, name: x.name, photo: x.photo || '' }; });
+        try { window.localStorage.setItem('me.saved', JSON.stringify(keep)); } catch (e) { /* нет места */ }
+        return after();
+      });
+    }).catch(function () { pulled = false; return false; });
+  }
+  function redraw() {
+    fill(); drawPhoto();
+    if (!page.hidden) { draw(); }
+    if (!view.hidden && shown && !shown.remote && !shown.demo) { drawView(me); }
+  }
   /* Тяжёлое фото, сохранённое прежней версией, пережимаем и отправляем страницу заново. */
   function refit() {
     var img = new Image();
@@ -80,6 +124,7 @@
     handleTimer = window.setTimeout(function () {
       SRV.handleFree(h).then(function (free) {
         if (me.handle !== h) { return; }
+        if (!free && autoHandle) { me.handle = ''; suggest(); return; }
         handleOk = free; handleNote(free ? 'Свободно. Вас можно будет найти как @' + h + '.' : 'Это имя уже занято. Попробуйте другое.', free ? 'ok' : 'bad');
         if (free) { push(); }
       }).catch(function () { if (me.handle === h) { handleNote('Нет связи: имя проверится, когда связь появится.', 'bad'); } });
@@ -232,9 +277,25 @@
     shrink(f, function (data) { if (!data) { note('meInfo', 'Это фото не открылось. Попробуйте другое.', true); return; } me.photo = data; if (save()) { drawPhoto(); fill(); } });
   });
   [['meName', 'name'], ['meAbout', 'about'], ['meCity', 'city']].forEach(function (x) {
-    $(x[0]).addEventListener('input', function () { me[x[1]] = this.value.replace(/\s+/g, ' ').replace(/^\s/, '').slice(0, this.maxLength); save(); fill(); if (x[1] === 'name') { drawPhoto(); } });
+    $(x[0]).addEventListener('input', function () { me[x[1]] = this.value.replace(/\s+/g, ' ').replace(/^\s/, '').slice(0, this.maxLength); save(); fill(); if (x[1] === 'name') { drawPhoto(); suggest(); } });
   });
+  /* Без @имени страница не сохраняется на сервере. Поэтому, пока человек не ввёл своё, подставляем имя сами:
+     из его имени латиницей и трёх цифр. Его можно поменять в любой момент. */
+  var LAT = { а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'e', ж: 'zh', з: 'z', и: 'i', й: 'y', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'h', ц: 'ts', ч: 'ch', ш: 'sh', щ: 'sch', ъ: '', ы: 'y', ь: '', э: 'e', ю: 'yu', я: 'ya', ä: 'a', ö: 'o', ü: 'u', ý: 'y', ž: 'zh', ş: 'sh', ç: 'ch', ň: 'n' };
+  var autoHandle = false, autoTimer = null;
+  function suggest() {
+    if (!ONLINE || (me.handle && !autoHandle) || me.synced) { return; }
+    window.clearTimeout(autoTimer);
+    autoTimer = window.setTimeout(function () {
+      if ((me.handle && !autoHandle) || me.name.trim().length < 2) { return; }
+      var base = me.name.trim().toLowerCase().split('').map(function (c) { return LAT[c] !== undefined ? LAT[c] : c; }).join('').replace(/[^a-z0-9]+/g, '_').replace(/^[^a-z]+/, '').replace(/_+$/, '').slice(0, 14);
+      if (base.length < 2) { base = 'user'; }
+      me.handle = base + '_' + String(100 + Math.floor(Math.random() * 900)); autoHandle = true;
+      $('meHandle').value = me.handle; save(true); checkHandle();
+    }, 900);
+  }
   $('meHandle').addEventListener('input', function () {
+    autoHandle = false;
     var v = this.value.toLowerCase().replace(/^@+/, '').replace(/[^a-z0-9_]/g, '').slice(0, 20);
     if (v !== this.value) { this.value = v; }
     me.handle = v; save(true); checkHandle();
@@ -362,6 +423,7 @@
     var list = saved(), had = isSaved(p.id);
     list = had ? list.filter(function (x) { return x.id !== p.id; }) : [{ id: p.id, handle: p.handle, name: p.name, photo: p.photo || '' }].concat(list).slice(0, 30);
     try { window.localStorage.setItem('me.saved', JSON.stringify(list)); } catch (e) { return had; }
+    touched = true; push();
     return !had;
   }
   function rb(act, label, fn, cls) {
@@ -440,7 +502,13 @@
     fromPeople = false; view.hidden = true; page.hidden = true;
   }
   /* Страница настоящего человека из поиска или чата. */
-  function show(person) { globe(); hideOthers(); page.hidden = true; var p = { remote: true }; for (var k in person) { p[k] = person[k]; } tab = 'posts'; drawView(p); view.hidden = false; $('pfBody').scrollTop = 0; }
+  function show(person) {
+    globe(); hideOthers(); page.hidden = true; var p = { remote: true }; for (var k in person) { p[k] = person[k]; } tab = 'posts'; drawView(p); view.hidden = false; $('pfBody').scrollTop = 0;
+    /* сети и витрина, которые человек сам открыл для всех */
+    if (ONLINE && p.id && !p.nets && SRV.pagePub) {
+      SRV.pagePub(p.id).then(function (x) { if (shown !== p || (!x.nets && !x.pins)) { return; } p.nets = x.nets || {}; p.pins = x.pins || []; drawView(p); });
+    }
+  }
   var fromPeople = false;
   /* Земля уходит вверх медленнее текста: появляется глубина, как при взгляде из иллюминатора. */
   var space = view.querySelector('.pf-space');
@@ -454,7 +522,10 @@
   drawPhoto();
 
   /* Страница, которая не дошла до сервера, уходит сама при следующем открытии приложения, без захода в настройки. */
-  window.setTimeout(function () { if (ONLINE && me.handle && me.name.trim() && me.synced !== card()) { if (me.photo && me.photo.length > PHOTO_MAX) { refit(); } checkHandle(); } }, 1500);
+  /* Сначала спрашиваем сервер: после входа и на новом устройстве страница возвращается оттуда. */
+  window.setTimeout(function () {
+    pull().then(function (took) { if (!took && ONLINE && me.handle && me.name.trim() && me.synced !== card()) { if (me.photo && me.photo.length > PHOTO_MAX) { refit(); } checkHandle(); } });
+  }, 300);
   window.APP_ME = { city: function () { return me.city || ''; }, hide: function () { view.hidden = true; page.hidden = true; fromPeople = false; if (window.APP_ALBUMS) { window.APP_ALBUMS.hide(); } }, open: open, close: close, demo: function (viaPeople) { fromPeople = !!viaPeople; openDemo(); }, edit: openEdit, show: show, ready: ready, saved: saved, readPost: readPost, nets: NETS,
     card: function () { return { handle: me.handle, name: me.name, city: me.city, photo: me.photo }; },
     setCity: function (c) { if (c && me.city !== c) { me.city = c; save(); } } };
