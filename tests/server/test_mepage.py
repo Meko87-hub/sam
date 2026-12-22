@@ -54,9 +54,9 @@ try:
     A.screenshot(path='shots/me_out.png')
     oldid=lst(A,'sam.session')['id']
     A.click('#outYes'); A.wait_for_timeout(2500)
-    ok('после выхода — первый экран входа, приложение не закрылось', A.is_visible('#auth') and A.is_visible('#auStart') and A.locator('#auLater').count()==0)
+    ok('после выхода — первый экран входа, приложение не закрылось', A.is_visible('#auth') and A.is_visible('#auLogin') and A.locator('#auLater').count()==0)
     ok('личное стёрто, настройки остались', lst(A,'me.profile') is None and A.evaluate("localStorage.getItem('app.hand')")=='left')
-    (A.is_visible('#auPhone') or A.click('#auTabs [data-m=phone]')); A.fill('#auPhone','65123456'); (A.is_checked('#auTerms') or A.check('#auTerms')); A.click('#auGo'); A.wait_for_timeout(400); A.fill('#auOtp','123456'); A.wait_for_timeout(2500)
+    A.click('#auNew'); A.click('#auTabs [data-m=phone]'); A.fill('#auPhone','65123456'); (A.is_checked('#auTerms') or A.check('#auTerms')); A.click('#auGo'); A.wait_for_timeout(400); A.fill('#auOtp','123456'); A.wait_for_timeout(2500)
     ok('вошли снова по номеру — та же запись', lst(A,'sam.session')['id']==oldid)
     # ссылка друга открывает его страницу
     F=user(); sync(A,F); F.goto(U+'?invite=meret'); F.wait_for_timeout(1500)
