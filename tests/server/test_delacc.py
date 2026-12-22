@@ -24,7 +24,7 @@ try:
         pg.evaluate("document.getElementById('meBtn').click()"); pg.wait_for_timeout(200); pg.click('#pfEdit'); pg.wait_for_timeout(200)
         pg.fill('#meName',name); pg.fill('#meCity','Ашхабад'); pg.fill('#meHandle',handle); pg.wait_for_timeout(2300); pg.click('#meEditClose'); (pg.click('#meClose') if pg.is_visible('#meClose') else pg.evaluate('window.APP_NAV.back()')); pg.wait_for_timeout(300)
     A=user(extra="localStorage.setItem('auth.test','true');localStorage.setItem('fake.sms','off');localStorage.setItem('fake.needreg','1');"); A.wait_for_timeout(700)
-    A.fill('#auPhone','65123456'); A.check('#auTerms'); A.click('#auGo'); A.wait_for_timeout(700)
+    (A.is_visible('#auNew') and A.click('#auNew')); (A.is_visible('#auPhone') or A.click('#auTabs [data-m=phone]')); A.fill('#auPhone','65123456'); A.check('#auTerms'); A.click('#auGo'); A.wait_for_timeout(700)
     A.click('#auRegion .au-chip >> text=Марыйский велаят'); A.wait_for_timeout(150); A.click('#auCity .au-chip >> text=Мары'); A.wait_for_timeout(150); A.click('#auDone'); A.wait_for_timeout(900)
     if A.is_visible('#auPermSkip'): A.click('#auPermSkip'); A.wait_for_timeout(400)
     A.evaluate("window.APP_ME && window.APP_ME.edit && 0"); page(A,'Мерет','meret')

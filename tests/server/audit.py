@@ -77,7 +77,7 @@ try:
         # ---------- новый пользователь ----------
         A = ctx_page("localStorage.setItem('auth.test','true');localStorage.setItem('fake.db'," + json.dumps(dbB) + ");")
         shot(A, 'вход-номер')
-        A.fill('#auPhone', '65123456'); A.check('#auTerms'); shot(A, 'вход-номер-заполнен')
+        (A.is_visible('#auNew') and A.click('#auNew')); (A.is_visible('#auPhone') or A.click('#auTabs [data-m=phone]')); A.fill('#auPhone', '65123456'); A.check('#auTerms'); shot(A, 'вход-номер-заполнен')
         step('условия', lambda: (A.click('#auTermsOpen'), A.wait_for_timeout(700), shot(A, 'условия'), back(A)))
         A.click('#auGo'); A.wait_for_timeout(700); shot(A, 'вход-код')
         A.fill('#auOtp', '123456'); A.wait_for_timeout(900); shot(A, 'вход-место')

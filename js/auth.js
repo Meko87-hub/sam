@@ -76,9 +76,13 @@
     var inv = get('invite.from', null);
     $('auInv').hidden = !inv; if (inv) { $('auInv').textContent = 'Вас пригласил(а) @' + inv.h + '. Зарегистрируйтесь — и вы будете на связи.'; }
     $('auTitle').textContent = reg ? 'Номер и место' : 'Добро пожаловать в СЭМ';
-    step(opts.place ? 'auPlace' : 'auStart'); if (opts.place) { drawPlace(); }
+    /* Повседневный экран — вход по почте и паролю. Регистрация: по кнопке «Создать страницу», по приглашению друга,
+       и когда человек уже вошёл и добавляет номер. */
+    var join = !!opts.join || reg || (!!inv && !get('auth.mail', ''));
     $('auth').hidden = false; document.documentElement.classList.add('au-open');
-    if (!opts.place) { setMethod(method); }
+    if (opts.place) { step('auPlace'); drawPlace(); }
+    else if (join) { step('auStart'); setMethod(reg ? method : 'email'); }
+    else { showLogin(); }
   }
   function close() { $('auth').hidden = true; $('auCcList').hidden = true; window.clearInterval(againTimer); document.documentElement.classList.remove('au-open'); }
   /* Список стран для кода номера */
@@ -102,6 +106,11 @@
     var v = value(); if (!v) { return; }
     $('auGo').disabled = true; note('Отправляем код…');
     accept().then(function () { return SRV.authStart(method, v); }).then(function (r) {
+      if (r.mode === 'exists') {
+        /* такая почта уже есть: ведём на вход по паролю */
+        check(); note(''); $('auLEmail').value = v; showLogin();
+        lnote('Страница с этой почтой уже есть. Введите пароль или нажмите «Забыли пароль?».'); return;
+      }
       sent = { kind: method, value: v, mode: r.mode };
       $('auSent').textContent = (method === 'phone' ? 'Код отправлен в СМС на ' + pretty(v) : 'Код отправлен на почту ' + v) + (r.mode === 'login' ? '. Этот ' + (method === 'phone' ? 'номер' : 'адрес') + ' уже зарегистрирован: войдём в ту же страницу.' : '.');
       $('auBack').textContent = method === 'phone' ? 'Изменить номер' : 'Изменить почту';
@@ -158,13 +167,14 @@
   function askPass(fresh, next) {
     passNext = next;
     $('auPTitle').textContent = fresh ? 'Новый пароль' : 'Придумайте пароль';
-    $('auPNew').value = ''; $('auPNew').type = 'password'; $('auPNote').textContent = ''; $('auPNote').classList.remove('warn'); $('auPGo').disabled = true;
+    $('auPUser').value = (sent && sent.kind === 'email' && sent.value) || ''; $('auPNew').value = ''; $('auPNew').type = 'password'; $('auPNote').textContent = ''; $('auPNote').classList.remove('warn'); $('auPGo').disabled = true;
     step('auPass'); window.setTimeout(function () { $('auPNew').focus(); }, 80);
   }
   function savePass() {
     var v = $('auPNew').value; if (!passOk(v)) { return; }
     $('auPGo').disabled = true; $('auPNote').classList.remove('warn'); $('auPNote').textContent = 'Сохраняем…';
     SRV.passSet(v).then(function () {
+      var m = $('auPUser').value; if (m) { put('auth.mail', m); if (CAN_KEEP) { try { navigator.credentials.store(new window.PasswordCredential({ id: m, password: v, name: m })).catch(function () {}); } catch (e) { /* не важно */ } } }
       $('auPNote').textContent = ''; var n = passNext; passNext = null; if (n) { n(); }
     }).catch(function (e) {
       /* тот же пароль, что и был: он уже действует, идём дальше */
@@ -178,16 +188,36 @@
   function lmail() { return $('auLEmail').value.trim().toLowerCase(); }
   function lnote(t, bad) { $('auLNote').textContent = t || ''; $('auLNote').classList.toggle('warn', !!bad); }
   function lcheck() { $('auLGo').disabled = !mailOk(lmail()) || $('auLPass').value.length < 6; }
+  /* «Запомнить пароль»: почту помним сами, пароль отдаём на хранение телефону (его хранилище паролей под замком),
+     в самом приложении пароль не лежит. Где такого хранилища нет, телефон предложит сохранить пароль сам. */
+  var CAN_KEEP = !!(window.PasswordCredential && navigator.credentials && navigator.credentials.store);
+  function keepSave(m, pw) {
+    if (!$('auKeep').checked) { put('auth.mail', null); return Promise.resolve(); }
+    put('auth.mail', m);
+    if (!CAN_KEEP) { return Promise.resolve(); }
+    try { return navigator.credentials.store(new window.PasswordCredential({ id: m, password: pw, name: m })).catch(function () {}); } catch (e) { return Promise.resolve(); }
+  }
+  function keepFill() {
+    if (!CAN_KEEP || !navigator.credentials.get) { return; }
+    try {
+      navigator.credentials.get({ password: true, mediation: 'optional' }).then(function (c) {
+        if (!c || !c.password || $('auLogin').hidden || $('auLPass').value) { return; }
+        $('auLEmail').value = c.id; $('auLPass').value = c.password; lcheck();
+      }).catch(function () {});
+    } catch (e) { /* хранилища нет */ }
+  }
   function showLogin() {
-    if (emailOk() && !$('auLEmail').value) { $('auLEmail').value = $('auEmail').value.trim(); }
+    if (!$('auLEmail').value) { $('auLEmail').value = emailOk() ? $('auEmail').value.trim() : get('auth.mail', ''); }
     $('auLPass').value = ''; $('auLPass').type = 'password'; lnote(''); lcheck(); step('auLogin');
     window.setTimeout(function () { ($('auLEmail').value ? $('auLPass') : $('auLEmail')).focus(); }, 80);
+    keepFill();
   }
   function doLogin() {
     var m = lmail(), pw = $('auLPass').value; if (!mailOk(m) || pw.length < 6) { return; }
     $('auLGo').disabled = true; lnote('Входим…');
     SRV.passLogin(m, pw).then(function () {
-      reg = true; put('auth.pending', null); lnote('Готово! Открываем вашу страницу…'); restart();
+      reg = true; put('auth.pending', null); lnote('Готово! Открываем вашу страницу…');
+      keepSave(m, pw).then(restart, restart);
     }).catch(function (e) {
       lcheck();
       lnote(e.bad ? 'Почта или пароль не подошли. Проверьте их или нажмите «Забыли пароль?».' : (e.wait ? 'Слишком много попыток. Подождите минуту.' : 'Войти не получилось.' + why(e)), true);
@@ -551,12 +581,11 @@
   $('auCheck').addEventListener('click', verify);
   $('auAgain').addEventListener('click', function () { if (!sent) { return; } if (sent.reset) { forgot(sent.value); return; } method = sent.kind; startCode(); });
   $('auBack').addEventListener('click', function () { window.clearInterval(againTimer); if (sent && sent.reset) { if (reg) { close(); } else { step('auLogin'); } return; } step('auStart'); });
-  $('auHave').addEventListener('click', showLogin);
+  $('auHave').addEventListener('click', function () { showLogin(); });
   $('auNew').addEventListener('click', function () { step('auStart'); if (mailOk(lmail()) && !$('auEmail').value) { $('auEmail').value = lmail(); } setMethod('email'); });
   $('auLEmail').addEventListener('input', function () { lnote(''); lcheck(); });
   $('auLPass').addEventListener('input', function () { lnote(''); lcheck(); });
-  [$('auLEmail'), $('auLPass')].forEach(function (i) { i.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !$('auLGo').disabled) { doLogin(); } }); });
-  $('auLGo').addEventListener('click', doLogin);
+  $('auLForm').addEventListener('submit', function (e) { e.preventDefault(); if (!$('auLGo').disabled) { doLogin(); } });
   $('auForgot').addEventListener('click', function () { forgot(''); });
   $('auPNew').addEventListener('input', function () {
     var v = this.value, ok = passOk(v); $('auPGo').disabled = !ok; $('auPNote').classList.remove('warn');
@@ -614,7 +643,7 @@
       if (!$('invite').hidden) { closeInvite(); return true; }
       if (!$('termsView').hidden) { hideTerms(); return true; }
       if (!$('termsAsk').hidden) { return true; }
-      if (!$('auth').hidden) { if (!$('auPerm').hidden || !$('auPass').hidden) { return true; } if (!$('auLogin').hidden) { if (reg) { close(); } else { step('auStart'); } return true; } if (!$('auCode').hidden) { if (sent && sent.reset) { if (reg) { close(); } else { step('auLogin'); } return true; } step('auStart'); return true; } if (!$('auPlace').hidden && reg) { return true; } if (reg || (navigator.webdriver && !get('auth.test', false))) { close(); } return true; }
+      if (!$('auth').hidden) { if (!$('auPerm').hidden || !$('auPass').hidden) { return true; } if (!$('auLogin').hidden) { if (reg || (navigator.webdriver && !get('auth.test', false))) { close(); } return true; } if (!$('auStart').hidden && !reg) { showLogin(); return true; } if (!$('auCode').hidden) { if (sent && sent.reset) { if (reg) { close(); } else { step('auLogin'); } return true; } step('auStart'); return true; } if (!$('auPlace').hidden && reg) { return true; } if (reg || (navigator.webdriver && !get('auth.test', false))) { close(); } return true; }
       return false;
     }
   };

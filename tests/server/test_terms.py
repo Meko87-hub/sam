@@ -30,7 +30,7 @@ try:
     A=user(extra="localStorage.setItem('auth.test','true')"); A.add_init_script(MOCK); A.reload(); A.wait_for_timeout(1500)
     ok('без входа сразу окно входа, крестика и «Позже» нет', A.is_visible('#auth') and A.locator('#auX').count()==0 and A.locator('#auLater').count()==0)
     A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(200); ok('кнопка «назад» не закрывает вход', A.is_visible('#auth'))
-    A.fill('#auPhone','65123456'); A.wait_for_timeout(100)
+    (A.is_visible('#auNew') and A.click('#auNew')); (A.is_visible('#auPhone') or A.click('#auTabs [data-m=phone]')); A.fill('#auPhone','65123456'); A.wait_for_timeout(100)
     ok('галочка не стоит, кнопка выключена', not A.is_checked('#auTerms') and A.is_disabled('#auGo'))
     ok('мелкая надпись про 18 лет и условия', '18 лет' in A.inner_text('.au-tsmall'))
     A.screenshot(path='shots/terms_login.png')
@@ -63,7 +63,7 @@ try:
     ok('принял — окно закрыто, записано', A.is_hidden('#termsAsk') and any(x['ver']=='2026-12-18' for x in D(A)['terms_log']))
     # сервис кодов не подключён: пускает с неподтверждённым контактом
     B=user(extra="localStorage.setItem('auth.test','true');localStorage.setItem('fake.sms','off')"); B.wait_for_timeout(600)
-    B.fill('#auPhone','65123457'); B.check('#auTerms'); B.click('#auGo'); B.wait_for_timeout(600)
+    (B.is_visible('#auNew') and B.click('#auNew')); (B.is_visible('#auPhone') or B.click('#auTabs [data-m=phone]')); B.fill('#auPhone','65123457'); B.check('#auTerms'); B.click('#auGo'); B.wait_for_timeout(600)
     ok('без SMS-сервиса: сразу выбор места', B.is_visible('#auPlace'))
     B.click('#auRegion .au-chip >> text=Марыйский велаят'); B.wait_for_timeout(150); B.click('#auCity .au-chip >> text=Мары'); B.wait_for_timeout(150)
     for i in range(3):

@@ -1454,8 +1454,16 @@ html[data-orb] .page:not(.chat) > .page-body:has(~ .big-btn:not([hidden]), ~ .bz
 .au-eye { position: absolute; right: 4px; top: 4px; width: 48px; height: 48px; border: 0; border-radius: 12px; background: transparent; color: #7DD3FC; }
 .au-eye::before { content: ''; display: block; width: 22px; height: 22px; margin: auto; background: currentColor; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E") center / contain no-repeat; }
 .au-eye[aria-pressed="true"] { color: #fff; }
-#auLogin > .au-in, .au-pw { margin-top: 10px; }
+#auLogin .au-form > .au-in, .au-pw { margin-top: 10px; }
 .au-pw .au-in { margin-top: 0; }
+.au-form { display: contents; }
+.au-ghost { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.au-keep { display: flex; align-items: center; gap: 10px; min-height: 44px; margin-top: 4px; color: #CBD5E1; font-size: 15px; text-align: left; }
+.au-keep input { width: 22px; height: 22px; accent-color: #38BDF8; flex: none; }
+.au-or { display: flex; align-items: center; gap: 12px; margin-top: 6px; color: #94A3B8; font-size: 14px; }
+.au-or::before, .au-or::after { content: ''; flex: 1; height: 1px; background: rgba(186,230,253,0.18); }
+.au-second { width: 100%; min-height: 52px; border-radius: 16px; border: 1px solid rgba(125,211,252,0.55); background: rgba(56,189,248,0.08); color: #E0F2FE; font: inherit; font-size: 17px; font-weight: 600; }
+.au-second:active { background: rgba(56,189,248,0.18); }
 .au-safe { font-size: 12.5px; line-height: 1.4; color: #64748B; text-align: center; }
 .au-lbl { margin-top: 4px; font-size: 13px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #7DD3FC; }
 .au-lbl[hidden] { display: none; }

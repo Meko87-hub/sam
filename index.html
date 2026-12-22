@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="СЭМ">
-<link rel="stylesheet" href="css/app.css?v=12221341">
+<link rel="stylesheet" href="css/app.css?v=12221410">
 </head>
 <body>
 <div class="app" id="app">
@@ -68,7 +68,7 @@
   <!-- Лента «Рядом»: главный экран приложения -->
   <section class="feed" id="feed" aria-label="Лента">
     <div class="fd-top">
-      <small class="ver" id="ver">версия 22.12 13:41</small>
+      <small class="ver" id="ver">версия 22.12 14:10</small>
       <button type="button" class="fd-new" id="fdNew" aria-label="Новая публикация" hidden><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
       <div class="fd-tabs2" id="fdTabs" role="tablist" aria-label="Лента">
         <button type="button" role="tab" data-tab="friends">Друзья</button>
@@ -724,17 +724,22 @@
       <div class="au-step" id="auLogin" hidden>
         <h2>Вход</h2>
         <p class="au-lead">Введите почту и пароль от своей страницы.</p>
-        <input type="email" class="au-in" id="auLEmail" inputmode="email" autocomplete="username" maxlength="120" placeholder="Электронная почта" aria-label="Электронная почта">
-        <div class="au-pw"><input type="password" class="au-in" id="auLPass" autocomplete="current-password" maxlength="72" placeholder="Пароль" aria-label="Пароль"><button type="button" class="au-eye" data-for="auLPass" aria-label="Показать пароль" aria-pressed="false"></button></div>
-        <small class="au-note" id="auLNote"></small>
-        <button type="button" class="big-btn" id="auLGo" disabled>Войти</button>
+        <form class="au-form" id="auLForm" autocomplete="on" novalidate>
+          <input type="email" class="au-in" id="auLEmail" name="username" inputmode="email" autocomplete="username" maxlength="120" placeholder="Электронная почта" aria-label="Электронная почта">
+          <div class="au-pw"><input type="password" class="au-in" id="auLPass" name="password" autocomplete="current-password" maxlength="72" placeholder="Пароль" aria-label="Пароль"><button type="button" class="au-eye" data-for="auLPass" aria-label="Показать пароль" aria-pressed="false"></button></div>
+          <label class="au-keep"><input type="checkbox" id="auKeep" checked><span>Запомнить пароль на этом устройстве</span></label>
+          <small class="au-note" id="auLNote"></small>
+          <button type="submit" class="big-btn" id="auLGo" disabled>Войти</button>
+        </form>
         <button type="button" class="au-link" id="auForgot">Забыли пароль?</button>
-        <button type="button" class="au-link" id="auNew">Создать страницу</button>
+        <div class="au-or"><span>Впервые здесь?</span></div>
+        <button type="button" class="au-second" id="auNew">Создать страницу</button>
       </div>
       <div class="au-step" id="auPass" hidden>
         <h2 id="auPTitle">Придумайте пароль</h2>
         <p class="au-lead" id="auPLead">С ним вы войдёте на любом устройстве. Не меньше 8 знаков, с буквой и цифрой.</p>
-        <div class="au-pw"><input type="password" class="au-in" id="auPNew" autocomplete="new-password" maxlength="72" placeholder="Новый пароль" aria-label="Новый пароль"><button type="button" class="au-eye" data-for="auPNew" aria-label="Показать пароль" aria-pressed="false"></button></div>
+        <input type="email" id="auPUser" name="username" autocomplete="username" tabindex="-1" aria-hidden="true" class="au-ghost">
+        <div class="au-pw"><input type="password" class="au-in" id="auPNew" name="new-password" autocomplete="new-password" maxlength="72" placeholder="Новый пароль" aria-label="Новый пароль"><button type="button" class="au-eye" data-for="auPNew" aria-label="Показать пароль" aria-pressed="false"></button></div>
         <small class="au-note" id="auPNote"></small>
         <button type="button" class="big-btn" id="auPGo" disabled>Сохранить пароль</button>
       </div>
@@ -844,41 +849,41 @@
 
   <div class="toast" id="toast" role="status" hidden></div>
 </div>
-<script src="js/faq.js?v=12221341"></script>
-<script src="js/matcher.js?v=12221341"></script>
-<script src="js/region.js?v=12221341"></script>
-<script src="js/places.js?v=12221341"></script>
-<script src="js/catalog.js?v=12221341"></script>
-<script src="js/vendor/supabase.js?v=12221341"></script>
-<script src="js/config.js?v=12221341"></script>
-<script src="js/server.js?v=12221341"></script>
-<script src="js/app.js?v=12221341"></script>
-<script src="js/deals.js?v=12221341"></script>
-<script src="js/me.js?v=12221341"></script>
-<script src="js/biz.js?v=12221341"></script>
-<script src="js/forms.js?v=12221341"></script>
-<script src="js/shelves.js?v=12221341"></script>
-<script src="js/geo.js?v=12221341"></script>
-<script src="js/subpics.js?v=12221341"></script>
-<script src="js/comm.js?v=12221341"></script>
-<script src="js/stars.js?v=12221341"></script>
-<script src="js/globe.js?v=12221341"></script>
-<script src="js/trust.js?v=12221341"></script>
-<script src="js/roomfind.js?v=12221341"></script>
-<script src="js/rooms.js?v=12221341"></script>
-<script src="js/social.js?v=12221341"></script>
-<script src="js/people.js?v=12221341"></script>
-<script src="js/intro.js?v=12221341"></script>
-<script src="js/feed.js?v=12221341"></script>
-<script src="js/tell.js?v=12221341"></script>
-<script src="js/find.js?v=12221341"></script>
-<script src="js/ads.js?v=12221341"></script>
-<script src="js/chat.js?v=12221341"></script>
-<script src="js/auth.js?v=12221341"></script>
-<script src="js/call.js?v=12221341"></script>
-<script src="js/push.js?v=12221341"></script>
-<script src="js/pushtest.js?v=12221341"></script>
-<script src="js/settings.js?v=12221341"></script>
-<script src="js/home.js?v=12221341"></script>
+<script src="js/faq.js?v=12221410"></script>
+<script src="js/matcher.js?v=12221410"></script>
+<script src="js/region.js?v=12221410"></script>
+<script src="js/places.js?v=12221410"></script>
+<script src="js/catalog.js?v=12221410"></script>
+<script src="js/vendor/supabase.js?v=12221410"></script>
+<script src="js/config.js?v=12221410"></script>
+<script src="js/server.js?v=12221410"></script>
+<script src="js/app.js?v=12221410"></script>
+<script src="js/deals.js?v=12221410"></script>
+<script src="js/me.js?v=12221410"></script>
+<script src="js/biz.js?v=12221410"></script>
+<script src="js/forms.js?v=12221410"></script>
+<script src="js/shelves.js?v=12221410"></script>
+<script src="js/geo.js?v=12221410"></script>
+<script src="js/subpics.js?v=12221410"></script>
+<script src="js/comm.js?v=12221410"></script>
+<script src="js/stars.js?v=12221410"></script>
+<script src="js/globe.js?v=12221410"></script>
+<script src="js/trust.js?v=12221410"></script>
+<script src="js/roomfind.js?v=12221410"></script>
+<script src="js/rooms.js?v=12221410"></script>
+<script src="js/social.js?v=12221410"></script>
+<script src="js/people.js?v=12221410"></script>
+<script src="js/intro.js?v=12221410"></script>
+<script src="js/feed.js?v=12221410"></script>
+<script src="js/tell.js?v=12221410"></script>
+<script src="js/find.js?v=12221410"></script>
+<script src="js/ads.js?v=12221410"></script>
+<script src="js/chat.js?v=12221410"></script>
+<script src="js/auth.js?v=12221410"></script>
+<script src="js/call.js?v=12221410"></script>
+<script src="js/push.js?v=12221410"></script>
+<script src="js/pushtest.js?v=12221410"></script>
+<script src="js/settings.js?v=12221410"></script>
+<script src="js/home.js?v=12221410"></script>
 </body>
 </html>

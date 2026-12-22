@@ -32,20 +32,20 @@ try:
     r=A.evaluate("window.APP_SERVER.saveCard({handle:'hack',name:'Взлом'}).then(()=>'ok').catch(e=>e.message)"); A.wait_for_timeout(900)
     ok('сервер отказал в записи', 'Сначала зарегистрируйтесь' in r, r)
     ok('страница не создана', not any(p.get('handle')=='hack' for p in D(A).get('people',[])))
-    ok('приложение само открыло вход', A.is_visible('#auth') and A.is_visible('#auStart')); A.screenshot(path='shots/needreg_open.png')
+    ok('приложение само открыло вход', A.is_visible('#auth') and A.is_visible('#auLogin')); A.screenshot(path='shots/needreg_open.png')
     r2=A.evaluate("window.APP_SERVER.walletMe().then(w=>'read '+w.balance).catch(e=>e.message)"); ok('читать можно', r2=='read 0', r2)
     r3=A.evaluate("window.APP_SERVER.topupRequest(50,'cash').then(()=>'ok').catch(e=>e.message)"); ok('функции записи тоже закрыты', 'Сначала зарегистрируйтесь' in r3, r3)
     # проходит регистрацию (SMS не подключён) — и писать можно
-    A.evaluate("localStorage.setItem('fake.sms','off')"); A.fill('#auPhone','65123456'); A.check('#auTerms'); A.click('#auGo'); A.wait_for_timeout(700)
+    A.evaluate("localStorage.setItem('fake.sms','off')"); (A.is_visible('#auNew') and A.click('#auNew')); (A.is_visible('#auPhone') or A.click('#auTabs [data-m=phone]')); A.fill('#auPhone','65123456'); A.check('#auTerms'); A.click('#auGo'); A.wait_for_timeout(700)
     place(A); A.click('#auDone'); A.wait_for_timeout(900)
     d=D(A); ok('учётная запись и согласие на сервере', len(d.get('accounts',{}))==1 and len(d.get('terms_log',[]))==1)
     r=A.evaluate("window.APP_SERVER.saveCard({handle:'meret',name:'Мерет'}).then(()=>'ok').catch(e=>e.message)"); ok('после регистрации запись проходит', r=='ok', r)
     # 2. на устройстве отметки есть, а на сервере записи нет: при запуске — вход
     B=user(extra=ON+"localStorage.setItem('auth.test','true');localStorage.setItem('auth.pending',JSON.stringify({kind:'phone',value:'+99365000000'}));localStorage.setItem('terms.ver',JSON.stringify('2026-12-18'));"); B.wait_for_timeout(900)
-    ok('отметки на устройстве не помогают: сервер требует регистрацию', B.is_visible('#auth') and B.is_visible('#auStart'))
+    ok('отметки на устройстве не помогают: сервер требует регистрацию', B.is_visible('#auth') and (B.is_visible('#auStart') or B.is_visible('#auLogin')))
     # 3. номер подтверждён кодом, но место не сохранено: при запуске сразу шаг места
     C=user(extra=ON+"localStorage.setItem('auth.test','true');"); C.wait_for_timeout(700)
-    C.fill('#auPhone','65123457'); C.check('#auTerms'); C.click('#auGo'); C.wait_for_timeout(600); C.fill('#auOtp','123456'); C.wait_for_timeout(800)
+    (C.is_visible('#auNew') and C.click('#auNew')); (C.is_visible('#auPhone') or C.click('#auTabs [data-m=phone]')); C.fill('#auPhone','65123457'); C.check('#auTerms'); C.click('#auGo'); C.wait_for_timeout(600); C.fill('#auOtp','123456'); C.wait_for_timeout(800)
     ok('код принят, шаг места', C.is_visible('#auPlace'))
     C.reload(); C.wait_for_timeout(1600)
     ok('после перезапуска — снова шаг места, без повторного кода', C.is_visible('#auth') and C.is_visible('#auPlace') and C.is_hidden('#auStart'), C.inner_text('#auth')[:80])
@@ -56,7 +56,7 @@ try:
     C.reload(); C.wait_for_timeout(1600); ok('дальше вход не просит', C.is_hidden('#auth') or C.is_visible('#auPerm'))
     # 4. нет связи при сохранении места: дальше не пускаем
     E=user(extra=ON+"localStorage.setItem('auth.test','true');localStorage.setItem('fake.sms','off');"); E.wait_for_timeout(700)
-    E.fill('#auPhone','65123458'); E.check('#auTerms'); E.click('#auGo'); E.wait_for_timeout(700); place(E)
+    (E.is_visible('#auNew') and E.click('#auNew')); (E.is_visible('#auPhone') or E.click('#auTabs [data-m=phone]')); E.fill('#auPhone','65123458'); E.check('#auTerms'); E.click('#auGo'); E.wait_for_timeout(700); place(E)
     E.evaluate("localStorage.setItem('fake.offline','1')"); E.click('#auDone'); E.wait_for_timeout(800)
     ok('без связи место не сохранено — остаёмся на шаге', E.is_visible('#auPlace') and E.is_enabled('#auDone'))
     E.evaluate("localStorage.removeItem('fake.offline')"); E.click('#auDone'); E.wait_for_timeout(900); ok('со связью — прошли', E.is_hidden('#auPlace'))

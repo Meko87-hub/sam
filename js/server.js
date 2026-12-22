@@ -154,6 +154,8 @@
           if (!r.error) { return { mode: 'link' }; }
           if (!again && gone(r.error)) { return fresh().then(function () { return go(true); }); }
           if (/already|exists|registered|taken/i.test(String(r.error.message) + ' ' + String(r.error.code || ''))) {
+            /* почта уже занята: письмо не тратим, человек войдёт по паролю */
+            if (kind === 'email') { return { mode: 'exists' }; }
             var o = kind === 'phone' ? { phone: value, options: { shouldCreateUser: false } } : { email: value, options: { shouldCreateUser: false } };
             return client.auth.signInWithOtp(o).then(function (s) { if (s.error) { throw err(s.error); } return { mode: 'login' }; });
           }
