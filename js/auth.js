@@ -46,6 +46,12 @@
     if (d.indexOf(cc.c) === 0 && d.length === cc.c.length + cc.len[0]) { d = d.slice(cc.c.length); }
     return cc.len.indexOf(d.length) >= 0 ? '+' + cc.c + d : '';
   }
+  /* Причина отказа словами сервера: по ней видно, что чинить. Нет ответа совсем — значит, нет связи. */
+  function why(e) {
+    var m = String((e && e.message) || ''), c = String((e && e.code) || '');
+    if (!m || /failed to fetch|networkerror|load failed|network request/i.test(m)) { return ' Нет связи с сервером.'; }
+    return ' Сервер ответил: ' + (c ? c + ' — ' : '') + m.slice(0, 140);
+  }
   function pretty(ph) { var c = detect(ph.slice(1)), rest = c ? ph.slice(1 + c.c.length) : ph.slice(1); return (c ? '+' + c.c + ' ' : '+') + rest.replace(/(\d{2,3})(?=(\d{2})+$)/g, '$1 ').trim(); }
 
   /* ---------- состояние ---------- */
@@ -110,7 +116,7 @@
         $('auOk').hidden = false; $('auOk').textContent = (method === 'phone' ? 'Номер сохранён' : 'Почта сохранена') + '. Подтверждение кодом включится чуть позже.';
         return;
       }
-      note(e.wait ? 'Слишком часто. Подождите минуту и попробуйте снова.' : (/invalid|format/i.test(e.message) ? (method === 'phone' ? 'Проверьте номер.' : 'Проверьте адрес почты.') : 'Не получилось отправить код: нет связи с сервером.'), true);
+      note(e.wait ? 'Слишком часто. Подождите минуту и попробуйте снова.' : (/invalid|format/i.test(e.message) ? (method === 'phone' ? 'Проверьте номер.' : 'Проверьте адрес почты.') : 'Не получилось отправить код.' + why(e)), true);
     });
   }
   function timer() {
@@ -135,7 +141,7 @@
       step('auPlace'); drawPlace();
     }).catch(function (e) {
       $('auCheck').disabled = false; $('auCodeNote').classList.add('warn');
-      $('auCodeNote').textContent = /expired|invalid|token/i.test(e.message) ? 'Код не подошёл или устарел. Проверьте цифры или отправьте новый.' : 'Не получилось проверить: нет связи с сервером.';
+      $('auCodeNote').textContent = /expired|invalid|token/i.test(e.message) ? 'Код не подошёл или устарел. Проверьте цифры или отправьте новый.' : 'Не получилось проверить.' + why(e);
     });
   }
   /* ---------- место ---------- */
