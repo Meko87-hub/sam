@@ -204,6 +204,7 @@
     if (me.photo && me.photo.length > PHOTO_MAX) { refit(); }
     if (me.handle && me.synced) { handleOk = true; handleNote('Вас можно найти как @' + me.handle + '.', 'ok'); } else if (me.handle) { checkHandle(); }
     drawPhoto(); drawTags(); drawNets(); drawPins(); drawVis(); fill();
+    if (window.APP_BDAY) { window.APP_BDAY.load(); }
   }
 
   var PHOTO_MAX = 60000;

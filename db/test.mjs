@@ -844,6 +844,47 @@ ok('текст объявления: точка в обычной фразе н�
 ok('текст объявления: у объявления с видео подпись до 80 знаков', /до 80 знаков/.test(String((await AD41('Сантехник','я'.repeat(81),'photo,video,vdur',[PX(7),PV(7),20])).error)) && !(await AD41('Сантехник','я'.repeat(80),'photo,video,vdur',[PX(8),PV(8),20])).error);
 ok('текст объявления: без видео длинное описание по-прежнему можно', !(await AD41('Сантехник','я'.repeat(300))).error);
 ok('текст объявления: личная публикация правилами не затронута', !(await q(R2,`insert into public.posts (person,topic,photo,body) values ($1,'auto',$2,'мой номер 65123456')`,[R2,PX(9)])).error);
+const m42 = fs.readFileSync('42-birthdays.txt','utf8').replace(/notify[^;]*;/,'');
+await db.exec(m42); await db.exec(m42);
+{
+  await db.exec(`delete from public.blocks where blocker in ('${R1}','${R2}','${R3}') or blocked in ('${R1}','${R2}','${R3}')`);
+  const now = new Date(), D = now.getUTCDate(), M = now.getUTCMonth() + 1, Y = now.getUTCFullYear();
+  const other = new Date(now.getTime() + 40 * 864e5), OD = other.getUTCDate(), OM = other.getUTCMonth() + 1;
+  const bt = async (who, d = D, m = M) => await q(who, `select * from public.birthdays_today($1,$2)`, [d, m]);
+  ok('др: гость сохранить не может', !!(await as(null,'anon',()=>tryq(`select public.birthday_set(1,1,null,true)`))).error);
+  ok('др: 31 февраля не принять', /календаре/.test((await q(R1,`select public.birthday_set(31,2,null,true)`)).error||''));
+  ok('др: 13-й месяц не принять', !!(await q(R1,`select public.birthday_set(1,13,null,true)`)).error);
+  ok('др: моложе 18 лет не принять', /18/.test((await q(R1,`select public.birthday_set($1,$2,$3,true)`,[D,M,Y-10])).error||''));
+  ok('др: год из будущего не принять', !!(await q(R1,`select public.birthday_set(1,1,$1,true)`,[Y+1])).error);
+  ok('др: 29 февраля без года принять', !(await q(R3,`select public.birthday_set(29,2,null,true)`)).error);
+  const s1 = await q(R1,`select public.birthday_set($1,$2,1987,true)`,[D,M]);
+  ok('др: сохраняется с годом', !s1.error, s1.error||'');
+  const mine = (await q(R1,`select * from public.birthday_mine()`)).rows[0];
+  ok('др: свой день вижу целиком', mine && mine.d === D && mine.m === M && mine.y === 1987 && mine.show === true, JSON.stringify(mine));
+  ok('др: таблицу напрямую не прочитать', !!(await q(R2,`select * from public.birthdays`)).error);
+  ok('др: чужой день через «мой» не получить', (await q(R2,`select * from public.birthday_mine()`)).rows.length === 0);
+  const t2 = await bt(R2);
+  ok('др: друг и подписчик видит именинника', !t2.error && t2.rows.length === 1 && t2.rows[0].id === R1 && t2.rows[0].friend === true && !('y' in t2.rows[0]), t2.error||JSON.stringify(t2.rows));
+  const t3 = await bt(R3);
+  ok('др: подписчик без дружбы тоже видит, отметка «не друг»', t3.rows.length === 1 && t3.rows[0].friend === false, JSON.stringify(t3.rows));
+  ok('др: сам себя в списке не вижу', (await bt(R1)).rows.length === 0);
+  await q(R3,`select public.follow('person',$1,false)`,[R1]);
+  ok('др: отписался — больше не видит', (await bt(R3)).rows.length === 0);
+  await q(R3,`select public.follow('person',$1,true)`,[R1]);
+  ok('др: в другой день пусто', (await bt(R2, OD, OM)).rows.length === 0);
+  await q(R1,`select public.birthday_set($1,$2,1987,true)`,[OD,OM]);
+  ok('др: чужую дату подбором не узнать (не сегодня — пусто)', (await bt(R2, OD, OM)).rows.length === 0);
+  await q(R1,`select public.birthday_set($1,$2,1987,false)`,[D,M]);
+  ok('др: скрытый день никто не видит', (await bt(R2)).rows.length === 0 && (await q(R1,`select * from public.birthday_mine()`)).rows[0].show === false);
+  await q(R1,`select public.birthday_set($1,$2,null,true)`,[D,M]);
+  ok('др: год можно убрать', (await q(R1,`select * from public.birthday_mine()`)).rows[0].y === null && (await bt(R2)).rows.length === 1);
+  await db.query(`insert into public.blocks (blocker, blocked) values ($1,$2)`,[R1,R2]);
+  ok('др: заблокированный не видит', (await bt(R2)).rows.length === 0);
+  await db.exec(`delete from public.blocks where blocker='${R1}' and blocked='${R2}'`);
+  await q(R1,`select public.birthday_clear()`);
+  ok('др: убрал день — пусто у всех', (await q(R1,`select * from public.birthday_mine()`)).rows.length === 0 && (await bt(R2)).rows.length === 0);
+  ok('др: гость список не получает', !!(await as(null,'anon',()=>tryq(`select * from public.birthdays_today(1,1)`))).error);
+}
 await db.query(`insert into public.wallets (person, balance) values ($1, 0) on conflict do nothing`,[R1]);
 ok('удаление учётной записи убирает и каналы человека', !(await q(R1,`select public.account_delete('')`)).error && (await db.query(`select count(*)::int n from public.rooms where id=$1`,[CH])).rows[0].n === 0);
 
@@ -851,7 +892,7 @@ ok('удаление учётной записи убирает и каналы 
 // ---------- 00: проверочный запрос ----------
 const chkSql = fs.readFileSync('00-check.txt','utf8');
 const c1 = (await db.query(chkSql)).rows;
-ok('проверка: 41 файл, все выполнены', c1.length === 41 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
+ok('проверка: 42 файла, все выполнены', c1.length === 42 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
 await db.exec(`drop function public.terms_mine(); drop function public.wallet_me(); drop function public.wallet_move(uuid,numeric,text,text); drop function public.topup_request(numeric,text); drop function public.topup_cancel(bigint); drop function public.topup_paid(bigint,boolean); drop function public.boost_pay_wallet(uuid); drop function public.wallet_total(); drop table public.topups, public.wallet_tx, public.wallets cascade;`);
 const c2 = (await db.query(chkSql)).rows;
 ok('проверка видит пропуски: 21 не полностью, 20 не выполнен', c2.find(r => r['файл'] === 'файл 21')['итог'].startsWith('⚠️') && c2.find(r => r['файл'] === 'файл 21')['чего не хватает'] === 'terms_mine' && c2.find(r => r['файл'] === 'файл 20')['итог'].startsWith('❌'), JSON.stringify(c2.slice(-2)));

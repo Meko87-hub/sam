@@ -146,6 +146,29 @@ rows = rows.filter(function (r) { return r.id === u.id; });
           if (name === 'shop_media_add') { if (!(md.shops || []).some(function (x) { return x.id === args.s && x.owner === mu.id; })) { return Promise.resolve({ data: null, error: { code: 'P0001', message: 'Страница не найдена.' } }); } var nm = { id: md.shop_media.reduce(function (a, x) { return Math.max(a, x.id); }, 0) + 1, shop: args.s, owner: mu.id, path: args.p, thumb: args.th || '', kind: args.k === 'video' ? 'video' : 'photo', w: args.ww, h: args.hh }; md.shop_media.push(nm); put(md); return Promise.resolve({ data: nm.id, error: null }); }
           var dm = md.shop_media.filter(function (x) { return x.id === args.i && x.owner === mu.id; })[0]; if (!dm) { return Promise.resolve({ data: null, error: { code: 'P0001', message: 'Файл не найден.' } }); } md.shop_media = md.shop_media.filter(function (x) { return x !== dm; }); put(md); return Promise.resolve({ data: [dm.path, dm.thumb], error: null });
         }
+        if (name.indexOf('birthday') === 0) {
+          /* fake.no42 = файл 42 ещё не выполнен; fake.today = «сегодня» как ДД.ММ для проверок */
+          if (localStorage.getItem('fake.no42') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + name } }); }
+          var bd = db(), bu = me(); bd.bdays = bd.bdays || {};
+          var BOK = function (v) { put(bd); return Promise.resolve({ data: v === undefined ? null : v, error: null }); }, BNO = function (m) { return Promise.resolve({ data: null, error: { code: 'P0001', message: m } }); };
+          if (!bu) { return BNO('Нужно войти.'); }
+          if (name === 'birthday_mine') { var mine = bd.bdays[bu.id]; return BOK(mine ? [mine] : []); }
+          if (name === 'birthday_clear') { delete bd.bdays[bu.id]; return BOK(); }
+          if (name === 'birthday_set') {
+            var breg = (bd.auth || []).filter(function (x) { return x.id === bu.id && (x.email || x.phone); })[0]; if (!breg && bu.id !== 'op') { return BNO('Сначала зарегистрируйтесь.'); }
+            var dt = new Date(args.py || 2000, args.pm - 1, args.pd); if (!(args.pm >= 1 && args.pm <= 12) || dt.getMonth() !== args.pm - 1 || dt.getDate() !== args.pd) { return BNO('Такого дня нет в календаре.'); }
+            if (args.py) { var lim = new Date(); lim.setFullYear(lim.getFullYear() - 18); if (args.py < 1900 || dt > new Date()) { return BNO('Проверьте год.'); } if (dt > lim) { return BNO('СЭМ — для тех, кому есть 18 лет.'); } }
+            bd.bdays[bu.id] = { d: args.pd, m: args.pm, y: args.py || null, show: args.pshow !== false }; return BOK();
+          }
+          if (name === 'birthdays_today') {
+            var ft = (localStorage.getItem('fake.today') || '').split('.'), nowd = new Date(), td = ft.length === 2 ? +ft[0] : nowd.getDate(), tm = ft.length === 2 ? +ft[1] : nowd.getMonth() + 1;
+            if (args.pd !== td || args.pm !== tm) { return BOK([]); }
+            var fol = function (id) { return (bd.follows || []).some(function (f) { return f.who === bu.id && f.person === id; }); };
+            var fri = function (id) { return (bd.friends || []).some(function (f) { return f.ok && ((f.who === bu.id && f.whom === id) || (f.whom === bu.id && f.who === id)); }); };
+            var out = []; Object.keys(bd.bdays).forEach(function (id) { var b = bd.bdays[id]; if (id === bu.id || !b.show || b.m !== args.pm || b.d !== args.pd || !(fol(id) || fri(id))) { return; } var pp = (bd.people || []).filter(function (x) { return x.id === id; })[0]; if (pp) { out.push({ id: id, handle: pp.handle, name: pp.name, photo: pp.photo || '', friend: fri(id) }); } });
+            return BOK(out);
+          }
+        }
         if (name === 'people_list' || name === 'social_hide_set') {
           if (localStorage.getItem('fake.no40') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + name } }); }
           var ld = db(), lu = me(); ld.friends = ld.friends || []; ld.follows = ld.follows || []; ld.hide = ld.hide || {};

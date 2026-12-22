@@ -498,6 +498,12 @@
     /* списки страницы: kind — followers, following или friends; по 30 строк, off — с какой продолжать */
     peopleList: function (id, kind, q, off) { return rpcN('people_list', { p: id, kind: kind, q: q || '', off: off || 0 }).then(function (d) { return d || []; }); },
     /* что скрыто на моей странице от других: набор из posts, followers, following, friends */
+    /* ---------- день рождения ---------- */
+    birthdayMine: function () { return rpcN('birthday_mine', {}).then(function (d) { var r = Array.isArray(d) ? d[0] : d; return r ? { d: r.d, m: r.m, y: r.y || null, show: r.show !== false } : null; }); },
+    birthdaySet: function (d, m, y, show) { return rpcN('birthday_set', { pd: d, pm: m, py: y || null, pshow: show !== false }).then(function () { return true; }); },
+    birthdayClear: function () { return rpcN('birthday_clear', {}).then(function () { return true; }); },
+    /* у кого сегодня праздник: день и месяц — по часам телефона, у каждого своя полночь */
+    birthdaysToday: function () { var t = new Date(); return rpcN('birthdays_today', { pd: t.getDate(), pm: t.getMonth() + 1 }).then(function (d) { return d || []; }).catch(function () { return []; }); },
     socialHide: function (h) { return rpcN('social_hide_set', { h: h || [] }).then(function (d) { return d || []; }); },
     personStats: function (id) { return ready().then(function (u) { return rpcN('person_stats', { p: id || u.id }); }).catch(function (e) { if (e && e.noFn) { return null; } throw e; }); },
     friendAsk: function (id) { return rpcN('friend_ask', { p: id }); },

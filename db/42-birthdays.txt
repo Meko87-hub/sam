@@ -1,0 +1,83 @@
+-- СЭМ: день рождения.
+-- Человек указывает день и месяц (год по желанию, его никто не видит). В свой день рождения его видят друзья
+-- и те, кто на него подписан: в списке чатов появляется строка «Сегодня день рождения».
+-- Дата хранится отдельно от страницы и закрыта: посторонний её не прочитает и не подберёт.
+-- Выполнять после файла 41. Можно запускать повторно.
+
+create table if not exists public.birthdays (
+  id uuid primary key references auth.users (id) on delete cascade,
+  d smallint not null check (d between 1 and 31),
+  m smallint not null check (m between 1 and 12),
+  y smallint check (y between 1900 and 2100),
+  show boolean not null default true,
+  updated_at timestamptz not null default now()
+);
+create index if not exists birthdays_day on public.birthdays (m, d) where show;
+alter table public.birthdays enable row level security;
+revoke all on public.birthdays from public, anon, authenticated;   -- только через функции ниже
+
+-- Сохранить свой день рождения. Год можно не указывать. С годом — не моложе 18 лет.
+create or replace function public.birthday_set(pd int, pm int, py int, pshow boolean) returns void
+language plpgsql security definer set search_path = public as $$
+declare born date;
+begin
+  if auth.uid() is null then raise exception 'Нужно войти.'; end if;
+  if not (public.is_registered() or public.is_operator()) then raise exception 'Сначала зарегистрируйтесь.'; end if;
+  if pd is null or pm is null or pm not between 1 and 12 or pd not between 1 and 31 then raise exception 'Проверьте день и месяц.'; end if;
+  begin
+    born := make_date(coalesce(py, 2000), pm, pd);          -- 2000 год високосный: 29 февраля подходит
+  exception when others then raise exception 'Такого дня нет в календаре.';
+  end;
+  if py is not null then
+    if py < 1900 or born > current_date then raise exception 'Проверьте год.'; end if;
+    if born > (current_date - interval '18 years')::date then raise exception 'СЭМ — для тех, кому есть 18 лет.'; end if;
+  end if;
+  insert into public.birthdays (id, d, m, y, show) values (auth.uid(), pd, pm, py, coalesce(pshow, true))
+  on conflict (id) do update set d = excluded.d, m = excluded.m, y = excluded.y, show = excluded.show, updated_at = now();
+end $$;
+
+-- Убрать свой день рождения совсем.
+create or replace function public.birthday_clear() returns void
+language sql security definer set search_path = public as $$
+  delete from public.birthdays where id = auth.uid();
+$$;
+
+-- Мой день рождения, как я его указал.
+create or replace function public.birthday_mine() returns table (d int, m int, y int, show boolean)
+language sql stable security definer set search_path = public as $$
+  select b.d::int, b.m::int, b.y::int, b.show from public.birthdays b where b.id = auth.uid();
+$$;
+
+-- У кого сегодня день рождения из тех, на кого я подписан, и моих друзей.
+-- День и месяц присылает телефон (у человека своя полночь), но принимается только «сегодня» с запасом
+-- на разницу часовых поясов: перебрать весь календарь и узнать чужие даты нельзя.
+-- Родившимся 29 февраля в обычный год показываем праздник 28 февраля.
+create or replace function public.birthdays_today(pd int, pm int)
+returns table (id uuid, handle text, name text, photo text, friend boolean)
+language sql stable security definer set search_path = public as $$
+  select p.id, p.handle, p.name, p.photo,
+         exists (select 1 from public.friends fr where fr.ok and ((fr.who = auth.uid() and fr.whom = p.id) or (fr.whom = auth.uid() and fr.who = p.id))) as friend
+  from public.birthdays b join public.people p on p.id = b.id
+  where auth.uid() is not null and b.show and b.id <> auth.uid()
+    and exists (select 1 from (values (now() - interval '14 hours'), (now()), (now() + interval '14 hours')) t(at)
+                where extract(day from t.at at time zone 'UTC')::int = pd and extract(month from t.at at time zone 'UTC')::int = pm)
+    and b.m = pm
+    and (b.d = pd or (b.m = 2 and b.d = 29 and pd = 28
+                      and not ((extract(year from now())::int % 4 = 0 and extract(year from now())::int % 100 <> 0) or extract(year from now())::int % 400 = 0)))
+    and (exists (select 1 from public.follows f where f.who = auth.uid() and f.person = p.id)
+         or exists (select 1 from public.friends fr where fr.ok and ((fr.who = auth.uid() and fr.whom = p.id) or (fr.whom = auth.uid() and fr.who = p.id))))
+    and not exists (select 1 from public.blocks bl where (bl.blocker = p.id and bl.blocked = auth.uid()) or (bl.blocker = auth.uid() and bl.blocked = p.id))
+  order by friend desc, p.name
+  limit 50;
+$$;
+
+revoke all on function public.birthday_set(int, int, int, boolean) from public, anon;
+revoke all on function public.birthday_clear() from public, anon;
+revoke all on function public.birthday_mine() from public, anon;
+revoke all on function public.birthdays_today(int, int) from public, anon;
+grant execute on function public.birthday_set(int, int, int, boolean) to authenticated;
+grant execute on function public.birthday_clear() to authenticated;
+grant execute on function public.birthday_mine() to authenticated;
+grant execute on function public.birthdays_today(int, int) to authenticated;
+
+notify pgrst, 'reload schema';
