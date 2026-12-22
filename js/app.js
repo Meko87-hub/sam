@@ -933,6 +933,7 @@
     function back() {
       if (window.APP_AUTH && window.APP_AUTH.back()) { return true; }
       if (window.APP_CALL && window.APP_CALL.back()) { return true; }
+      if (window.APP_CARDS && window.APP_CARDS.back()) { return true; }
       if (window.APP_PUSHTEST && window.APP_PUSHTEST.back()) { return true; }
       if (window.APP_PEOPLE && window.APP_PEOPLE.back()) { return true; }
       if (window.APP_SETTINGS && window.APP_SETTINGS.back()) { return true; }

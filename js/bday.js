@@ -76,7 +76,11 @@
     mid.appendChild(el('span', '', more ? 'Поздравьте их лично — это приятно.' : (p.friend ? 'Ваш друг. Поздравьте лично — это приятно.' : 'Вы подписаны. Поздравьте лично — это приятно.')));
     var go = el('button', 'bd-go', 'Поздравить'); go.type = 'button'; go.id = 'bdGo';
     var x = el('button', 'bd-x', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Закрыть');
-    var open = function () { hideCard(); if (!window.APP_CHAT) { return; } if (more) { window.APP_CHAT.open(); } else { window.APP_CHAT.openWith(p); } };
+    /* «Поздравить»: открываем чат и сразу выбор открытки ко дню рождения */
+    var open = function () {
+      hideCard(); if (!window.APP_CHAT) { return; } if (more) { window.APP_CHAT.open(); return; }
+      window.APP_CHAT.openWith(p); var tries = 0, t = window.setInterval(function () { tries += 1; if (window.APP_CHAT.chatOpen()) { window.clearInterval(t); window.APP_CHAT.card(); } else if (tries > 25) { window.clearInterval(t); } }, 200);
+    };
     a.addEventListener('click', open); go.addEventListener('click', open); x.addEventListener('click', hideCard);
     card.appendChild(a); card.appendChild(mid); card.appendChild(go); card.appendChild(x);
     document.body.appendChild(card); window.setTimeout(function () { if (card) { card.classList.add('on'); } }, 30);

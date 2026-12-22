@@ -2617,3 +2617,36 @@ html.locked .bd-card { display: none; }
 .me-hask-btns { display: flex; gap: 8px; flex-wrap: wrap; }
 .me-hask-btns button { flex: 1 1 140px; min-height: 46px; border-radius: 12px; border: 1px solid rgba(186,230,253,0.3); background: rgba(15,23,42,0.6); color: #E0F2FE; font: inherit; font-size: 15px; font-weight: 600; }
 #meHYes { background: #FBBF24; border-color: #FBBF24; color: #0B1026; }
+
+/* ---------- открытки ---------- */
+.cd { width: 100%; border-radius: 16px; overflow: hidden; background: #0F172A; border: 1px solid rgba(251,191,36,0.35); }
+.cd-art { position: relative; aspect-ratio: 4 / 3; }
+.cd-art svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.cd-title { display: block; padding: 12px 14px 0; font-size: 21px; font-weight: 800; letter-spacing: .2px; text-align: center; background: linear-gradient(90deg, #FDE68A, #FBBF24 50%, #F472B6); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.cd-text { margin: 0; padding: 8px 14px 14px; font-size: 15.5px; line-height: 1.5; color: #F1F5F9; white-space: pre-wrap; overflow-wrap: anywhere; text-align: left; }
+.ch-msg.card { padding: 4px 4px 6px; width: min(320px, 82%); white-space: normal; }
+.ch-msg.card .ch-meta { margin: 4px 8px 0 10px; }
+.cdp { position: fixed; inset: 0; z-index: 3500; display: flex; flex-direction: column; background: radial-gradient(120% 60% at 50% 0%, #10243F 0%, #050816 60%, #01020A 100%); color: #F1F5F9; }
+.cdp[hidden] { display: none; }
+.cdp-head { display: flex; align-items: center; gap: 10px; padding: calc(10px + env(safe-area-inset-top)) 14px 10px; border-bottom: 1px solid rgba(186,230,253,0.12); }
+.cdp-ttl { display: flex; flex-direction: column; min-width: 0; } .cdp-ttl strong { font-size: 18px; } .cdp-ttl span { font-size: 13px; color: #94A3B8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cdp-body { flex: 1 1 auto; overflow-y: auto; padding: 6px 16px 18px; width: 100%; max-width: 620px; margin: 0 auto; }
+.cdp-h { margin: 16px 0 8px; font-size: 14px; font-weight: 700; color: #BAE6FD; }
+.cdp-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.cdp-chip { min-height: 44px; padding: 0 14px; border-radius: 22px; border: 1px solid rgba(186,230,253,0.25); background: rgba(15,23,42,0.6); color: #E2E8F0; font: inherit; font-size: 15px; }
+.cdp-chip.on { background: #38BDF8; border-color: #38BDF8; color: #04121F; font-weight: 700; }
+.cdp-arts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.cdp-art { position: relative; aspect-ratio: 4 / 3; padding: 0; border-radius: 12px; overflow: hidden; border: 2px solid transparent; background: #0F172A; }
+.cdp-art svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cdp-art.on { border-color: #FBBF24; box-shadow: 0 0 14px rgba(251,191,36,0.45); }
+.cdp-art.soon svg { filter: grayscale(0.5) brightness(0.55); }
+.cdp-soon { position: absolute; inset: auto 0 0 0; padding: 3px 0; font-size: 11px; font-weight: 700; color: #0B1026; background: #FBBF24; text-align: center; }
+.cdp-prev { margin: 14px auto 0; width: 100%; max-width: 360px; }
+.cdp-row { margin-top: 12px; display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; }
+.cdp-other { min-height: 40px; padding: 0 12px; border-radius: 12px; border: 1px solid rgba(125,211,252,0.5); background: transparent; color: #7DD3FC; font: inherit; font-size: 14px; font-weight: 600; }
+.cdp-text { width: 100%; padding: 12px 14px; border-radius: 14px; border: 1px solid rgba(186,230,253,0.22); background: rgba(15,23,42,0.6); color: #F1F5F9; font: inherit; font-size: 16px; line-height: 1.45; resize: vertical; }
+.cdp-text:focus { outline: none; border-color: #38BDF8; box-shadow: 0 0 0 3px rgba(56,189,248,0.22); }
+.cdp-note { display: block; margin-top: 6px; font-size: 13px; color: #94A3B8; }
+.cdp-foot { padding: 10px 16px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid rgba(186,230,253,0.12); background: rgba(2,6,23,0.85); }
+.cdp-foot .big-btn { width: 100%; max-width: 620px; margin: 0 auto; display: block; }
+html.locked .cdp { display: none; }

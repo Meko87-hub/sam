@@ -83,7 +83,7 @@
       box.appendChild(strip);
     }
     chats.forEach(function (c) {
-      box.appendChild(swipeRow(c, row(c.other, (c.lastMine && c.lastText ? 'Вы: ' : '') + (c.lastText || 'Напишите первым'), c.lastText ? when(c.lastAt) : '', c.unread, function () { openChat(c.id, c.other); })));
+      box.appendChild(swipeRow(c, row(c.other, (c.lastMine && c.lastText ? 'Вы: ' : '') + (oneLine(c.lastText) || 'Напишите первым'), c.lastText ? when(c.lastAt) : '', c.unread, function () { openChat(c.id, c.other); })));
     });
     var empty = $('peEmpty');
     empty.hidden = chats.length > 0 || !hasPage();
@@ -191,7 +191,8 @@
   /* ---------- переписка ---------- */
   /* Коротко о сообщении: для цитаты, полоски ответа и закреплений. */
   var KIND_NAME = { photo: 'Фото', voice: 'Голосовое сообщение', file: 'Файл', music: 'Музыка', place: 'Место', contact: 'Контакт', call: 'Звонок' };
-  function brief(m) { return (!m.kind || m.kind === 'text') ? String(m.text || '').slice(0, 120) : (KIND_NAME[m.kind] || 'Вложение'); }
+  function oneLine(t) { t = String(t || ''); return /\n‹card:[a-z0-9]+\.\d+›\s*$/.test(t) ? t.split('\n')[0] : t; }
+  function brief(m) { return (!m.kind || m.kind === 'text') ? oneLine(m.text).slice(0, 120) : (KIND_NAME[m.kind] || 'Вложение'); }
   function jump(id) {
     var o = $('chLog').querySelector('.ch-msg[data-id="' + id + '"]');
     if (!o) { toast('Это сообщение выше в переписке.'); return; }
@@ -217,7 +218,9 @@
     else {
       /* Пересланное объявление: вместо голой ссылки — название и кнопка, которая открывает его прямо в приложении. */
       var pm = /(?:^|\n)\S*[?&]p=([A-Za-z0-9_-]{4,60})\s*$/.exec(m.text || '');
-      if (pm && window.APP_FEED && window.APP_FEED.openId) {
+      var cd = window.APP_CARDS ? window.APP_CARDS.parse(m.text) : null;
+      if (cd) { b.classList.add('card'); b.appendChild(window.APP_CARDS.node(cd)); }   // открытка: рисунок и слова вместо голого текста
+      else if (pm && window.APP_FEED && window.APP_FEED.openId) {
         var ttl = String(m.text).slice(0, pm.index).trim() || 'Объявление', ab = el('button', 'ch-adlink'); ab.type = 'button';
         ab.appendChild(el('b', '', ttl)); ab.appendChild(el('span', '', 'Открыть объявление ›'));
         ab.addEventListener('click', function (e) { e.stopPropagation(); ab.disabled = true; window.APP_FEED.openId(pm[1], 'chat').then(function () { ab.disabled = false; }); });
@@ -670,7 +673,7 @@
   $('chAtt').addEventListener('click', function (e) {
     var b = e.target.closest('[data-a]'); if (!b || !cur) { return; } var a = b.getAttribute('data-a'); attOpen(false);
     if (a === 'gallery') { $('chFile').click(); } else if (a === 'camera') { $('chCam').click(); } else if (a === 'file') { $('chDoc').click(); } else if (a === 'music') { $('chMusic').click(); }
-    else if (a === 'geo') { sendGeo(); } else if (a === 'contact') { pickContact(); } else if (a === 'list') { newList(); }
+    else if (a === 'geo') { sendGeo(); } else if (a === 'contact') { pickContact(); } else if (a === 'list') { newList(); } else if (a === 'card') { card(); }
   });
   function kb(n) { return n < 1024 * 1024 ? Math.max(1, Math.round(n / 1024)) + ' КБ' : (n / 1048576).toFixed(1).replace('.', ',') + ' МБ'; }
   function ext(name) { var m = /\.([a-z0-9]{1,5})$/i.exec(name || ''); return m ? m[1].toLowerCase() : ''; }
@@ -940,6 +943,11 @@
       });
     }).catch(function () { note2.textContent = 'Не получилось загрузить чаты.'; });
   }
+  /* открытка: выбор рисунка и слов, отправляется как обычное сообщение */
+  function card() {
+    if (!cur || cur.blocked || !window.APP_CARDS) { return; }
+    window.APP_CARDS.open(cur.other, !!(window.APP_BDAY && window.APP_BDAY.is(cur.other.id)), function (text) { post(text); });
+  }
   function post(text) {
     if (!cur) { return; }
     var rp = takeReply();
@@ -1083,7 +1091,7 @@
     window.setTimeout(function () { if (hasPage()) { SRV.seen().catch(function () {}); loadChats(true); } }, 2500);
   }
 
-  window.APP_CHAT = { open: openPeople, back: back, openWith: openWith, redraw: function () { if (!people.hidden && !$('peQ').value) { drawChats(); } }, hide: function () { recEnd(false); stopPlay(); people.hidden = true; chat.hidden = true; stopPolling(); }, online: ONLINE,
+  window.APP_CHAT = { open: openPeople, back: back, openWith: openWith, redraw: function () { if (!people.hidden && !$('peQ').value) { drawChats(); } }, card: card, chatOpen: function () { return !!cur && !chat.hidden; }, hide: function () { recEnd(false); stopPlay(); people.hidden = true; chat.hidden = true; stopPolling(); }, online: ONLINE,
     unread: function () { return chats.reduce(function (s, c) { return s + c.unread; }, 0); },
     /* для звонков: есть ли переписка с человеком, текущий открытый чат, записать звонок в переписку */
     /* открыть чат по номеру (из уведомления): если списка ещё нет — загрузить */
