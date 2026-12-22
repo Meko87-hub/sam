@@ -476,6 +476,8 @@ rows = rows.filter(function (r) { return r.id === u.id; });
         /* вход по коду: код всегда 123456; fake.sms=off / fake.mail=off — сервис не подключён */
         updateUser: function (a) {
           var kind = a.phone ? 'phone' : 'email', v = a.phone || a.email, d = db(), u = me(); d.auth = d.auth || [];
+          /* fake.gone = id записи, которую удалили на сервере */
+          if (u && localStorage.getItem('fake.gone') === u.id) { return Promise.resolve({ data: {}, error: { status: 403, code: 'user_not_found', message: 'User from sub claim in JWT does not exist' } }); }
           if (localStorage.getItem(kind === 'phone' ? 'fake.sms' : 'fake.mail') === 'off') { return Promise.resolve({ data: {}, error: kind === 'phone' ? { code: 'sms_send_failed', message: 'Unsupported phone provider' } : { code: 'email_address_not_authorized', message: 'Email address not authorized' } }); }
           if (d.auth.some(function (x) { return x[kind] === v && x.id !== u.id; })) { return Promise.resolve({ data: {}, error: { code: kind + '_exists', message: 'A user with this ' + kind + ' has already been registered' } }); }
           localStorage.setItem('fake.pending', JSON.stringify({ kind: kind, v: v, mode: 'link' })); return Promise.resolve({ data: { user: u }, error: null });

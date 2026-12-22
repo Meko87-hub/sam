@@ -132,17 +132,22 @@
     /* Отправить код. Номер или почта уже есть у другой записи — это вход в неё с нового устройства. */
     authStart: function (kind, value) {
       function err(e) { var x = new Error((e && e.message) || 'ошибка'); x.code = e && e.code; x.noProvider = /provider|disabled|not.?authori[sz]ed|unsupported|sms_send_failed|smtp|error sending|not enabled|signups not allowed/i.test(String(x.message) + ' ' + String(x.code || '')); x.wait = /rate|too many|seconds|over_.*limit/i.test(String(x.message) + ' ' + String(x.code || '')); return x; }
-      return ready().then(function () {
+      /* Запись на устройстве есть, а на сервере её уже нет (удалена): выходим, заводим новую и пробуем ещё раз. */
+      function gone(e) { return /user_not_found|session_not_found|sub claim|does not exist|bad_jwt/i.test(String((e && e.code) || '') + ' ' + String((e && e.message) || '')); }
+      function fresh() { userPromise = null; return client.auth.signOut({ scope: 'local' }).then(ready, ready); }
+      function go(again) { return ready().then(function () {
         var attrs = {}; attrs[kind] = value;
         return client.auth.updateUser(attrs).then(function (r) {
           if (!r.error) { return { mode: 'link' }; }
+          if (!again && gone(r.error)) { return fresh().then(function () { return go(true); }); }
           if (/already|exists|registered|taken/i.test(String(r.error.message) + ' ' + String(r.error.code || ''))) {
             var o = kind === 'phone' ? { phone: value, options: { shouldCreateUser: false } } : { email: value, options: { shouldCreateUser: false } };
             return client.auth.signInWithOtp(o).then(function (s) { if (s.error) { throw err(s.error); } return { mode: 'login' }; });
           }
           throw err(r.error);
         });
-      });
+      }); }
+      return go(false);
     },
     authVerify: function (kind, value, code, mode) {
       var o = { token: code, type: kind === 'phone' ? (mode === 'login' ? 'sms' : 'phone_change') : (mode === 'login' ? 'email' : 'email_change') }; o[kind] = value;
