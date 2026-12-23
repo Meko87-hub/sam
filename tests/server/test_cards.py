@@ -84,8 +84,18 @@ try:
     ok('планшет: предпросмотр не шире 360 и по центру', pv['width']<=361 and abs(pv['x']+pv['width']/2-400)<4, str(pv))
     T.screenshot(path='/home/claude/wip/card_tablet.png')
     # все рисунки и все роли рисуются без ошибок
-    n=A.evaluate("(function(){var C=APP_CARDS,n=0;C.occasions.forEach(function(o){C.arts[o.id].forEach(function(a,i){C.roles.forEach(function(r){var x=C.node({occ:o,art:a,text:C.text(o.id,r.id,0,'Тест')});if(x.querySelector('svg')&&x.querySelector('.cd-text').textContent.length>20){n++;}});});});return n;})()")
-    ok('все сочетания повод × рисунок × роль рисуются', n==2*4*17, str(n))
+    n=A.evaluate("(function(){var C=APP_CARDS,n=0,all=0;C.occasions.forEach(function(o){C.arts[o.id].forEach(function(a,i){C.rolesOf(o.id).forEach(function(r){all++;var x=C.node({occ:o,art:a,text:C.text(o.id,r.id,0,'Тест')});if(x.querySelector('svg')&&x.querySelector('.cd-text').textContent.length>20){n++;}});});});return [n,all,C.occasions.length];})()")
+    ok('все сочетания повод × рисунок × роль рисуются', n[0]==n[1] and n[1]>300 and n[2]==7, str(n))
+    # новые поводы
+    A.evaluate("APP_CARDS.open({name:'Айна'}, false, function(t){window.__sent=t;})"); A.wait_for_timeout(300)
+    ok('семь поводов', A.locator('#cdOcc .cdp-chip').count()==7)
+    A.click('#cdRole >> text=Папа'); A.click('#cdOcc >> text=8 Марта'); A.wait_for_timeout(250)
+    ok('8 Марта: только женские роли, «Папа» сброшен на общее', A.locator('#cdRole .cdp-chip').count()==10 and A.locator('#cdRole >> text=Папа').count()==0 and 'Просто поздравить' in A.locator('#cdRole .cdp-chip.on').inner_text() and A.input_value('#cdText').startswith('Айна, с 8 Марта!'), A.input_value('#cdText')[:40])
+    for name,start in (('Рождество','Мамочка, с Рождеством!'),('Новруз','Мамочка, с праздником Новруз!'),('Курбан-байрам','Мамочка, с праздником Курбан-байрам!'),('Ораза-байрам','Мамочка, с праздником Ораза-байрам!')):
+        A.click('#cdOcc >> text='+name); A.wait_for_timeout(150); A.click('#cdRole >> text=Мама'); A.wait_for_timeout(150)
+        ok(name+': слова для мамы и три рисунка', A.input_value('#cdText').startswith(start) and A.locator('#cdArts .cdp-art').count()==3 and A.locator('#cdArts .cdp-art.soon').count()==1, A.input_value('#cdText')[:44])
+    t1=A.input_value('#cdText'); A.click('#cdOther'); A.wait_for_timeout(150); ok('«Другие слова» работают и там, где у роли один текст', A.input_value('#cdText')!=t1)
+    A.click('#cdSend'); A.wait_for_timeout(200); sent=A.evaluate("window.__sent"); ok('открытка Ораза-байрам упакована и читается обратно', sent.startswith('🌙 Открытка «С праздником Ораза-байрам»') and A.evaluate("t=>!!APP_CARDS.parse(t)",sent), sent[:44])
     ok('ошибок на странице нет', not errs, str(errs[:3]))
 finally:
     srv.terminate()

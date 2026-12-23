@@ -92,6 +92,99 @@
         '{n}, с Новым годом! Пусть новый год принесёт интересные проекты, надёжных партнёров и исполнение всех планов. Здоровья Вам и Вашим близким.'],
       coll: ['{n}, с Новым годом! Спасибо за совместную работу в этом году. Желаю Вам здоровья, успехов и побольше радостных событий.',
         '{n}, поздравляю Вас с Новым годом! Пусть работа спорится, а дома будут тепло и уют.']
+    },
+    xmas: {
+      any: ['{n}, с Рождеством! Пусть этот светлый праздник принесёт в дом мир, тепло и добрые вести.',
+        'С Рождеством, {n}! Желаю здоровья, душевного покоя и радости рядом с близкими.'],
+      mom: ['Мамочка, с Рождеством! Пусть в твоём сердце будет покой, в доме тепло, а здоровье крепким. Спасибо за твою доброту. Очень тебя люблю.'],
+      dad: ['Папа, с Рождеством! Желаю тебе здоровья, мира в душе и радости от каждого дня. Пусть этот светлый праздник согреет наш дом.'],
+      wife: ['Любимая, с Рождеством! Пусть этот светлый вечер подарит нам тепло и покой, а в нашем доме всегда живут любовь и согласие.'],
+      husband: ['Любимый, с Рождеством! Пусть в нашем доме всегда будут мир, тепло и любовь. Спасибо, что ты рядом.'],
+      girl: ['{n}, с Рождеством, любимая! Пусть этот светлый праздник исполнит твои самые добрые желания. Я рядом.'],
+      boy: ['{n}, с Рождеством, любимый! Пусть этот праздник принесёт тебе покой, радость и веру в лучшее. Я рядом.'],
+      daughter: ['Доченька, с Рождеством! Пусть в твоей жизни будет много света и добра, а рядом будут любящие люди. Мы тебя очень любим.'],
+      son: ['Сынок, с Рождеством! Пусть в твоей жизни будет много света, добрых людей и верных решений. Мы тебя очень любим.'],
+      sister: ['Сестрёнка, с Рождеством! Пусть этот светлый праздник принесёт тебе радость, покой и исполнение добрых желаний.'],
+      brother: ['Брат, с Рождеством! Мира твоему дому, здоровья тебе и твоим близким. Пусть этот праздник принесёт добрые перемены.'],
+      grandma: ['Бабушка, с Рождеством! Крепкого тебе здоровья, тепла и покоя. Спасибо за твою доброту и заботу о нас.'],
+      grandpa: ['Дедушка, с Рождеством! Здоровья тебе, бодрости и мира в душе. Мы тебя очень любим.'],
+      friendf: ['{n}, с Рождеством, подруга! Пусть этот светлый праздник принесёт в твой дом тепло, любовь и радость.'],
+      friendm: ['{n}, с Рождеством, друг! Мира твоему дому, здоровья и добрых событий в новом году.'],
+      boss: ['{n}, поздравляю Вас с Рождеством! Желаю Вам и Вашей семье здоровья, мира и благополучия.'],
+      coll: ['{n}, с Рождеством! Желаю Вам здоровья, душевного тепла и радости рядом с близкими.']
+    },
+    mar8: {
+      any: ['{n}, с 8 Марта! Желаю весеннего настроения, радости и исполнения желаний.',
+        'С 8 Марта, {n}! Пусть весна принесёт тепло, улыбки и добрые перемены.'],
+      mom: ['Мамочка, с 8 Марта! Ты самая добрая и красивая. Пусть весна подарит тебе здоровье, радость и много цветов. Очень тебя люблю.'],
+      wife: ['Любимая, с 8 Марта! Ты украшаешь каждый мой день. Пусть весна будет такой же прекрасной, как ты, а я постараюсь радовать тебя не только сегодня.'],
+      girl: ['{n}, с 8 Марта, любимая! Ты моя весна. Пусть твоя улыбка не гаснет, а желания сбываются.'],
+      daughter: ['Доченька, с 8 Марта! Ты наша весна и наша радость. Будь счастливой и любимой. Мы тебя очень любим.'],
+      sister: ['Сестрёнка, с 8 Марта! Пусть весна принесёт тебе любовь, радость и много цветов. Ты у меня самая лучшая.'],
+      grandma: ['Бабушка, с 8 Марта! Спасибо за твою доброту и заботу. Желаю здоровья, тепла и весеннего настроения.'],
+      friendf: ['{n}, с 8 Марта, подруга! Оставайся такой же красивой и светлой. Пусть весна принесёт любовь и приятные сюрпризы.'],
+      boss: ['{n}, поздравляю Вас с 8 Марта! Желаю Вам здоровья, весеннего настроения и успехов во всех начинаниях.'],
+      coll: ['{n}, с 8 Марта! Пусть весна принесёт Вам радость, тепло и много приятных событий.']
+    },
+    nowruz: {
+      any: ['{n}, с праздником Новруз! Пусть новая весна принесёт в дом достаток, здоровье и радость.',
+        'С Новрузом, {n}! Пусть вместе с весной придут добрые перемены, мир и благополучие.'],
+      mom: ['Мамочка, с праздником Новруз! Пусть весна принесёт тебе здоровье и радость, а наш дом всегда будет полной чашей. Очень тебя люблю.'],
+      dad: ['Папа, с праздником Новруз! Желаю тебе крепкого здоровья, сил и достатка в доме. Пусть новая весна будет доброй.'],
+      wife: ['Любимая, с праздником Новруз! Пусть весна принесёт в наш дом радость, достаток и согласие. Спасибо, что ты рядом.'],
+      husband: ['Любимый, с праздником Новруз! Пусть новая весна принесёт тебе силы и удачу, а в нашем доме всегда будут мир и достаток.'],
+      girl: ['{n}, с праздником Новруз, любимая! Пусть эта весна будет нашей и принесёт много счастливых дней.'],
+      boy: ['{n}, с праздником Новруз, любимый! Пусть весна принесёт тебе удачу и исполнение планов. Я рядом.'],
+      daughter: ['Доченька, с праздником Новруз! Пусть весна принесёт тебе радость, здоровье и исполнение желаний. Мы тебя очень любим.'],
+      son: ['Сынок, с праздником Новруз! Пусть новая весна принесёт тебе силы, успехи и верных друзей. Мы гордимся тобой.'],
+      sister: ['Сестрёнка, с праздником Новруз! Пусть весна принесёт тебе радость, любовь и добрые перемены.'],
+      brother: ['Брат, с праздником Новруз! Достатка твоему дому, здоровья тебе и твоим близким. Пусть весна будет щедрой.'],
+      grandma: ['Бабушка, с праздником Новруз! Крепкого тебе здоровья и долгих лет. Пусть за твоим столом всегда собирается вся семья.'],
+      grandpa: ['Дедушка, с праздником Новруз! Здоровья тебе, бодрости и долгих лет. Пусть весна принесёт радость.'],
+      friendf: ['{n}, с праздником Новруз, подруга! Пусть весна принесёт в твой дом радость, достаток и любовь.'],
+      friendm: ['{n}, с праздником Новруз, друг! Достатка твоему дому, здоровья и удачи во всех делах.'],
+      boss: ['{n}, поздравляю Вас с праздником Новруз! Желаю Вам и Вашей семье здоровья, благополучия и успехов.'],
+      coll: ['{n}, с праздником Новруз! Желаю Вам здоровья, достатка и добрых перемен вместе с весной.']
+    },
+    kurban: {
+      any: ['{n}, с праздником Курбан-байрам! Пусть Всевышний примет молитвы и добрые дела, а в доме будут мир и достаток.',
+        'Курбан-байрам мубарак, {n}! Мира, здоровья и благополучия всей семье.'],
+      mom: ['Мамочка, с праздником Курбан-байрам! Пусть Всевышний дарует тебе здоровье и долгие годы, а твои молитвы будут услышаны. Очень тебя люблю.'],
+      dad: ['Папа, с праздником Курбан-байрам! Пусть Всевышний дарует тебе здоровье, силы и долгие годы, а в нашем доме будут мир и достаток.'],
+      wife: ['Любимая, с праздником Курбан-байрам! Пусть Всевышний хранит нашу семью, а в доме всегда будут мир, согласие и достаток.'],
+      husband: ['Любимый, с праздником Курбан-байрам! Пусть Всевышний дарует тебе здоровье и силы, а нашей семье мир и благополучие.'],
+      girl: ['{n}, с праздником Курбан-байрам! Пусть этот светлый день принесёт тебе радость и душевный покой.'],
+      boy: ['{n}, с праздником Курбан-байрам! Пусть этот светлый день принесёт тебе радость, силы и душевный покой.'],
+      daughter: ['Доченька, с праздником Курбан-байрам! Пусть Всевышний хранит тебя и дарует счастливую судьбу. Мы тебя очень любим.'],
+      son: ['Сынок, с праздником Курбан-байрам! Пусть Всевышний хранит тебя и ведёт по верному пути. Мы гордимся тобой.'],
+      sister: ['Сестрёнка, с праздником Курбан-байрам! Мира твоему дому, здоровья тебе и твоим близким.'],
+      brother: ['Брат, с праздником Курбан-байрам! Мира и достатка твоему дому, здоровья тебе и твоей семье.'],
+      grandma: ['Бабушка, с праздником Курбан-байрам! Пусть Всевышний дарует тебе здоровье и долгие годы. Спасибо за твои молитвы о нас.'],
+      grandpa: ['Дедушка, с праздником Курбан-байрам! Пусть Всевышний дарует тебе здоровье и долгие годы. Мы тебя очень любим.'],
+      friendf: ['{n}, с праздником Курбан-байрам! Мира твоему дому, здоровья и благополучия твоей семье.'],
+      friendm: ['{n}, с праздником Курбан-байрам, друг! Мира и достатка твоему дому, здоровья тебе и твоим близким.'],
+      boss: ['{n}, поздравляю Вас с праздником Курбан-байрам! Желаю Вам и Вашей семье здоровья, мира и благополучия.'],
+      coll: ['{n}, с праздником Курбан-байрам! Желаю Вам здоровья, мира и достатка в доме.']
+    },
+    oraza: {
+      any: ['{n}, с праздником Ораза-байрам! Пусть Всевышний примет пост и молитвы, а в доме будут мир и радость.',
+        'Ораза-байрам мубарак, {n}! Здоровья, душевного покоя и благополучия всей семье.'],
+      mom: ['Мамочка, с праздником Ораза-байрам! Пусть Всевышний примет твой пост и молитвы, дарует здоровье и долгие годы. Очень тебя люблю.'],
+      dad: ['Папа, с праздником Ораза-байрам! Пусть Всевышний примет твой пост и молитвы, дарует здоровье и силы.'],
+      wife: ['Любимая, с праздником Ораза-байрам! Пусть этот светлый день принесёт в наш дом радость, мир и согласие.'],
+      husband: ['Любимый, с праздником Ораза-байрам! Пусть Всевышний хранит тебя и нашу семью, а в доме будут мир и достаток.'],
+      girl: ['{n}, с праздником Ораза-байрам! Пусть этот светлый день наполнит твоё сердце радостью.'],
+      boy: ['{n}, с праздником Ораза-байрам! Пусть этот светлый день принесёт тебе радость и душевный покой.'],
+      daughter: ['Доченька, с праздником Ораза-байрам! Пусть Всевышний хранит тебя и дарует много светлых дней. Мы тебя очень любим.'],
+      son: ['Сынок, с праздником Ораза-байрам! Пусть Всевышний хранит тебя и помогает во всех добрых делах.'],
+      sister: ['Сестрёнка, с праздником Ораза-байрам! Радости твоему дому, здоровья тебе и твоим близким.'],
+      brother: ['Брат, с праздником Ораза-байрам! Мира и достатка твоему дому, здоровья тебе и твоей семье.'],
+      grandma: ['Бабушка, с праздником Ораза-байрам! Пусть Всевышний примет твои молитвы и дарует здоровье и долгие годы.'],
+      grandpa: ['Дедушка, с праздником Ораза-байрам! Пусть Всевышний дарует тебе здоровье и долгие годы. Мы тебя очень любим.'],
+      friendf: ['{n}, с праздником Ораза-байрам! Радости и мира твоему дому, здоровья твоей семье.'],
+      friendm: ['{n}, с праздником Ораза-байрам, друг! Мира твоему дому, здоровья тебе и твоим близким.'],
+      boss: ['{n}, поздравляю Вас с праздником Ораза-байрам! Желаю Вам и Вашей семье здоровья, мира и благополучия.'],
+      coll: ['{n}, с праздником Ораза-байрам! Желаю Вам здоровья, радости и мира в доме.']
     }
   };
 
@@ -104,6 +197,12 @@
   function balloon(x, y, c1, c2, k) { return '<path d="M' + x + ' ' + (y + 46) + ' q' + (6 * k) + ' 40 ' + (-4 * k) + ' 90" stroke="rgba(255,255,255,0.55)" stroke-width="1.4" fill="none"/><ellipse cx="' + x + '" cy="' + y + '" rx="34" ry="44" fill="' + c1 + '"/><ellipse cx="' + (x - 11) + '" cy="' + (y - 15) + '" rx="9" ry="14" fill="' + c2 + '" opacity="0.55"/><path d="M' + (x - 6) + ' ' + (y + 43) + ' l6 9 l6 -9 z" fill="' + c1 + '"/>'; }
   function flower(x, y, s, c) { var o = '', i; for (i = 0; i < 6; i += 1) { o += '<ellipse cx="' + x + '" cy="' + (y - s) + '" rx="' + (s * 0.55) + '" ry="' + s + '" fill="' + c + '" opacity="0.92" transform="rotate(' + (i * 60) + ' ' + x + ' ' + y + ')"/>'; } return o + '<circle cx="' + x + '" cy="' + y + '" r="' + (s * 0.5) + '" fill="#FDE68A"/>'; }
   function flake(x, y, s) { var o = '', i; for (i = 0; i < 6; i += 1) { o += '<g transform="rotate(' + (i * 60) + ' ' + x + ' ' + y + ')"><line x1="' + x + '" y1="' + y + '" x2="' + x + '" y2="' + (y - s) + '" stroke="#E0F2FE" stroke-width="1.6" stroke-linecap="round"/><path d="M' + (x - s * 0.22) + ' ' + (y - s * 0.72) + ' L' + x + ' ' + (y - s * 0.52) + ' L' + (x + s * 0.22) + ' ' + (y - s * 0.72) + '" stroke="#E0F2FE" stroke-width="1.4" fill="none" stroke-linecap="round"/></g>'; } return o; }
+  function moon(x, y, R, bg) { return '<circle cx="' + x + '" cy="' + y + '" r="' + R + '" fill="#FDE68A"/><circle cx="' + (x + R * 0.38) + '" cy="' + (y - R * 0.14) + '" r="' + (R * 0.86) + '" fill="' + bg + '"/>'; }
+  function star5(x, y, R, c) { var o = '', i; for (i = 0; i < 10; i += 1) { var a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? R * 0.42 : R; o += (i ? 'L' : 'M') + (x + Math.cos(a) * q).toFixed(1) + ' ' + (y + Math.sin(a) * q).toFixed(1); } return '<path d="' + o + 'Z" fill="' + c + '"/>'; }
+  function mosque(c) { return '<g fill="' + c + '"><rect x="58" y="150" width="14" height="110"/><path d="M52 150 h26 l-13 -30z"/><rect x="328" y="150" width="14" height="110"/><path d="M322 150 h26 l-13 -30z"/><rect x="120" y="206" width="160" height="60"/><path d="M130 206 a70 62 0 0 1 140 0z"/><rect x="197" y="118" width="6" height="30"/><rect x="92" y="226" width="34" height="40"/><path d="M92 226 a17 16 0 0 1 34 0z"/><rect x="274" y="226" width="34" height="40"/><path d="M274 226 a17 16 0 0 1 34 0z"/><rect x="0" y="262" width="400" height="38"/></g>'; }
+  function lamp(x, y, s) { return '<line x1="' + x + '" y1="0" x2="' + x + '" y2="' + (y - 26 * s) + '" stroke="#FDE68A" stroke-width="1.5"/><circle cx="' + x + '" cy="' + (y + 6 * s) + '" r="' + (44 * s) + '" fill="#FBBF24" opacity="0.14"/><path d="M' + (x - 10 * s) + ' ' + (y - 26 * s) + ' h' + (20 * s) + ' l' + (8 * s) + ' ' + (14 * s) + ' h' + (-36 * s) + 'z" fill="#B45309"/><path d="M' + (x - 18 * s) + ' ' + (y - 12 * s) + ' h' + (36 * s) + ' l' + (-5 * s) + ' ' + (44 * s) + ' h' + (-26 * s) + 'z" fill="#FDE68A"/><path d="M' + (x - 18 * s) + ' ' + (y - 12 * s) + ' h' + (36 * s) + ' l' + (-5 * s) + ' ' + (44 * s) + ' h' + (-26 * s) + 'z M' + x + ' ' + (y - 12 * s) + ' v' + (44 * s) + '" fill="none" stroke="#B45309" stroke-width="' + (2.4 * s) + '"/><rect x="' + (x - 14 * s) + '" y="' + (y + 32 * s) + '" width="' + (28 * s) + '" height="' + (7 * s) + '" rx="2" fill="#B45309"/>'; }
+  function tulip(x, y, h, c, lean) { return '<path d="M' + x + ' ' + y + ' q' + (lean * 0.5) + ' ' + (-h * 0.5) + ' ' + lean + ' ' + (-h) + '" stroke="#34D399" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M' + x + ' ' + (y - h * 0.25) + ' q' + (-24) + ' ' + (-18) + ' ' + (-16) + ' ' + (-58) + ' q22 22 16 58z" fill="#10B981"/><path d="M' + (x + lean - 20) + ' ' + (y - h - 6) + ' q-4 -38 8 -46 q8 16 12 14 q4 2 12 -14 q12 8 8 46 q-20 16 -40 0z" fill="' + c + '"/><path d="M' + (x + lean) + ' ' + (y - h - 38) + ' q-9 14 -8 36 q8 6 16 0 q1 -22 -8 -36z" fill="#fff" opacity="0.22"/>'; }
+  function hills(c1, c2) { return '<path d="M0 232 q70 -40 150 -8 t250 -20 v96 h-400z" fill="' + c1 + '"/><path d="M0 262 q110 -34 220 -6 t180 -14 v58 h-400z" fill="' + c2 + '"/>'; }
   var ART = {
     bday: [
       { name: 'Шары', draw: function (id) { var r = rng(11); return svg('<defs><linearGradient id="G" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#312E81"/><stop offset="1" stop-color="#0F172A"/></linearGradient></defs><rect width="400" height="300" fill="url(#G)"/>' + stars(r, 40, '#C7D2FE') + confetti(r, 34) + balloon(120, 120, '#F472B6', '#FBCFE8', 1) + balloon(200, 92, '#FBBF24', '#FEF3C7', -1) + balloon(282, 126, '#38BDF8', '#BAE6FD', 1), id); } },
@@ -116,12 +215,43 @@
       { name: 'Снежинки', draw: function (id) { var r = rng(73); return svg('<defs><radialGradient id="G" cx="0.5" cy="0.4" r="0.85"><stop offset="0" stop-color="#1D4ED8"/><stop offset="0.6" stop-color="#1E1B4B"/><stop offset="1" stop-color="#020617"/></radialGradient></defs><rect width="400" height="300" fill="url(#G)"/>' + stars(r, 60, '#E0F2FE') + flake(200, 140, 72) + flake(88, 80, 34) + flake(318, 92, 40) + flake(106, 226, 28) + flake(304, 224, 34), id); } },
       { name: 'Шар', draw: function (id) { var r = rng(89); return svg('<defs><linearGradient id="G" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7F1D1D"/><stop offset="0.55" stop-color="#3B0764"/><stop offset="1" stop-color="#0B1026"/></linearGradient><radialGradient id="Gb" cx="0.35" cy="0.3" r="0.8"><stop offset="0" stop-color="#FDE68A"/><stop offset="0.45" stop-color="#F59E0B"/><stop offset="1" stop-color="#92400E"/></radialGradient></defs><rect width="400" height="300" fill="url(#G)"/>' + stars(r, 44, '#FDE68A') + '<path d="M40 0 q80 60 160 40 t160 -40" stroke="#065F46" stroke-width="14" fill="none" stroke-linecap="round"/><path d="M200 44 v40" stroke="#FDE68A" stroke-width="2"/><rect x="188" y="80" width="24" height="16" rx="4" fill="#FDE68A"/><circle cx="200" cy="170" r="76" fill="url(#Gb)"/><path d="M128 150 q72 30 144 0 M126 184 q74 30 148 0" stroke="#FEF3C7" stroke-width="3" fill="none" opacity="0.8"/><ellipse cx="172" cy="134" rx="18" ry="26" fill="#FFFBEB" opacity="0.35" transform="rotate(-24 172 134)"/>', id); } },
       { name: 'Полночь', soon: true, draw: function (id) { var r = rng(97), t = '', i; for (i = 0; i < 12; i += 1) { var a = i * 30 * Math.PI / 180; t += '<line x1="' + (200 + Math.sin(a) * 78).toFixed(1) + '" y1="' + (150 - Math.cos(a) * 78).toFixed(1) + '" x2="' + (200 + Math.sin(a) * 88).toFixed(1) + '" y2="' + (150 - Math.cos(a) * 88).toFixed(1) + '" stroke="#FDE68A" stroke-width="3" stroke-linecap="round"/>'; } return svg('<defs><linearGradient id="G" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#020617"/><stop offset="1" stop-color="#312E81"/></linearGradient></defs><rect width="400" height="300" fill="url(#G)"/>' + stars(r, 50, '#E0E7FF') + burst(70, 70, 44, '#F472B6', r) + burst(336, 78, 48, '#38BDF8', r) + '<circle cx="200" cy="150" r="96" fill="#0B1026" stroke="#FBBF24" stroke-width="4"/>' + t + '<line x1="200" y1="150" x2="200" y2="84" stroke="#FDE68A" stroke-width="5" stroke-linecap="round"/><line x1="200" y1="150" x2="200" y2="98" stroke="#F8FAFC" stroke-width="3" stroke-linecap="round" transform="rotate(-8 200 150)"/><circle cx="200" cy="150" r="6" fill="#FBBF24"/>', id); } }
+    ],
+    xmas: [
+      { name: 'Звезда', draw: function (id) { var r = rng(101); return svg('<defs><linearGradient id="G" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#020617"/><stop offset="1" stop-color="#1E3A8A"/></linearGradient></defs><rect width="400" height="300" fill="url(#G)"/>' + stars(r, 56, '#E0F2FE') + '<path d="M200 0 L206 78 L200 250 L194 78Z" fill="#FDE68A" opacity="0.22"/><circle cx="200" cy="76" r="46" fill="#FDE68A" opacity="0.12"/>' + star5(200, 76, 26, '#FDE68A') + hills('#DBEAFE', '#F8FAFC') + '<path d="M286 226 l14 -30 l14 30z M298 240 l-18 0 l18 -34 l18 34z" fill="#065F46"/><path d="M92 236 l12 -26 l12 26z" fill="#065F46"/><rect x="150" y="222" width="34" height="24" fill="#78350F"/><path d="M144 224 l23 -18 l23 18z" fill="#B45309"/><rect x="162" y="230" width="10" height="16" fill="#FDE68A"/>', id); } },
+      { name: 'Свеча', draw: function (id) { var r = rng(113); return svg('<defs><radialGradient id="G" cx="0.5" cy="0.4" r="0.8"><stop offset="0" stop-color="#7C2D12"/><stop offset="0.55" stop-color="#1E1B4B"/><stop offset="1" stop-color="#020617"/></radialGradient></defs><rect width="400" height="300" fill="url(#G)"/>' + stars(r, 34, '#FDE68A') + '<circle cx="200" cy="98" r="64" fill="#FBBF24" opacity="0.14"/><ellipse cx="200" cy="96" rx="13" ry="24" fill="#FB923C"/><ellipse cx="200" cy="102" rx="6" ry="13" fill="#FEF3C7"/><rect x="182" y="120" width="36" height="118" rx="6" fill="#F8FAFC"/><path d="M182 132 q8 14 14 0 q6 -8 10 6 q6 10 12 -6 v-12 h-36z" fill="#E2E8F0"/><path d="M96 252 q60 -40 104 -14 q44 -26 104 14" stroke="#065F46" stroke-width="16" fill="none" stroke-linecap="round"/><path d="M120 246 q40 -26 80 -8 M280 246 q-40 -26 -80 -8" stroke="#047857" stroke-width="7" fill="none" stroke-linecap="round"/><circle cx="150" cy="240" r="8" fill="#DC2626"/><circle cx="252" cy="238" r="8" fill="#DC2626"/><circle cx="200" cy="246" r="7" fill="#FBBF24"/>', id); } },
+      { name: 'Зимняя ночь', soon: true, draw: function (id) { var r = rng(127); return svg('<defs><linearGradient id="G" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0B1026"/><stop offset="1" stop-color="#312E81"/></linearGradient></defs><rect width="400" height="300" fill="url(#G)"/>' + stars(r, 60, '#E0E7FF') + moon(300, 70, 30, '#141a3d') + hills('#C7D2FE', '#EEF2FF') + flake(90, 80, 26) + flake(180, 50, 18), id); } }
+    ],
+    mar8: [
+      { name: 'Тюльпаны', draw: function (id) { var r = rng(131); return svg('<defs><linearGradient id="G" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9D174D"/><stop offset="0.6" stop-color="#6D28D9"/><stop offset="1" stop-color="#1E1B4B"/></linearGradient></defs><rect width="400" height="300" fill="url(#G)"/>' + stars(r, 26, '#FBCFE8') + tulip(150, 300, 150, '#FB7185', -18) + tulip(200, 300, 180, '#FBBF24', 0) + tulip(250, 300, 150, '#F472B6', 18) + tulip(110, 300, 110, '#C4B5FD', -26) + tulip(290, 300, 110, '#FDA4AF', 26), id); } },
+      { name: 'Восьмёрка', draw: function (id) { var r = rng(149), o = '', i, c = ['#F472B6', '#FB7185', '#FBCFE8', '#FDE68A', '#C4B5FD']; for (i = 0; i < 14; i += 1) { var a = i / 14 * Math.PI * 2; o += flower(200 + Math.cos(a) * 44, 100 + Math.sin(a) * 40, 11, c[i % 5]); } for (i = 0; i < 16; i += 1) { var b = i / 16 * Math.PI * 2; o += flower(200 + Math.cos(b) * 58, 198 + Math.sin(b) * 52, 12, c[(i + 2) % 5]); } return svg('<defs><radialGradient id="G" cx="0.5" cy="0.45" r="0.85"><stop offset="0" stop-color="#BE185D"/><stop offset="0.6" stop-color="#581C87"/><stop offset="1" stop-color="#0F172A"/></radialGradient></defs><rect width="400" height="300" fill="url(#G)"/>' + stars(r, 30, '#FBCFE8') + o, id); } },
+      { name: 'Весенний букет', soon: true, draw: function (id) { var r = rng(157); return svg('<defs><linearGradient id="G" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4C1D95"/><stop offset="1" stop-color="#831843"/></linearGradient></defs><rect width="400" height="300" fill="url(#G)"/>' + stars(r, 24, '#FDE68A') + flower(150, 130, 30, '#FDE68A') + flower(250, 130, 30, '#FBCFE8') + flower(200, 90, 34, '#F472B6') + flower(200, 180, 26, '#C4B5FD'), id); } }
+    ],
+    nowruz: [
+      { name: 'Ростки', draw: function (id) { var r = rng(163), g = '', i; for (i = 0; i < 26; i += 1) { var x = 132 + i * 5.4, h = 60 + r() * 46, k = (r() - 0.5) * 22; g += '<path d="M' + x.toFixed(1) + ' 206 q' + (k / 2).toFixed(1) + ' ' + (-h / 2).toFixed(1) + ' ' + k.toFixed(1) + ' ' + (-h).toFixed(1) + '" stroke="' + (i % 2 ? '#4ADE80' : '#22C55E') + '" stroke-width="3.2" fill="none" stroke-linecap="round"/>'; } return svg('<defs><linearGradient id="G" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0C4A6E"/><stop offset="0.6" stop-color="#065F46"/><stop offset="1" stop-color="#052E16"/></linearGradient></defs><rect width="400" height="300" fill="url(#G)"/>' + stars(r, 26, '#FEF9C3') + '<circle cx="320" cy="64" r="56" fill="#FDE68A" opacity="0.14"/><circle cx="320" cy="64" r="30" fill="#FDE68A"/>' + g + '<path d="M112 204 h176 q-6 52 -44 62 h-88 q-38 -10 -44 -62z" fill="#B45309"/><path d="M112 204 h176 v10 h-176z" fill="#92400E"/><path d="M124 222 q76 22 152 0" stroke="#DC2626" stroke-width="9" fill="none"/><path d="M196 226 l-16 26 M204 226 l16 26" stroke="#DC2626" stroke-width="7" stroke-linecap="round"/><circle cx="200" cy="226" r="8" fill="#EF4444"/>', id); } },
+      { name: 'Весна в горах', draw: function (id) { var r = rng(173); return svg('<defs><linearGradient id="G" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0369A1"/><stop offset="0.7" stop-color="#7DD3FC"/><stop offset="1" stop-color="#FDE68A"/></linearGradient></defs><rect width="400" height="300" fill="url(#G)"/><circle cx="200" cy="150" r="80" fill="#FEF3C7" opacity="0.35"/><circle cx="200" cy="150" r="44" fill="#FDE68A"/><path d="M0 220 l80 -86 l56 60 l64 -92 l70 96 l50 -52 l80 74 v80 h-400z" fill="#1E3A8A" opacity="0.75"/><path d="M186 124 l14 -22 l16 24 l-10 -6 l-8 8 l-6 -8z M68 150 l12 -16 l12 16 l-8 -4 l-6 6z" fill="#F8FAFC"/>' + hills('#16A34A', '#22C55E') + flower(70, 262, 10, '#F472B6') + flower(130, 276, 9, '#FDE68A') + flower(260, 270, 10, '#FB7185') + flower(330, 258, 9, '#F8FAFC') + flower(200, 284, 8, '#C4B5FD'), id); } },
+      { name: 'Цветущий сад', soon: true, draw: function (id) { var r = rng(181), o = '', i; for (i = 0; i < 18; i += 1) { o += flower(40 + r() * 320, 40 + r() * 200, 9 + r() * 8, ['#FBCFE8', '#F8FAFC', '#F472B6'][i % 3]); } return svg('<defs><linearGradient id="G" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0C4A6E"/><stop offset="1" stop-color="#14532D"/></linearGradient></defs><rect width="400" height="300" fill="url(#G)"/><path d="M60 300 q40 -120 140 -160 q80 -30 150 -110" stroke="#78350F" stroke-width="10" fill="none" stroke-linecap="round"/>' + o, id); } }
+    ],
+    kurban: [
+      { name: 'Мечеть', draw: function (id) { var r = rng(191); return svg('<defs><linearGradient id="G" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#020617"/><stop offset="0.6" stop-color="#134E4A"/><stop offset="1" stop-color="#B45309"/></linearGradient></defs><rect width="400" height="300" fill="url(#G)"/>' + stars(r, 60, '#FEF9C3') + moon(300, 70, 30, '#06121f') + star5(262, 46, 8, '#FDE68A') + mosque('#020617') + '<rect x="186" y="232" width="28" height="34" rx="14" fill="#FBBF24" opacity="0.85"/><rect x="140" y="236" width="14" height="22" rx="7" fill="#FBBF24" opacity="0.7"/><rect x="246" y="236" width="14" height="22" rx="7" fill="#FBBF24" opacity="0.7"/>', id); } },
+      { name: 'Фонарь', draw: function (id) { var r = rng(197); return svg('<defs><radialGradient id="G" cx="0.5" cy="0.5" r="0.8"><stop offset="0" stop-color="#065F46"/><stop offset="0.6" stop-color="#042F2E"/><stop offset="1" stop-color="#020617"/></radialGradient></defs><rect width="400" height="300" fill="url(#G)"/>' + stars(r, 50, '#FEF9C3') + lamp(200, 150, 1.7) + lamp(96, 96, 0.9) + lamp(304, 104, 0.9) + star5(60, 220, 9, '#FDE68A') + star5(340, 232, 9, '#FDE68A'), id); } },
+      { name: 'Золотая ночь', soon: true, draw: function (id) { var r = rng(199); return svg('<defs><linearGradient id="G" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#422006"/><stop offset="1" stop-color="#020617"/></linearGradient></defs><rect width="400" height="300" fill="url(#G)"/>' + stars(r, 70, '#FDE68A') + moon(200, 130, 70, '#221206') + star5(250, 96, 14, '#FDE68A'), id); } }
+    ],
+    oraza: [
+      { name: 'Полумесяц', draw: function (id) { var r = rng(211); return svg('<defs><linearGradient id="G" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1E1B4B"/><stop offset="0.65" stop-color="#4C1D95"/><stop offset="1" stop-color="#BE185D"/></linearGradient></defs><rect width="400" height="300" fill="url(#G)"/>' + stars(r, 64, '#FEF9C3') + moon(200, 120, 62, '#2a1f66') + star5(246, 92, 13, '#FDE68A') + '<path d="M0 262 q100 -30 200 -8 t200 -10 v56 h-400z" fill="#0F172A"/>' + lamp(70, 110, 0.8) + lamp(330, 120, 0.8), id); } },
+      { name: 'Рассвет', draw: function (id) { var r = rng(223); return svg('<defs><linearGradient id="G" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1E3A8A"/><stop offset="0.6" stop-color="#F472B6"/><stop offset="1" stop-color="#FDE68A"/></linearGradient></defs><rect width="400" height="300" fill="url(#G)"/>' + stars(r, 30, '#F8FAFC') + '<circle cx="200" cy="262" r="96" fill="#FEF3C7" opacity="0.4"/>' + moon(92, 60, 20, '#263f8f') + mosque('#1E1B4B'), id); } },
+      { name: 'Праздничный стол', soon: true, draw: function (id) { var r = rng(227); return svg('<defs><linearGradient id="G" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1E1B4B"/><stop offset="1" stop-color="#7C2D12"/></linearGradient></defs><rect width="400" height="300" fill="url(#G)"/>' + stars(r, 44, '#FDE68A') + lamp(200, 120, 1.5) + '<ellipse cx="200" cy="262" rx="150" ry="20" fill="#B45309"/>', id); } }
     ]
   };
   var OCC = [
     { id: 'bday', name: 'День рождения', title: 'С днём рождения!', mark: '🎂' },
-    { id: 'ny', name: 'Новый год', title: 'С Новым годом!', mark: '🎄' }
+    { id: 'ny', name: 'Новый год', title: 'С Новым годом!', mark: '🎄' },
+    { id: 'xmas', name: 'Рождество', title: 'С Рождеством!', mark: '⭐' },
+    { id: 'mar8', name: '8 Марта', title: 'С 8 Марта!', mark: '🌷', roles: ['any', 'mom', 'wife', 'girl', 'daughter', 'sister', 'grandma', 'friendf', 'boss', 'coll'] },
+    { id: 'nowruz', name: 'Новруз', title: 'С праздником Новруз!', mark: '🌱' },
+    { id: 'kurban', name: 'Курбан-байрам', title: 'С праздником Курбан-байрам!', mark: '🌙' },
+    { id: 'oraza', name: 'Ораза-байрам', title: 'С праздником Ораза-байрам!', mark: '🌙' }
   ];
+  function rolesOf(o) { var x = occ(o); return x && x.roles ? ROLES.filter(function (r) { return x.roles.indexOf(r.id) >= 0; }) : ROLES; }
   function occ(id) { return OCC.filter(function (o) { return o.id === id; })[0] || null; }
   function art(o, i) { var list = ART[o] || []; return list[i] || list[0] || null; }
 
@@ -143,7 +273,7 @@
     return box;
   }
   function text(o, role, k, name) {
-    var list = (TEXTS[o] || {})[role] || (TEXTS[o] || {}).any || [''], t = list[k % list.length], n = String(name || '').trim().split(/\s+/)[0] || '';
+    var T = TEXTS[o] || {}, own = T[role] || [], list = role === 'any' || !own.length ? (T.any || ['']) : (own.length > 1 ? own : own.concat(T.any || [])), t = list[k % list.length], n = String(name || '').trim().split(/\s+/)[0] || '';
     if (n) { return t.replace(/\{n\}/g, n); }
     t = t.replace(/^\{n\}, /, '').replace(/, \{n\}/g, '').replace(/\{n\}/g, '');
     return t.charAt(0).toUpperCase() + t.slice(1);
@@ -151,7 +281,7 @@
 
   /* ---------- выбор открытки ---------- */
   var page = null, st = null, onSend = null;
-  function season() { var d = new Date(), m = d.getMonth() + 1, day = d.getDate(); return (m === 12 && day >= 15) || (m === 1 && day <= 7) ? 'ny' : 'bday'; }
+  function season() { var d = new Date(), m = d.getMonth() + 1, day = d.getDate(); if ((m === 12 && day >= 15) || (m === 1 && day <= 5)) { return 'ny'; } if (m === 3 && day >= 6 && day <= 8) { return 'mar8'; } if (m === 3 && day >= 20 && day <= 23) { return 'nowruz'; } return 'bday'; }
   function build() {
     if (page) { return; }
     page = el('section', 'cdp'); page.id = 'cdPick'; page.hidden = true; page.setAttribute('role', 'dialog'); page.setAttribute('aria-modal', 'true'); page.setAttribute('aria-label', 'Отправить открытку');
@@ -180,8 +310,8 @@
   function drawPrev() { var p = document.getElementById('cdPrev'); p.textContent = ''; p.appendChild(node({ occ: occ(st.occ), art: art(st.occ, st.art), text: (st.text || '').trim() })); }
   function draw() {
     var oc = document.getElementById('cdOcc'), rl = document.getElementById('cdRole'), ar = document.getElementById('cdArts');
-    oc.textContent = ''; OCC.forEach(function (o) { oc.appendChild(chip(o.mark + ' ' + o.name, o.id === st.occ, function () { if (st.occ === o.id) { return; } st.occ = o.id; st.art = 0; st.k = 0; if (!st.edited) { fillText(); } draw(); })); });
-    rl.textContent = ''; ROLES.forEach(function (r) { rl.appendChild(chip(r.name, r.id === st.role, function () { st.role = r.id; st.k = 0; st.edited = false; fillText(); draw(); })); });
+    oc.textContent = ''; OCC.forEach(function (o) { oc.appendChild(chip(o.mark + ' ' + o.name, o.id === st.occ, function () { if (st.occ === o.id) { return; } st.occ = o.id; st.art = 0; st.k = 0; if (!rolesOf(o.id).some(function (r) { return r.id === st.role; })) { st.role = 'any'; st.edited = false; } if (!st.edited) { fillText(); } draw(); })); });
+    rl.textContent = ''; rolesOf(st.occ).forEach(function (r) { rl.appendChild(chip(r.name, r.id === st.role, function () { st.role = r.id; st.k = 0; st.edited = false; fillText(); draw(); })); });
     ar.textContent = ''; (ART[st.occ] || []).forEach(function (a, i) {
       var b = el('button', 'cdp-art' + (i === st.art ? ' on' : '') + (a.soon ? ' soon' : '')); b.type = 'button'; b.setAttribute('aria-label', a.name + (a.soon ? ', появится позже' : '')); uid += 1; b.innerHTML = a.draw(uid);
       if (a.soon) { b.appendChild(el('span', 'cdp-soon', 'Скоро')); b.addEventListener('click', function () { if (window.APP_SAM && window.APP_SAM.toast) { window.APP_SAM.toast('Этот рисунок появится позже.'); } }); }
@@ -198,5 +328,5 @@
     fillText(); draw(); page.hidden = false; page.querySelector('.cdp-body').scrollTop = 0;
   }
   function close() { if (page) { page.hidden = true; } onSend = null; }
-  window.APP_CARDS = { open: open, back: function () { if (!page || page.hidden) { return false; } close(); return true; }, parse: parse, node: node, pack: pack, text: text, roles: ROLES, occasions: OCC, arts: ART };
+  window.APP_CARDS = { open: open, back: function () { if (!page || page.hidden) { return false; } close(); return true; }, parse: parse, node: node, pack: pack, text: text, rolesOf: rolesOf, roles: ROLES, occasions: OCC, arts: ART };
 }());
