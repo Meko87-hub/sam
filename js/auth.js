@@ -291,7 +291,7 @@
     $('auDone').disabled = true;
     SRV.accountSave({ country: country, region: place.region, city: city, phone: contact.kind === 'phone' ? contact.value : '', email: contact.kind === 'email' ? contact.value : '' })
       .catch(function (e) { if (e && e.noFn) { return null; } throw e; })
-      .then(function () { if (needPerm()) { askPerm(finish); } else { finish(); } })
+      .then(function () { return permOpen(); }).then(function (open) { if (open) { askPerm(finish); } else { finish(); } })
       .catch(function () { $('auDone').disabled = false; toast('Нет связи с сервером. Место не сохранено — попробуйте ещё раз.'); });
   }
   function finish() {
@@ -303,6 +303,18 @@
   /* ---------- разрешения устройства: один раз после регистрации ----------
      Каждое разрешение даёт сам телефон. Отказ ничего не ломает: функция попросит снова, когда понадобится. */
   function needPerm() { return !get('perm.asked', false) && (!navigator.webdriver || get('auth.test', false)); }
+  /* Спрашивать ли вообще: если телефон уже знает ответ по каждому пункту (разрешено или запрещено), окно не показываем.
+     Так человек видит его один раз на устройстве, а не после каждого входа. */
+  function permOpen() {
+    if (!needPerm()) { return Promise.resolve(false); }
+    var q = function (name) { return navigator.permissions && navigator.permissions.query ? navigator.permissions.query({ name: name }).then(function (r) { return r.state; }, function () { return 'prompt'; }) : Promise.resolve('prompt'); };
+    return Promise.all([q('microphone'), q('camera')]).then(function (r) {
+      var push = window.Notification ? Notification.permission : 'denied';
+      var open = r[0] === 'prompt' || r[1] === 'prompt' || push === 'default';
+      if (!open) { put('perm.asked', true); }
+      return open;
+    });
+  }
   var permNext = null, PERM_ON = { granted: 1 }, PST = {};
   function pmark(k, st) {
     PST[k] = st; var row = document.querySelector('.au-pm[data-p="' + k + '"]'); if (!row) { return; }
@@ -313,19 +325,25 @@
     navigator.permissions.query({ name: name }).then(function (r) { if (r.state !== 'prompt') { pmark(k, r.state); } }).catch(function () { /* браузер не сообщает */ });
   }
   function askPerm(next) {
-    permNext = next || null; PST = {}; ['mic', 'push'].forEach(function (k) { pmark(k, ''); });
-    pquery('microphone', 'mic'); if (window.Notification) { pmark('push', Notification.permission === 'granted' ? 'granted' : (Notification.permission === 'denied' ? 'denied' : '')); } else { pmark('push', 'none'); }
+    permNext = next || null; PST = {}; ['mic', 'cam', 'push'].forEach(function (k) { pmark(k, ''); });
+    pquery('microphone', 'mic'); pquery('camera', 'cam'); if (window.Notification) { pmark('push', Notification.permission === 'granted' ? 'granted' : (Notification.permission === 'denied' ? 'denied' : '')); } else { pmark('push', 'none'); }
     $('auPermNote').textContent = ''; $('auPermGo').disabled = false; $('auPermGo').textContent = 'Разрешить'; $('auPermSkip').hidden = false;
     if ($('auth').hidden) { $('auth').hidden = false; document.documentElement.classList.add('au-open'); }
     step('auPerm');
   }
-  /* Камеру и место здесь не спрашиваем: телефон спросит их в момент, когда они понадобятся. */
+  /* Микрофон и камеру спрашиваем вместе: телефон показывает один вопрос на оба. Место — позже, когда понадобится. */
   function media() {
-    if (PST.mic === 'granted') { return Promise.resolve(); }
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { pmark('mic', 'none'); return Promise.resolve(); }
-    pmark('mic', 'wait');
-    return navigator.mediaDevices.getUserMedia({ audio: true }).then(function (s) { s.getTracks().forEach(function (t) { t.stop(); }); pmark('mic', 'granted'); })
-      .catch(function () { pmark('mic', 'denied'); });
+    var needMic = PST.mic !== 'granted', needCam = PST.cam !== 'granted';
+    if (!needMic && !needCam) { return Promise.resolve(); }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { if (needMic) { pmark('mic', 'none'); } if (needCam) { pmark('cam', 'none'); } return Promise.resolve(); }
+    var stop = function (st) { st.getTracks().forEach(function (t) { t.stop(); }); };
+    var one = function (k, c) { pmark(k, 'wait'); return navigator.mediaDevices.getUserMedia(c).then(function (st) { stop(st); pmark(k, 'granted'); }, function (e) { pmark(k, e && (e.name === 'NotFoundError' || e.name === 'OverconstrainedError') ? 'none' : 'denied'); }); };
+    if (needMic && needCam) {
+      pmark('mic', 'wait'); pmark('cam', 'wait');
+      return navigator.mediaDevices.getUserMedia({ audio: true, video: true }).then(function (st) { stop(st); pmark('mic', 'granted'); pmark('cam', 'granted'); },
+        function () { return one('mic', { audio: true }).then(function () { return one('cam', { video: true }); }); });   // нет камеры или отказ: спрашиваем по одному
+    }
+    return needMic ? one('mic', { audio: true }) : one('cam', { video: true });
   }
   function notif() {
     if (PST.push === 'granted' || PST.push === 'none' || !window.APP_PUSH) { return Promise.resolve(); }
@@ -337,7 +355,7 @@
     if ($('auPermGo').textContent === 'Готово') { permDone(); return; }
     $('auPermGo').disabled = true; $('auPermSkip').hidden = true; $('auPermNote').textContent = 'Отвечайте на вопросы телефона…';
     media().then(notif).then(function () {
-      var off = ['mic', 'push'].filter(function (k) { return PST[k] === 'denied'; }).length;
+      var off = ['mic', 'cam', 'push'].filter(function (k) { return PST[k] === 'denied'; }).length;
       $('auPermNote').textContent = off ? 'Часть разрешений выключена. Включить их можно в настройках телефона: Приложения → СЭМ → Разрешения.' : 'Всё готово.';
       $('auPermGo').disabled = false; $('auPermGo').textContent = 'Готово';
     });
@@ -475,7 +493,7 @@
     SRV.isRegistered().then(function (v) {
       if (v === false) { repair(r); return; }
       if (r || v === true) {
-        if (get('terms.ver', '') === TERMS) { if (needPerm()) { askPerm(null); } return; }
+        if (get('terms.ver', '') === TERMS) { permOpen().then(function (open) { if (open) { askPerm(null); } }); return; }
         SRV.termsMine().then(function (t) { if (t === TERMS) { put('terms.ver', TERMS); } else if (t !== undefined) { askTerms(); } }).catch(function () {});
         return;
       }
@@ -505,7 +523,7 @@
 
   /* ---------- выход ---------- */
   /* На телефоне остаются только настройки устройства; всё личное уходит вместе со входом. */
-  var KEEP = /^(app\.|orb\.|fake\.|auth\.seen$|auth\.mail$|chat\.(emoji|reacthint|starhint)$|sam\.(voice|wake)$|feed\.tab$)/;
+  var KEEP = /^(app\.|orb\.|fake\.|auth\.seen$|auth\.mail$|perm\.asked$|push\.later$|chat\.(emoji|reacthint|starhint)$|sam\.(voice|wake)$|feed\.tab$)/;
   function mask(ct) {
     if (ct && ct.phone) { var d = String(ct.phone).replace(/\D/g, ''); return 'номеру +' + d.slice(0, Math.max(3, d.length - 6)) + '••••' + d.slice(-2); }
     if (ct && ct.email) { var m = String(ct.email).split('@'); return 'почте ' + m[0].slice(0, 2) + '•••@' + (m[1] || ''); }

@@ -21,6 +21,12 @@ def names(pg): return pg.locator('.pe-item .pe-mid strong').all_inner_texts()
 STUB="""
 (() => {
   let saved = null;
+  /* телефон ещё не спрашивали про уведомления: ответ появляется только после вопроса */
+  try { if (Notification.permission === 'granted') {
+    let np = localStorage.getItem('stub.np') || 'default'; const rq = Notification.requestPermission.bind(Notification);
+    Object.defineProperty(Notification, 'permission', { configurable: true, get: () => np });
+    Notification.requestPermission = () => rq().then(p => { np = p; localStorage.setItem('stub.np', p); return p; });
+  } } catch (e) {}
   const fake = { endpoint: 'https://fcm.example/send/xyz', toJSON() { return { endpoint: this.endpoint, keys: { p256dh: 'B'.repeat(87), auth: 'a'.repeat(22) } }; }, unsubscribe() { saved = null; localStorage.removeItem('stub.sub'); return Promise.resolve(true); } };
   try { if (localStorage.getItem('stub.sub')) { saved = fake; } } catch (e) {}
   if (window.PushManager) {

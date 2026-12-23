@@ -14,11 +14,21 @@
 
   function state() { if (!SUP) { return 'unsupported'; } if (Notification.permission === 'denied') { return 'denied'; } return on ? 'on' : 'off'; }
   function save(sub) { var j = sub.toJSON(); return SRV.pushSave(j.endpoint, j.keys.p256dh, j.keys.auth).then(function () { put('push.saved', j.endpoint); }); }
+  var quiet = false;   // идёт тихая подписка: плашку не показываем
   function refresh() {
     if (!reg) { paint(); return; }
     reg.pushManager.getSubscription().then(function (s) {
       on = !!s && Notification.permission === 'granted';
       if (on && get('push.saved', '') !== s.endpoint) { save(s).catch(function () {}); }
+      /* Телефон уже разрешил уведомления, а подписки нет (после выхода она снимается): подписываемся сами,
+         без вопросов и без плашки. Спрашивать человека второй раз незачем. */
+      if (!s && Notification.permission === 'granted' && !quiet) {
+        quiet = true; paint();
+        SRV.registered().then(function (v) { if (v !== true) { quiet = false; paint(); return null; }   // гостю уведомления не положены
+          return SRV.pushKey().then(function (key) { return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes(key) }); }).then(save).then(function () { on = true; quiet = false; paint(); }); })
+          .catch(function () { quiet = false; paint(); });
+        return;
+      }
       paint();
     }).catch(paint);
   }
@@ -46,7 +56,8 @@
   function paint() {
     var bar = $('pushBar'); if (!bar) { return; }
     var later = get('push.later', 0);
-    bar.hidden = !(state() === 'off' && Date.now() - later > 3 * 86400000);
+    /* плашка — только когда телефон ещё не спрашивали; запрещено или уже разрешено — молчим */
+    bar.hidden = quiet || !(state() === 'off' && SUP && Notification.permission === 'default' && Date.now() - later > 3 * 86400000);
   }
   /* открыть нужный чат по нажатию на уведомление */
   /* Скачана новая версия приложения. Если человек только открыл приложение и ничего не трогал — обновляемся сразу.

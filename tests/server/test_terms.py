@@ -47,11 +47,11 @@ try:
         if A.is_enabled('#auDone'): break
         if ch.count(): ch.first.click(); A.wait_for_timeout(200)
     A.click('#auDone'); A.wait_for_timeout(900)
-    ok('после регистрации — шаг «Разрешения»: микрофон и уведомления, камера и место — позже', A.is_visible('#auPerm') and A.locator('.au-pm').count()==2 and 'при первом видеозвонке' in A.inner_text('#auPerm') and 'стандартные настройки' in A.inner_text('#auPerm') and 'в настройках' in A.inner_text('#auPerm'))
+    ok('после регистрации — шаг «Разрешения»: микрофон, камера и уведомления; место — позже', A.is_visible('#auPerm') and A.locator('.au-pm').count()==3 and 'Только в этот раз' in A.inner_text('#auPerm'))
     A.evaluate("window.APP_NAV.back()"); ok('назад не закрывает разрешения', A.is_visible('#auPerm')); A.screenshot(path='shots/perm_ask.png')
     A.click('#auPermGo'); A.wait_for_timeout(900)
-    ok('после ответов: микрофон и уведомления разрешены', A.locator('.au-pm.granted').count()==2 and A.inner_text('#auPermGo')=='Готово', A.inner_text('#auPerms').replace('\n',' | '))
-    ok('камера не спрашивалась, микрофон выключен сразу', A.evaluate("window.__tracksStopped")==1); A.screenshot(path='shots/perm_done.png')
+    ok('после ответов: микрофон, камера и уведомления разрешены', A.locator('.au-pm.granted').count()==3 and A.inner_text('#auPermGo')=='Готово', A.inner_text('#auPerms').replace('\n',' | '))
+    ok('микрофон и камера выключены сразу после ответа', A.evaluate("window.__tracksStopped")>=1); A.screenshot(path='shots/perm_done.png')
     A.click('#auPermGo'); A.wait_for_timeout(600); ok('после регистрации вход закрыт', A.is_hidden('#auth'))
     A.reload(); A.wait_for_timeout(1500); ok('повторный запуск: вход не просит, условия не спрашивает', A.is_hidden('#auth') and A.is_hidden('#termsAsk'))
     # новая редакция
