@@ -252,6 +252,10 @@
     if (shop) { btns.push(action('Открыть страницу', function () { leave(); window.APP_BIZ.view(shop); }, true)); }
     else if (mine.indexOf(p.id) >= 0 && p.vurl) { btns.push(action('Видео для TikTok', function () { shareVideo(isAd ? (p.title || name) : name, p.vurl, plink(p)); }, true)); }
     else if (mine.indexOf(p.id) < 0) { btns.push(action('Написать', function () { leave(); window.APP_CHAT.openWith(man); }, true)); btns.push(action('Страница', function () { leave(); window.APP_ME.show(man); })); }
+    /* товар можно положить в корзину; у своих объявлений кнопки нет */
+    var urlOnly = function (s) { s = String(s || ''); return /^https?:/.test(s) && s.length < 400 ? s : ''; };
+    var cartBtn = (isAd && mine.indexOf(p.id) < 0 && window.APP_CART) ? window.APP_CART.button(p, shop ? { kind: 'shop', id: shop.id, name: shop.name, photo: urlOnly(shop.url) } : { kind: 'man', id: man.id, name: man.name, photo: urlOnly(man.photo) }) : null;
+    if (cartBtn) { btns.splice(Math.min(1, btns.length), 0, cartBtn); }
     var wideOf = function (f) { var z = /_(\d+)x(\d+)\./.exec(f || ''); return !!z && +z[1] > +z[2] * 1.150; };
     var c = card({ key: p.id, link: plink(p), photo: p.url, video: p.vurl || '', wide: wideOf(p.photo), more: (p.more || []).map(function (x) { return { url: x.url, wide: wideOf(x.file) }; }), title: isAd ? (p.title || tp.name) : name, tag: shop ? 'Дело' : '', gold: !!shop,
       sub: [isAd ? name : '', isAd ? String(p.sub).split(' › ').pop() : tp.name, placeOf(p), ago(p.created_at)].filter(Boolean).join(' · '), price: price, facts: isAd ? facts.slice(0, 8) : null, body: p.body, buttons: btns });
