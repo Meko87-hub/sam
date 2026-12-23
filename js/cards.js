@@ -272,8 +272,22 @@
     box.appendChild(el('p', 'cd-text', c.text));
     return box;
   }
+  /* Сколько готовых поздравлений у повода и адресата: написанные целиком + 20 собранных из запаса слов (js/cardtexts.js). */
+  var MORE = 20;
+  function base(o, role) { var T = TEXTS[o] || {}, own = T[role] || []; return role === 'any' || !own.length ? (T.any || ['']) : own; }
+  function pool(o, role) { var X = window.APP_CARDTEXTS, g = X && X.group[role], b = X && X.body[o] && X.body[o][g]; return b && b.length >= 5 ? { X: X, g: g, b: b } : null; }
+  function total(o, role) { return base(o, role).length + (pool(o, role) ? MORE : 0); }
+  function made(o, role, j) {
+    var p = pool(o, role), X = p.X, b = p.b, n = b.length, i = j % n, d = 1 + Math.floor(j / n) % (n - 1), s1 = b[i], s2 = b[(i + d) % n];
+    var ad = X.addr[role] || ['{n}'], gr = X.greet[p.g === 'formal' ? 'formal' : (p.g === 'any' ? 'any' : (p.g === 'child' ? 'we' : 'inf'))], cl = X.close[role] || X.close.any;
+    var what = occ(o).title.replace(/!$/, ''); what = what.charAt(0).toLowerCase() + what.slice(1);
+    var both = s1 + ' ' + s2, c = (j * 3) % cl.length, tries = 0;
+    function clash(x) { return (/^Спасибо/.test(x) && /Спасибо|Благодарю/.test(both)) || ['доров', 'рядом', 'горд', 'люб', 'радост'].some(function (w) { return x.indexOf(w) >= 0 && both.indexOf(w) >= 0; }); }
+    while (clash(cl[c]) && tries < cl.length) { c = (c + 1) % cl.length; tries += 1; }
+    return ad[j % ad.length] + ', ' + gr[(j + Math.floor(j / 3)) % gr.length].replace('%', what) + ' ' + both + (clash(cl[c]) ? '' : ' ' + cl[c]);
+  }
   function text(o, role, k, name) {
-    var T = TEXTS[o] || {}, own = T[role] || [], list = role === 'any' || !own.length ? (T.any || ['']) : (own.length > 1 ? own : own.concat(T.any || [])), t = list[k % list.length], n = String(name || '').trim().split(/\s+/)[0] || '';
+    var own = base(o, role), all = total(o, role), i = ((k % all) + all) % all, t = i < own.length ? own[i] : made(o, role, i - own.length), n = String(name || '').trim().split(/\s+/)[0] || '';
     if (n) { return t.replace(/\{n\}/g, n); }
     t = t.replace(/^\{n\}, /, '').replace(/, \{n\}/g, '').replace(/\{n\}/g, '');
     return t.charAt(0).toUpperCase() + t.slice(1);
@@ -294,7 +308,7 @@
     body.appendChild(el('h3', 'cdp-h', 'Рисунок')); var ar = el('div', 'cdp-arts'); ar.id = 'cdArts'; body.appendChild(ar);
     var prev = el('div', 'cdp-prev'); prev.id = 'cdPrev'; body.appendChild(prev);
     var row = el('div', 'cdp-row'); row.appendChild(el('h3', 'cdp-h', 'Слова'));
-    var other = el('button', 'cdp-other', 'Другие слова'); other.type = 'button'; other.id = 'cdOther'; other.addEventListener('click', function () { st.k += 1; st.edited = false; fillText(); draw(); }); row.appendChild(other); body.appendChild(row);
+    var other = el('button', 'cdp-other'); other.type = 'button'; other.id = 'cdOther'; other.appendChild(el('span', '', 'Другие слова')); var cnt = el('i', 'cdp-cnt'); cnt.id = 'cdCnt'; other.appendChild(cnt); other.addEventListener('click', function () { st.k += 1; st.edited = false; fillText(); draw(); }); row.appendChild(other); body.appendChild(row);
     var ta = document.createElement('textarea'); ta.id = 'cdText'; ta.className = 'cdp-text'; ta.maxLength = 600; ta.rows = 5; ta.setAttribute('aria-label', 'Слова поздравления, их можно изменить');
     ta.addEventListener('input', function () { st.edited = true; st.text = ta.value; drawPrev(); check(); }); body.appendChild(ta);
     body.appendChild(el('small', 'cdp-note', 'Слова можно изменить под себя. Имя подставляется само.'));
@@ -305,7 +319,7 @@
     document.body.appendChild(page);
   }
   function chip(label, on, fn, cls) { var b = el('button', 'cdp-chip' + (on ? ' on' : '') + (cls ? ' ' + cls : ''), label); b.type = 'button'; b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.addEventListener('click', fn); return b; }
-  function fillText() { st.text = text(st.occ, st.role, st.k, st.name); document.getElementById('cdText').value = st.text; }
+  function fillText() { st.text = text(st.occ, st.role, st.k, st.name); document.getElementById('cdText').value = st.text; var all = total(st.occ, st.role); document.getElementById('cdCnt').textContent = (st.k % all + 1) + ' из ' + all; }
   function check() { document.getElementById('cdSend').disabled = !(st.text || '').trim(); }
   function drawPrev() { var p = document.getElementById('cdPrev'); p.textContent = ''; p.appendChild(node({ occ: occ(st.occ), art: art(st.occ, st.art), text: (st.text || '').trim() })); }
   function draw() {
@@ -328,5 +342,5 @@
     fillText(); draw(); page.hidden = false; page.querySelector('.cdp-body').scrollTop = 0;
   }
   function close() { if (page) { page.hidden = true; } onSend = null; }
-  window.APP_CARDS = { open: open, back: function () { if (!page || page.hidden) { return false; } close(); return true; }, parse: parse, node: node, pack: pack, text: text, rolesOf: rolesOf, roles: ROLES, occasions: OCC, arts: ART };
+  window.APP_CARDS = { open: open, back: function () { if (!page || page.hidden) { return false; } close(); return true; }, parse: parse, node: node, pack: pack, text: text, total: total, rolesOf: rolesOf, roles: ROLES, occasions: OCC, arts: ART };
 }());

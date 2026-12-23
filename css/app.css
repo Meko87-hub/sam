@@ -2643,6 +2643,7 @@ html.locked .bd-card { display: none; }
 .cdp-soon { position: absolute; inset: auto 0 0 0; padding: 3px 0; font-size: 11px; font-weight: 700; color: #0B1026; background: #FBBF24; text-align: center; }
 .cdp-prev { margin: 14px auto 0; width: 100%; max-width: 360px; }
 .cdp-row { margin-top: 12px; display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; }
+.cdp-cnt { margin-left: 8px; font-style: normal; font-weight: 500; font-size: 12px; opacity: 0.7; }
 .cdp-other { min-height: 40px; padding: 0 12px; border-radius: 12px; border: 1px solid rgba(125,211,252,0.5); background: transparent; color: #7DD3FC; font: inherit; font-size: 14px; font-weight: 600; }
 .cdp-text { width: 100%; padding: 12px 14px; border-radius: 14px; border: 1px solid rgba(186,230,253,0.22); background: rgba(15,23,42,0.6); color: #F1F5F9; font: inherit; font-size: 16px; line-height: 1.45; resize: vertical; }
 .cdp-text:focus { outline: none; border-color: #38BDF8; box-shadow: 0 0 0 3px rgba(56,189,248,0.22); }

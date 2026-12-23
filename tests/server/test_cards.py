@@ -95,6 +95,12 @@ try:
         A.click('#cdOcc >> text='+name); A.wait_for_timeout(150); A.click('#cdRole >> text=Мама'); A.wait_for_timeout(150)
         ok(name+': слова для мамы и три рисунка', A.input_value('#cdText').startswith(start) and A.locator('#cdArts .cdp-art').count()==3 and A.locator('#cdArts .cdp-art.soon').count()==1, A.input_value('#cdText')[:44])
     t1=A.input_value('#cdText'); A.click('#cdOther'); A.wait_for_timeout(150); ok('«Другие слова» работают и там, где у роли один текст', A.input_value('#cdText')!=t1)
+    r=A.evaluate("(function(){var C=APP_CARDS,min=99,bad=0;C.occasions.forEach(function(o){C.rolesOf(o.id).forEach(function(x){var n=C.total(o.id,x.id),s={},k,c=0;for(k=0;k<n;k++){var q=C.text(o.id,x.id,k,'Айна');if(!s[q]){s[q]=1;c++;}if(/\\{n\\}|%|undefined/.test(q)||q.length<60||q.length>590){bad++;}}if(c<min){min=c;}});});return [min,bad];})()")
+    ok('у каждого повода и адресата не меньше 20 разных поздравлений', r[0]>=20 and r[1]==0, r)
+    c=A.inner_text('#cdCnt'); ok('рядом с «Другие слова» виден счётчик вариантов', ' из ' in c and int(c.split(' из ')[1])>=20, c)
+    seen=set()
+    for i in range(21): seen.add(A.input_value('#cdText')); A.click('#cdOther'); A.wait_for_timeout(40)
+    ok('20 нажатий «Другие слова» — 21 разный текст', len(seen)==21, len(seen))
     A.click('#cdSend'); A.wait_for_timeout(200); sent=A.evaluate("window.__sent"); ok('открытка Ораза-байрам упакована и читается обратно', sent.startswith('🌙 Открытка «С праздником Ораза-байрам»') and A.evaluate("t=>!!APP_CARDS.parse(t)",sent), sent[:44])
     ok('ошибок на странице нет', not errs, str(errs[:3]))
 finally:
