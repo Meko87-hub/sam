@@ -2727,3 +2727,31 @@ html.au-wait .au { animation: none; }
 .od-sum { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 10px 12px 4px; font-size: 14.5px; } .od-sum strong { font-size: 16px; color: #FDE68A; text-align: right; }
 .od-asks { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 12px 2px; } .od-asks span { padding: 5px 10px; border-radius: 14px; background: rgba(56,189,248,0.14); border: 1px solid rgba(56,189,248,0.35); font-size: 13px; color: #BAE6FD; }
 .od-note { display: block; padding: 8px 12px 12px; font-size: 12.5px; color: #94A3B8; }
+
+/* состояние заказа, ответы продавца, «Мои заказы» */
+.od-state { margin: 8px 12px 0; padding: 7px 10px; border-radius: 10px; font-size: 13.5px; font-weight: 700; background: rgba(56,189,248,0.14); color: #BAE6FD; }
+.od-state.s-ok, .od-state.s-done { background: rgba(34,197,94,0.16); color: #86EFAC; } .od-state.s-no, .od-state.s-cancel { background: rgba(248,113,113,0.14); color: #FCA5A5; } .od-state.s-offer { background: rgba(251,191,36,0.16); color: #FDE68A; }
+.od-reply { display: flex; flex-direction: column; gap: 3px; margin: 8px 12px 0; padding: 8px 10px; border-radius: 10px; border: 1px dashed rgba(251,191,36,0.4); font-size: 14px; } .od-reply b { font-size: 12.5px; color: #FDE68A; }
+.od-acts { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 12px 0; }
+.od-act { flex: 1 1 auto; min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid rgba(186,230,253,0.3); background: transparent; color: #E2E8F0; font: inherit; font-size: 14.5px; font-weight: 600; }
+.od-act.main { border-color: transparent; background: #FBBF24; color: #0B1026; } .od-act.quiet { flex: 0 1 auto; border-color: transparent; color: #94A3B8; font-weight: 500; text-decoration: underline; } .od-act.sure { color: #FCA5A5; } .od-act:disabled { opacity: 0.5; }
+.odr { display: flex; flex-direction: column; gap: 4px; min-width: 200px; padding: 10px 12px; border-radius: 14px; background: #0F172A; border: 1px solid rgba(186,230,253,0.25); color: #F1F5F9; font-size: 14.5px; text-align: left; }
+.odr strong { font-size: 15.5px; } .odr small { margin-top: 2px; font-size: 12.5px; color: #94A3B8; }
+.odr.s-ok, .odr.s-done { border-color: rgba(34,197,94,0.5); } .odr.s-no, .odr.s-cancel { border-color: rgba(248,113,113,0.45); } .odr.s-offer { border-color: rgba(251,191,36,0.5); }
+.ors { position: fixed; inset: 0; z-index: 80; display: flex; align-items: flex-end; justify-content: center; background: rgba(2,6,23,0.7); }
+.ors[hidden] { display: none; }
+.ors-box { width: 100%; max-width: 560px; max-height: 88vh; overflow-y: auto; padding: 18px 16px calc(16px + env(safe-area-inset-bottom)); border-radius: 22px 22px 0 0; background: #0B1228; border: 1px solid rgba(186,230,253,0.18); border-bottom: 0; color: #F1F5F9; }
+.ors-h { display: block; font-size: 19px; } .ors-sub { margin: 6px 0 4px; font-size: 14px; line-height: 1.45; color: #94A3B8; }
+.ors-f { margin: 14px 0 8px; font-size: 14px; font-weight: 700; color: #BAE6FD; }
+.ors-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.ors-chip { min-height: 44px; padding: 0 14px; border-radius: 22px; border: 1px solid rgba(186,230,253,0.25); background: rgba(15,23,42,0.6); color: #E2E8F0; font: inherit; font-size: 15px; } .ors-chip.on { background: #FBBF24; border-color: #FBBF24; color: #0B1026; font-weight: 700; }
+.ors-in { width: 100%; min-height: 46px; margin-top: 8px; padding: 0 12px; border-radius: 12px; border: 1px solid rgba(186,230,253,0.22); background: rgba(2,6,23,0.6); color: #F1F5F9; font: inherit; font-size: 16px; } .ors-in:focus { outline: none; border-color: #38BDF8; }
+.ors-box .big-btn { margin-top: 16px; } .ors-x { display: block; width: 100%; min-height: 44px; margin-top: 6px; border: 0; background: transparent; color: #94A3B8; font: inherit; font-size: 15px; }
+.cartp-orders { margin-left: auto; min-height: 40px; padding: 0 12px; border-radius: 12px; border: 1px solid rgba(125,211,252,0.5); background: transparent; color: #7DD3FC; font: inherit; font-size: 14px; font-weight: 600; white-space: nowrap; }
+.orp { z-index: 62; }
+.orp-tabs { display: flex; gap: 8px; padding: 10px 16px 0; width: 100%; max-width: 620px; margin: 0 auto; }
+.orp-tabs button { flex: 1 1 0; min-height: 44px; border-radius: 14px; border: 1px solid rgba(186,230,253,0.2); background: transparent; color: #CBD5E1; font: inherit; font-size: 15px; font-weight: 600; } .orp-tabs button.on { background: #38BDF8; border-color: #38BDF8; color: #04121F; }
+.orp-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px; margin-bottom: 10px; border-radius: 16px; border: 1px solid rgba(186,230,253,0.16); background: rgba(15,23,42,0.55); color: #F1F5F9; font: inherit; text-align: left; }
+.orp-mid { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; } .orp-mid strong { font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .orp-mid span { font-size: 14px; color: #CBD5E1; }
+.orp-mid em { font-style: normal; font-size: 13px; font-weight: 700; color: #BAE6FD; } .orp-mid em.s-ok, .orp-mid em.s-done { color: #86EFAC; } .orp-mid em.s-no, .orp-mid em.s-cancel { color: #FCA5A5; } .orp-mid em.s-offer { color: #FDE68A; }
+.orp-row small { flex: 0 0 auto; font-size: 12.5px; color: #94A3B8; }

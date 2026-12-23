@@ -94,7 +94,8 @@
     var head = el('div', 'cartp-head'), back = el('button', 'icon-btn'); back.type = 'button'; back.id = 'cartBack'; back.setAttribute('aria-label', 'Закрыть корзину');
     back.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5.5L8 12l6.5 6.500"></path></svg>';
     back.addEventListener('click', close); head.appendChild(back);
-    var ttl = el('div', 'cartp-ttl'); ttl.appendChild(el('strong', '', 'Корзина')); var sub = el('span', '', ''); sub.id = 'cartSub'; ttl.appendChild(sub); head.appendChild(ttl); page.appendChild(head);
+    var ttl = el('div', 'cartp-ttl'); ttl.appendChild(el('strong', '', 'Корзина')); var sub = el('span', '', ''); sub.id = 'cartSub'; ttl.appendChild(sub); head.appendChild(ttl);
+    var mo = el('button', 'cartp-orders', 'Мои заказы'); mo.type = 'button'; mo.id = 'cartOrders'; mo.addEventListener('click', function () { if (window.APP_ORDERS) { window.APP_ORDERS.open(); } }); head.appendChild(mo); page.appendChild(head);
     var body = el('div', 'cartp-body'); body.id = 'cartBody'; page.appendChild(body);
     document.body.appendChild(page);
   }

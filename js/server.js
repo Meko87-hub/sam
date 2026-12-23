@@ -112,6 +112,19 @@
     person: function (id) { return ready().then(function () { return one(client.from('people').select('id, handle, name, city, about, photo, tags, seen_at').eq('id', id)); }); },
     /* Заказ из корзины: seller — { kind: 'shop' | 'man', id }. Возвращает { id, chat, person }. Нужен файл базы 45. */
     orderNew: function (seller, items, asks) { return rpcN('order_new', { pseller: seller.kind === 'shop' ? null : seller.id, pshop: seller.kind === 'shop' ? seller.id : null, pitems: items, pasks: asks || [] }); },
+    orderSet: function (id, status, reply) { return rpcN('order_set', { pid: id, pstatus: status, preply: reply || null }); },
+    /* Заказы по номерам — для карточек в чате. Чужие заказы сервер не отдаёт. */
+    orders: function (ids) { return ready().then(function () { return rows(client.from('orders').select('id, created_at, updated_at, buyer, seller, shop, chat_id, items, asks, status, reply').in('id', ids)); }).catch(function (e) { if (noCol(e) || /PGRST205|does not exist/i.test(String(e && e.code) + ' ' + String(e && e.message))) { e.noFn = true; } throw e; }); },
+    /* Все мои заказы (покупки и продажи) и страницы вторых сторон: { orders: [], people: { id: человек } } */
+    ordersMine: function () {
+      return ready().then(function (u) {
+        return rows(client.from('orders').select('id, created_at, updated_at, buyer, seller, shop, chat_id, items, asks, status, reply').order('created_at', { ascending: false }).limit(100)).then(function (list) {
+          var ids = []; list.forEach(function (o) { [o.buyer, o.seller].forEach(function (x) { if (x !== u.id && ids.indexOf(x) < 0) { ids.push(x); } }); });
+          if (!ids.length) { return { orders: list, people: {} }; }
+          return rows(client.from('people').select('id, handle, name, city, about, photo, tags, seen_at').in('id', ids)).then(function (pp) { var map = {}; pp.forEach(function (p) { map[p.id] = p; }); return { orders: list, people: map }; });
+        });
+      }).catch(function (e) { if (noCol(e) || /PGRST205|does not exist/i.test(String(e && e.code) + ' ' + String(e && e.message))) { e.noFn = true; } throw e; });
+    },
     openChat: function (otherId) {
       return ready().then(function () { return client.rpc('open_chat', { other: otherId }); }).then(function (r) { if (r.error) { fail(r.error); } return r.data; });
     },

@@ -191,7 +191,7 @@
   /* ---------- переписка ---------- */
   /* Коротко о сообщении: для цитаты, полоски ответа и закреплений. */
   var KIND_NAME = { photo: 'Фото', voice: 'Голосовое сообщение', file: 'Файл', music: 'Музыка', place: 'Место', contact: 'Контакт', call: 'Звонок' };
-  function oneLine(t) { t = String(t || ''); return /\n‹(card:[a-z0-9]+\.\d+(\.a)?|order:[0-9a-zA-Z-]{1,40})›\s*$/.test(t) ? t.split('\n')[0] : t; }
+  function oneLine(t) { t = String(t || ''); return /\n‹(card:[a-z0-9]+\.\d+(\.a)?|order:[0-9a-zA-Z-]{1,40}|oreply:[0-9a-zA-Z-]{1,40}\.[a-z]+)›\s*$/.test(t) ? t.split('\n')[0] : t; }
   function brief(m) { return (!m.kind || m.kind === 'text') ? oneLine(m.text).slice(0, 120) : (KIND_NAME[m.kind] || 'Вложение'); }
   function jump(id) {
     var o = $('chLog').querySelector('.ch-msg[data-id="' + id + '"]');
@@ -220,7 +220,9 @@
       var pm = /(?:^|\n)\S*[?&]p=([A-Za-z0-9_-]{4,60})\s*$/.exec(m.text || '');
       var cd = window.APP_CARDS ? window.APP_CARDS.parse(m.text) : null;
       var od = !cd && window.APP_CART && window.APP_CART.parse ? window.APP_CART.parse(m.text) : null;
-      if (od) { b.classList.add('card', 'order'); b.appendChild(window.APP_CART.node(od)); }   // заказ из корзины: карточка со списком вместо голого текста
+      var orp = !od && !cd && window.APP_ORDERS ? window.APP_ORDERS.parseReply(m.text) : null;
+      if (orp) { b.classList.add('card', 'order', 'oreply'); b.appendChild(window.APP_ORDERS.replyNode(orp)); }   // ответ по заказу: подтверждён, условия продавца, отмена
+      else if (od) { b.classList.add('card', 'order'); var odn = window.APP_CART.node(od); b.appendChild(odn); if (od.id && window.APP_ORDERS && !m.pending) { window.APP_ORDERS.hydrate(odn, od.id); } }   // заказ из корзины: карточка со списком вместо голого текста
       else if (cd) { if (cd.ava && !m.fwd) { cd.from = m.mine ? window.APP_CARDS.self() : cur.other; } b.classList.add('card'); b.appendChild(window.APP_CARDS.node(cd)); }   // открытка: рисунок и слова вместо голого текста
       else if (pm && window.APP_FEED && window.APP_FEED.openId) {
         var ttl = String(m.text).slice(0, pm.index).trim() || 'Объявление', ab = el('button', 'ch-adlink'); ab.type = 'button';
@@ -1093,7 +1095,7 @@
     window.setTimeout(function () { if (hasPage()) { SRV.seen().catch(function () {}); loadChats(true); } }, 2500);
   }
 
-  window.APP_CHAT = { open: openPeople, back: back, openWith: openWith, redraw: function () { if (!people.hidden && !$('peQ').value) { drawChats(); } }, card: card, chatOpen: function () { return !!cur && !chat.hidden; }, hide: function () { recEnd(false); stopPlay(); people.hidden = true; chat.hidden = true; stopPolling(); }, online: ONLINE,
+  window.APP_CHAT = { say: function (text, chatId) { if (!cur || chat.hidden || (chatId && cur.id !== chatId)) { return false; } post(text); return true; }, open: openPeople, back: back, openWith: openWith, redraw: function () { if (!people.hidden && !$('peQ').value) { drawChats(); } }, card: card, chatOpen: function () { return !!cur && !chat.hidden; }, hide: function () { recEnd(false); stopPlay(); people.hidden = true; chat.hidden = true; stopPolling(); }, online: ONLINE,
     unread: function () { return chats.reduce(function (s, c) { return s + c.unread; }, 0); },
     /* для звонков: есть ли переписка с человеком, текущий открытый чат, записать звонок в переписку */
     /* открыть чат по номеру (из уведомления): если списка ещё нет — загрузить */

@@ -90,6 +90,7 @@
     body.appendChild(group([
       row({ title: 'Мой профиль', sub: 'Имя, @имя, фото, «О себе»', icon: 'user', color: '#3B82F6', id: 'stMe', click: edit }),
       row({ title: 'Кто видит мою страницу', sub: 'Публикации, подписчики, подписки, друзья', icon: 'shield', color: '#38BDF8', id: 'stPrivacy', click: function () { if (window.APP_PEOPLE) { window.APP_PEOPLE.privacy(); } } }),
+      row({ title: 'Мои заказы', sub: 'Покупки и продажи, состояние заказов', icon: 'wallet', color: '#F59E0B', id: 'stOrders', click: function () { close(); if (window.APP_ORDERS) { window.APP_ORDERS.open(); } } }),
       row({ title: 'Кошелёк', sub: 'Баланс, пополнение, история', icon: 'wallet', color: '#D4A017', id: 'stWallet', click: function () { close(); if (window.APP_FEED) { window.APP_FEED.wallet(); } } }),
       row({ title: 'Пригласить друзей', sub: 'Ссылка, QR-код, СМС', icon: 'invite', color: '#0EA5E9', id: 'stInvite', click: function () { close(); if (window.APP_AUTH) { window.APP_AUTH.invite(); } } })
     ]));

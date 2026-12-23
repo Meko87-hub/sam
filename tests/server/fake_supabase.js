@@ -65,6 +65,10 @@
         if (this.op === 'select' && localStorage.getItem('fake.noads') === '1' && /\bfacts\b/.test(this.cols || '')) { return { data: null, error: { code: '42703', message: 'column posts.facts does not exist' } }; }
         if (this.op === 'select') { rows = rows.filter(function (r) { return !r.hidden || r.author === u.id; }); }
       }
+      if (this.t === 'orders') {
+        if (localStorage.getItem('fake.no45') === '1') { return { data: null, error: { code: 'PGRST205', message: "Could not find the table 'public.orders' in the schema cache" } }; }
+        rows = rows.filter(function (r) { return r.buyer === u.id || r.seller === u.id; });
+      }
       if (this.t === 'shops') {
         if (localStorage.getItem('fake.noaddr') === '1' && (/\blat\b/.test(this.cols || '') || (this.p && 'lat' in this.p))) { return { data: null, error: { code: '42703', message: 'column shops.lat does not exist' } }; }
         if (localStorage.getItem('fake.noshops') === '1') { return { data: null, error: { code: 'PGRST205', message: "Could not find the table 'public.shops' in the schema cache" } }; }
@@ -439,6 +443,16 @@ rows = rows.filter(function (r) { return r.id === u.id; });
           if (!(cd.chats || []).some(function (c) { return c.id === args.c && (c.a === cu.id || c.b === cu.id); })) { return Promise.resolve({ data: null, error: { message: 'чат не найден' } }); }
           cd.chat_clears = cd.chat_clears.filter(function (x) { return !(x.person === cu.id && x.chat_id === args.c); }); cd.chat_clears.push({ person: cu.id, chat_id: args.c, at: new Date().toISOString() }); put(cd);
           return Promise.resolve({ data: true, error: null });
+        }
+        if (name === 'order_set') {
+          if (localStorage.getItem('fake.no45') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.order_set' } }); }
+          var sd2 = db(), su2 = me(), so = (sd2.orders || []).filter(function (x) { return x.id === args.pid && (x.buyer === su2.id || x.seller === su2.id); })[0], ps = args.pstatus, good = false;
+          if (!so) { return Promise.resolve({ data: null, error: { code: 'P0001', message: 'заказ не найден' } }); }
+          if (su2.id === so.seller) { good = (['ok', 'offer', 'no'].indexOf(ps) >= 0 && ['new', 'offer'].indexOf(so.status) >= 0) || (ps === 'done' && so.status === 'ok'); }
+          else { good = (ps === 'ok' && so.status === 'offer') || (ps === 'cancel' && ['new', 'offer', 'ok'].indexOf(so.status) >= 0) || (ps === 'done' && so.status === 'ok'); }
+          if (!good) { return Promise.resolve({ data: null, error: { code: 'P0001', message: 'так изменить заказ нельзя' } }); }
+          so.status = ps; so.updated_at = new Date().toISOString(); if (su2.id === so.seller && args.preply) { so.reply = args.preply; } put(sd2);
+          return Promise.resolve({ data: ps, error: null });
         }
         if (name === 'order_new') {
           /* fake.no45 = файл 45 ещё не выполнен */
