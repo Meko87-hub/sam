@@ -270,6 +270,7 @@
     var pic = el('div', 'cd-art'); pic.innerHTML = c.art.draw(uid);
     /* фото отправителя в левом верхнем углу: сразу видно, от кого открытка */
     if (c.from) { var av = el('span', 'cd-ava'); if (c.from.photo) { var im = document.createElement('img'); im.src = c.from.photo; im.alt = ''; av.appendChild(im); } else { av.textContent = String(c.from.name || '?').trim().charAt(0).toUpperCase() || '?'; } av.setAttribute('aria-label', 'От: ' + (c.from.name || 'отправитель')); pic.appendChild(av); }
+    if (window.APP_CARDFX) { window.APP_CARDFX.attach(pic, c.occ.id); }   // живой слой: конфетти, снег, лепестки, звёзды
     box.appendChild(pic);
     box.appendChild(el('strong', 'cd-title', c.occ.title));
     box.appendChild(el('p', 'cd-text', c.text));
