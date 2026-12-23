@@ -2650,3 +2650,11 @@ html.locked .bd-card { display: none; }
 .cdp-foot { padding: 10px 16px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid rgba(186,230,253,0.12); background: rgba(2,6,23,0.85); }
 .cdp-foot .big-btn { width: 100%; max-width: 620px; margin: 0 auto; display: block; }
 html.locked .cdp { display: none; }
+
+/* ---------- запуск без входа: приложение не мелькает перед окном входа ---------- */
+html.au-wait body > *:not(#auth):not(#lockPage) { visibility: hidden !important; }
+html.au-wait body::before { content: ''; position: fixed; inset: 0; z-index: 55; background: radial-gradient(120% 70% at 50% 0%, rgba(56,189,248,0.22), rgba(3,5,18,0) 60%), radial-gradient(90% 60% at 100% 100%, rgba(139,92,246,0.22), rgba(3,5,18,0) 60%), #03050F; }
+html.au-wait body::after { content: ''; position: fixed; left: 50%; top: 38%; z-index: 56; width: 86px; height: 86px; margin: -43px 0 0 -43px; border-radius: 50%;
+  background: radial-gradient(circle at 32% 26%, rgba(255,255,255,0.95) 0%, rgba(255,255,255,0) 22%), radial-gradient(circle at 50% 58%, #BFF3FF 0%, #6FD3F2 34%, #2F8FCB 66%, #0D3A73 100%); box-shadow: 0 0 40px rgba(56,189,248,0.55); animation: lockPulse 2.4s ease-in-out infinite; }
+html.au-wait .au { animation: none; }
+.au.now { animation: none; }

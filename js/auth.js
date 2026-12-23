@@ -79,12 +79,14 @@
     /* Повседневный экран — вход по почте и паролю. Регистрация: по кнопке «Создать страницу», по приглашению друга,
        и когда человек уже вошёл и добавляет номер. */
     var join = !!opts.join || reg || (!!inv && !get('auth.mail', ''));
-    $('auth').hidden = false; document.documentElement.classList.add('au-open');
+    $('auth').classList.toggle('now', document.documentElement.classList.contains('au-wait'));
+    $('auth').hidden = false; document.documentElement.classList.add('au-open'); unwait();
     if (opts.place) { step('auPlace'); drawPlace(); }
     else if (join) { step('auStart'); setMethod(reg ? method : 'email'); }
     else { showLogin(); }
   }
-  function close() { $('auth').hidden = true; $('auCcList').hidden = true; window.clearInterval(againTimer); document.documentElement.classList.remove('au-open'); }
+  function unwait() { document.documentElement.classList.remove('au-wait'); }
+  function close() { unwait(); $('auth').hidden = true; $('auCcList').hidden = true; window.clearInterval(againTimer); document.documentElement.classList.remove('au-open'); }
   /* Список стран для кода номера */
   function openCc() {
     var box = $('auCcList'); box.textContent = '';
@@ -197,20 +199,9 @@
     if (!CAN_KEEP) { return Promise.resolve(); }
     try { return navigator.credentials.store(new window.PasswordCredential({ id: m, password: pw, name: m })).catch(function () {}); } catch (e) { return Promise.resolve(); }
   }
-  function keepFill() {
-    if (!CAN_KEEP || !navigator.credentials.get) { return; }
-    try {
-      navigator.credentials.get({ password: true, mediation: 'optional' }).then(function (c) {
-        if (!c || !c.password || $('auLogin').hidden || $('auLPass').value) { return; }
-        $('auLEmail').value = c.id; $('auLPass').value = c.password; lcheck();
-      }).catch(function () {});
-    } catch (e) { /* хранилища нет */ }
-  }
   function showLogin() {
     if (!$('auLEmail').value) { $('auLEmail').value = emailOk() ? $('auEmail').value.trim() : get('auth.mail', ''); }
     $('auLPass').value = ''; $('auLPass').type = 'password'; lnote(''); lcheck(); step('auLogin');
-    window.setTimeout(function () { ($('auLEmail').value ? $('auLPass') : $('auLEmail')).focus(); }, 80);
-    keepFill();
   }
   function doLogin() {
     var m = lmail(), pw = $('auLPass').value; if (!mailOk(m) || pw.length < 6) { return; }
@@ -493,12 +484,13 @@
     SRV.isRegistered().then(function (v) {
       if (v === false) { repair(r); return; }
       if (r || v === true) {
+        unwait();   // человек вошёл: показываем приложение
         if (get('terms.ver', '') === TERMS) { permOpen().then(function (open) { if (open) { askPerm(null); } }); return; }
         SRV.termsMine().then(function (t) { if (t === TERMS) { put('terms.ver', TERMS); } else if (t !== undefined) { askTerms(); } }).catch(function () {});
         return;
       }
       /* база ещё без проверки (до файла 22): верим отметкам на устройстве */
-      if (get('auth.pending', null) && get('terms.ver', '') === TERMS) { return; }
+      if (get('auth.pending', null) && get('terms.ver', '') === TERMS) { unwait(); return; }
       open();
     });
   }
@@ -629,6 +621,7 @@
 
   /* ---------- запуск ---------- */
   drawCc();
+  if (!ONLINE) { unwait(); }
   if (ONLINE) {
     refresh().then(function (r) {
       claim();
@@ -637,6 +630,7 @@
       /* Без входа приложением пользоваться нельзя. Автотесты проверяют это отдельно (auth.test). */
       if (get('auth.force', false)) { put('auth.force', null); open(); if (get('auth.deleted', false)) { put('auth.deleted', null); toast('Учётная запись удалена. Спасибо, что были с СЭМ.'); } }
       else if (!navigator.webdriver || get('auth.test', false)) { gate(r); }
+      else { unwait(); }
       /* пришли по ссылке друга: сразу показываем его страницу (один раз) */
       var inv = get('invite.from', null);
       if (inv && !inv.shown && window.APP_ME) {
