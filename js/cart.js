@@ -1,5 +1,6 @@
 /* Корзина. Человек складывает товары из объявлений, корзина сама раскладывает их по продавцам.
-   Денег приложение не принимает: корзина — это список для заказа, который уйдёт продавцу в чат (следующий шаг).
+   Денег приложение не принимает: «Оформить заказ» отправляет продавцу в чат карточку заказа со списком и вопросами.
+   Заказ уходит обычным сообщением: первая строка — заголовок, дальше товары, в конце служебная метка ‹order:номер›.
    В корзину идут только товары. Услуги (мастер, такси, салон), жильё, машины, работа и объявления «куплю» — нет.
    Хранится на устройстве: 'cart.v1'. В запись кладём всё нужное для показа, чтобы корзина открывалась и без связи. */
 (function () {
@@ -36,7 +37,7 @@
     if (items.length >= MAX) { snack('В корзине уже ' + MAX + ' товаров. Оформите заказ или уберите лишнее.'); return false; }
     var unit = fact(p, '_unit');
     items.push({ id: p.id, t: String(p.title || '').slice(0, 90) || 'Товар', price: typeof p.price === 'number' ? p.price : null, cur: p.cur || '', unit: unit === 'от' ? '' : unit, from: unit === 'от', pic: p.url || '',
-      sk: (seller.kind === 'shop' ? 's:' : 'p:') + seller.id, skind: seller.kind === 'shop' ? 'shop' : 'man', sid: seller.id, sn: seller.name || 'Продавец', sp: seller.photo || '', q: 1, note: '', at: Date.now() });
+      sk: (seller.kind === 'shop' ? 's:' : 'p:') + seller.id, skind: seller.kind === 'shop' ? 'shop' : 'man', sid: seller.id, sn: seller.name || 'Продавец', sp: seller.photo || '', tp: p.topic || '', q: 1, note: '', at: Date.now() });
     save(); snack('Добавлено в корзину', true);
     return true;
   }
@@ -77,12 +78,13 @@
     b.addEventListener('click', function (e) { e.stopPropagation(); if (has(p.id)) { open(); } else { add(p, seller); } });
     return b;
   }
-  function snack(text, withOpen) {
+  function snack(text, withOpen, actText, actFn) {
     var s = document.getElementById('cartSnack');
     if (!s) { s = el('div', 'cart-snack'); s.id = 'cartSnack'; s.setAttribute('role', 'status'); document.body.appendChild(s); }
     s.textContent = ''; s.appendChild(el('span', '', text));
     if (withOpen) { var o = el('button', '', 'Открыть'); o.type = 'button'; o.id = 'cartSnackOpen'; o.addEventListener('click', function () { s.hidden = true; open(); }); s.appendChild(o); }
-    s.hidden = false; window.clearTimeout(snackT); snackT = window.setTimeout(function () { s.hidden = true; }, 3500);
+    if (actText) { var ab = el('button', '', actText); ab.type = 'button'; ab.id = 'cartSnackAct'; ab.addEventListener('click', function () { s.hidden = true; actFn(); }); s.appendChild(ab); }
+    s.hidden = false; window.clearTimeout(snackT); snackT = window.setTimeout(function () { s.hidden = true; }, actText ? 9000 : 3500);
   }
 
   /* ---------- страница корзины ---------- */
@@ -112,9 +114,16 @@
       var t = total(g.items), sum = el('div', 'cartp-sum'); sum.appendChild(el('span', '', 'Итого'));
       sum.appendChild(el('strong', '', t.text || 'по договорённости'));
       if (t.deal && t.text) { sum.appendChild(el('small', '', '+ ' + t.deal + ' ' + plural(t.deal, 'товар', 'товара', 'товаров') + ' по договорённости')); }
-      box.appendChild(sum); body.appendChild(box);
+      box.appendChild(sum);
+      /* готовые вопросы продавцу: писать ничего не нужно */
+      var on = asksOf(g), ab = el('div', 'cartp-asks'); ab.appendChild(el('span', 'cartp-asks-h', 'Спросить у продавца'));
+      askList(g).forEach(function (a) { var c = el('button', 'cartp-ask' + (on[a.k] ? ' on' : ''), a.t); c.type = 'button'; c.setAttribute('data-ask', a.k); c.setAttribute('aria-pressed', on[a.k] ? 'true' : 'false');
+        c.addEventListener('click', function () { on[a.k] = !on[a.k]; c.classList.toggle('on', !!on[a.k]); c.setAttribute('aria-pressed', on[a.k] ? 'true' : 'false'); }); ab.appendChild(c); });
+      box.appendChild(ab);
+      var go = el('button', 'big-btn cartp-go', 'Оформить заказ'); go.type = 'button'; go.addEventListener('click', function () { checkout(g, go); }); box.appendChild(go);
+      body.appendChild(box);
     });
-    body.appendChild(el('p', 'cartp-note', 'Оплата — напрямую продавцу: при встрече или курьеру. Приложение денег не принимает.'));
+    body.appendChild(el('p', 'cartp-note', 'Заказ придёт продавцу в чат. Оплата — напрямую продавцу: при встрече или курьеру. Приложение денег не принимает.'));
     var clr = el('button', 'cartp-clear', 'Очистить корзину'); clr.type = 'button'; clr.id = 'cartClear';
     clr.addEventListener('click', function () { if (clr.classList.contains('sure')) { items = []; save(); return; } clr.classList.add('sure'); clr.textContent = 'Нажмите ещё раз, чтобы очистить'; window.setTimeout(function () { clr.classList.remove('sure'); clr.textContent = 'Очистить корзину'; }, 3000); });
     body.appendChild(clr);
@@ -136,11 +145,95 @@
     q.appendChild(minus); q.appendChild(num); q.appendChild(plus); low.appendChild(q); r.appendChild(low);
     return r;
   }
+  /* ---------- оформление заказа ---------- */
+  var asked = {}, busy = false;
+  function asksOf(g) { if (!asked[g.key]) { asked[g.key] = { sale: true, ship: true }; } return asked[g.key]; }
+  function askList(g) {
+    var many = g.items.length > 1 || g.items.some(function (x) { return (x.q || 1) > 1; }), list = [{ k: 'sale', t: many ? 'Будет скидка за несколько вещей?' : 'Будет скидка?' }, { k: 'ship', t: 'Есть доставка?' }];
+    if (g.items.some(function (x) { return x.tp === 'clothes'; })) { list.push({ k: 'fit', t: 'Можно примерить?' }); }
+    list.push({ k: 'stock', t: 'Всё есть в наличии?' });
+    return list;
+  }
+  function cutT(s, n) { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; }
+  /* текст сообщения-заказа; id — номер заказа на сервере или '-' */
+  function pack(g, id) {
+    var n = g.items.reduce(function (s, x) { return s + (x.q || 1); }, 0), t = total(g.items), on = asksOf(g), qs = askList(g).filter(function (a) { return on[a.k]; }).map(function (a) { return a.t; });
+    var sumText = (t.text || 'по договорённости') + (t.deal && t.text ? ' (+ ' + t.deal + ' ' + plural(t.deal, 'товар', 'товара', 'товаров') + ' по договорённости)' : '');
+    function make(max, notes) {
+      var L = ['🛒 Заказ · ' + n + ' ' + plural(n, 'товар', 'товара', 'товаров') + (t.text ? ' · ' + t.text : ''), ''];
+      if (g.kind === 'shop') { L.push('Страница: ' + cutT(g.name, 50)); }
+      g.items.slice(0, max).forEach(function (x, i) {
+        L.push((i + 1) + '. ' + cutT(x.t, 60) + ' — ' + (x.q || 1) + ' × ' + (typeof x.price === 'number' ? (x.from ? 'от ' : '') + money(x.price, x.cur) : 'по договорённости'));
+        if (notes && String(x.note || '').trim()) { L.push('   Пожелание: ' + cutT(x.note, 80)); }
+      });
+      if (g.items.length > max) { L.push('… и ещё ' + (g.items.length - max) + ' ' + plural(g.items.length - max, 'товар', 'товара', 'товаров')); }
+      L.push(''); L.push('Итого: ' + sumText); if (qs.length) { L.push('Вопросы: ' + qs.join(' · ')); }
+      return L.join('\n') + '\n‹order:' + (id || '-') + '›';
+    }
+    /* сообщение не длиннее 1900 знаков: сначала убираем пожелания, потом сокращаем список (полный заказ хранится на сервере) */
+    var max = g.items.length, s = make(max, true), notes = true;
+    if (s.length > 1900) { notes = false; s = make(max, false); }
+    while (s.length > 1900 && max > 3) { max -= 1; s = make(max, notes); }
+    return s;
+  }
+  function checkout(g, btn) {
+    var SRV = window.APP_SERVER;
+    if (busy) { return; }
+    if (!SRV || !SRV.available || !SRV.available() || /[?&]demo(?:[=&]|$)/.test(window.location.search)) { snack('В режиме показа заказ не отправить.'); return; }
+    busy = true; btn.disabled = true; btn.textContent = 'Отправляем…';
+    var rows = g.items.map(function (x) { return { id: x.id, t: cutT(x.t, 90), q: x.q || 1, price: x.price, cur: x.cur, note: cutT(x.note, 80) }; }), on = asksOf(g), asks = Object.keys(on).filter(function (k) { return on[k]; });
+    var done = function (person) {
+      busy = false; var ids = g.items.map(function (x) { return x.id; }); delete asked[g.key];
+      removeMany(ids); snack('Заказ отправлен продавцу', false, 'Открыть чат', function () { close(); if (window.APP_FEED && window.APP_FEED.leave) { window.APP_FEED.leave(); } if (window.APP_CHAT) { window.APP_CHAT.openWith(person); } });
+    };
+    var fail = function (e) {
+      busy = false; btn.disabled = false; btn.textContent = 'Оформить заказ'; var m = String((e && e.message) || '');
+      if (/заполните свою страницу/.test(m)) { snack('Сначала заполните свою страницу: имя и @имя.'); close(); if (window.APP_ME && window.APP_ME.edit) { window.APP_ME.edit(); } return; }
+      snack(/ограничил/.test(m) ? 'Этот продавец ограничил переписку.' : (/человек не найден/.test(m) ? 'Продавец пока не принимает заказы в приложении.' : (/ваше объявление/.test(m) ? 'Это ваше объявление.' : (/слишком много/.test(m) ? 'Слишком много заказов за час. Попробуйте позже.' : (e && e.noFn ? 'Заказы включатся после обновления базы.' : 'Заказ не отправился: нет связи с сервером.')))));
+    };
+    SRV.orderNew({ kind: g.kind, id: g.id }, rows, asks).then(function (r) { return SRV.sendMessage(r.chat, pack(g, r.id)).then(function () { done(r.person || { id: g.id, name: g.name, photo: g.photo }); }); })
+      .catch(function (e) {
+        /* база ещё без файла 45: частному продавцу заказ всё равно дойдёт обычным сообщением */
+        if (e && e.noFn && g.kind === 'man') { return SRV.openChat(g.id).then(function (cid) { return SRV.sendMessage(cid, pack(g, '-')); }).then(function () { done({ id: g.id, name: g.name, photo: g.photo }); }).catch(fail); }
+        fail(e);
+      });
+  }
+  function removeMany(ids) { items = items.filter(function (x) { return ids.indexOf(x.id) < 0; }); save(); }
+
+  /* ---------- карточка заказа в чате ---------- */
+  var TAIL = /\n‹order:([0-9a-zA-Z-]{1,40})›\s*$/;
+  function parse(text) {
+    var m = TAIL.exec(String(text || '')); if (!m) { return null; }
+    var lines = String(text).slice(0, m.index).split('\n'), head = lines.shift() || '', o = { id: m[1] === '-' ? '' : m[1], head: head.replace(/^🛒\s*/, ''), items: [], sum: '', asks: [], shop: '', more: '' };
+    lines.forEach(function (l) {
+      var it = /^(\d+)\. (.+) — (\d+) × (.+)$/.exec(l), nt = /^ {3}Пожелание: (.+)$/.exec(l);
+      if (it) { o.items.push({ t: it[2], q: +it[3], p: it[4], note: '' }); }
+      else if (nt && o.items.length) { o.items[o.items.length - 1].note = nt[1]; }
+      else if (/^Итого: /.test(l)) { o.sum = l.slice(7); }
+      else if (/^Вопросы: /.test(l)) { o.asks = l.slice(9).split(' · '); }
+      else if (/^Страница: /.test(l)) { o.shop = l.slice(10); }
+      else if (/^… и ещё /.test(l)) { o.more = l; }
+    });
+    return o.items.length ? o : null;
+  }
+  function node(o) {
+    var box = el('div', 'od'); if (o.id) { box.setAttribute('data-order', o.id); }
+    var h = el('div', 'od-head'); h.innerHTML = ICON; var ht = el('span', ''); ht.appendChild(el('strong', '', 'Заказ')); ht.appendChild(el('small', '', o.shop ? 'для страницы «' + o.shop + '»' : o.head.split(' · ')[1] || '')); h.appendChild(ht); box.appendChild(h);
+    var ul = el('div', 'od-list');
+    o.items.forEach(function (x, i) { var r = el('div', 'od-item'); r.appendChild(el('b', '', String(i + 1))); var m = el('span', 'od-mid'); m.appendChild(el('strong', '', x.t)); if (x.note) { m.appendChild(el('em', '', x.note)); } r.appendChild(m); r.appendChild(el('span', 'od-pr', (x.q > 1 ? x.q + ' × ' : '') + x.p)); ul.appendChild(r); });
+    if (o.more) { ul.appendChild(el('div', 'od-more', o.more)); }
+    box.appendChild(ul);
+    var s = el('div', 'od-sum'); s.appendChild(el('span', '', 'Итого')); s.appendChild(el('strong', '', o.sum)); box.appendChild(s);
+    if (o.asks.length) { var a = el('div', 'od-asks'); o.asks.forEach(function (q) { a.appendChild(el('span', '', q)); }); box.appendChild(a); }
+    box.appendChild(el('small', 'od-note', 'Оплата — напрямую продавцу.'));
+    return box;
+  }
+
   function open() { build(); page.hidden = false; draw(); document.getElementById('cartBody').scrollTop = 0; var s = document.getElementById('cartSnack'); if (s) { s.hidden = true; } }
   function close() { if (page) { page.hidden = true; } }
 
   if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', mount); } else { mount(); }
   window.addEventListener('storage', function (e) { if (e.key === KEY || e.key === null) { items = load(); paint(); } });
-  window.APP_CART = { can: can, has: has, add: add, remove: remove, count: count, groups: groups, total: total, button: button, open: open, reload: function () { items = load(); paint(); },
+  window.APP_CART = { can: can, has: has, add: add, remove: remove, count: count, groups: groups, total: total, button: button, open: open, parse: parse, node: node, pack: pack, reload: function () { items = load(); paint(); },
     back: function () { if (!page || page.hidden) { return false; } close(); return true; } };
 }());

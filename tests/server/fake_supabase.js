@@ -440,6 +440,19 @@ rows = rows.filter(function (r) { return r.id === u.id; });
           cd.chat_clears = cd.chat_clears.filter(function (x) { return !(x.person === cu.id && x.chat_id === args.c); }); cd.chat_clears.push({ person: cu.id, chat_id: args.c, at: new Date().toISOString() }); put(cd);
           return Promise.resolve({ data: true, error: null });
         }
+        if (name === 'order_new') {
+          /* fake.no45 = файл 45 ещё не выполнен */
+          if (localStorage.getItem('fake.no45') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.order_new' } }); }
+          var od = db(), ou = me(), ow = args.pseller; od.chats = od.chats || []; od.orders = od.orders || [];
+          if (args.pshop) { var osh = (od.shops || []).filter(function (x) { return x.id === args.pshop; })[0]; if (!osh) { return Promise.resolve({ data: null, error: { code: 'P0001', message: 'страница продавца не найдена' } }); } ow = osh.owner; }
+          if (!ow || ow === ou.id) { return Promise.resolve({ data: null, error: { code: 'P0001', message: 'это ваше объявление' } }); }
+          var oman = (od.people || []).filter(function (x) { return x.id === ow; })[0]; if (!oman) { return Promise.resolve({ data: null, error: { code: 'P0001', message: 'человек не найден' } }); }
+          if (!(od.people || []).some(function (x) { return x.id === ou.id; })) { return Promise.resolve({ data: null, error: { code: 'P0001', message: 'сначала заполните свою страницу' } }); }
+          var oa = ou.id < ow ? ou.id : ow, ob = ou.id < ow ? ow : ou.id, oc = od.chats.filter(function (x) { return x.a === oa && x.b === ob; })[0];
+          if (!oc) { oc = { id: uid(), a: oa, b: ob, created_at: new Date().toISOString(), last_at: new Date().toISOString(), last_text: '', last_sender: null }; od.chats.push(oc); }
+          var orow = { id: uid(), created_at: new Date().toISOString(), buyer: ou.id, seller: ow, shop: args.pshop || null, chat_id: oc.id, items: args.pitems, asks: args.pasks || [], status: 'new', reply: {} }; od.orders.push(orow); put(od);
+          return Promise.resolve({ data: { id: orow.id, chat: oc.id, person: oman }, error: null });
+        }
         if (name === 'my_shops') { if (localStorage.getItem('fake.noshops') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.my_shops' } }); } var sd = db(), su = me(); return Promise.resolve({ data: (sd.shops || []).filter(function (r) { return r.owner === su.id; }).map(function (r) { return r.id; }), error: null }); }
         if (localStorage.getItem('fake.offline') === '1') { return Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }); }
         var d = db(), u = me(); d.chats = d.chats || []; d.blocks = d.blocks || []; d.people = d.people || [];

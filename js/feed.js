@@ -766,7 +766,7 @@
 
   /* Город объявления; страна добавляется, только если она не та, где живёт читатель. */
   function placeOf(p) { var c = ((p.facts || []).filter(function (x) { return x && x[0] === '_country'; })[0] || [])[1] || ''; return c && p.city && c !== window.APP_REGION.name() ? c + ', ' + p.city : (p.city || ''); }
-  window.APP_FEED = { place: placeOf, refresh: refresh, go: go, open: open, close: close,
+  window.APP_FEED = { leave: leave, place: placeOf, refresh: refresh, go: go, open: open, close: close,
     /* после публикации: лента сверху и свежая */
     fresh: function (t) { hideAll(); cur = 'feed'; if (t) { tab = t; save('feed.tab', t); savedMode = false; tabs(); } loadedAt = 0; refresh(); list.scrollTop = 0; },
     coupons: coupons, redeem: redeem, wallet: wallet, topup: topup,

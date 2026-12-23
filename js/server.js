@@ -110,6 +110,8 @@
       });
     },
     person: function (id) { return ready().then(function () { return one(client.from('people').select('id, handle, name, city, about, photo, tags, seen_at').eq('id', id)); }); },
+    /* Заказ из корзины: seller — { kind: 'shop' | 'man', id }. Возвращает { id, chat, person }. Нужен файл базы 45. */
+    orderNew: function (seller, items, asks) { return rpcN('order_new', { pseller: seller.kind === 'shop' ? null : seller.id, pshop: seller.kind === 'shop' ? seller.id : null, pitems: items, pasks: asks || [] }); },
     openChat: function (otherId) {
       return ready().then(function () { return client.rpc('open_chat', { other: otherId }); }).then(function (r) { if (r.error) { fail(r.error); } return r.data; });
     },

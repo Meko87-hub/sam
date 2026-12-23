@@ -935,6 +935,30 @@ await db.exec(m44); await db.exec(m44);
   ok('имя: сервер (без входа) меняет без ограничений', !(await tryq(`update public.people set handle = 'room_one' where id = $1`,[R1])).error);
   ok('имя: журнал напрямую не прочитать', !!(await q(R2,`select * from public.handle_log`)).error);
 }
+const m45 = fs.readFileSync('45-orders.txt','utf8').replace(/notify[^;]*;/,'');
+await db.exec(m45); await db.exec(m45);
+{
+  const IT = JSON.stringify([{id:'a1',t:'Кроссовки',q:2,price:450,cur:'TMT'}]);
+  const on = async (who, seller, shop, items=IT, asks=['sale','ship']) => await q(who,`select public.order_new($1,$2,$3::jsonb,$4::text[]) v`,[seller,shop,items,asks]);
+  const o1 = await on(R2, R1, null);
+  ok('заказ: человеку — создаётся, возвращает чат и страницу продавца', !o1.error && o1.rows[0].v.chat && o1.rows[0].v.person.id === R1 && !!o1.rows[0].v.id, o1.error||'');
+  const O1 = o1.rows?.[0]?.v?.id;
+  const o2 = await on(R2, null, SH1);
+  ok('заказ: странице для работы — уходит её владельцу', !o2.error && o2.rows[0].v.person.id === R1 && o2.rows[0].v.chat === o1.rows[0].v.chat, o2.error||'');
+  ok('заказ: у себя заказать нельзя', /ваше объявление/.test((await on(R1, R1, null)).error||'') && /ваше объявление/.test((await on(R1, null, SH1)).error||''));
+  ok('заказ: пустой заказ отклонён', /нет товаров/.test((await on(R2, R1, null, '[]')).error||''));
+  ok('заказ: несуществующая страница отклонена', /не найдена/.test((await on(R2, null, '00000000-0000-0000-0000-000000000001')).error||''));
+  ok('заказ: покупатель и продавец видят заказ', (await q(R2,`select id from public.orders`)).rows.length === 2 && (await q(R1,`select id from public.orders`)).rows.length === 2);
+  ok('заказ: посторонний заказов не видит', (await q(R3,`select id from public.orders`)).rows.length === 0);
+  ok('заказ: напрямую в таблицу не записать и не изменить', !!(await q(R2,`insert into public.orders (buyer,seller,chat_id,items) values ($1,$2,$3,'[1]'::jsonb)`,[R2,R1,o1.rows[0].v.chat])).error && !!(await q(R1,`update public.orders set status='done'`)).error);
+  const os = async (who, id, s, r=null) => await q(who,`select public.order_set($1,$2,$3::jsonb) v`,[id,s,r]);
+  ok('заказ: покупатель не может сам подтвердить новый заказ', /нельзя/.test((await os(R2,O1,'ok')).error||''));
+  ok('заказ: посторонний не может менять', /не найден/.test((await os(R3,O1,'ok')).error||''));
+  ok('заказ: продавец предлагает свои условия', !(await os(R1,O1,'offer','{"sale":"10%","ship":"20 TMT"}')).error && (await q(R2,`select status, reply from public.orders where id=$1`,[O1])).rows[0].reply.sale === '10%');
+  ok('заказ: покупатель принимает предложение', !(await os(R2,O1,'ok')).error && (await q(R1,`select status from public.orders where id=$1`,[O1])).rows[0].status === 'ok');
+  ok('заказ: ответ продавца покупатель переписать не может', !(await os(R2,O1,'done','{"sale":"99%"}')).error && (await q(R1,`select reply from public.orders where id=$1`,[O1])).rows[0].reply.sale === '10%');
+  ok('заказ: выполненный заказ больше не меняется', /нельзя/.test((await os(R1,O1,'no')).error||''));
+}
 await db.query(`insert into public.wallets (person, balance) values ($1, 0) on conflict do nothing`,[R1]);
 ok('удаление учётной записи убирает и каналы человека', !(await q(R1,`select public.account_delete('')`)).error && (await db.query(`select count(*)::int n from public.rooms where id=$1`,[CH])).rows[0].n === 0);
 
@@ -942,7 +966,7 @@ ok('удаление учётной записи убирает и каналы 
 // ---------- 00: проверочный запрос ----------
 const chkSql = fs.readFileSync('00-check.txt','utf8');
 const c1 = (await db.query(chkSql)).rows;
-ok('проверка: 44 файла, все выполнены', c1.length === 44 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
+ok('проверка: 45 файлов, все выполнены', c1.length === 45 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
 await db.exec(`drop function public.terms_mine(); drop function public.wallet_me(); drop function public.wallet_move(uuid,numeric,text,text); drop function public.topup_request(numeric,text); drop function public.topup_cancel(bigint); drop function public.topup_paid(bigint,boolean); drop function public.boost_pay_wallet(uuid); drop function public.wallet_total(); drop table public.topups, public.wallet_tx, public.wallets cascade;`);
 const c2 = (await db.query(chkSql)).rows;
 ok('проверка видит пропуски: 21 не полностью, 20 не выполнен', c2.find(r => r['файл'] === 'файл 21')['итог'].startsWith('⚠️') && c2.find(r => r['файл'] === 'файл 21')['чего не хватает'] === 'terms_mine' && c2.find(r => r['файл'] === 'файл 20')['итог'].startsWith('❌'), JSON.stringify(c2.slice(-2)));

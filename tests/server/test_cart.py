@@ -66,7 +66,41 @@ try:
         tabs=pg.evaluate("Array.from(document.querySelectorAll('#fdTabs button')).every(function(b){var r=b.getBoundingClientRect(),p=b.parentElement.getBoundingClientRect();return r.right<=p.right+1})"); ok(name+': все вкладки ленты видны целиком', tabs)
         fbtn=pg.locator('.fd-post.has-cap .fd-btns .cart-add').first; ok(name+': в ленте у товара кнопка корзины рядом с «Написать»', fbtn.count()==1 and fbtn.is_visible() and fbtn.bounding_box()['x']+fbtn.bounding_box()['width']<=w-60, str(fbtn.bounding_box() if fbtn.count() else None))
         pg.screenshot(path='/home/claude/wip/cart_feed_'+name+'.png')
-        pg.click('#cartFeed'); pg.wait_for_timeout(300); pg.click('.cartp-item[data-id=g3] .cartp-del'); pg.wait_for_timeout(250)
+        pg.click('#cartFeed'); pg.wait_for_timeout(300)
+        # --- шаг 2: оформление заказа ---
+        g0=pg.locator('.cartp-group').nth(0)
+        ok(name+': под продавцом вопросы и кнопка «Оформить заказ»', g0.locator('.cartp-ask').count()==4 and g0.locator('.cartp-ask.on').count()==2 and g0.locator('.cartp-go').inner_text()=='Оформить заказ', g0.locator('.cartp-ask').all_inner_texts())
+        ok(name+': несколько вещей — вопрос про скидку за несколько, одежда — про примерку', 'за несколько вещей' in g0.locator('.cartp-ask[data-ask=sale]').inner_text() and g0.locator('.cartp-ask[data-ask=fit]').count()==1 and pg.locator('.cartp-group').nth(1).locator('.cartp-ask[data-ask=fit]').count()==0)
+        g0.locator('.cartp-ask[data-ask=fit]').click(); pg.wait_for_timeout(100); ok(name+': вопрос включается касанием', g0.locator('.cartp-ask.on').count()==3)
+        pg.locator('.cartp-go').nth(0).scroll_into_view_if_needed(); pg.screenshot(path='/home/claude/wip/cart_go_'+name+'.png')
+        g0.locator('.cartp-go').click(); pg.wait_for_timeout(1200)
+        d=json.loads(pg.evaluate("localStorage.getItem('fake.db')")); od=d.get('orders',[]); ms=d.get('messages',[])
+        ok(name+': заказ записан на сервере: продавец, 2 товара, вопросы', len(od)==1 and od[0]['seller']=='p2' and len(od[0]['items'])==2 and od[0]['items'][0]['q']==2 and set(od[0]['asks'])=={'sale','ship','fit'} and od[0]['status']=='new', str(od)[:200])
+        mt=ms[-1]['text'] if ms else ''; ok(name+': продавцу ушло сообщение-заказ', mt.startswith('🛒 Заказ · 3 товара · 1 200 TMT') and '1. Кроссовки Nike, 42 размер — 2 × 450 TMT' in mt and 'Пожелание: 42 размер, чёрные' in mt and 'Можно примерить?' in mt and mt.endswith('‹order:'+od[0]['id']+'›'), mt[:120])
+        ok(name+': товары этого продавца ушли из корзины, чужие остались', pg.locator('.cartp-group').count()==1 and 'Керим' in pg.inner_text('.cartp-group') and pg.evaluate("APP_CART.count()")==1)
+        ok(name+': подсказка «Заказ отправлен» с кнопкой «Открыть чат»', pg.is_visible('#cartSnack') and 'Заказ отправлен' in pg.inner_text('#cartSnack') and pg.is_visible('#cartSnackAct'))
+        pg.click('#cartSnackAct'); pg.wait_for_timeout(1300)
+        ok(name+': открылся чат с продавцом, заказ — карточкой', pg.is_hidden('#cartPage') and pg.is_visible('#chat') and pg.locator('#chLog .ch-msg.order .od').count()==1 and 'Айна' in pg.inner_text('#chName'))
+        oc=pg.locator('#chLog .ch-msg.order'); tx=oc.inner_text()
+        ok(name+': в карточке товары, пожелание, итог и вопросы; метки не видно', oc.locator('.od-item').count()==2 and '42 размер, чёрные' in tx and '1 200 TMT' in tx and oc.locator('.od-asks span').count()==3 and '‹order' not in tx, tx[:160])
+        ob=oc.bounding_box(); ok(name+': карточка заказа помещается по ширине', ob and ob['x']>=0 and ob['x']+ob['width']<=w, str(ob))
+        pg.screenshot(path='/home/claude/wip/cart_chat_'+name+'.png')
+        pg.evaluate("window.APP_NAV.back()"); pg.wait_for_timeout(700)
+        if pg.is_visible('#peList'):
+            row=pg.inner_text('#peList .pe-row'); ok(name+': в списке чатов — заголовок заказа одной строкой', 'Заказ · 3 товара' in row and '‹order' not in row and 'Кроссовки' not in row, row)
+        for _ in range(4):
+            if pg.is_visible('#cartFeed'): break
+            pg.evaluate("window.APP_NAV.back()"); pg.wait_for_timeout(400)
+        # база без файла 45: частному продавцу заказ всё равно доходит
+        pg.evaluate("localStorage.setItem('fake.no45','1')"); pg.click('#cartFeed'); pg.wait_for_timeout(300)
+        pg.locator('.cartp-go').click(); pg.wait_for_timeout(1200)
+        d=json.loads(pg.evaluate("localStorage.getItem('fake.db')")); mt=d['messages'][-1]['text']
+        ok(name+': без файла 45 заказ частному продавцу уходит сообщением', mt.startswith('🛒 Заказ · 1 товар') and mt.endswith('‹order:-›') and len(d.get('orders',[]))==1 and pg.evaluate("APP_CART.count()")==0, mt[:80])
+        pg.evaluate("localStorage.removeItem('fake.no45')")
+        # возвращаем три товара для проверок удаления
+        pg.evaluate("localStorage.setItem('cart.v1', JSON.stringify([{id:'g1',t:'Кроссовки Nike, 42 размер',price:450,cur:'TMT',sk:'p:p2',skind:'man',sid:'p2',sn:'Айна Мередова',sp:'',q:2,note:''},{id:'g2',t:'Спортивный костюм',price:300,cur:'TMT',sk:'p:p2',skind:'man',sid:'p2',sn:'Айна Мередова',sp:'',q:1,note:''},{id:'g3',t:'Наушники',price:null,cur:'',sk:'p:p3',skind:'man',sid:'p3',sn:'Керим',sp:'',q:1,note:''}])); APP_CART.reload()")
+        pg.wait_for_timeout(200); pg.evaluate("APP_CART.open()"); pg.wait_for_timeout(300)
+        pg.click('.cartp-item[data-id=g3] .cartp-del'); pg.wait_for_timeout(250)
         ok(name+': убрали товар — продавец без товаров исчез', pg.locator('.cartp-group').count()==1 and pg.inner_text('#cartSub')=='3 товара · 1 продавец', pg.inner_text('#cartSub'))
         pg.click('#cartClear'); pg.wait_for_timeout(150); ok(name+': очистка просит подтверждение', pg.locator('.cartp-item').count()==2)
         pg.click('#cartClear'); pg.wait_for_timeout(250); ok(name+': очистили — пустая корзина с подсказкой', 'Корзина пуста' in pg.inner_text('#cartBody') and pg.evaluate("APP_CART.count()")==0)
