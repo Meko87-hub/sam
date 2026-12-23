@@ -191,7 +191,7 @@
   /* ---------- переписка ---------- */
   /* Коротко о сообщении: для цитаты, полоски ответа и закреплений. */
   var KIND_NAME = { photo: 'Фото', voice: 'Голосовое сообщение', file: 'Файл', music: 'Музыка', place: 'Место', contact: 'Контакт', call: 'Звонок' };
-  function oneLine(t) { t = String(t || ''); return /\n‹card:[a-z0-9]+\.\d+›\s*$/.test(t) ? t.split('\n')[0] : t; }
+  function oneLine(t) { t = String(t || ''); return /\n‹card:[a-z0-9]+\.\d+(\.a)?›\s*$/.test(t) ? t.split('\n')[0] : t; }
   function brief(m) { return (!m.kind || m.kind === 'text') ? oneLine(m.text).slice(0, 120) : (KIND_NAME[m.kind] || 'Вложение'); }
   function jump(id) {
     var o = $('chLog').querySelector('.ch-msg[data-id="' + id + '"]');
@@ -219,7 +219,7 @@
       /* Пересланное объявление: вместо голой ссылки — название и кнопка, которая открывает его прямо в приложении. */
       var pm = /(?:^|\n)\S*[?&]p=([A-Za-z0-9_-]{4,60})\s*$/.exec(m.text || '');
       var cd = window.APP_CARDS ? window.APP_CARDS.parse(m.text) : null;
-      if (cd) { b.classList.add('card'); b.appendChild(window.APP_CARDS.node(cd)); }   // открытка: рисунок и слова вместо голого текста
+      if (cd) { if (cd.ava && !m.fwd) { cd.from = m.mine ? window.APP_CARDS.self() : cur.other; } b.classList.add('card'); b.appendChild(window.APP_CARDS.node(cd)); }   // открытка: рисунок и слова вместо голого текста
       else if (pm && window.APP_FEED && window.APP_FEED.openId) {
         var ttl = String(m.text).slice(0, pm.index).trim() || 'Объявление', ab = el('button', 'ch-adlink'); ab.type = 'button';
         ab.appendChild(el('b', '', ttl)); ab.appendChild(el('span', '', 'Открыть объявление ›'));

@@ -1,5 +1,5 @@
 /* Открытки в чате. Рисунки собственные (SVG), тексты — под то, кем человек приходится отправителю.
-   Открытка уходит обычным сообщением: первая строка — название, затем текст, в конце служебная метка ‹card:повод.рисунок›.
+   Открытка уходит обычным сообщением: первая строка — название, затем текст, в конце служебная метка ‹card:повод.рисунок› (с «.a» на конце — на открытке фото отправителя).
    По метке чат рисует её красиво; старые версии приложения покажут просто текст поздравления. */
 (function () {
   'use strict';
@@ -256,18 +256,21 @@
   function art(o, i) { var list = ART[o] || []; return list[i] || list[0] || null; }
 
   /* ---------- сообщение ---------- */
-  var TAIL = /\n‹card:([a-z0-9]{2,10})\.(\d{1,2})›\s*$/;
-  function pack(o, i, text) { var x = occ(o); return x.mark + ' Открытка «' + x.title.replace(/!$/, '') + '»\n\n' + String(text).trim().slice(0, 600) + '\n‹card:' + o + '.' + i + '›'; }
+  var TAIL = /\n‹card:([a-z0-9]{2,10})\.(\d{1,2})(\.a)?›\s*$/;
+  function pack(o, i, text, ava) { var x = occ(o); return x.mark + ' Открытка «' + x.title.replace(/!$/, '') + '»\n\n' + String(text).trim().slice(0, 600) + '\n‹card:' + o + '.' + i + (ava ? '.a' : '') + '›'; }
   function parse(text) {
     var m = TAIL.exec(String(text || '')); if (!m) { return null; }
     var x = occ(m[1]), a = x ? art(m[1], +m[2]) : null; if (!x || !a) { return null; }
     var body = String(text).slice(0, m.index).replace(/^[^\n]*\n\n?/, '').trim();
-    return { occ: x, art: a, text: body };
+    return { occ: x, art: a, text: body, ava: !!m[3] };
   }
   /* открытка для ленты чата и для предпросмотра */
   function node(c) {
     var box = el('div', 'cd'); uid += 1;
-    var pic = el('div', 'cd-art'); pic.innerHTML = c.art.draw(uid); box.appendChild(pic);
+    var pic = el('div', 'cd-art'); pic.innerHTML = c.art.draw(uid);
+    /* фото отправителя в левом верхнем углу: сразу видно, от кого открытка */
+    if (c.from) { var av = el('span', 'cd-ava'); if (c.from.photo) { var im = document.createElement('img'); im.src = c.from.photo; im.alt = ''; av.appendChild(im); } else { av.textContent = String(c.from.name || '?').trim().charAt(0).toUpperCase() || '?'; } av.setAttribute('aria-label', 'От: ' + (c.from.name || 'отправитель')); pic.appendChild(av); }
+    box.appendChild(pic);
     box.appendChild(el('strong', 'cd-title', c.occ.title));
     box.appendChild(el('p', 'cd-text', c.text));
     return box;
@@ -307,6 +310,8 @@
     body.appendChild(el('h3', 'cdp-h', 'Кто этот человек для вас?')); var rl = el('div', 'cdp-chips'); rl.id = 'cdRole'; body.appendChild(rl);
     body.appendChild(el('h3', 'cdp-h', 'Рисунок')); var ar = el('div', 'cdp-arts'); ar.id = 'cdArts'; body.appendChild(ar);
     var prev = el('div', 'cdp-prev'); prev.id = 'cdPrev'; body.appendChild(prev);
+    var al = el('label', 'cdp-ava'), ac = document.createElement('input'); ac.type = 'checkbox'; ac.id = 'cdAva'; ac.addEventListener('change', function () { st.ava = ac.checked; try { window.localStorage.setItem('card.ava', ac.checked ? '1' : '0'); } catch (e) {} drawPrev(); });
+    al.appendChild(ac); al.appendChild(el('span', '', 'Моё фото на открытке')); body.appendChild(al);
     var row = el('div', 'cdp-row'); row.appendChild(el('h3', 'cdp-h', 'Слова'));
     var other = el('button', 'cdp-other'); other.type = 'button'; other.id = 'cdOther'; other.appendChild(el('span', '', 'Другие слова')); var cnt = el('i', 'cdp-cnt'); cnt.id = 'cdCnt'; other.appendChild(cnt); other.addEventListener('click', function () { st.k += 1; st.edited = false; fillText(); draw(); }); row.appendChild(other); body.appendChild(row);
     var ta = document.createElement('textarea'); ta.id = 'cdText'; ta.className = 'cdp-text'; ta.maxLength = 600; ta.rows = 5; ta.setAttribute('aria-label', 'Слова поздравления, их можно изменить');
@@ -314,14 +319,14 @@
     body.appendChild(el('small', 'cdp-note', 'Слова можно изменить под себя. Имя подставляется само.'));
     page.appendChild(body);
     var foot = el('div', 'cdp-foot'), go = el('button', 'big-btn', 'Отправить открытку'); go.type = 'button'; go.id = 'cdSend';
-    go.addEventListener('click', function () { var t = (st.text || '').trim(); if (!t || !onSend) { return; } var msg = pack(st.occ, st.art, t), f = onSend; close(); f(msg); });
+    go.addEventListener('click', function () { var t = (st.text || '').trim(); if (!t || !onSend) { return; } var msg = pack(st.occ, st.art, t, st.ava), f = onSend; close(); f(msg); });
     foot.appendChild(go); page.appendChild(foot);
     document.body.appendChild(page);
   }
   function chip(label, on, fn, cls) { var b = el('button', 'cdp-chip' + (on ? ' on' : '') + (cls ? ' ' + cls : ''), label); b.type = 'button'; b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.addEventListener('click', fn); return b; }
   function fillText() { st.text = text(st.occ, st.role, st.k, st.name); document.getElementById('cdText').value = st.text; var all = total(st.occ, st.role); document.getElementById('cdCnt').textContent = (st.k % all + 1) + ' из ' + all; }
   function check() { document.getElementById('cdSend').disabled = !(st.text || '').trim(); }
-  function drawPrev() { var p = document.getElementById('cdPrev'); p.textContent = ''; p.appendChild(node({ occ: occ(st.occ), art: art(st.occ, st.art), text: (st.text || '').trim() })); }
+  function drawPrev() { var p = document.getElementById('cdPrev'); p.textContent = ''; p.appendChild(node({ occ: occ(st.occ), art: art(st.occ, st.art), text: (st.text || '').trim(), from: st.ava ? self() : null })); }
   function draw() {
     var oc = document.getElementById('cdOcc'), rl = document.getElementById('cdRole'), ar = document.getElementById('cdArts');
     oc.textContent = ''; OCC.forEach(function (o) { oc.appendChild(chip(o.mark + ' ' + o.name, o.id === st.occ, function () { if (st.occ === o.id) { return; } st.occ = o.id; st.art = 0; st.k = 0; if (!rolesOf(o.id).some(function (r) { return r.id === st.role; })) { st.role = 'any'; st.edited = false; } if (!st.edited) { fillText(); } draw(); })); });
@@ -334,13 +339,16 @@
     });
     drawPrev(); check();
   }
+  function keepAva() { try { return window.localStorage.getItem('card.ava') !== '0'; } catch (e) { return true; } }
   /* person — кому, born — у него сегодня день рождения, send(text) — отправить сообщение в открытый чат */
   function open(person, born, send) {
     build(); onSend = send;
-    st = { occ: born ? 'bday' : season(), role: 'any', art: 0, k: 0, name: (person && person.name) || '', edited: false, text: '' };
+    st = { occ: born ? 'bday' : season(), role: 'any', art: 0, k: 0, name: (person && person.name) || '', edited: false, text: '', ava: keepAva() };
+    document.getElementById('cdAva').checked = st.ava;
     document.getElementById('cdFor').textContent = st.name ? 'для ' + st.name : '';
     fillText(); draw(); page.hidden = false; page.querySelector('.cdp-body').scrollTop = 0;
   }
+  function self() { var m = window.APP_ME && window.APP_ME.card ? window.APP_ME.card() : {}; return { name: m.name || '', photo: m.photo || '' }; }
   function close() { if (page) { page.hidden = true; } onSend = null; }
-  window.APP_CARDS = { open: open, back: function () { if (!page || page.hidden) { return false; } close(); return true; }, parse: parse, node: node, pack: pack, text: text, total: total, rolesOf: rolesOf, roles: ROLES, occasions: OCC, arts: ART };
+  window.APP_CARDS = { open: open, back: function () { if (!page || page.hidden) { return false; } close(); return true; }, parse: parse, node: node, self: self, pack: pack, text: text, total: total, rolesOf: rolesOf, roles: ROLES, occasions: OCC, arts: ART };
 }());
