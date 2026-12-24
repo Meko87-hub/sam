@@ -104,11 +104,11 @@
     seen: function () { return ready().then(function (u) { return client.from('people').update({ seen_at: new Date().toISOString() }).eq('id', u.id); }).then(function () {}); },
     /* Номера людей: { id: [номер, 'founder' | 'plain'] } (файл базы 47) */
     numbersOf: function (ids) { return rpcN('numbers_of', { pids: ids || [] }).then(function (r) { return r || {}; }); },
-    /* Человек по полному номеру из 10 цифр или null */
+    /* Человек по номеру: все 12 цифр, 7 личных (в своём городе) или короткий особый номер; иначе null */
     numberFind: function (num) { return rpcN('number_find', { pnum: String(num || '').replace(/\D/g, '') }); },
     findPeople: function (text) {
       var digits = String(text || '').replace(/[\s\-()]/g, '');
-      if (/^\d{3,}$/.test(digits)) { return digits.length === 10 ? this.numberFind(digits).then(function (p) { return p ? [p] : []; }) : Promise.resolve([]); }
+      if (/^\d{3,}$/.test(digits)) { return ([5, 6, 7, 8, 9, 12].indexOf(digits.length) >= 0) ? this.numberFind(digits).then(function (p) { return p ? [p] : []; }) : Promise.resolve([]); }
       var q = String(text || '').toLowerCase().replace(/^@/, '').replace(/[^a-zа-яё0-9_ ]/g, '').trim().slice(0, 30);
       if (q.length < 2) { return Promise.resolve([]); }
       return ready().then(function (u) {

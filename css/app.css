@@ -2773,5 +2773,7 @@ html.au-wait .au { animation: none; }
 /* номер внутри приложения */
 .nm { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; margin: 8px auto 0; padding: 0 14px; border-radius: 18px; border: 1px solid rgba(125,211,252,0.45); background: rgba(8,20,44,0.7); color: #BAE6FD; font: inherit; font-size: 16px; font-weight: 700; letter-spacing: 0.06em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .nm[hidden] { display: none; }
+.nm small { font-size: 13px; font-weight: 600; opacity: 0.7; letter-spacing: 0.04em; }
+.nm.gold { border-color: #FBBF24; background: linear-gradient(135deg, #FBBF24, #F59E0B); color: #1C1300; font-size: 18px; box-shadow: 0 0 20px rgba(251,191,36,0.45); }
 .nm.founder { border-color: rgba(251,191,36,0.6); background: linear-gradient(135deg, rgba(251,191,36,0.2), rgba(8,20,44,0.7) 70%); color: #FDE68A; box-shadow: 0 0 14px rgba(251,191,36,0.18); }
 .nm:active { transform: scale(0.97); }

@@ -447,11 +447,13 @@ rows = rows.filter(function (r) { return r.id === u.id; });
         if (name === 'numbers_of' || name === 'number_find') {
           /* fake.no47 = файл 47 ещё не выполнен. Номера выдаются по порядку появления страниц. */
           if (localStorage.getItem('fake.no47') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + name } }); }
-          var nd = db(), POOL = ['4821773055', '7125927337', '2061392112', '2306126633', '5837143113', '9138063208'], ch = false;
-          (nd.people || []).forEach(function (p) { if (!p.num) { var used = (nd.people || []).filter(function (x) { return x.num; }).length; p.num = POOL[used] || String(3000000000 + used * 7919); p.numk = used < 5 ? 'founder' : 'plain'; ch = true; } });
+          var nd = db(), PARTS = ['4827355', '2679898', '1582002', '3652929', '1329595', '2313131'], PRE = { 'ашхабад': '10111', 'мары': '10161', 'туркменабат': '10151', 'ташкент': '10201' }, ch = false, low = function (s) { return String(s || '').toLowerCase().replace(/ё/g, 'е').trim(); };
+          (nd.people || []).forEach(function (p) { if (!p.num) { var pre = PRE[low(p.city)] || '10000', used = (nd.people || []).filter(function (x) { return x.num && x.num.length === 12 && x.num.slice(0, 3) === pre.slice(0, 3); }).length; p.num = pre + (pre === '10000' ? String(4071926 + used * 7919) : (PARTS[used] || String(4071926 + used * 7919))); p.numk = pre !== '10000' && used < 5 ? 'founder' : 'plain'; ch = true; } });
           if (ch) { put(nd); }
           if (name === 'numbers_of') { var no = {}; (nd.people || []).forEach(function (p) { if ((args.pids || []).indexOf(p.id) >= 0) { no[p.id] = [p.num, p.numk]; } }); return Promise.resolve({ data: no, error: null }); }
-          var want = String(args.pnum || '').replace(/\D/g, ''), hit = (nd.people || []).filter(function (p) { return p.num === want; })[0];
+          var want = String(args.pnum || '').replace(/\D/g, ''), nme = (nd.people || []).filter(function (p) { return p.id === me().id; })[0];
+          if (want.length === 7) { want = nme && nme.num && nme.num.length === 12 ? nme.num.slice(0, 5) + want : ''; }
+          var hit = [5, 6, 8, 9, 12].indexOf(want.length) >= 0 ? (nd.people || []).filter(function (p) { return p.num === want; })[0] : null;
           return Promise.resolve({ data: hit ? { id: hit.id, handle: hit.handle, name: hit.name, city: hit.city, about: hit.about, photo: hit.photo, tags: hit.tags, seen_at: hit.seen_at, num: hit.num } : null, error: null });
         }
         if (name === 'order_rate' || name === 'ratings_for') {
