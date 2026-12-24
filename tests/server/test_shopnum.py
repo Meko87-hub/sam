@@ -33,7 +33,7 @@ try:
     ok('подсказки «нет номера» у неё нет', B.is_hidden('#bvNoNum'))
     pb=pl.bounding_box(); ok('табличка по центру и удобна пальцу', pb and abs((pb['x']+pb['width']/2)-195)<14 and pb['height']>=36, str(pb))
     B.screenshot(path='/home/claude/wip/shopnum_own.png')
-    pl.click(); B.wait_for_timeout(300); ok('нажатие копирует номер', B.evaluate("navigator.clipboard.readText()")=='101 11 391 6284')
+    pl.click(); B.wait_for_timeout(400); B.click('#nsCopy'); B.wait_for_timeout(300); ok('нажатие копирует номер', B.evaluate("navigator.clipboard.readText()")=='101 11 391 6284')
     B.click('#bizViewClose'); B.wait_for_timeout(300)
     B.evaluate("window.APP_BIZ.view(window.APP_BIZ.pages().filter(function(p){return p.id==='shop-2'})[0])"); B.wait_for_timeout(900)
     ok('вторая страница: таблички нет, хозяйке честная подсказка', B.locator('#bizView .bz-hero .nm').count()==1 and B.is_hidden('#bizView .bz-hero .nm') and B.is_visible('#bvNoNum') and 'подключить позже' in B.inner_text('#bvNoNum'))

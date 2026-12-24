@@ -410,7 +410,7 @@
     $('pfName').classList.toggle('blank', !p.name);
     $('pfSub').textContent = [p.handle ? '@' + p.handle : '', p.city, p.online ? 'в сети' : ''].filter(Boolean).join(' · ');
     $('pfSub').hidden = !$('pfSub').textContent;
-    if (window.APP_NUM) { if (p.demo) { window.APP_NUM.place($('pfSub').parentNode, false); } else { window.APP_NUM.place($('pfSub').parentNode, p.remote ? p.id : '', $('pfSub')); } }   // номер в приложении
+    if (window.APP_NUM) { if (p.demo) { window.APP_NUM.place($('pfSub').parentNode, false); } else { window.APP_NUM.place($('pfSub').parentNode, p.remote ? p.id : '', $('pfSub'), p.remote ? { person: p } : { own: true, person: p }); } }   // номер в приложении
     $('pfAbout').textContent = p.about || (own ? 'Расскажите о себе в двух словах: так вас легче запомнить.' : '');
     $('pfAbout').classList.toggle('blank', !p.about);
     drawStats(p, own);

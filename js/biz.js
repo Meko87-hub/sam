@@ -343,7 +343,7 @@
     }
     /* рабочий номер страницы; хозяину страницы без номера — честная подсказка */
     $('bvNoNum').hidden = true;
-    if (window.APP_NUM && window.APP_NUM.placeShop) { window.APP_NUM.placeShop($('bvWhere').parentNode, real ? p.id : '', $('bvAddr'), function (has) { if (viewing === p && own && has === false) { $('bvNoNum').hidden = false; } }); }
+    if (window.APP_NUM && window.APP_NUM.placeShop) { window.APP_NUM.placeShop($('bvWhere').parentNode, real ? p.id : '', $('bvAddr'), function (has) { if (viewing === p && own && has === false) { $('bvNoNum').hidden = false; } }, { shop: { id: p.id, name: p.name, photo: /^https?:/.test(p.photo || '') ? p.photo : '' }, own: own }); }
     if (own) { var w = power(p); $('bvBar').style.width = w.pct + '%'; $('bvPct').textContent = 'Заполнено на ' + w.pct + '%'; $('bvTip').textContent = w.tip; }
     $('bvDel').textContent = 'Удалить'; $('bvDel').removeAttribute('data-sure');
     if (window.APP_ME) { window.APP_ME.hide(); }

@@ -81,6 +81,16 @@
     $('callCam').hidden = !video; $('callFlip').hidden = !video; $('callSelf').hidden = !video;
     $('callMic').classList.remove('off'); $('callCam').classList.remove('off');
     document.documentElement.classList.add('in-call');
+    /* номер того, с кем говорим: видно, что номер настоящий и по нему дозваниваются */
+    var nb = $('callNum'); if (nb) { nb.hidden = true; nb.textContent = ''; nb.className = 'call-num'; }
+  }
+  function showNum(kind, id) {
+    var nb = $('callNum'), my = c; if (!nb || !id || !window.APP_NUM || !window.APP_NUM.get) { return; }
+    window.APP_NUM.get(kind, id).then(function (v) {
+      if (!v || c !== my) { return; } var f = window.APP_NUM.fmt(v[0]);
+      nb.textContent = ''; if (v[0].length === 12) { var s = document.createElement('small'); s.textContent = f.slice(0, 6); nb.appendChild(s); nb.appendChild(document.createTextNode(' ' + f.slice(7))); } else { nb.textContent = f; }
+      nb.classList.toggle('gold', v[1] === 'gold' || v[1] === 'founder'); nb.classList.toggle('biz', kind === 'shop' && v[1] !== 'gold'); nb.hidden = false;
+    }).catch(function () {});
   }
   function status(t) { $('callStatus').textContent = t; }
   function hide() { $('call').hidden = true; $('callRemote').srcObject = null; $('callSelf').srcObject = null; $('callAudio').srcObject = null; document.documentElement.classList.remove('in-call'); }
@@ -181,6 +191,7 @@
     var shop = opt.shop || null;
     c = { id: rid(), out: true, video: !!video, other: other, chat: chatInfo.id, facing: 'user', shop: shop };
     show(shop ? { name: shop.name, photo: shop.photo || '' } : other, video, false); status(video ? 'Видеозвонок… запрашиваем камеру' : 'Запрашиваем микрофон…');
+    if (shop) { showNum('shop', shop.id); } else { showNum('man', other.id); }
     media(video).then(function (stream) {
       if (!c) { stream.getTracks().forEach(function (t) { t.stop(); }); return; }
       c.local = stream; if (video) { $('callSelf').srcObject = stream; }
@@ -208,6 +219,7 @@
   function incoming(m, ch, shopName) {
     c = { id: m.id, out: false, video: !!m.video, other: Object.assign({}, ch.other, { photo: m.from.photo || ch.other.photo }), chat: ch.id, facing: 'user' };
     show(c.other, c.video, true); status((c.video ? 'Входящий видеозвонок' : 'Входящий звонок') + (shopName ? ' · по странице «' + shopName + '»' : '')); tone('in');
+    showNum('man', c.other.id);
     c.chReady = joinCall(m.id, onCallMsg).then(function (chn) { if (!c || c.id !== m.id) { SRV.unchannel(chn); return null; } c.ch = chn; return chn; });
     c.timeout = window.setTimeout(function () { if (c && c.id === m.id && !c.local) { finish(false, ''); } }, RING_MS + 4000);
   }
@@ -235,8 +247,9 @@
     $('call').classList.add('ending');
     /* запись в переписке делает тот, кто звонил: длительность или «пропущенный» */
     if (k.out && window.APP_CHAT) {
-      if (k.live) { window.APP_CHAT.logCall(k.chat, { video: k.video, dur: Math.round((Date.now() - k.at) / 1000) }); }
-      else if (missed) { window.APP_CHAT.logCall(k.chat, { video: k.video, missed: true }); }
+      var meta = { video: k.video }; if (k.shop) { meta.shop = k.shop.id; meta.shopName = String(k.shop.name || '').slice(0, 60); }
+      if (k.live) { meta.dur = Math.round((Date.now() - k.at) / 1000); window.APP_CHAT.logCall(k.chat, meta); }
+      else if (missed) { meta.missed = true; window.APP_CHAT.logCall(k.chat, meta); }
     }
     window.setTimeout(function () { $('call').classList.remove('ending'); hide(); if (text) { toast(text); } }, k.live ? 900 : 500);
   }

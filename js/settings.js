@@ -90,6 +90,7 @@
     body.appendChild(group([
       row({ title: 'Мой профиль', sub: 'Имя, @имя, фото, «О себе»', icon: 'user', color: '#3B82F6', id: 'stMe', click: edit }),
       row({ title: 'Кто видит мою страницу', sub: 'Публикации, подписчики, подписки, друзья', icon: 'shield', color: '#38BDF8', id: 'stPrivacy', click: function () { if (window.APP_PEOPLE) { window.APP_PEOPLE.privacy(); } } }),
+      row({ title: 'Звонки', sub: 'Набрать номер и журнал звонков', icon: 'bell', color: '#22C55E', id: 'stDial', click: function () { if (window.APP_DIAL) { window.APP_DIAL.open(); } } }),
       row({ title: 'Мои номера', sub: 'Личный, рабочие и именные', icon: 'user', color: '#F59E0B', id: 'stNums', click: function () { if (window.APP_NUM && window.APP_NUM.mine) { window.APP_NUM.mine(); } } }),
       row({ title: 'Кто может мне звонить', sub: 'Все, близкие или никто', icon: 'bell', color: '#22C55E', id: 'stCalls', click: function () { if (window.APP_CALL && window.APP_CALL.rules) { window.APP_CALL.rules(); } } }),
       row({ title: 'Мои заказы', sub: 'Покупки и продажи, состояние заказов', icon: 'wallet', color: '#F59E0B', id: 'stOrders', click: function () { close(); if (window.APP_ORDERS) { window.APP_ORDERS.open(); } } }),

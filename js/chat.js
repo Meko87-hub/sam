@@ -244,7 +244,7 @@
         ab.appendChild(el('b', '', ttl)); ab.appendChild(el('span', '', 'Открыть объявление ›'));
         ab.addEventListener('click', function (e) { e.stopPropagation(); ab.disabled = true; window.APP_FEED.openId(pm[1], 'chat').then(function () { ab.disabled = false; }); });
         b.appendChild(ab);
-      } else { b.appendChild(el('span', 'ch-text', m.text)); }
+      } else { b.appendChild(window.APP_DIAL && window.APP_DIAL.rich ? window.APP_DIAL.rich(m.text) : el('span', 'ch-text', m.text)); }
     }
     var meta = el('span', 'ch-meta', hm(m.at));
     if (m.mine) { var t = el('i', 'ch-tick' + (m.read ? ' read' : '')); t.setAttribute('aria-label', m.failed ? 'не отправлено' : (m.pending ? 'отправляется' : (m.read ? 'прочитано' : 'доставлено'))); meta.appendChild(t); }

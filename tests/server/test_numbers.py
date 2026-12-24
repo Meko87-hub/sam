@@ -27,7 +27,7 @@ try:
     ok('номер основателя — золотая табличка', 'founder' in (pl.get_attribute('class') or ''))
     pb=pl.bounding_box(); ok('табличка по центру и в пределах экрана', pb and abs((pb['x']+pb['width']/2)-195)<12 and pb['x']>=0 and pb['x']+pb['width']<=390 and pb['height']>=36, str(pb))
     A.screenshot(path='/home/claude/wip/num_me.png')
-    pl.click(); A.wait_for_timeout(300); ok('нажатие копирует номер', A.evaluate("navigator.clipboard.readText()")=='101 11 482 7355')
+    pl.click(); A.wait_for_timeout(400); A.click('#nsCopy'); A.wait_for_timeout(300); ok('нажатие копирует номер', A.evaluate("navigator.clipboard.readText()")=='101 11 482 7355')
     (A.click('#meClose') if A.is_visible('#meClose') else A.evaluate('window.APP_NAV.back()')); A.wait_for_timeout(300)
     B=user(800,1280); sync(A,B); page(B,'Айна','ayna_n','Мары'); B.wait_for_timeout(600)
     pb2=B.locator('#pfSub ~ .nm'); ok('у второго человека свой номер, другой', pb2.inner_text().replace('\n',' ').strip()=='101 61 267 9898', pb2.inner_text() if pb2.count() else '')

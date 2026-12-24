@@ -113,6 +113,16 @@
     callHoursSet: function (shop, from, to, days, tz) { return rpcN('call_hours_set', { pshop: shop, pfrom: from || '', pto: to || '', pdays: days || [], ptz: tz || null }); },
     callRuleSet: function (shop, rule) { return rpcN('call_rule_set', { pshop: shop || null, prule: rule }); },
     shopChat: function (shop) { return rpcN('shop_chat', { pshop: shop }); },
+    /* Журнал звонков: записи «звонок» из моих переписок. Запись делает тот, кто звонил, поэтому чужая — входящий. */
+    callLog: function () {
+      var self = this;
+      return ready().then(function (u) {
+        return Promise.all([rows(client.from('messages').select('id, chat_id, sender, created_at, meta').eq('kind', 'call').order('created_at', { ascending: false }).limit(80)), self.chats()]).then(function (r) {
+          var by = {}; r[1].forEach(function (c) { by[c.id] = c.other; });
+          return r[0].filter(function (m) { return by[m.chat_id]; }).map(function (m) { var x = m.meta || {}; return { id: m.id, at: m.created_at, out: m.sender === u.id, missed: !!x.missed, video: !!x.video, dur: x.dur || 0, shop: x.shop || '', shopName: x.shopName || '', other: by[m.chat_id] }; });
+        });
+      });
+    },
     /* Мои номера и перенос именного номера по коду с почты (файл базы 50) */
     myNumbers: function () { return rpcN('my_numbers', {}); },
     numberClaim: function (num) { return rpcN('number_claim', { pnum: num }); },

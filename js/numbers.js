@@ -44,6 +44,8 @@
     var b = el('button', 'nm' + (kind === 'shop' ? ' biz' : '')); b.type = 'button'; b.hidden = true;
     b.addEventListener('click', function (e) {
       e.stopPropagation(); var n = b.getAttribute('data-num'); if (!n) { return; }
+      /* нажатие открывает меню номера: позвонить, написать, поделиться. Нет меню — просто копируем, как раньше. */
+      if (b._who && window.APP_DIAL && window.APP_DIAL.menu) { window.APP_DIAL.menu({ num: n, kind: b.classList.contains('gold') ? 'gold' : (b.classList.contains('founder') ? 'founder' : 'plain'), person: b._who.person || null, shop: b._who.shop || null, own: !!b._who.own }); return; }
       var done = function () { toast(n.length === 12 ? 'Номер ' + fmt(n) + ' скопирован. В своём городе хватит последних 7 цифр.' : 'Номер ' + fmt(n) + ' скопирован'); };
       if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(fmt(n)).then(done, done); } else { done(); }
     });
@@ -59,20 +61,27 @@
     return b;
   }
   /* поставить табличку в host после элемента after; id — человек, пусто = я сам */
-  function place(host, id, after) {
+  function place(host, id, after, who) {
     if (!host) { return; } var old = host.querySelector('.nm'); if (old) { old.remove(); }
     if (id === false) { return; }
-    var put = function (pid) { if (!pid) { return; } var o2 = host.querySelector('.nm'); if (o2) { o2.remove(); } var b = plate(pid); if (after && after.parentNode === host) { host.insertBefore(b, after.nextSibling); } else { host.appendChild(b); } };
+    var put = function (pid) { if (!pid) { return; } var o2 = host.querySelector('.nm'); if (o2) { o2.remove(); } var b = plate(pid); b._who = who || null; if (after && after.parentNode === host) { host.insertBefore(b, after.nextSibling); } else { host.appendChild(b); } };
     if (id) { put(id); return; }
     if (!live()) { return; }
     if (myId) { put(myId); return; }
     SRV.myId().then(function (x) { myId = x; put(x); }).catch(function () {});
   }
   /* табличка страницы дела: done(true) — номер есть, done(false) — номера нет, done(null) — узнать не удалось */
-  function placeShop(host, id, after, done) {
+  /* номер человека или страницы дела по запросу: [номер, вид] или null */
+  function get(kind, id) {
+    if (!id || !live()) { return Promise.resolve(null); }
+    if (kind === 'shop') { if (scache[id]) { return Promise.resolve(scache[id]); } if (soff || !SRV.shopNumbersOf) { return Promise.resolve(null); } return SRV.shopNumbersOf([id]).then(function (r) { if (r && r[id]) { scache[id] = r[id]; } return scache[id] || null; }, function () { return null; }); }
+    if (cache[id]) { return Promise.resolve(cache[id]); } if (off) { return Promise.resolve(null); }
+    return SRV.numbersOf([id]).then(function (r) { if (r && r[id]) { cache[id] = r[id]; } return cache[id] || null; }, function () { return null; });
+  }
+  function placeShop(host, id, after, done, who) {
     if (!host) { return; } var old = host.querySelector('.nm'); if (old) { old.remove(); }
     if (!id) { return; }
-    var b = plate(id, 'shop', done); if (after && after.parentNode === host) { host.insertBefore(b, after.nextSibling); } else { host.appendChild(b); }
+    var b = plate(id, 'shop', done); b._who = who || null; if (after && after.parentNode === host) { host.insertBefore(b, after.nextSibling); } else { host.appendChild(b); }
   }
   /* ---------- «Мои номера»: личный, номера страниц дел и именные; перенос именного — по коду с почты ---------- */
   var mn = null, busy = false;
@@ -179,6 +188,6 @@
     }
     stepAsk();
   }
-  window.APP_NUM = { fmt: fmt, plate: plate, place: place, placeShop: placeShop, mine: mine, forget: function () { cache = {}; scache = {}; },
+  window.APP_NUM = { fmt: fmt, plate: plate, place: place, placeShop: placeShop, get: get, mine: mine, forget: function () { cache = {}; scache = {}; },
     back: function () { if (!mn || mn.hidden) { return false; } var a = document.getElementById('mnAsk'); if (a && !a.hidden) { if (!busy) { a.hidden = true; } return true; } mn.hidden = true; return true; } };
 }());

@@ -1,0 +1,330 @@
+/* Номер в деле: набор номера, журнал звонков, меню номера, визитка с QR-кодом и номера-кнопки в переписке.
+   Номер действует внутри СЭМ: по нему находят и звонят здесь же. С обычного телефона по нему не дозвониться —
+   об этом честно сказано на экране набора. */
+(function () {
+  'use strict';
+  var SRV = window.APP_SERVER;
+  var ONLINE = !!(SRV && SRV.available && SRV.available()) && !/[?&]demo(?:[=&]|$)/.test(window.location.search);
+  function $(id) { return document.getElementById(id); }
+  function el(tag, cls, text) { var n = document.createElement(tag); if (cls) { n.className = cls; } if (text != null) { n.textContent = text; } return n; }
+  function toast(t) { if (window.APP_SAM && window.APP_SAM.toast) { window.APP_SAM.toast(t); } }
+  function NUM() { return window.APP_NUM; }
+  function fmt(n) { return NUM() ? NUM().fmt(n) : n; }
+  function svg(path, fill) { return '<svg width="24" height="24" viewBox="0 0 24 24" fill="' + (fill ? 'currentColor' : 'none') + '" stroke="' + (fill ? 'none' : 'currentColor') + '" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + path + '</svg>'; }
+  var IC = {
+    call: '<path d="M6.6 3.5h3l1.5 4.2-2.2 1.5a11 11 0 005.9 5.9l1.5-2.2 4.2 1.5v3a2 2 0 01-2.2 2A17 17 0 014.6 5.7a2 2 0 012-2.2z"/>',
+    video: '<rect x="3" y="6.5" width="12.5" height="11" rx="2.5"/><path d="M15.5 10.5l5-3v9l-5-3z"/>',
+    write: '<path d="M4 5.5h16v10.5H9.5L5 20v-4H4z"/>',
+    copy: '<rect x="8.5" y="8.5" width="11" height="11" rx="2.5"/><path d="M15.5 8.5V6.5a2 2 0 00-2-2h-7a2 2 0 00-2 2v7a2 2 0 002 2h2"/>',
+    share: '<path d="M12 15V4M8 7.5L12 4l4 3.5"/><path d="M5 12v6a2 2 0 002 2h10a2 2 0 002-2v-6"/>',
+    qr: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.2"/><path d="M13.5 13.5h3v3h-3zM20 13.5v.01M20 20v.01M16.5 20h.01M20 16.7v.01"/>',
+    pad: '<circle cx="6" cy="5" r="1.2"/><circle cx="12" cy="5" r="1.2"/><circle cx="18" cy="5" r="1.2"/><circle cx="6" cy="11" r="1.2"/><circle cx="12" cy="11" r="1.2"/><circle cx="18" cy="11" r="1.2"/><circle cx="6" cy="17" r="1.2"/><circle cx="12" cy="17" r="1.2"/><circle cx="18" cy="17" r="1.2"/>',
+    list: '<path d="M5 7h14M5 12h14M5 17h9"/>',
+    back: '<path d="M21 6H9.5L4 12l5.5 6H21zM17 9.5l-5 5M12 9.5l5 5"/>',
+    paste: '<rect x="6" y="5" width="12" height="15" rx="2.5"/><path d="M9.5 5V4h5v1M9.5 11h5M9.5 15h3"/>',
+    out: '<path d="M7 17L17 7M9.5 7H17v7.5"/>', inn: '<path d="M17 7L7 17M14.5 17H7V9.5"/>', miss: '<path d="M4 8l8 7 8-7M4 8h4M20 8h-4"/>'
+  };
+  function avatar(box, p) {
+    box.textContent = ''; var ph = p && p.photo && /^https?:|^data:/.test(p.photo) ? p.photo : '';
+    if (ph) { var im = document.createElement('img'); im.alt = ''; im.src = ph; box.appendChild(im); } else { box.textContent = ((p && (p.name || p.handle)) || '?').charAt(0).toUpperCase(); }
+  }
+  function copy(text, done) { var ok = function () { toast(done); }; if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(text).then(ok, ok); } else { ok(); } }
+  function linkOf(num) { return window.location.origin + window.location.pathname + '?n=' + num; }
+
+  /* ================= набор номера ================= */
+  var page = null, digits = '', myPre = '', found = [], pick = 0, seekT = 0, seekN = 0, tab = 'pad', audio = null;
+  function beep(k) {
+    try { if (navigator.vibrate) { navigator.vibrate(8); } } catch (e) { /* без отклика */ }
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext; if (!AC) { return; } audio = audio || new AC(); if (audio.state === 'suspended') { audio.resume(); }
+      var ROW = [697, 770, 852, 941], COL = [1209, 1336, 1477], i = '123456789*0#'.indexOf(k); if (i < 0) { return; }
+      var g = audio.createGain(), t = audio.currentTime; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.05, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.11); g.connect(audio.destination);
+      [ROW[Math.floor(i / 3)], COL[i % 3]].forEach(function (f) { var o = audio.createOscillator(); o.type = 'sine'; o.frequency.value = f; o.connect(g); o.start(t); o.stop(t + 0.12); });
+    } catch (e2) { /* звук недоступен */ }
+  }
+  function build() {
+    page = el('section', 'dl'); page.id = 'dialPage'; page.hidden = true; page.setAttribute('role', 'dialog'); page.setAttribute('aria-modal', 'true'); page.setAttribute('aria-label', 'Звонки');
+    var head = el('header', 'dl-head'), back = el('button', 'dl-back'); back.type = 'button'; back.id = 'dlBack'; back.setAttribute('aria-label', 'Назад'); back.innerHTML = svg('<path d="M15 5l-7 7 7 7"/>');
+    var tabs = el('div', 'dl-tabs'); tabs.setAttribute('role', 'tablist');
+    var t1 = el('button', 'dl-tab on'); t1.type = 'button'; t1.id = 'dlTabPad'; t1.innerHTML = svg(IC.pad, true) + '<span>Набор</span>'; var t2 = el('button', 'dl-tab'); t2.type = 'button'; t2.id = 'dlTabLog'; t2.innerHTML = svg(IC.list) + '<span>Журнал</span>';
+    tabs.appendChild(t1); tabs.appendChild(t2); head.appendChild(back); head.appendChild(tabs); head.appendChild(el('span', 'dl-gap')); page.appendChild(head);
+    /* набор */
+    var pad = el('div', 'dl-pad'); pad.id = 'dlPad';
+    var screen = el('div', 'dl-screen'), num = el('div', 'dl-num'); num.id = 'dlNum'; num.setAttribute('aria-live', 'polite'); var match = el('div', 'dl-match'); match.id = 'dlMatch';
+    screen.appendChild(num); screen.appendChild(match); pad.appendChild(screen);
+    var keys = el('div', 'dl-keys');
+    ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'paste', '0', 'back'].forEach(function (k) {
+      var b = el('button', 'dl-key' + (k.length > 1 ? ' soft' : '')); b.type = 'button'; b.setAttribute('data-k', k);
+      if (k === 'paste') { b.innerHTML = svg(IC.paste); b.setAttribute('aria-label', 'Вставить номер'); } else if (k === 'back') { b.innerHTML = svg(IC.back); b.setAttribute('aria-label', 'Стереть цифру'); } else { b.textContent = k; }
+      keys.appendChild(b);
+    });
+    pad.appendChild(keys);
+    var acts = el('div', 'dl-acts');
+    var bv = el('button', 'dl-act video'); bv.type = 'button'; bv.id = 'dlVideo'; bv.setAttribute('aria-label', 'Видеозвонок'); bv.innerHTML = svg(IC.video);
+    var bc = el('button', 'dl-call'); bc.type = 'button'; bc.id = 'dlCall'; bc.setAttribute('aria-label', 'Позвонить'); bc.innerHTML = svg(IC.call);
+    var bw = el('button', 'dl-act write'); bw.type = 'button'; bw.id = 'dlWrite'; bw.setAttribute('aria-label', 'Написать'); bw.innerHTML = svg(IC.write);
+    acts.appendChild(bv); acts.appendChild(bc); acts.appendChild(bw); pad.appendChild(acts);
+    pad.appendChild(el('p', 'dl-note', 'Номер действует внутри СЭМ. С обычного телефона по нему не дозвониться.'));
+    page.appendChild(pad);
+    /* журнал */
+    var log = el('div', 'dl-log'); log.id = 'dlLog'; log.hidden = true; page.appendChild(log);
+    document.body.appendChild(page);
+
+    back.addEventListener('click', close);
+    t1.addEventListener('click', function () { setTab('pad'); }); t2.addEventListener('click', function () { setTab('log'); });
+    var holdT = 0;
+    keys.addEventListener('click', function (e) { var b = e.target.closest('.dl-key'); if (b) { press(b.getAttribute('data-k')); } });
+    keys.addEventListener('pointerdown', function (e) { var b = e.target.closest('.dl-key'); if (b && b.getAttribute('data-k') === 'back') { holdT = window.setTimeout(function () { digits = ''; draw(); seek(); }, 550); } });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (ev) { keys.addEventListener(ev, function () { window.clearTimeout(holdT); }); });
+    bc.addEventListener('click', function () { act('call'); }); bv.addEventListener('click', function () { act('video'); }); bw.addEventListener('click', function () { act('write'); });
+    document.addEventListener('keydown', function (e) {
+      if (!page || page.hidden || tab !== 'pad' || (sheet && !sheet.hidden) || (cardBox && !cardBox.hidden)) { return; }
+      if (/^[0-9]$/.test(e.key)) { press(e.key); e.preventDefault(); } else if (e.key === 'Backspace') { press('back'); e.preventDefault(); } else if (e.key === 'Enter') { act('call'); } else if (e.key === 'Escape') { close(); }
+    });
+    page.addEventListener('paste', function (e) { var t = (e.clipboardData && e.clipboardData.getData('text')) || ''; take(t); e.preventDefault(); });
+  }
+  function take(t) { var d = String(t || '').replace(/\D/g, '').slice(0, 12); if (!d) { toast('В буфере нет номера.'); return; } digits = d; draw(); seek(); }
+  function press(k) {
+    if (k === 'paste') {
+      if (navigator.clipboard && navigator.clipboard.readText) { navigator.clipboard.readText().then(take, function () { toast('Не получилось прочитать буфер. Введите номер цифрами.'); }); } else { toast('Введите номер цифрами.'); }
+      return;
+    }
+    if (k === 'back') { if (!digits) { return; } digits = digits.slice(0, -1); beep(''); }
+    else { if (digits.length >= 12) { return; } digits += k; beep(k); }
+    draw(); seek();
+  }
+  function valid(n) { return [5, 6, 7, 8, 9, 12].indexOf(n) >= 0; }
+  /* цифры на экране: при наборе до 7 цифр перед ними бледно стоит код моего города — номер виден целиком */
+  function draw() {
+    var box = $('dlNum'); box.textContent = ''; box.classList.toggle('empty', !digits);
+    if (!digits) { box.appendChild(el('span', 'dl-ph', 'Введите номер')); return; }
+    var d = digits, pre = '';
+    if (d.length <= 7 && myPre) { pre = myPre.slice(0, 3) + ' ' + myPre.slice(3) + ' '; }
+    var body;
+    if (d.length <= 7) { body = d.length > 3 ? d.slice(0, 3) + ' ' + d.slice(3) : d; }
+    else { body = d.slice(0, 3) + ' ' + d.slice(3, 5) + (d.length > 5 ? ' ' + d.slice(5, 8) : '') + (d.length > 8 ? ' ' + d.slice(8) : ''); }
+    if (pre) { box.appendChild(el('small', '', pre)); }
+    box.appendChild(el('b', '', body)); box.classList.toggle('long', (pre + body).length > 13);
+  }
+  function target() { return found[pick] || null; }
+  function paint() {
+    var m = $('dlMatch'); m.textContent = ''; var t = target(), ready = !!t, can = ready && window.APP_CALL && window.APP_CALL.able && window.APP_CALL.able();
+    $('dlCall').disabled = !can; $('dlVideo').disabled = !can; $('dlWrite').disabled = !ready; $('dlCall').classList.toggle('go', !!can);
+    if (!digits) { m.appendChild(el('p', 'dl-hint', 'В своём городе хватит 7 цифр. Для другого города — все 12.')); return; }
+    if (m._wait) { m.appendChild(el('p', 'dl-hint', 'Ищу…')); return; }
+    if (!valid(digits.length)) { m.appendChild(el('p', 'dl-hint', digits.length < 7 ? 'Ещё ' + (7 - digits.length) + ' — и найду человека в вашем городе.' : 'Для другого города нужны все 12 цифр. Осталось: ' + (12 - digits.length) + '.')); return; }
+    if (!found.length) { m.appendChild(el('p', 'dl-hint bad', digits.length === 7 ? 'В вашем городе такого номера нет. Для другого города введите все 12 цифр.' : 'Такого номера нет. Проверьте цифры.')); return; }
+    found.forEach(function (x, i) {
+      var c = el('button', 'dl-who' + (i === pick ? ' on' : '')); c.type = 'button'; c.setAttribute('data-i', i);
+      var av = el('span', 'dl-ava' + (x.shop ? ' biz' : '')); avatar(av, x.shop || x.person); c.appendChild(av);
+      var tx = el('span', 'dl-wt'); tx.appendChild(el('b', '', x.shop ? x.shop.name : (x.person.name || '@' + x.person.handle)));
+      tx.appendChild(el('span', '', x.shop ? 'Страница дела' + (x.shop.city ? ' · ' + x.shop.city : '') : '@' + x.person.handle + (x.person.city ? ' · ' + x.person.city : '')));
+      c.appendChild(tx); c.appendChild(el('i', 'dl-go', '›'));
+      c.addEventListener('click', function () { if (found.length > 1 && i !== pick) { pick = i; paint(); return; } openPage(x); });
+      m.appendChild(c);
+    });
+    if (found.length > 1) { m.appendChild(el('p', 'dl-hint', 'Один номер у нескольких страниц. Выберите нужную.')); }
+  }
+  function seek() {
+    window.clearTimeout(seekT); found = []; pick = 0; var m = $('dlMatch'), d = digits, my = (seekN += 1);
+    m._wait = ONLINE && valid(d.length); paint(); if (!m._wait) { return; }
+    seekT = window.setTimeout(function () {
+      Promise.all([SRV.numberFind(d).catch(function () { return null; }), SRV.shopNumberFind ? SRV.shopNumberFind(d).catch(function () { return []; }) : []]).then(function (r) {
+        if (my !== seekN) { return; } var list = [];
+        if (r[0] && r[0].id) { list.push({ person: r[0], num: r[0].num || d }); }
+        (r[1] || []).forEach(function (s) { list.push({ shop: { id: s.id, name: s.name, city: s.city || '', photo: '' }, num: s.num || d }); });
+        found = list; m._wait = false; paint();
+      });
+    }, 320);
+  }
+  function openPage(x) {
+    if (x.person) { close(); if (window.APP_ME) { window.APP_ME.show(x.person); } return; }
+    SRV.shopById(x.shop.id).then(function (full) { if (full && window.APP_BIZ) { close(); window.APP_BIZ.view(full); } }, function () { toast('Страница не открылась: нет связи с сервером.'); });
+  }
+  function act(kind) {
+    var t = target(), CL = window.APP_CALL; if (!t) { toast(digits ? 'Сначала введите номер целиком.' : 'Введите номер.'); return; }
+    if (kind === 'write') { close(); if (CL) { CL.write(t.person || null, t.shop || null); } return; }
+    if (!CL || !CL.able || !CL.able()) { toast('Этот браузер не умеет звонить.'); return; }
+    CL.to(t.shop ? { shop: t.shop } : { person: t.person }, kind === 'video');
+  }
+  function setTab(t) {
+    tab = t; $('dlTabPad').classList.toggle('on', t === 'pad'); $('dlTabLog').classList.toggle('on', t === 'log'); $('dlPad').hidden = t !== 'pad'; $('dlLog').hidden = t !== 'log';
+    if (t === 'log') { loadLog(); }
+  }
+  function open(prefill, which) {
+    if (!page) { build(); }
+    page.hidden = false; digits = String(prefill || '').replace(/\D/g, '').slice(0, 12); found = []; pick = 0;
+    setTab(which === 'log' ? 'log' : 'pad'); draw(); seek();
+    if (!myPre && ONLINE && NUM() && NUM().get) { SRV.myId().then(function (id) { return NUM().get('man', id); }).then(function (v) { if (v && v[0] && v[0].length === 12) { myPre = v[0].slice(0, 5); draw(); } }).catch(function () {}); }
+  }
+  function close() { if (page) { page.hidden = true; } }
+
+  /* ================= журнал звонков ================= */
+  function when(iso) {
+    var d = new Date(iso), n = new Date(), p = function (x) { return String(x).padStart(2, '0'); }, hm = p(d.getHours()) + ':' + p(d.getMinutes());
+    var day = function (x) { return new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(); }, diff = Math.round((day(n) - day(d)) / 86400000);
+    if (diff === 0) { return hm; } if (diff === 1) { return 'вчера, ' + hm; } return p(d.getDate()) + '.' + p(d.getMonth() + 1) + ', ' + hm;
+  }
+  function long(s) { s = Math.max(0, Math.round(s)); if (s < 60) { return s + ' с'; } var m = Math.floor(s / 60); return m + ' мин' + (s % 60 ? ' ' + (s % 60) + ' с' : ''); }
+  function loadLog() {
+    var box = $('dlLog'); box.textContent = '';
+    if (!ONLINE) { box.appendChild(el('p', 'dl-empty', 'В режиме показа журнала нет.')); return; }
+    box.appendChild(el('p', 'dl-empty', 'Загружаю…'));
+    SRV.callLog().then(function (list) {
+      box.textContent = '';
+      if (!list.length) { var e = el('div', 'dl-empty big'); e.innerHTML = svg(IC.call); e.appendChild(el('b', '', 'Звонков пока нет')); e.appendChild(el('span', '', 'Наберите номер или позвоните со страницы человека — звонок появится здесь.')); box.appendChild(e); return; }
+      list.forEach(function (c) {
+        var kind = c.missed ? (c.out ? 'none' : 'miss') : (c.out ? 'out' : 'inn');
+        var r = el('div', 'dl-row ' + kind); r.setAttribute('data-id', c.id);
+        var main = el('button', 'dl-rmain'); main.type = 'button';
+        var av = el('span', 'dl-ava' + (c.shop ? ' biz' : '')); avatar(av, c.shop ? { name: c.shopName } : c.other); main.appendChild(av);
+        var tx = el('span', 'dl-wt'); tx.appendChild(el('b', '', c.shop ? (c.shopName || 'Страница дела') : (c.other.name || '@' + c.other.handle)));
+        var sub = el('span', 'dl-rs'); sub.innerHTML = svg(kind === 'out' ? IC.out : (kind === 'inn' ? IC.inn : IC.miss));
+        sub.appendChild(el('em', '', (kind === 'miss' ? 'Пропущенный' : (kind === 'none' ? 'Не дозвонились' : (c.out ? 'Исходящий' : 'Входящий'))) + (c.video ? ' · видео' : '') + (c.dur ? ' · ' + long(c.dur) : '')));
+        tx.appendChild(sub); var nl = el('span', 'dl-rn'); tx.appendChild(nl); main.appendChild(tx);
+        main.appendChild(el('time', 'dl-rt', when(c.at)));
+        var who = c.shop ? { shop: { id: c.shop, name: c.shopName, photo: '' } } : { person: c.other }, numOf = '', numKind = '';
+        if (NUM() && NUM().get) { NUM().get(c.shop ? 'shop' : 'man', c.shop || c.other.id).then(function (v) { if (v) { numOf = v[0]; numKind = v[1]; nl.textContent = fmt(v[0]); } }); }
+        main.addEventListener('click', function () { menu({ num: numOf, kind: numKind, person: who.person || null, shop: who.shop || null }); });
+        var call = el('button', 'dl-rcall'); call.type = 'button'; call.setAttribute('aria-label', 'Перезвонить'); call.innerHTML = svg(IC.call);
+        call.addEventListener('click', function () { if (window.APP_CALL) { window.APP_CALL.to(who, false); } });
+        r.appendChild(main); r.appendChild(call); box.appendChild(r);
+      });
+    }).catch(function () { box.textContent = ''; box.appendChild(el('p', 'dl-empty', 'Журнал не загрузился. Проверьте связь.')); });
+  }
+
+  /* ================= меню номера ================= */
+  var sheet = null;
+  function menu(o) {
+    if (!sheet) {
+      sheet = el('section', 'ns'); sheet.id = 'numSheet'; sheet.hidden = true; sheet.setAttribute('role', 'dialog'); sheet.setAttribute('aria-modal', 'true');
+      sheet.appendChild(el('div', 'ns-card')); document.body.appendChild(sheet);
+      sheet.addEventListener('click', function (e) { if (e.target === sheet) { sheet.hidden = true; } });
+    }
+    var card = sheet.firstChild; card.textContent = ''; card.appendChild(el('i', 'ns-grab'));
+    var who = o.shop || o.person || {}, name = o.shop ? o.shop.name : (who.name || (who.handle ? '@' + who.handle : ''));
+    var top = el('div', 'ns-top'), av = el('span', 'dl-ava big' + (o.shop ? ' biz' : '')); avatar(av, who); top.appendChild(av);
+    var tt = el('div', 'ns-tt'); tt.appendChild(el('b', '', o.own && !o.shop ? 'Мой номер' : name));
+    tt.appendChild(el('span', '', o.shop ? (o.own ? 'Рабочий номер моей страницы' : 'Страница дела') : (o.own ? name : (who.handle ? '@' + who.handle : ''))));
+    top.appendChild(tt); card.appendChild(top);
+    if (o.num) { var pl = el('div', 'ns-num' + (o.kind === 'gold' || o.kind === 'founder' ? ' gold' : (o.shop ? ' biz' : ''))); pl.id = 'nsNum'; var f = fmt(o.num); if (o.num.length === 12) { pl.appendChild(el('small', '', f.slice(0, 6))); pl.appendChild(el('span', '', f.slice(7))); } else { pl.appendChild(el('span', '', f)); } card.appendChild(pl); }
+    var grid = el('div', 'ns-grid'), CL = window.APP_CALL, can = CL && CL.able && CL.able();
+    var tile = function (id, cls, icon, label, fn) { var b = el('button', 'ns-tile ' + cls); b.type = 'button'; b.id = id; b.innerHTML = '<i>' + svg(icon) + '</i>'; b.appendChild(el('span', '', label)); b.addEventListener('click', function () { sheet.hidden = true; fn(); }); grid.appendChild(b); };
+    var tgt = o.shop ? { shop: o.shop } : { person: o.person };
+    if (!o.own) {
+      if (can) { tile('nsCall', 't-call', IC.call, 'Позвонить', function () { CL.to(tgt, false); }); tile('nsVideo', 't-video', IC.video, 'Видеозвонок', function () { CL.to(tgt, true); }); }
+      tile('nsWrite', 't-write', IC.write, 'Написать', function () { close(); if (CL) { CL.write(o.person || null, o.shop || null); } });
+    }
+    if (o.num) {
+      tile('nsCopy', '', IC.copy, 'Скопировать', function () { copy(fmt(o.num), o.num.length === 12 ? 'Номер ' + fmt(o.num) + ' скопирован. В своём городе хватит последних 7 цифр.' : 'Номер ' + fmt(o.num) + ' скопирован'); });
+      if (o.own) { tile('nsCard', 't-gold', IC.qr, 'Визитка с QR', function () { card2(o); }); }
+      tile('nsShare', '', IC.share, 'Поделиться', function () { shareNum(o, name); });
+    }
+    if (o.own) { tile('nsDial', '', IC.pad, 'Набрать номер', function () { open(); }); if (NUM() && NUM().mine) { tile('nsMine', '', IC.list, 'Мои номера', function () { NUM().mine(); }); } }
+    card.appendChild(grid);
+    if (o.num && !o.own) { card.appendChild(el('p', 'ns-note', 'Звонок идёт внутри СЭМ: настоящий телефон никто не видит.')); }
+    var x = el('button', 'ns-x', 'Закрыть'); x.type = 'button'; x.addEventListener('click', function () { sheet.hidden = true; }); card.appendChild(x);
+    sheet.hidden = false;
+  }
+  function shareNum(o, name) {
+    var url = linkOf(o.num), text = (o.own ? 'Мой номер в СЭМ: ' : 'Номер в СЭМ: ') + fmt(o.num) + (name && !(o.own && !o.shop) ? ' — ' + name : '') + '. Откройте ссылку, чтобы позвонить:';
+    if (navigator.share) { navigator.share({ text: text, url: url }).catch(function () { /* передумал */ }); } else { copy(text + ' ' + url, 'Номер и ссылка скопированы.'); }
+  }
+
+  /* ================= визитка с QR-кодом ================= */
+  var cardBox = null, qrLib = null, cardBlob = null;
+  function needQr() { return window.qrcode ? Promise.resolve() : (qrLib || (qrLib = new Promise(function (ok, bad) { var s = document.createElement('script'); s.src = 'js/vendor/qrcode.js'; s.onload = ok; s.onerror = bad; document.head.appendChild(s); }))); }
+  function rr(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+  function loadImg(src) { return new Promise(function (ok) { if (!src || !/^https?:|^data:/.test(src)) { ok(null); return; } var im = new Image(); im.crossOrigin = 'anonymous'; im.onload = function () { ok(im); }; im.onerror = function () { ok(null); }; im.src = src; }); }
+  function paintCard(cv, o, name, sub, photo) {
+    var g = cv.getContext('2d'), W = cv.width, H = cv.height, gold = o.kind === 'gold' || o.kind === 'founder';
+    var bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, '#050A22'); bg.addColorStop(0.5, '#0B1540'); bg.addColorStop(1, '#1B0F4A'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    var glow = g.createRadialGradient(W * 0.5, H * 0.2, 10, W * 0.5, H * 0.2, W * 0.75); glow.addColorStop(0, 'rgba(56,189,248,0.34)'); glow.addColorStop(1, 'rgba(56,189,248,0)'); g.fillStyle = glow; g.fillRect(0, 0, W, H);
+    var seed = 7; var rnd = function () { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    for (var i = 0; i < 150; i += 1) { g.fillStyle = 'rgba(255,255,255,' + (0.25 + rnd() * 0.65) + ')'; g.beginPath(); g.arc(rnd() * W, rnd() * H, 0.8 + rnd() * 2.2, 0, 6.3); g.fill(); }
+    g.textAlign = 'center'; g.fillStyle = '#7DD3FC'; g.font = '600 34px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'; g.fillText(o.shop ? 'РАБОЧИЙ НОМЕР В СЭМ' : 'МОЙ НОМЕР В СЭМ', W / 2, 108);
+    /* фото или буква */
+    var cx = W / 2, cy = 268, R = 104; g.save(); g.beginPath(); g.arc(cx, cy, R, 0, 6.3); g.closePath(); g.clip();
+    if (photo) { var s = Math.max(2 * R / photo.width, 2 * R / photo.height); g.drawImage(photo, cx - photo.width * s / 2, cy - photo.height * s / 2, photo.width * s, photo.height * s); }
+    else { var ag = g.createLinearGradient(cx - R, cy - R, cx + R, cy + R); ag.addColorStop(0, '#1E3A8A'); ag.addColorStop(1, '#4C1D95'); g.fillStyle = ag; g.fillRect(cx - R, cy - R, 2 * R, 2 * R); g.fillStyle = '#fff'; g.font = '700 96px system-ui, sans-serif'; g.textBaseline = 'middle'; g.fillText((name || '?').charAt(0).toUpperCase(), cx, cy + 6); g.textBaseline = 'alphabetic'; }
+    g.restore(); g.lineWidth = 5; g.strokeStyle = gold ? '#FBBF24' : 'rgba(125,211,252,0.8)'; g.beginPath(); g.arc(cx, cy, R + 7, 0, 6.3); g.stroke();
+    g.fillStyle = '#fff'; g.font = '700 58px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'; var nm = name || ''; while (nm.length > 3 && g.measureText(nm).width > W - 140) { nm = nm.slice(0, -2); } g.fillText(nm === name ? nm : nm + '…', W / 2, 462);
+    if (sub) { g.fillStyle = '#94A3B8'; g.font = '400 32px system-ui, sans-serif'; g.fillText(sub, W / 2, 510); }
+    /* номер */
+    var f = fmt(o.num), pw = 780, ph = 132, px = (W - pw) / 2, py = 556;
+    var pg = g.createLinearGradient(px, py, px + pw, py + ph); if (gold) { pg.addColorStop(0, '#FDE68A'); pg.addColorStop(0.5, '#FBBF24'); pg.addColorStop(1, '#D97706'); } else if (o.shop) { pg.addColorStop(0, '#34D399'); pg.addColorStop(1, '#047857'); } else { pg.addColorStop(0, '#38BDF8'); pg.addColorStop(1, '#4F46E5'); }
+    g.save(); g.shadowColor = gold ? 'rgba(251,191,36,0.55)' : 'rgba(56,189,248,0.5)'; g.shadowBlur = 50; g.fillStyle = pg; rr(g, px, py, pw, ph, 66); g.fill(); g.restore();
+    g.fillStyle = gold ? '#1C1300' : '#fff'; g.font = '800 ' + (f.length > 12 ? 70 : 84) + 'px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'; g.fillText(f, W / 2, py + ph / 2 + (f.length > 12 ? 25 : 30));
+    /* QR */
+    var Q = 420, qx = (W - Q) / 2, qy = 748; g.fillStyle = '#F8FBFF'; rr(g, qx, qy, Q, Q, 44); g.fill();
+    var q = window.qrcode(0, 'M'); q.addData(linkOf(o.num)); q.make(); var n = q.getModuleCount(), cell = (Q - 56) / n, ox = qx + 28, oy = qy + 28;
+    g.fillStyle = '#0A1640'; for (var r = 0; r < n; r += 1) { for (var c = 0; c < n; c += 1) { if (q.isDark(r, c)) { rr(g, ox + c * cell + cell * 0.05, oy + r * cell + cell * 0.05, cell * 0.92, cell * 0.92, cell * 0.28); g.fill(); } } }
+    g.fillStyle = '#E2E8F0'; g.font = '500 34px system-ui, sans-serif'; g.fillText('Наведите камеру — и позвоните мне в СЭМ', W / 2, qy + Q + 66);
+    g.fillStyle = '#64748B'; g.font = '400 26px system-ui, sans-serif'; g.fillText('Звонок идёт внутри приложения. Настоящий телефон скрыт.', W / 2, qy + Q + 112);
+  }
+  function card2(o) {
+    if (!cardBox) {
+      cardBox = el('section', 'nc'); cardBox.id = 'numCard'; cardBox.hidden = true; cardBox.setAttribute('role', 'dialog'); cardBox.setAttribute('aria-modal', 'true'); cardBox.setAttribute('aria-label', 'Визитка с номером');
+      var inner = el('div', 'nc-in'), x = el('button', 'nc-x'); x.type = 'button'; x.id = 'ncClose'; x.setAttribute('aria-label', 'Закрыть'); x.innerHTML = svg('<path d="M6 6l12 12M18 6L6 18"/>');
+      var cv = el('canvas', 'nc-cv'); cv.id = 'ncCanvas'; cv.width = 1080; cv.height = 1350;
+      var row = el('div', 'nc-btns'), b1 = el('button', 'nc-main', 'Поделиться'), b2 = el('button', 'nc-ghost', 'Сохранить'), b3 = el('button', 'nc-ghost', 'Ссылка'); b1.type = 'button'; b2.type = 'button'; b3.type = 'button'; b1.id = 'ncShare'; b2.id = 'ncSave'; b3.id = 'ncLink';
+      row.appendChild(b1); row.appendChild(b2); row.appendChild(b3); inner.appendChild(x); inner.appendChild(cv); inner.appendChild(row); cardBox.appendChild(inner); document.body.appendChild(cardBox);
+      x.addEventListener('click', function () { cardBox.hidden = true; }); cardBox.addEventListener('click', function (e) { if (e.target === cardBox) { cardBox.hidden = true; } });
+    }
+    var me = window.APP_ME && window.APP_ME.card ? window.APP_ME.card() : {}, name = o.shop ? o.shop.name : (me.name || (o.person && o.person.name) || ''), sub = o.shop ? 'Страница дела' : (me.handle ? '@' + me.handle : ''), photoUrl = o.shop ? o.shop.photo : (me.photo || (o.person && o.person.photo) || '');
+    var cv2 = $('ncCanvas'); cardBlob = null; cardBox.hidden = false; cardBox.classList.add('wait');
+    Promise.all([needQr(), loadImg(photoUrl)]).then(function (r) {
+      paintCard(cv2, o, name, sub, r[1]);
+      try { cv2.toBlob(function (b) { cardBlob = b; }, 'image/png'); } catch (e) { paintCard(cv2, o, name, sub, null); try { cv2.toBlob(function (b) { cardBlob = b; }, 'image/png'); } catch (e2) { cardBlob = null; } }
+      cardBox.classList.remove('wait');
+    }).catch(function () { cardBox.hidden = true; toast('Визитка не собралась: не загрузился QR-код. Проверьте связь.'); });
+    var file = function () { return cardBlob ? new File([cardBlob], 'Мой номер в СЭМ.png', { type: 'image/png' }) : null; };
+    $('ncShare').onclick = function () {
+      var f = file(), text = 'Мой номер в СЭМ: ' + fmt(o.num), url = linkOf(o.num);
+      if (f && navigator.canShare && navigator.canShare({ files: [f] })) { navigator.share({ files: [f], text: text + '. ' + url }).catch(function () { /* передумал */ }); }
+      else if (navigator.share) { navigator.share({ text: text, url: url }).catch(function () { /* передумал */ }); }
+      else { copy(text + ' ' + url, 'Номер и ссылка скопированы.'); }
+    };
+    $('ncSave').onclick = function () { if (!cardBlob) { toast('Картинка ещё готовится.'); return; } var a = document.createElement('a'); a.href = URL.createObjectURL(cardBlob); a.download = 'Мой номер в СЭМ.png'; document.body.appendChild(a); a.click(); a.remove(); window.setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000); toast('Визитка сохранена в загрузки.'); };
+    $('ncLink').onclick = function () { copy(linkOf(o.num), 'Ссылка скопирована. По ней сразу открывается набор вашего номера.'); };
+  }
+
+  /* ================= номера в переписке — кнопки ================= */
+  var RE = /(?<![\d+][ \-]?)(?:1\d{2}[ \u00A0]?\d{2}[ \u00A0]?\d{3}[ \u00A0\-]?\d{4}|\d{3}[ \u00A0\-]\d{4})(?![ \-]?\d)/g;
+  function rich(text) {
+    var box = el('span', 'ch-text'), s = String(text == null ? '' : text), last = 0, m; RE.lastIndex = 0;
+    if (s.length > 4000) { box.textContent = s; return box; }
+    while ((m = RE.exec(s))) {
+      if (m.index > last) { box.appendChild(document.createTextNode(s.slice(last, m.index))); }
+      var b = el('button', 'ch-num', m[0]); b.type = 'button'; b.setAttribute('data-n', m[0].replace(/\D/g, '')); b.setAttribute('aria-label', 'Набрать номер ' + m[0]); box.appendChild(b); last = m.index + m[0].length;
+    }
+    if (!last) { box.textContent = s; return box; }
+    if (last < s.length) { box.appendChild(document.createTextNode(s.slice(last))); }
+    return box;
+  }
+  document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('.ch-num'); if (b) { e.stopPropagation(); e.preventDefault(); open(b.getAttribute('data-n')); } }, true);
+
+  /* ================= ссылка ?n=НОМЕР: сразу открываем набор ================= */
+  (function () {
+    var m = /[?&]n=(\d{5,12})(?:&|$)/.exec(window.location.search), n = m ? m[1] : '';
+    try { if (n) { window.sessionStorage.setItem('dial.n', n); var u = new URL(window.location.href); u.searchParams.delete('n'); window.history.replaceState(null, '', u.pathname + (u.search || '') + u.hash); } else { n = window.sessionStorage.getItem('dial.n') || ''; } } catch (e) { /* адрес не трогаем */ }
+    if (!n || !ONLINE) { return; }
+    var tries = 0, go = function () {
+      tries += 1;
+      SRV.myId().then(function () { try { window.sessionStorage.removeItem('dial.n'); } catch (e) { /* закрыто */ } open(n); }, function () { if (tries < 40) { window.setTimeout(go, 1500); } });
+    };
+    window.setTimeout(go, 1200);
+  }());
+
+  var pd = $('peDial'); if (pd) { pd.addEventListener('click', function () { open(($('peQ') && /^[\d\s]+$/.test($('peQ').value)) ? $('peQ').value : ''); }); }
+
+  window.APP_DIAL = {
+    open: open, close: close, menu: menu, card: card2, rich: rich, log: function () { open('', 'log'); },
+    back: function () {
+      if (cardBox && !cardBox.hidden) { cardBox.hidden = true; return true; }
+      if (sheet && !sheet.hidden) { sheet.hidden = true; return true; }
+      if (page && !page.hidden) { close(); return true; }
+      return false;
+    }
+  };
+}());
