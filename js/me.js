@@ -447,6 +447,7 @@
   /* ---------- быстрые кнопки ---------- */
   var ICON = { wallet: '<path d="M4 7.5A2.5 2.5 0 016.5 5H18v3"/><path d="M4 7.5V17a2 2 0 002 2h13a1 1 0 001-1V9a1 1 0 00-1-1H6.5A2.5 2.5 0 014 5.5"/><circle cx="16" cy="13.5" r="1.2"/>', coupons: '<path d="M4 7h16v3a2 2 0 000 4v3H4v-3a2 2 0 000-4z"></path><path d="M10 7v10" stroke-dasharray="2 2"></path>', redeem: '<path d="M5 12l4 4 10-10"></path>', deals: '<path d="M8 6h11M8 12h11M8 18h7"></path><path d="M4 6h.01M4 12h.01M4 18h.01"></path>',
     write: '<path d="M4 5.5h16v10.5H9.5L5 20v-4H4z"/>',
+    call: '<path d="M6.6 3.5h3l1.5 4.2-2.2 1.5a11 11 0 005.9 5.9l1.5-2.2 4.2 1.5v3a2 2 0 01-2.2 2A17 17 0 014.6 5.7a2 2 0 012-2.2z"/>',
     save: '<path d="M7 4h10v16l-5-4-5 4z"/>',
     share: '<path d="M12 15V4M7.5 8.5L12 4l4.5 4.5M5 13v6h14v-6"/>',
     edit: '<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/>',
@@ -498,6 +499,7 @@
     });
     sv.classList.toggle('on', !p.demo && isSaved(p.id)); main.appendChild(sv);
     main.appendChild(rb('write', 'Написать', p.remote ? function () { window.APP_CHAT.openWith(p); } : soon('Это пример страницы. Настоящим людям можно написать: найдите их в разделе «Люди».'), 'prime'));
+    if (p.remote && window.APP_CALL && window.APP_CALL.able && window.APP_CALL.able()) { main.appendChild(rb('call', 'Позвонить', function () { window.APP_CALL.to({ person: p }, false); })); }
     if (p.remote) {
       var fl = rb('flag', 'Жалоба', function () {
         if (fl.getAttribute('data-sure') !== '1') { fl.setAttribute('data-sure', '1'); fl.querySelector('.pf-rl').textContent = 'Отправить?'; window.setTimeout(function () { fl.removeAttribute('data-sure'); fl.querySelector('.pf-rl').textContent = 'Жалоба'; }, 4000); return; }

@@ -1,0 +1,140 @@
+-- СЭМ: кто может мне звонить.
+-- Личная страница: all — все, near — друзья и те, на кого я подписан (так по умолчанию), none — никто.
+-- Страница дела: all — все (так по умолчанию), none — никто.
+-- Звонок с чужой страницы или объявления начинается с call_open: сервер проверяет правило и только потом
+-- открывает переписку. Телефон того, кому звонят, перед тем как зазвонить, сам спрашивает сервер (call_can).
+-- Заодно — «Написать» на странице дела (shop_chat): переписка открывается с тем, кто ведёт страницу.
+-- Выполнять после файла 47. Можно запускать повторно.
+
+create table if not exists public.call_rules (
+  id uuid primary key references auth.users (id) on delete cascade,
+  rule text not null default 'near' check (rule in ('all', 'near', 'none')),
+  updated_at timestamptz not null default now()
+);
+alter table public.call_rules enable row level security;
+revoke all on public.call_rules from public, anon, authenticated;   -- только через функции ниже
+
+alter table public.shops add column if not exists calls text not null default 'all';
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'shops_calls_check') then
+    alter table public.shops add constraint shops_calls_check check (calls in ('all', 'none'));
+  end if;
+end $$;
+
+-- Можно ли человеку pfrom позвонить человеку pto (по личной странице или по странице дела pshop).
+-- Ответ: '' — можно; иначе причина: block, none, near, shop_none, shop.
+create or replace function public.call_why(pfrom uuid, pto uuid, pshop uuid) returns text
+language plpgsql stable security definer set search_path = public as $$
+declare r text; s public.shops;
+begin
+  if pfrom is null or pto is null or pfrom = pto then return 'none'; end if;
+  if exists (select 1 from public.blocks b where (b.blocker = pto and b.blocked = pfrom) or (b.blocker = pfrom and b.blocked = pto)) then return 'block'; end if;
+  if pshop is not null then
+    select * into s from public.shops where id = pshop;
+    if s.id is null or s.owner <> pto then return 'shop'; end if;
+    return case when s.calls = 'all' then '' else 'shop_none' end;
+  end if;
+  select c.rule into r from public.call_rules c where c.id = pto;
+  r := coalesce(r, 'near');
+  if r = 'all' then return ''; end if;
+  if r = 'none' then return 'none'; end if;
+  if exists (select 1 from public.friends f where f.ok and ((f.who = pto and f.whom = pfrom) or (f.who = pfrom and f.whom = pto)))
+     or exists (select 1 from public.follows w where w.who = pto and w.person = pfrom) then return ''; end if;
+  return 'near';
+end $$;
+revoke all on function public.call_why(uuid, uuid, uuid) from public, anon, authenticated;
+
+create or replace function public.call_man(p uuid) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('id', p.id, 'handle', p.handle, 'name', p.name, 'city', p.city, 'about', p.about, 'photo', p.photo, 'tags', to_jsonb(p.tags), 'seen_at', p.seen_at)
+  from public.people p where p.id = $1;
+$$;
+revoke all on function public.call_man(uuid) from public, anon, authenticated;
+
+-- Я хочу позвонить: человеку (pperson) или по странице дела (pshop).
+-- Ответ: { ok, why, chat, person } — при отказе переписка не открывается.
+create or replace function public.call_open(pperson uuid, pshop uuid) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); o uuid; why text;
+begin
+  if me is null then raise exception 'нужно войти'; end if;
+  if pshop is not null then select owner into o from public.shops where id = pshop; else o := pperson; end if;
+  if o is null then return jsonb_build_object('ok', false, 'why', 'gone'); end if;
+  if o = me then return jsonb_build_object('ok', false, 'why', 'self'); end if;
+  if not exists (select 1 from public.people where id = me) then return jsonb_build_object('ok', false, 'why', 'nopage'); end if;
+  if not exists (select 1 from public.people where id = o) then return jsonb_build_object('ok', false, 'why', 'gone'); end if;
+  why := public.call_why(me, o, pshop);
+  if why <> '' then return jsonb_build_object('ok', false, 'why', why); end if;
+  return jsonb_build_object('ok', true, 'why', '', 'chat', public.open_chat(o), 'person', public.call_man(o));
+end $$;
+revoke all on function public.call_open(uuid, uuid) from public, anon;
+grant execute on function public.call_open(uuid, uuid) to authenticated;
+
+-- Кому из показанных людей и страниц дел я могу позвонить: по этому списку на объявлениях появляется кнопка «Позвонить».
+create or replace function public.call_list(ppeople uuid[], pshops uuid[]) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object(
+    'people', coalesce((select jsonb_agg(x) from (select distinct x from unnest(coalesce(ppeople, '{}'::uuid[])[1:200]) x) t
+                         where auth.uid() is not null and public.call_why(auth.uid(), x, null) = ''), '[]'::jsonb),
+    'shops', coalesce((select jsonb_agg(s.id) from public.shops s
+                        where auth.uid() is not null and s.id = any (coalesce(pshops, '{}'::uuid[])[1:200]) and public.call_why(auth.uid(), s.owner, s.id) = ''), '[]'::jsonb));
+$$;
+revoke all on function public.call_list(uuid[], uuid[]) from public, anon;
+grant execute on function public.call_list(uuid[], uuid[]) to authenticated;
+
+-- Мне звонит pfrom (по странице дела pshop или лично): пускать ли звонок. Имя страницы дела отдаёт сервер.
+create or replace function public.call_can(pfrom uuid, pshop uuid) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare me uuid := auth.uid(); why text;
+begin
+  if me is null then return jsonb_build_object('ok', false); end if;
+  why := public.call_why(pfrom, me, pshop);
+  return jsonb_build_object('ok', why = '', 'shop', case when why = '' and pshop is not null then (select name from public.shops where id = pshop) else null end);
+end $$;
+revoke all on function public.call_can(uuid, uuid) from public, anon;
+grant execute on function public.call_can(uuid, uuid) to authenticated;
+
+-- Мои правила: личное и по каждой моей странице дела.
+create or replace function public.call_rules_mine() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object(
+    'personal', coalesce((select c.rule from public.call_rules c where c.id = auth.uid()), 'near'),
+    'shops', coalesce((select jsonb_agg(jsonb_build_object('id', s.id, 'name', s.name, 'rule', s.calls) order by s.created_at) from public.shops s where s.owner = auth.uid()), '[]'::jsonb));
+$$;
+revoke all on function public.call_rules_mine() from public, anon;
+grant execute on function public.call_rules_mine() to authenticated;
+
+-- Сменить правило: pshop пусто — личное, иначе — моей страницы дела.
+create or replace function public.call_rule_set(pshop uuid, prule text) returns text
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid();
+begin
+  if me is null then raise exception 'нужно войти'; end if;
+  if pshop is null then
+    if prule not in ('all', 'near', 'none') then raise exception 'неверное правило'; end if;
+    insert into public.call_rules (id, rule) values (me, prule) on conflict (id) do update set rule = excluded.rule, updated_at = now();
+  else
+    if prule not in ('all', 'none') then raise exception 'неверное правило'; end if;
+    update public.shops set calls = prule where id = pshop and owner = me;
+    if not found then raise exception 'страница не найдена'; end if;
+  end if;
+  return prule;
+end $$;
+revoke all on function public.call_rule_set(uuid, text) from public, anon;
+grant execute on function public.call_rule_set(uuid, text) to authenticated;
+
+-- «Написать» на странице дела: переписка с тем, кто её ведёт.
+create or replace function public.shop_chat(pshop uuid) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); o uuid;
+begin
+  if me is null then raise exception 'нужно войти'; end if;
+  select owner into o from public.shops where id = pshop;
+  if o is null then raise exception 'страница не найдена'; end if;
+  if o = me then raise exception 'это ваша страница'; end if;
+  return jsonb_build_object('chat', public.open_chat(o), 'person', public.call_man(o));
+end $$;
+revoke all on function public.shop_chat(uuid) from public, anon;
+grant execute on function public.shop_chat(uuid) to authenticated;
+
+notify pgrst, 'reload schema';

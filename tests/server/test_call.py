@@ -47,6 +47,7 @@ try:
         pg=ctx.new_page(); pg.on('pageerror',lambda e:errs.append(str(e))); pg.goto(U); pg.wait_for_timeout(500); pg.evaluate("localStorage.setItem('orb.told','true')"); return pg
     A=user(); B=user()
     page(A,'Мерет','meret'); sync(A,B); page(B,'Айка','ayka_g'); sync(B,A)
+    _d=json.loads(A.evaluate("localStorage.getItem('fake.db')")); _d['call_rules']={x['id']:'all' for x in _d['people']}; A.evaluate("v=>localStorage.setItem('fake.db',v)",json.dumps(_d))
     write(A,'ayka','Привет'); sync(A,B); people(B); B.wait_for_timeout(2500)
     people(A); A.click('.pe-item .pe-row'); A.wait_for_timeout(600)
     ok('в шапке чата кнопки звонка и видео', A.is_visible('#chCall') and A.is_visible('#chVideo'))

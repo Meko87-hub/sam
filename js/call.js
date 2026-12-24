@@ -1,6 +1,8 @@
 /* Звонок и видеозвонок. Голос и видео идут напрямую между телефонами (WebRTC),
    сервер только передаёт короткие служебные сигналы «звоню / ответил / положил трубку».
-   Входящий звонок слышен, пока приложение открыто. Звонить можно тем, с кем уже есть переписка. */
+   Входящий звонок слышен, пока приложение открыто.
+   Кто может звонить, решает хозяин страницы (файл базы 48): лично — все, друзья и те, на кого он подписан, или никто;
+   по странице дела — все или никто. Сервер проверяет правило у звонящего, а телефон хозяина — ещё раз перед тем, как зазвонить. */
 (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
@@ -28,8 +30,13 @@
     var ch = window.APP_CHAT && window.APP_CHAT.chatWith(m.from.id);
     if (!ch) { if (window.APP_CHAT) { window.APP_CHAT.reload().then(function () { if (window.APP_CHAT.chatWith(m.from.id)) { onInbox(m); } }); } return; }
     if (c) { tell(m.id, { t: 'busy' }); return; }             // уже разговариваем
-    incoming(m, ch);
+    if (asked[m.id]) { return; }                              // по этому звонку сервер уже спрошен
+    asked[m.id] = 1; window.setTimeout(function () { delete asked[m.id]; }, 90000);
+    var go = function (shopName) { if (c) { tell(m.id, { t: 'busy' }); return; } incoming(m, ch, shopName); };
+    if (!SRV.callCan) { go(''); return; }
+    SRV.callCan(m.from.id, m.shop || null).then(function (r) { if (r && r.ok === false) { tell(m.id, { t: 'closed' }); return; } go((r && r.shop) || ''); }, function () { go(''); });   // базы 48 ещё нет — как раньше
   }
+  var asked = {};
   /* сигнал в канал конкретного звонка: и звонящий, и отвечающий подключаются к нему */
   function joinCall(id, onMsg) {
     return new Promise(function (ok) {
@@ -137,6 +144,7 @@
     if (c.out) {
       if (m.t === 'busy') { status('Занято'); finish(true, 'Собеседник сейчас разговаривает.', true); return; }
       if (m.t === 'decline') { status('Отклонено'); finish(true, '', true); return; }
+      if (m.t === 'closed') { var o = c.other, s = c.shop; status('Звонки закрыты'); finish(true, ''); refuse(s ? 'shop_none' : 'near', o, s); return; }
       if (m.t === 'accept' && !c.pc) {
         window.clearInterval(c.ringer); stopTone(); status('Соединяем…'); c.accepted = true; noLink(); peer();
         c.pc.createOffer().then(function (o) { return c.pc.setLocalDescription(o); }).then(function () { send(c.ch, { t: 'offer', sdp: c.pc.localDescription.sdp }); });
@@ -156,15 +164,23 @@
     k.timeout = window.setTimeout(function () { if (c === k && !k.live) { status('Не удалось соединиться'); finish(false, (cfg.ice && cfg.ice.some(function (x) { return x.username; }) ? 'Звонок не соединился: слабая связь у одного из вас. Попробуйте ещё раз или перейдите на Wi‑Fi.' : 'Звонок не соединился: телефоны не смогли связаться напрямую. Так бывает через VPN или мобильный интернет — нужен сервер-посредник (TURN).')); } }, 25000);
   }
   /* ---------- исходящий ---------- */
-  function start(chatInfo, video) {
+  function start(chatInfo, video, opt) {
     if (!ONLINE) { toast('В режиме показа звонки выключены.'); return; }
     if (!CAN) { toast('Этот браузер не умеет звонить. Обновите Chrome.'); return; }
     if (c) { toast('Вы уже разговариваете.'); return; }
     if (!chatInfo || !chatInfo.other) { return; }
     if (chatInfo.blocked) { toast('Вы заблокировали этого человека.'); return; }
-    var other = chatInfo.other;
-    c = { id: rid(), out: true, video: !!video, other: other, chat: chatInfo.id, facing: 'user' };
-    show(other, video, false); status(video ? 'Видеозвонок… запрашиваем камеру' : 'Запрашиваем микрофон…');
+    var other = chatInfo.other; opt = opt || {};
+    /* звонок из переписки: сначала спрашиваем сервер, принимает ли человек звонки от меня */
+    if (!opt.checked && SRV.callOpen) {
+      if (asking) { return; } asking = true;
+      SRV.callOpen(other.id, null).then(function (r) { asking = false; if (r && r.ok === false) { refuse(r.why, other, null, true); return; } start(chatInfo, video, { checked: true }); },
+        function () { asking = false; start(chatInfo, video, { checked: true }); });   // базы 48 ещё нет или нет связи — как раньше
+      return;
+    }
+    var shop = opt.shop || null;
+    c = { id: rid(), out: true, video: !!video, other: other, chat: chatInfo.id, facing: 'user', shop: shop };
+    show(shop ? { name: shop.name, photo: shop.photo || '' } : other, video, false); status(video ? 'Видеозвонок… запрашиваем камеру' : 'Запрашиваем микрофон…');
     media(video).then(function (stream) {
       if (!c) { stream.getTracks().forEach(function (t) { t.stop(); }); return; }
       c.local = stream; if (video) { $('callSelf').srcObject = stream; }
@@ -176,7 +192,7 @@
         var box = SRV.channel('ring-' + other.id); c.box = box;
         return SRV.myId().then(function (me) {
           var card = window.APP_ME ? window.APP_ME.card() : {};
-          var ring = { t: 'ring', id: c.id, video: c.video, from: { id: me, name: card.name || '', handle: card.handle || '', photo: card.photo && card.photo.length < 60000 ? card.photo : '' } };
+          var ring = { t: 'ring', id: c.id, video: c.video, shop: c.shop ? c.shop.id : null, from: { id: me, name: card.name || '', handle: card.handle || '', photo: card.photo && card.photo.length < 60000 ? card.photo : '' } };
           box.on('broadcast', { event: 'm' }, function () {}).subscribe(function (st) {
             if (st !== 'SUBSCRIBED' || !c) { return; }
             send(box, ring); c.ringer = window.setInterval(function () { if (c && !c.pc) { send(box, ring); } }, 3000);
@@ -189,9 +205,9 @@
     });
   }
   /* ---------- входящий ---------- */
-  function incoming(m, ch) {
+  function incoming(m, ch, shopName) {
     c = { id: m.id, out: false, video: !!m.video, other: Object.assign({}, ch.other, { photo: m.from.photo || ch.other.photo }), chat: ch.id, facing: 'user' };
-    show(c.other, c.video, true); status(c.video ? 'Входящий видеозвонок' : 'Входящий звонок'); tone('in');
+    show(c.other, c.video, true); status((c.video ? 'Входящий видеозвонок' : 'Входящий звонок') + (shopName ? ' · по странице «' + shopName + '»' : '')); tone('in');
     c.chReady = joinCall(m.id, onCallMsg).then(function (chn) { if (!c || c.id !== m.id) { SRV.unchannel(chn); return null; } c.ch = chn; return chn; });
     c.timeout = window.setTimeout(function () { if (c && c.id === m.id && !c.local) { finish(false, ''); } }, RING_MS + 4000);
   }
@@ -255,9 +271,133 @@
   window.addEventListener('beforeunload', function () { if (c) { send(c.ch, { t: 'hangup' }); } });
   if (!CAN) { ['chCall', 'chVideo'].forEach(function (id) { if ($(id)) { $(id).hidden = true; } }); }
   if (ONLINE && CAN) { window.setTimeout(listen, 1500); window.addEventListener('sam:auth', function () { if (inbox) { SRV.unchannel(inbox); inbox = null; } listen(); }); }
+  var asking = false;
+  /* экран звонка — поверх любого открытого окна: переносим его из общей рамки прямо в документ */
+  if ($('call') && $('call').parentNode !== document.body) { document.body.appendChild($('call')); }
+  function el(tag, cls, text) { var n = document.createElement(tag); if (cls) { n.className = cls; } if (text != null) { n.textContent = text; } return n; }
+  var PHONE = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M6.6 3.5h3l1.5 4.2-2.2 1.5a11 11 0 005.9 5.9l1.5-2.2 4.2 1.5v3a2 2 0 01-2.2 2A17 17 0 014.6 5.7a2 2 0 012-2.2z"/></svg>';
+  /* ---------- позвонить человеку или по странице дела: t = { person } или { shop: { id, name, photo } } ---------- */
+  function to(t, video) {
+    if (!ONLINE) { toast('В режиме показа звонки выключены.'); return; }
+    if (!CAN) { toast('Этот браузер не умеет звонить. Обновите Chrome.'); return; }
+    if (c) { toast('Вы уже разговариваете.'); return; }
+    if (asking || !t || (!t.person && !t.shop)) { return; }
+    asking = true;
+    var begin = function (chatId, person) {
+      var go = function () { asking = false; start({ id: chatId, other: person }, video, { checked: true, shop: t.shop || null }); };
+      if (window.APP_CHAT && !window.APP_CHAT.chatWith(person.id)) { window.APP_CHAT.reload().then(go, go); } else { go(); }
+    };
+    SRV.callOpen(t.person ? t.person.id : null, t.shop ? t.shop.id : null).then(function (r) {
+      if (!r || !r.ok) { asking = false; refuse(r && r.why, t.person || null, t.shop || null); return; }
+      begin(r.chat, r.person);
+    }).catch(function (e) {
+      if (e && e.noFn && t.person) { SRV.openChat(t.person.id).then(function (id) { begin(id, t.person); }, function () { asking = false; toast('Не получилось позвонить. Проверьте связь.'); }); return; }
+      asking = false; toast(e && e.noFn ? 'Звонки по страницам дел включатся после обновления базы (файл 48).' : 'Не получилось позвонить. Проверьте связь.');
+    });
+  }
+  /* «Написать» вместо звонка: человеку — сразу, по странице дела — через сервер, он знает, кто её ведёт */
+  function write(person, shop) {
+    if (!window.APP_CHAT) { return; }
+    if (window.APP_FEED && window.APP_FEED.leave) { window.APP_FEED.leave(); }
+    if (person) { window.APP_CHAT.openWith(person); return; }
+    SRV.shopChat(shop.id).then(function (r) { if (window.APP_BIZ && window.APP_BIZ.hide) { window.APP_BIZ.hide(); } window.APP_CHAT.openWith(r.person); })
+      .catch(function (e) { toast(e && e.noFn ? 'Переписка со страницей дела включится после обновления базы (файл 48).' : (/ваша страница/.test(String(e && e.message)) ? 'Это ваша страница.' : 'Не получилось открыть переписку. Проверьте связь.')); });
+  }
+  /* ---------- отказ: объясняем почему и сразу предлагаем написать ---------- */
+  var WHY = {
+    near: ['Звонки только от близких', 'Этот человек принимает звонки от друзей и от тех, на кого подписан сам. Напишите ему — сообщение дойдёт сразу.'],
+    none: ['Звонки отключены', 'Этот человек отключил звонки. Напишите ему — сообщение дойдёт сразу.'],
+    shop_none: ['Страница не принимает звонки', 'Напишите сообщение — вам ответят в переписке.'],
+    block: ['Позвонить нельзя', 'Позвонить этому человеку не получится.'],
+    nopage: ['Сначала заполните страницу', 'Чтобы звонить, укажите на своей странице имя и @имя.'],
+    gone: ['Позвонить нельзя', 'Эта страница больше не существует.'], self: ['Это ваша страница', 'Себе позвонить нельзя.']
+  };
+  var noBox = null;
+  function refuse(why, person, shop, inChat) {
+    var w = WHY[why] || WHY.gone, canWrite = !inChat && (why === 'near' || why === 'none' || why === 'shop_none') && (person || shop);
+    if (!noBox) {
+      noBox = el('section', 'cl-no'); noBox.id = 'callNoBox'; noBox.hidden = true; noBox.setAttribute('role', 'dialog'); noBox.setAttribute('aria-modal', 'true');
+      var card = el('div', 'cl-no-card'); card.innerHTML = '<span class="cl-no-ic">' + PHONE + '</span><h3 id="callNoH"></h3><p id="callNoP"></p>';
+      var w1 = el('button', 'cl-no-main', 'Написать'); w1.type = 'button'; w1.id = 'callNoWrite'; var x = el('button', 'cl-no-x', 'Понятно'); x.type = 'button'; x.id = 'callNoOk';
+      card.appendChild(w1); card.appendChild(x); noBox.appendChild(card); document.body.appendChild(noBox);
+      x.addEventListener('click', function () { noBox.hidden = true; });
+      noBox.addEventListener('click', function (e) { if (e.target === noBox) { noBox.hidden = true; } });
+    }
+    $('callNoH').textContent = w[0]; $('callNoP').textContent = inChat && (why === 'near' || why === 'none') ? w[1].replace(/ Напишите ему.*$/, ' Напишите ему здесь, в переписке.') : w[1];
+    var wb = $('callNoWrite'); wb.hidden = !canWrite; wb.onclick = function () { noBox.hidden = true; write(person, shop); };
+    $('callNoOk').className = canWrite ? 'cl-no-x' : 'cl-no-main';
+    noBox.hidden = false;
+  }
+  /* ---------- кнопка «Позвонить» на объявлении: видна только там, где звонок примут ---------- */
+  var can = { man: {}, shop: {} }, canAt = 0, queue = [], timer = 0;
+  function flush() {
+    timer = 0; var q = queue; queue = [];
+    var need = { man: {}, shop: {} }; q.forEach(function (x) { if (can[x.kind][x.id] === undefined) { need[x.kind][x.id] = 1; } });
+    var paint = function () { q.forEach(function (x) { x.btn.hidden = !can[x.kind][x.id]; }); };
+    var mp = Object.keys(need.man), sp = Object.keys(need.shop);
+    if (!mp.length && !sp.length) { paint(); return; }
+    SRV.callList(mp, sp).then(function (r) {
+      mp.forEach(function (id) { can.man[id] = (r.people || []).indexOf(id) >= 0; }); sp.forEach(function (id) { can.shop[id] = (r.shops || []).indexOf(id) >= 0; }); canAt = canAt || Date.now(); paint();
+    }).catch(function () { /* базы 48 ещё нет — кнопки на объявлениях не показываем */ });
+  }
+  function button(kind, target) {
+    var b = el('button', 'fd-btn cl-btn'); b.type = 'button'; b.hidden = true; b.setAttribute('aria-label', 'Позвонить'); b.innerHTML = PHONE; b.appendChild(el('span', '', 'Позвонить'));
+    b.addEventListener('click', function (e) { e.stopPropagation(); to(kind === 'shop' ? { shop: target } : { person: target }, false); });
+    if (!ONLINE || !CAN || !target || !target.id || !SRV.callList) { return b; }
+    if (canAt && Date.now() - canAt > 120000) { can = { man: {}, shop: {} }; canAt = 0; }
+    queue.push({ kind: kind, id: target.id, btn: b }); if (!timer) { timer = window.setTimeout(flush, 180); }
+    return b;
+  }
+  /* ---------- настройка «Кто может мне звонить» ---------- */
+  var rl = null;
+  function rules() {
+    if (!rl) {
+      rl = el('section', 'ppl pv'); rl.id = 'callRules'; rl.hidden = true;
+      var head = el('header', 'ppl-head'), back = el('button', 'ppl-back', '‹'); back.type = 'button'; back.id = 'crBack'; back.setAttribute('aria-label', 'Назад'); back.addEventListener('click', function () { rl.hidden = true; });
+      head.appendChild(back); head.appendChild(el('b', 'ppl-title', 'Кто может мне звонить')); head.appendChild(el('span', 'ppl-gap')); rl.appendChild(head);
+      var body = el('div', 'ppl-body'); body.id = 'crBody'; rl.appendChild(body); document.body.appendChild(rl);
+    }
+    var b = $('crBody'); b.textContent = ''; rl.hidden = false;
+    b.appendChild(el('p', 'pv-lead', 'Звонок идёт внутри приложения: ваш номер телефона никто не видит. Написать вам можно всегда.'));
+    var wait = el('div', 'ppl-wait', 'Загружаю…'); b.appendChild(wait);
+    if (!ONLINE) { wait.remove(); b.appendChild(el('p', 'pv-lead', 'В режиме показа настройка недоступна.')); return; }
+    SRV.callRules().then(function (s) {
+      wait.remove(); s = s || {}; var cur = s.personal || 'near';
+      b.appendChild(el('h4', 'cr-h', 'Личная страница'));
+      var card = el('div', 'pv-card'); card.setAttribute('role', 'radiogroup'); var rows = {};
+      var paint = function () { Object.keys(rows).forEach(function (k) { rows[k].classList.toggle('on', k === cur); rows[k].setAttribute('aria-checked', k === cur ? 'true' : 'false'); }); };
+      [['all', 'Все', 'Любой человек в приложении'], ['near', 'Друзья и те, на кого я подписан', 'Незнакомые смогут только написать'], ['none', 'Никто', 'Звонки отключены, переписка работает']].forEach(function (x) {
+        var r = el('button', 'pv-row cr-pick'); r.type = 'button'; r.id = 'cr-' + x[0]; r.setAttribute('role', 'radio');
+        var t = el('span', 'pv-txt'); t.appendChild(el('b', '', x[1])); t.appendChild(el('span', '', x[2])); r.appendChild(t); r.appendChild(el('i', 'cr-dot'));
+        r.addEventListener('click', function () {
+          if (cur === x[0]) { return; } var was = cur; cur = x[0]; paint();
+          SRV.callRuleSet(null, x[0]).then(function () { toast('Звонить вам могут: ' + x[1].charAt(0).toLowerCase() + x[1].slice(1) + '.'); }, function () { cur = was; paint(); toast('Не сохранилось. Проверьте связь.'); });
+        });
+        rows[x[0]] = r; card.appendChild(r);
+      });
+      paint(); b.appendChild(card);
+      if ((s.shops || []).length) {
+        b.appendChild(el('h4', 'cr-h', s.shops.length > 1 ? 'Страницы дел' : 'Страница дела'));
+        var sc = el('div', 'pv-card');
+        s.shops.forEach(function (sh) {
+          var on = sh.rule !== 'none', r = el('button', 'pv-row'); r.type = 'button'; r.id = 'cr-shop-' + sh.id; r.setAttribute('role', 'switch');
+          var t = el('span', 'pv-txt'), sub = el('span', ''); t.appendChild(el('b', '', sh.name)); t.appendChild(sub); r.appendChild(t); r.appendChild(el('i', 'pv-sw'));
+          var show = function () { r.classList.toggle('on', on); r.setAttribute('aria-checked', on ? 'true' : 'false'); sub.textContent = on ? 'Клиенты могут звонить' : 'Клиенты могут только написать'; };
+          show();
+          r.addEventListener('click', function () {
+            on = !on; show(); r.disabled = true;
+            SRV.callRuleSet(sh.id, on ? 'all' : 'none').then(function () { r.disabled = false; toast(on ? 'Клиенты могут звонить по странице «' + sh.name + '».' : 'Звонки по странице «' + sh.name + '» отключены.'); }, function () { on = !on; show(); r.disabled = false; toast('Не сохранилось. Проверьте связь.'); });
+          });
+          sc.appendChild(r);
+        });
+        b.appendChild(sc);
+        b.appendChild(el('p', 'cr-note', 'Звонок по странице дела приходит вам с пометкой, по какой странице звонят.'));
+      }
+    }).catch(function (e) { wait.remove(); b.appendChild(el('p', 'pv-lead', e && e.noFn ? 'Чтобы эта настройка заработала, выполните в базе файл «48 — кто может звонить».' : 'Не получилось загрузить. Проверьте связь.')); });
+  }
   window.APP_CALL = {
-    start: start,
+    start: start, to: to, write: write, button: button, rules: rules, able: function () { return ONLINE && CAN; },
     active: function () { return !!c; },
-    back: function () { if ($('call').hidden) { return false; } if (c && !c.out && !c.local) { decline(); } return true; }
+    back: function () { if (noBox && !noBox.hidden) { noBox.hidden = true; return true; } if (rl && !rl.hidden) { rl.hidden = true; return true; } if ($('call').hidden) { return false; } if (c && !c.out && !c.local) { decline(); } return true; }
   };
 }());

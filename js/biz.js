@@ -326,6 +326,10 @@
     (p.items || []).forEach(function (it, i) { var r = el('div', 'bz-line'); r.style.animationDelay = (i * 0.05) + 's'; r.appendChild(el('span', '', it.t)); if (it.p) { r.appendChild(el('strong', '', 'от ' + it.p + ' ман.')); } box.appendChild(r); });
     showMedia(p);
     $('bvOwner').hidden = !own; $('bvSecret').hidden = !own; $('bvPower').hidden = !own;
+    /* гость: позвонить и написать; хозяин: кто может звонить по странице */
+    var CL = window.APP_CALL, real = !!p.id && !fresh && !p.demo;
+    $('bvAct').hidden = own || !real || !CL; $('bvCall').hidden = !CL || !CL.able || !CL.able();
+    $('bvCalls').hidden = !own || !real || !CL || !CL.rules; $('bvCallsV').textContent = '';
     if (own) { var w = power(p); $('bvBar').style.width = w.pct + '%'; $('bvPct').textContent = 'Заполнено на ' + w.pct + '%'; $('bvTip').textContent = w.tip; }
     $('bvDel').textContent = 'Удалить'; $('bvDel').removeAttribute('data-sure');
     if (window.APP_ME) { window.APP_ME.hide(); }
@@ -334,6 +338,10 @@
   }
   $('bizViewClose').addEventListener('click', function () { $('bizView').hidden = true; if (window.APP_ROOMS && window.APP_ROOMS.claim && window.APP_ROOMS.claim()) { return; } if (window.APP_COMM && window.APP_COMM.claim()) { return; } if (window.APP_FEED && window.APP_FEED.claim()) { return; } if (window.APP_ME) { window.APP_ME.open(); } });
   $('bvEdit').addEventListener('click', function () { if (viewing) { start(viewing); } });
+  var shopOf = function (p) { return { id: p.id, name: p.name, photo: /^https?:/.test(p.photo || '') ? p.photo : '' }; };
+  $('bvCall').addEventListener('click', function () { if (viewing && window.APP_CALL) { window.APP_CALL.to({ shop: shopOf(viewing) }, false); } });
+  $('bvWrite').addEventListener('click', function () { if (viewing && window.APP_CALL) { window.APP_CALL.write(null, shopOf(viewing)); } });
+  $('bvCalls').addEventListener('click', function () { if (window.APP_CALL) { window.APP_CALL.rules(); } });
   /* удаление в два касания: первое спрашивает, второе удаляет */
   $('bvDel').addEventListener('click', function () {
     var b = this, p = viewing; if (!p) { return; }
@@ -354,5 +362,5 @@
   };
   /* свои дела нужны и ленте (акции, погашение купонов), поэтому подгружаем их вскоре после запуска */
   window.setTimeout(function () { if (!loaded) { refresh(); } }, 1200);
-  window.APP_BIZ = { view: function (p) { openView(p); }, start: function () { if (window.APP_ME) { window.APP_ME.hide(); } start(null); }, strip: strip, refresh: refresh, pages: function () { return pages.slice(); }, kinds: function () { return GROUPS; }, kindName: function (id) { return NAME[id] || ''; } };
+  window.APP_BIZ = { hide: function () { $('bizView').hidden = true; }, view: function (p) { openView(p); }, start: function () { if (window.APP_ME) { window.APP_ME.hide(); } start(null); }, strip: strip, refresh: refresh, pages: function () { return pages.slice(); }, kinds: function () { return GROUPS; }, kindName: function (id) { return NAME[id] || ''; } };
 }());

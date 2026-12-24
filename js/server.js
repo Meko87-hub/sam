@@ -103,6 +103,13 @@
     },
     seen: function () { return ready().then(function (u) { return client.from('people').update({ seen_at: new Date().toISOString() }).eq('id', u.id); }).then(function () {}); },
     /* Номера людей: { id: [номер, 'founder' | 'plain'] } (файл базы 47) */
+    /* Звонки по правилам «кто может мне звонить» (файл базы 48). Нет файла — ошибка с noFn. */
+    callOpen: function (person, shop) { return rpcN('call_open', { pperson: person || null, pshop: shop || null }); },
+    callCan: function (from, shop) { return rpcN('call_can', { pfrom: from, pshop: shop || null }); },
+    callList: function (people, shops) { return rpcN('call_list', { ppeople: people || [], pshops: shops || [] }).then(function (r) { return r || { people: [], shops: [] }; }); },
+    callRules: function () { return rpcN('call_rules_mine', {}); },
+    callRuleSet: function (shop, rule) { return rpcN('call_rule_set', { pshop: shop || null, prule: rule }); },
+    shopChat: function (shop) { return rpcN('shop_chat', { pshop: shop }); },
     numbersOf: function (ids) { return rpcN('numbers_of', { pids: ids || [] }).then(function (r) { return r || {}; }); },
     /* Человек по номеру: все 12 цифр, 7 личных (в своём городе) или короткий особый номер; иначе null */
     numberFind: function (num) { return rpcN('number_find', { pnum: String(num || '').replace(/\D/g, '') }); },

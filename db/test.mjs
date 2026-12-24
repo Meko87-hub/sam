@@ -1042,6 +1042,52 @@ await db.exec(m47); await db.exec(m47);
   const chk = (await db.query(`select bool_and(public.num_is_plain(right(x,7))) ok from unnest($1::text[]) x`,[pl])).rows[0].ok;
   ok('номера: после 1000 основателей выдаются обычные номера без рисунков и без повторов', chk === true && new Set(pl).size === 40 && pl.every(x => x.startsWith('10111')) && (await db.query(`select count(*)::int n from public.app_numbers where cc='101' and kind='plain'`)).rows[0].n === 40, pl.slice(0,3).join(' '));
 }
+// ---------- 48: кто может мне звонить ----------
+{
+  const m48 = fs.readFileSync('48-calls.txt','utf8').replace(/notify[^;]*;/,'');
+  await db.exec(m48); await db.exec(m48);
+  const co = async (u,p,s) => (await q(u,`select public.call_open($1,$2) v`,[p,s])).rows?.[0]?.v;
+  const cc = async (u,f,s) => (await q(u,`select public.call_can($1,$2) v`,[f,s])).rows?.[0]?.v;
+  await db.query(`delete from public.friends where (who=$1 and whom=$2) or (who=$2 and whom=$1)`,[R2,R3]); await db.query(`delete from public.follows where who in ($1,$2) and person in ($1,$2)`,[R2,R3]);
+  await db.query(`delete from public.blocks where blocker in ($1,$2) and blocked in ($1,$2)`,[R2,R3]);
+  let r = await co(R2,R3,null);
+  ok('звонки: по умолчанию чужому человеку позвонить нельзя, переписка не открывается', r && r.ok === false && r.why === 'near' && !r.chat, JSON.stringify(r));
+  ok('звонки: телефон того, кому звонят, тоже получает отказ', (await cc(R3,R2,null)).ok === false);
+  await q(R3,`select public.follow('person',$1,true)`,[R2]);
+  r = await co(R2,R3,null);
+  ok('звонки: тому, на кого я подписан, звонить мне можно', r.ok === true && !!r.chat && r.person.id === R3 && (await cc(R3,R2,null)).ok === true, JSON.stringify(r));
+  ok('звонки: моя подписка на человека права звонить ему не даёт', (await co(R3,R2,null)).why === 'near');
+  await q(R3,`select public.follow('person',$1,false)`,[R2]);
+  await db.query(`insert into public.friends (who, whom, ok) values ($1,$2,true)`,[R2,R3]);
+  ok('звонки: друзья звонят друг другу', (await co(R2,R3,null)).ok === true && (await co(R3,R2,null)).ok === true);
+  await db.query(`delete from public.friends where who=$1 and whom=$2`,[R2,R3]);
+  ok('звонки: правило меняет только хозяин и только на допустимое', (await q(R3,`select public.call_rule_set(null,'all') v`)).rows[0].v === 'all' && !!(await q(R3,`select public.call_rule_set(null,'любой')`)).error);
+  ok('звонки: «все» — звонит любой', (await co(R2,R3,null)).ok === true);
+  await q(R3,`select public.call_rule_set(null,'none')`); await db.query(`insert into public.friends (who, whom, ok) values ($1,$2,true)`,[R2,R3]);
+  ok('звонки: «никто» — не звонят даже друзья', (await co(R2,R3,null)).why === 'none');
+  await db.query(`delete from public.friends where who=$1 and whom=$2`,[R2,R3]);
+  const S3 = (await q(R3,`insert into public.shops (name, kind) values ('Кафе Дженнет','cafe') returning id`)).rows[0].id;
+  r = await co(R2,null,S3);
+  ok('звонки: по странице дела звонит любой, даже когда личные звонки закрыты', r.ok === true && r.person.id === R3, JSON.stringify(r));
+  const cl = (await q(R2,`select public.call_list($1::uuid[],$2::uuid[]) v`,[[R3,R1,R2],[S3,SH2]])).rows[0].v;
+  ok('звонки: список «кому могу позвонить» — только разрешённые, своих страниц и себя в нём нет', !cl.people.includes(R3) && !cl.people.includes(R2) && cl.shops.includes(S3) && !cl.shops.includes(SH2), JSON.stringify(cl));
+  const can = await cc(R3,R2,S3);
+  ok('звонки: телефон хозяина узнаёт имя страницы от сервера', can.ok === true && can.shop === 'Кафе Дженнет', JSON.stringify(can));
+  ok('звонки: чужой страницей дела прикрыться нельзя', (await cc(R3,R2,SH2)).ok === false);
+  const mine48 = (await q(R3,`select public.call_rules_mine() v`)).rows[0].v;
+  ok('звонки: мои правила — личное и по страницам', mine48.personal === 'none' && mine48.shops.some(s => s.id === S3 && s.rule === 'all'), JSON.stringify(mine48));
+  ok('звонки: чужую страницу дела настроить нельзя', !!(await q(R2,`select public.call_rule_set($1,'none')`,[S3])).error);
+  await q(R3,`select public.call_rule_set($1,'none')`,[S3]);
+  ok('звонки: страница закрыла звонки — отказ', (await co(R2,null,S3)).why === 'shop_none');
+  const sc = (await q(R2,`select public.shop_chat($1) v`,[S3])).rows?.[0]?.v;
+  ok('звонки: «Написать» на странице дела открывает переписку с тем, кто её ведёт; себе написать нельзя', sc && !!sc.chat && sc.person.id === R3 && !!(await q(R3,`select public.shop_chat($1)`,[S3])).error);
+  await db.query(`insert into public.blocks (blocker, blocked) values ($1,$2)`,[R3,R2]); await q(R3,`select public.call_rule_set(null,'all')`);
+  ok('звонки: заблокированный не звонит', (await co(R2,R3,null)).why === 'block' && (await cc(R3,R2,null)).ok === false);
+  await db.query(`delete from public.blocks where blocker=$1 and blocked=$2`,[R3,R2]);
+  ok('звонки: себе и без входа — отказ', (await co(R2,R2,null)).ok === false && !!(await tryq(`select public.call_open($1,null)`,[R3])).error);
+  ok('звонки: таблица правил и колонка страницы напрямую не читаются', !!(await q(R2,`select * from public.call_rules`)).error && !!(await q(R2,`select calls from public.shops`)).error && !!(await q(R2,`select public.call_why($1,$2,null)`,[R2,R3])).error);
+  await db.query(`delete from public.shops where id=$1`,[S3]);
+}
 await db.query(`insert into public.wallets (person, balance) values ($1, 0) on conflict do nothing`,[R1]);
 ok('удаление учётной записи убирает и каналы человека', !(await q(R1,`select public.account_delete('')`)).error && (await db.query(`select count(*)::int n from public.rooms where id=$1`,[CH])).rows[0].n === 0);
 
@@ -1049,7 +1095,7 @@ ok('удаление учётной записи убирает и каналы 
 // ---------- 00: проверочный запрос ----------
 const chkSql = fs.readFileSync('00-check.txt','utf8');
 const c1 = (await db.query(chkSql)).rows;
-ok('проверка: 47 файлов, все выполнены', c1.length === 47 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
+ok('проверка: 48 файлов, все выполнены', c1.length === 48 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
 await db.exec(`drop function public.terms_mine(); drop function public.wallet_me(); drop function public.wallet_move(uuid,numeric,text,text); drop function public.topup_request(numeric,text); drop function public.topup_cancel(bigint); drop function public.topup_paid(bigint,boolean); drop function public.boost_pay_wallet(uuid); drop function public.wallet_total(); drop table public.topups, public.wallet_tx, public.wallets cascade;`);
 const c2 = (await db.query(chkSql)).rows;
 ok('проверка видит пропуски: 21 не полностью, 20 не выполнен', c2.find(r => r['файл'] === 'файл 21')['итог'].startsWith('⚠️') && c2.find(r => r['файл'] === 'файл 21')['чего не хватает'] === 'terms_mine' && c2.find(r => r['файл'] === 'файл 20')['итог'].startsWith('❌'), JSON.stringify(c2.slice(-2)));
