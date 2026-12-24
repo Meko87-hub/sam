@@ -512,6 +512,29 @@ rows = rows.filter(function (r) { return r.id === u.id; });
           var kq = kshop(args.pshop); if (!kq) { return KNO('страница не найдена'); } if (kq.owner === ku.id) { return KNO('это ваша страница'); }
           return KOK({ chat: kchat(kq.owner), person: kman(kq.owner) });
         }
+        if (['my_numbers', 'number_claim', 'number_attach', 'number_detach'].indexOf(name) >= 0) {
+          /* fake.no50 = файл 50 ещё не выполнен. Именные номера: owned_numbers = [{ num, owner, mail }]; код свежий 10 минут после входа по коду. */
+          if (localStorage.getItem('fake.no50') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + name } }); }
+          var wd = db(), wu = me(), WOK = function (v) { return Promise.resolve({ data: v, error: null }); }, WNO = function (m) { return Promise.resolve({ data: null, error: { code: 'P0001', message: m } }); };
+          wd.owned_numbers = wd.owned_numbers || []; var wfresh = Date.now() - Number(localStorage.getItem('fake.otpAt') || 0) < 600000, wmail = (wu && wu.email) || '';
+          var wshops = (wd.shops || []).filter(function (s) { return s.owner === wu.id; }), wown = function (n) { return wd.owned_numbers.filter(function (o) { return o.num === n; })[0]; };
+          if (name === 'my_numbers') {
+            var wp = (wd.people || []).filter(function (p) { return p.id === wu.id; })[0];
+            return WOK({ fresh: wfresh, mail: wmail || null, personal: wp && wp.num ? [wp.num, wp.numk || 'plain'] : null,
+              shops: wshops.map(function (s) { return { id: s.id, name: s.name, num: s.num || null, kind: s.num ? (wown(s.num) ? 'gold' : 'biz') : null }; }),
+              owned: wd.owned_numbers.filter(function (o) { return o.owner === wu.id || (!o.owner && wmail && o.mail === wmail); }).map(function (o) { return { num: o.num, waiting: !o.owner, shops: wshops.filter(function (s) { return s.num === o.num; }).map(function (s) { return s.id; }) }; }) });
+          }
+          if (!wfresh) { return WNO('нужен код с почты'); }
+          if (name === 'number_claim') { var wc = wown(args.pnum); if (!wc || wc.owner || !wmail || wc.mail !== wmail) { return WNO('номер не найден'); } wc.owner = wu.id; put(wd); return WOK(args.pnum); }
+          var ws = wshops.filter(function (s) { return s.id === args.pshop; })[0]; if (!ws) { return WNO('страница не найдена'); }
+          if (name === 'number_attach') {
+            var wo = wown(args.pnum); if (!wo || wo.owner !== wu.id) { return WNO('номер не найден'); }
+            if (ws.num && wown(ws.num) && ws.num !== args.pnum) { return WNO('сначала снимите с этой страницы прежний именной номер'); }
+            if (ws.num && !wown(ws.num)) { ws.freeNum = ws.num; } ws.num = args.pnum; put(wd); return WOK(args.pnum);
+          }
+          if (!ws.num || !wown(ws.num)) { return WNO('на этой странице нет именного номера'); }
+          ws.num = ws.freeNum || null; delete ws.freeNum; put(wd); return WOK(ws.num || '');
+        }
         if (['shop_numbers_of', 'shop_numbers_mine', 'shop_number_find'].indexOf(name) >= 0) {
           /* fake.no49 = файл 49 ещё не выполнен. Номер получает первая страница дела каждого человека. */
           if (localStorage.getItem('fake.no49') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + name } }); }
@@ -523,7 +546,7 @@ rows = rows.filter(function (r) { return r.id === u.id; });
           if (name === 'shop_numbers_mine') { return ZOK({ free_used: !!zd.shop_num_free[zu.id], shops: (zd.shops || []).filter(function (s) { return s.owner === zu.id; }).map(function (s) { return { id: s.id, num: s.num || null }; }) }); }
           var zw = String(args.pnum || '').replace(/\D/g, ''), zme = (zd.people || []).filter(function (p) { return p.id === zu.id; })[0];
           if (zw.length === 7) { zw = zme && zme.num && zme.num.length === 12 ? zme.num.slice(0, 5) + zw : ''; }
-          return ZOK([5, 6, 8, 9, 12].indexOf(zw.length) < 0 ? [] : (zd.shops || []).filter(function (s) { return s.num === zw; }).map(function (s) { return { id: s.id, name: s.name, kind: s.kind, city: s.city, num: s.num }; }));
+          return ZOK([5, 6, 8, 9, 12].indexOf(zw.length) < 0 ? [] : (zd.shops || []).filter(function (s) { return s.num === zw || s.freeNum === zw; }).map(function (s) { return { id: s.id, name: s.name, kind: s.kind, city: s.city, num: s.num }; }));
         }
         if (name === 'order_new') {
           /* fake.no45 = файл 45 ещё не выполнен */
@@ -643,7 +666,7 @@ rows = rows.filter(function (r) { return r.id === u.id; });
           if (!pend || a.token !== '123456') { return Promise.resolve({ data: {}, error: { code: 'otp_expired', message: 'Token has expired or is invalid' } }); }
           if (pend.mode === 'link') { u[pend.kind] = pend.v; u.is_anonymous = false; var row = d.auth.filter(function (x) { return x.id === u.id; })[0]; if (!row) { row = { id: u.id }; d.auth.push(row); } row[pend.kind] = pend.v; }
           else { var hit = d.auth.filter(function (x) { return x[pend.kind] === pend.v; })[0]; u = { id: hit.id, is_anonymous: false }; u[pend.kind] = pend.v; if (hit.pw) { u.user_metadata = { has_pw: true }; } }
-          localStorage.setItem(key, JSON.stringify(u)); put(d); localStorage.removeItem('fake.pending');
+          localStorage.setItem(key, JSON.stringify(u)); put(d); localStorage.removeItem('fake.pending'); localStorage.setItem('fake.otpAt', String(Date.now()));
           return Promise.resolve({ data: { session: { user: u }, user: u }, error: null });
         },
         refreshSession: function () { var u = me(); return Promise.resolve({ data: { session: u ? { user: u } : null }, error: null }); }

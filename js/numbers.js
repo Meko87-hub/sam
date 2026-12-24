@@ -74,5 +74,111 @@
     if (!id) { return; }
     var b = plate(id, 'shop', done); if (after && after.parentNode === host) { host.insertBefore(b, after.nextSibling); } else { host.appendChild(b); }
   }
-  window.APP_NUM = { fmt: fmt, plate: plate, place: place, placeShop: placeShop, forget: function () { cache = {}; scache = {}; } };
+  /* ---------- «Мои номера»: личный, номера страниц дел и именные; перенос именного — по коду с почты ---------- */
+  var mn = null, busy = false;
+  function show(v, shop) { var b = el('span', 'nm' + (shop ? ' biz' : '')); fill(b, v); return b; }
+  function mine() {
+    if (!mn) {
+      mn = el('section', 'ppl pv mn'); mn.id = 'myNums'; mn.hidden = true;
+      var head = el('header', 'ppl-head'), back = el('button', 'ppl-back', '‹'); back.type = 'button'; back.id = 'mnBack'; back.setAttribute('aria-label', 'Назад'); back.addEventListener('click', function () { mn.hidden = true; });
+      head.appendChild(back); head.appendChild(el('b', 'ppl-title', 'Мои номера')); head.appendChild(el('span', 'ppl-gap')); mn.appendChild(head);
+      var body = el('div', 'ppl-body'); body.id = 'mnBody'; mn.appendChild(body);
+      var ask = el('div', 'mn-ask'); ask.id = 'mnAsk'; ask.hidden = true; mn.appendChild(ask);
+      document.body.appendChild(mn);
+    }
+    mn.hidden = false; document.getElementById('mnAsk').hidden = true; load();
+  }
+  function load() {
+    var b = document.getElementById('mnBody'); b.textContent = '';
+    if (!live()) { b.appendChild(el('p', 'pv-lead', 'В режиме показа номера недоступны.')); return; }
+    var wait = el('div', 'ppl-wait', 'Загружаю…'); b.appendChild(wait);
+    SRV.myNumbers().then(function (d) {
+      wait.remove(); d = d || {}; var shops = d.shops || [], owned = d.owned || [], nameOf = function (id) { var s = shops.filter(function (x) { return x.id === id; })[0]; return s ? s.name : ''; };
+      b.appendChild(el('p', 'pv-lead', 'По номеру вас находят и вам звонят внутри приложения. Настоящий телефон никто не видит.'));
+      b.appendChild(el('h4', 'cr-h', 'Личный номер'));
+      var pc = el('div', 'pv-card mn-card'), pr = el('div', 'mn-row'); pr.id = 'mnPersonal';
+      if (d.personal) { pr.appendChild(show(d.personal)); pr.appendChild(el('span', 'mn-sub', d.personal[1] === 'founder' ? 'Номер основателя' : 'Ваша личная страница')); } else { pr.appendChild(el('span', 'mn-sub', 'Появится, когда вы заполните свою страницу.')); }
+      pc.appendChild(pr); b.appendChild(pc);
+      if (shops.length) {
+        b.appendChild(el('h4', 'cr-h', shops.length > 1 ? 'Страницы дел' : 'Страница дела'));
+        var sc = el('div', 'pv-card mn-card');
+        shops.forEach(function (s) {
+          var r = el('div', 'mn-row'); r.setAttribute('data-shop', s.id); var t = el('span', 'mn-txt'); t.appendChild(el('b', '', s.name));
+          t.appendChild(el('span', 'mn-sub', s.num ? (s.kind === 'gold' ? 'Именной номер' : 'Рабочий номер страницы') : 'Без номера: звонить и писать вам можно и так'));
+          r.appendChild(t); if (s.num) { r.appendChild(show([s.num, s.kind], true)); } sc.appendChild(r);
+        });
+        b.appendChild(sc);
+      }
+      b.appendChild(el('h4', 'cr-h', 'Именные номера'));
+      if (!owned.length) { var em = el('p', 'mn-empty', 'Именных номеров у вас пока нет. Красивые короткие номера появятся в витрине — скоро.'); em.id = 'mnEmpty'; b.appendChild(em); return; }
+      b.appendChild(el('p', 'cr-note mn-note', 'Именной номер записан за вашей почтой' + (d.mail ? ' ' + d.mail : '') + '. Его можно ставить на страницы дел и переносить на новые. Каждое действие подтверждается кодом из письма.'));
+      owned.forEach(function (o) {
+        var card = el('div', 'pv-card mn-own'); card.setAttribute('data-num', o.num);
+        var top = el('div', 'mn-top'); top.appendChild(show([o.num, 'gold']));
+        top.appendChild(el('span', 'mn-sub', o.waiting ? 'Ждёт вас' : (o.shops.length ? (o.shops.length > 1 ? 'Общий для ' + o.shops.length + ' страниц' : 'Стоит на странице «' + nameOf(o.shops[0]) + '»') : 'Свободен: не стоит ни на одной странице')));
+        card.appendChild(top);
+        if (o.waiting) {
+          var cb = el('button', 'mn-btn main', 'Вернуть номер'); cb.type = 'button'; cb.addEventListener('click', function () {
+            confirmAsk(d, 'Вернуть номер ' + fmt(o.num) + '?', 'Номер записан за вашей почтой. После кода из письма он снова станет вашим.', 'Вернуть', function () { return SRV.numberClaim(o.num); }, 'Номер ' + fmt(o.num) + ' снова ваш.');
+          });
+          card.appendChild(cb);
+        } else if (!shops.length) {
+          card.appendChild(el('p', 'mn-sub pad', 'Создайте страницу дела — и поставьте на неё этот номер.'));
+        } else {
+          shops.forEach(function (s) {
+            var on = o.shops.indexOf(s.id) >= 0, other = s.kind === 'gold' && !on;
+            var r = el('button', 'pv-row' + (on ? ' on' : '')); r.type = 'button'; r.setAttribute('role', 'switch'); r.setAttribute('aria-checked', on ? 'true' : 'false'); r.setAttribute('data-shop', s.id);
+            var t = el('span', 'pv-txt'); t.appendChild(el('b', '', s.name)); t.appendChild(el('span', '', on ? 'Номер стоит на этой странице' : (other ? 'Здесь уже стоит другой именной номер' : 'Поставить номер на эту страницу'))); r.appendChild(t); r.appendChild(el('i', 'pv-sw'));
+            r.disabled = other;
+            r.addEventListener('click', function () {
+              if (on) {
+                confirmAsk(d, 'Снять номер ' + fmt(o.num) + ' со страницы «' + s.name + '»?', 'Номер останется вашим и вернётся в «Мои номера». Бесплатный номер этой страницы, если он был, вернётся на место.', 'Снять', function () { return SRV.numberDetach(s.id); }, 'Номер снят со страницы «' + s.name + '».');
+                return;
+              }
+              var others = o.shops.map(nameOf).filter(Boolean), text = [];
+              if (others.length) { text.push('Номер станет общим для страниц ' + others.concat([s.name]).map(function (x) { return '«' + x + '»'; }).join(' и ') + '. Клиент, набравший номер, сам выберет страницу.'); }
+              else { text.push('Номер встанет на страницу «' + s.name + '».'); }
+              if (s.num) { text.push('Номер ' + fmt(s.num) + ' этой страницы уступит место: по нему вас будут находить ещё 90 дней, а после снятия именного он вернётся.'); }
+              confirmAsk(d, (others.length ? 'Один номер на несколько страниц?' : 'Поставить номер ' + fmt(o.num) + '?'), text.join(' '), 'Согласен', function () { return SRV.numberAttach(o.num, s.id); }, 'Номер ' + fmt(o.num) + ' стоит на странице «' + s.name + '».');
+            });
+            card.appendChild(r);
+          });
+        }
+        b.appendChild(card);
+      });
+    }).catch(function (e) { wait.remove(); b.appendChild(el('p', 'pv-lead', e && e.noFn ? 'Чтобы этот раздел заработал, выполните в базе файл «50 — мои номера».' : 'Не получилось загрузить. Проверьте связь.')); });
+  }
+  /* подтверждение, затем — если нужно — код с почты, затем действие */
+  function confirmAsk(d, title, text, yes, act, doneText) {
+    var a = document.getElementById('mnAsk'); a.textContent = ''; a.hidden = false;
+    var card = el('div', 'mn-ask-card'); a.appendChild(card);
+    var close = function () { a.hidden = true; busy = false; };
+    a.onclick = function (e) { if (e.target === a && !busy) { close(); } };
+    function fail(e) { busy = false; var m = String(e && e.message || ''); toast(/код с почты/.test(m) ? 'Сервер не принял подтверждение. Запросите код ещё раз.' : (/сначала снимите/.test(m) ? 'Сначала снимите с этой страницы прежний именной номер.' : 'Не получилось. Проверьте связь и попробуйте ещё раз.')); }
+    function run() { busy = true; act().then(function () { close(); scache = {}; toast(doneText); load(); if (window.APP_BIZ && window.APP_BIZ.refresh) { try { window.APP_BIZ.refresh(); } catch (e) { /* страницы обновятся при следующем открытии */ } } }, function (e) { fail(e); if (/код с почты/.test(String(e && e.message))) { stepCode(); } }); }
+    function stepAsk() {
+      card.textContent = ''; card.appendChild(el('h3', '', title)); card.appendChild(el('p', '', text));
+      var y = el('button', 'cl-no-main', yes); y.type = 'button'; y.id = 'mnYes'; var n = el('button', 'cl-no-x', 'Отмена'); n.type = 'button'; n.id = 'mnNo';
+      y.addEventListener('click', function () { if (busy) { return; } if (d.fresh) { run(); } else { stepCode(); } }); n.addEventListener('click', close);
+      card.appendChild(y); card.appendChild(n);
+    }
+    function stepCode() {
+      card.textContent = '';
+      if (!d.mail) { card.appendChild(el('h3', '', 'Нужна почта')); card.appendChild(el('p', '', 'Именной номер подтверждается кодом из письма. Сначала укажите и подтвердите почту в настройках.')); var k = el('button', 'cl-no-main', 'Понятно'); k.type = 'button'; k.addEventListener('click', close); card.appendChild(k); return; }
+      card.appendChild(el('h3', '', 'Код из письма')); var p = el('p', '', 'Отправляю код на ' + d.mail + '…'); card.appendChild(p);
+      var inp = el('input', 'mn-code'); inp.id = 'mnCode'; inp.type = 'text'; inp.inputMode = 'numeric'; inp.autocomplete = 'one-time-code'; inp.maxLength = 8; inp.placeholder = '• • • • • •'; inp.setAttribute('aria-label', 'Код из письма'); card.appendChild(inp);
+      var y = el('button', 'cl-no-main', 'Подтвердить'); y.type = 'button'; y.id = 'mnCodeOk'; y.disabled = true; var n = el('button', 'cl-no-x', 'Отмена'); n.type = 'button'; n.addEventListener('click', close);
+      card.appendChild(y); card.appendChild(n);
+      SRV.passCode(d.mail).then(function () { p.textContent = 'Мы отправили код на ' + d.mail + '. Введите его — так мы убедимся, что номером распоряжаетесь вы.'; inp.focus(); },
+        function (e) { p.textContent = e && e.wait ? 'Код уже отправлен недавно. Подождите минуту и проверьте почту, папку «Спам» тоже.' : 'Письмо не отправилось. Проверьте связь и попробуйте позже.'; });
+      inp.addEventListener('input', function () { inp.value = inp.value.replace(/\D/g, ''); y.disabled = inp.value.length < 6; });
+      y.addEventListener('click', function () {
+        if (busy) { return; } busy = true; y.disabled = true;
+        SRV.authVerify('email', d.mail, inp.value, 'login').then(function () { d.fresh = true; busy = false; run(); }, function () { busy = false; y.disabled = false; inp.value = ''; inp.focus(); toast('Код не подошёл. Проверьте письмо и введите ещё раз.'); });
+      });
+    }
+    stepAsk();
+  }
+  window.APP_NUM = { fmt: fmt, plate: plate, place: place, placeShop: placeShop, mine: mine, forget: function () { cache = {}; scache = {}; },
+    back: function () { if (!mn || mn.hidden) { return false; } var a = document.getElementById('mnAsk'); if (a && !a.hidden) { if (!busy) { a.hidden = true; } return true; } mn.hidden = true; return true; } };
 }());

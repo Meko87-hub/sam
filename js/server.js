@@ -110,6 +110,11 @@
     callRules: function () { return rpcN('call_rules_mine', {}); },
     callRuleSet: function (shop, rule) { return rpcN('call_rule_set', { pshop: shop || null, prule: rule }); },
     shopChat: function (shop) { return rpcN('shop_chat', { pshop: shop }); },
+    /* Мои номера и перенос именного номера по коду с почты (файл базы 50) */
+    myNumbers: function () { return rpcN('my_numbers', {}); },
+    numberClaim: function (num) { return rpcN('number_claim', { pnum: num }); },
+    numberAttach: function (num, shop) { return rpcN('number_attach', { pnum: num, pshop: shop }); },
+    numberDetach: function (shop) { return rpcN('number_detach', { pshop: shop }); },
     /* Номера страниц дел (файл базы 49) */
     shopNumbersOf: function (ids) { return rpcN('shop_numbers_of', { pids: ids || [] }).then(function (r) { return r || {}; }); },
     shopNumbersMine: function () { return rpcN('shop_numbers_mine', {}); },

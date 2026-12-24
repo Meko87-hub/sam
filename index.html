@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-title" content="СЭМ">
 <script>try{if(localStorage.getItem('lock.on')&&localStorage.getItem('lock.id')){document.documentElement.classList.add('locked');}}catch(e){}</script>
 <script>try{(function(){var L=localStorage,t=L.getItem('auth.test');if(navigator.webdriver&&!t){return;}if(/[?&]demo(?:[=&]|$)/.test(location.search)){return;}var s=JSON.parse(L.getItem('sam.session')||'null'),u=s&&(s.user||(s.currentSession&&s.currentSession.user)||(s.id?s:null));var f=L.getItem('auth.force');if((f&&f!=='null'&&f!=='false')||!u||u.is_anonymous||!(u.email||u.phone)){document.documentElement.classList.add('au-wait');setTimeout(function(){document.documentElement.classList.remove('au-wait');},9000);}})();}catch(e){}</script>
-<link rel="stylesheet" href="css/app.css?v=12240734">
+<link rel="stylesheet" href="css/app.css?v=12240744">
 </head>
 <body>
 <div class="app" id="app">
@@ -70,7 +70,7 @@
   <!-- Лента «Рядом»: главный экран приложения -->
   <section class="feed" id="feed" aria-label="Лента">
     <div class="fd-top">
-      <small class="ver" id="ver">версия 24.12 07:34</small>
+      <small class="ver" id="ver">версия 24.12 07:44</small>
       <button type="button" class="fd-new" id="fdNew" aria-label="Новая публикация" hidden><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
       <div class="fd-tabs2" id="fdTabs" role="tablist" aria-label="Лента">
         <button type="button" role="tab" data-tab="friends">Друзья</button>
@@ -481,7 +481,7 @@
         <button type="button" class="pf-main" id="bvCall"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M6.6 3.5h3l1.5 4.2-2.2 1.5a11 11 0 005.9 5.9l1.5-2.2 4.2 1.5v3a2 2 0 01-2.2 2A17 17 0 014.6 5.7a2 2 0 012-2.2z"></path></svg><span>Позвонить</span></button>
         <button type="button" class="pf-ghost" id="bvWrite"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5h16v10.5H9.5L5 20v-4H4z"></path></svg><span>Написать</span></button>
       </div>
-      <p class="bz-nonum" id="bvNoNum" hidden>У этой страницы пока нет своего номера. Бесплатный номер получает первая страница дела; для остальных его можно будет подключить позже. Позвонить и написать вам клиенты могут и без номера.</p>
+      <p class="bz-nonum" id="bvNoNum" hidden>У этой страницы пока нет своего номера. Бесплатный номер получает первая страница дела; для остальных его можно будет подключить позже. Позвонить и написать вам клиенты могут и без номера. <button type="button" class="bz-link" id="bvMyNums">Мои номера</button></p>
       <button type="button" class="bz-calls" id="bvCalls" hidden><span>Кто может звонить по странице</span><b id="bvCallsV"></b></button>
       <div class="bz-owner" id="bvOwner" hidden>
         <button type="button" class="pf-main" id="bvEdit">Изменить страницу</button>
@@ -873,49 +873,49 @@
 
   <div class="toast" id="toast" role="status" hidden></div>
 </div>
-<script src="js/faq.js?v=12240734"></script>
-<script src="js/matcher.js?v=12240734"></script>
-<script src="js/region.js?v=12240734"></script>
-<script src="js/places.js?v=12240734"></script>
-<script src="js/catalog.js?v=12240734"></script>
-<script src="js/vendor/supabase.js?v=12240734"></script>
-<script src="js/config.js?v=12240734"></script>
-<script src="js/server.js?v=12240734"></script>
-<script src="js/app.js?v=12240734"></script>
-<script src="js/deals.js?v=12240734"></script>
-<script src="js/me.js?v=12240734"></script>
-<script src="js/biz.js?v=12240734"></script>
-<script src="js/forms.js?v=12240734"></script>
-<script src="js/shelves.js?v=12240734"></script>
-<script src="js/geo.js?v=12240734"></script>
-<script src="js/subpics.js?v=12240734"></script>
-<script src="js/comm.js?v=12240734"></script>
-<script src="js/stars.js?v=12240734"></script>
-<script src="js/globe.js?v=12240734"></script>
-<script src="js/trust.js?v=12240734"></script>
-<script src="js/roomfind.js?v=12240734"></script>
-<script src="js/rooms.js?v=12240734"></script>
-<script src="js/social.js?v=12240734"></script>
-<script src="js/people.js?v=12240734"></script>
-<script src="js/intro.js?v=12240734"></script>
-<script src="js/feed.js?v=12240734"></script>
-<script src="js/tell.js?v=12240734"></script>
-<script src="js/find.js?v=12240734"></script>
-<script src="js/ads.js?v=12240734"></script>
-<script src="js/chat.js?v=12240734"></script>
-<script src="js/auth.js?v=12240734"></script>
-<script src="js/call.js?v=12240734"></script>
-<script src="js/push.js?v=12240734"></script>
-<script src="js/pushtest.js?v=12240734"></script>
-<script src="js/lock.js?v=12240734"></script>
-<script src="js/bday.js?v=12240734"></script>
-<script src="js/cardtexts.js?v=12240734"></script>
-<script src="js/numbers.js?v=12240734"></script>
-<script src="js/cart.js?v=12240734"></script>
-<script src="js/orders.js?v=12240734"></script>
-<script src="js/cardfx.js?v=12240734"></script>
-<script src="js/cards.js?v=12240734"></script>
-<script src="js/settings.js?v=12240734"></script>
-<script src="js/home.js?v=12240734"></script>
+<script src="js/faq.js?v=12240744"></script>
+<script src="js/matcher.js?v=12240744"></script>
+<script src="js/region.js?v=12240744"></script>
+<script src="js/places.js?v=12240744"></script>
+<script src="js/catalog.js?v=12240744"></script>
+<script src="js/vendor/supabase.js?v=12240744"></script>
+<script src="js/config.js?v=12240744"></script>
+<script src="js/server.js?v=12240744"></script>
+<script src="js/app.js?v=12240744"></script>
+<script src="js/deals.js?v=12240744"></script>
+<script src="js/me.js?v=12240744"></script>
+<script src="js/biz.js?v=12240744"></script>
+<script src="js/forms.js?v=12240744"></script>
+<script src="js/shelves.js?v=12240744"></script>
+<script src="js/geo.js?v=12240744"></script>
+<script src="js/subpics.js?v=12240744"></script>
+<script src="js/comm.js?v=12240744"></script>
+<script src="js/stars.js?v=12240744"></script>
+<script src="js/globe.js?v=12240744"></script>
+<script src="js/trust.js?v=12240744"></script>
+<script src="js/roomfind.js?v=12240744"></script>
+<script src="js/rooms.js?v=12240744"></script>
+<script src="js/social.js?v=12240744"></script>
+<script src="js/people.js?v=12240744"></script>
+<script src="js/intro.js?v=12240744"></script>
+<script src="js/feed.js?v=12240744"></script>
+<script src="js/tell.js?v=12240744"></script>
+<script src="js/find.js?v=12240744"></script>
+<script src="js/ads.js?v=12240744"></script>
+<script src="js/chat.js?v=12240744"></script>
+<script src="js/auth.js?v=12240744"></script>
+<script src="js/call.js?v=12240744"></script>
+<script src="js/push.js?v=12240744"></script>
+<script src="js/pushtest.js?v=12240744"></script>
+<script src="js/lock.js?v=12240744"></script>
+<script src="js/bday.js?v=12240744"></script>
+<script src="js/cardtexts.js?v=12240744"></script>
+<script src="js/numbers.js?v=12240744"></script>
+<script src="js/cart.js?v=12240744"></script>
+<script src="js/orders.js?v=12240744"></script>
+<script src="js/cardfx.js?v=12240744"></script>
+<script src="js/cards.js?v=12240744"></script>
+<script src="js/settings.js?v=12240744"></script>
+<script src="js/home.js?v=12240744"></script>
 </body>
 </html>

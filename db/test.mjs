@@ -1124,6 +1124,54 @@ await db.exec(m47); await db.exec(m47);
   ok('номер дела: таблицы напрямую не читаются', !!(await q(R2,`select * from public.shop_num_free`)).error && !!(await q(R2,`select num from public.shops`)).error);
   await db.query(`delete from public.shops where owner in ($1,$2)`,[NB,NC]);
 }
+// ---------- 50: мои номера, перенос по коду с почты ----------
+{
+  await db.exec(`create or replace function auth.jwt() returns jsonb language sql stable as $f$ select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb $f$; grant execute on function auth.jwt() to anon, authenticated;`);
+  const m50 = fs.readFileSync('50-my-numbers.txt','utf8').replace(/notify[^;]*;/,'');
+  await db.exec(m50); await db.exec(m50);
+  const code = async (how) => { const ts = Math.floor(Date.now()/1000) - (how === 'old' ? 700 : 5); await db.query(`select set_config('request.jwt.claims', $1, false)`,[how === 'none' ? '' : JSON.stringify({ amr: how === 'pw' ? [{ method: 'password', timestamp: ts }] : [{ method: 'otp', timestamp: ts }] })]); };
+  const G = await mk('gold@x','goldman','Хозяин номера'); await db.query(`update auth.users set email_confirmed_at = now() where id = $1`,[G]);
+  const mkS = async (u, name) => (await q(u,`insert into public.shops (name, kind, city) values ($1,'shop','Ашхабад') returning id`,[name])).rows?.[0]?.id;
+  const g1 = await mkS(G,'Первая'), g2 = await mkS(G,'Вторая');
+  const free = (await db.query(`select num from public.shops where id=$1`,[g1])).rows[0].num;
+  ok('мои номера: приложению записать себе номер нельзя', !!(await q(G,`select public.number_grant('77888','gold@x')`)).error);
+  ok('мои номера: владелец базы записывает номер по почте; 7 цифр и повтор — отказ', (await tryq(`select public.number_grant('77 888','Gold@X') v`)).rows?.[0]?.v === '77888' && !!(await tryq(`select public.number_grant('7788899','gold@x')`)).error && !!(await tryq(`select public.number_grant('77888','gold@x')`)).error);
+  const my = async u => (await q(u,`select public.my_numbers() v`)).rows[0].v;
+  await code('none'); let m = await my(G);
+  ok('мои номера: вижу личный, номера страниц и именной', m.fresh === false && m.mail === 'gold@x' && m.personal[0].length === 12 && m.shops.length === 2 && m.shops[0].num === free && m.shops[0].kind === 'biz' && m.shops[1].num === null && m.owned.length === 1 && m.owned[0].num === '77888' && m.owned[0].waiting === false && m.owned[0].shops.length === 0, JSON.stringify(m));
+  ok('мои номера: чужой моего именного номера не видит', (await my(R2)).owned.length === 0);
+  ok('мои номера: без кода с почты номер не поставить', /код с почты/.test((await q(G,`select public.number_attach('77888',$1)`,[g2])).error || ''));
+  await code('pw'); ok('мои номера: входа по паролю мало', /код с почты/.test((await q(G,`select public.number_attach('77888',$1)`,[g2])).error || ''));
+  await code('old'); ok('мои номера: код старше 10 минут не годится', /код с почты/.test((await q(G,`select public.number_attach('77888',$1)`,[g2])).error || ''));
+  await code('otp');
+  ok('мои номера: со свежим кодом номер встаёт на страницу без номера', (await q(G,`select public.number_attach('77888',$1) v`,[g2])).rows?.[0]?.v === '77888' && (await my(G)).fresh === true);
+  ok('мои номера: тот же номер — и на первую страницу (общий на две)', !(await q(G,`select public.number_attach('77888',$1)`,[g1])).error && (await my(G)).owned[0].shops.length === 2);
+  ok('мои номера: чужой номер и чужую страницу не тронуть', !!(await q(R2,`select public.number_attach('77888',$1)`,[SH2])).error && !!(await q(G,`select public.number_attach('77888',$1)`,[SH2])).error && !!(await q(R2,`select public.number_detach($1)`,[g1])).error);
+  const sf50 = async n => (await q(R2,`select public.shop_number_find($1) v`,[n])).rows[0].v;
+  let f = await sf50('77888');
+  ok('мои номера: по общему номеру находятся обе страницы', f.length === 2 && f.every(x => x.num === '77888'));
+  ok('мои номера: по прежнему бесплатному номеру страницу находят ещё 90 дней', (await sf50(free)).length === 1 && (await sf50(free))[0].id === g1);
+  await db.query(`update public.shop_num_free set swapped_at = now() - interval '91 days' where shop = $1`,[g1]);
+  ok('мои номера: через 90 дней прежний номер уже не ведёт на страницу', (await sf50(free)).length === 0);
+  ok('мои номера: сняли именной — бесплатный вернулся на свою страницу', (await q(G,`select public.number_detach($1) v`,[g1])).rows?.[0]?.v === free && (await db.query(`select num from public.shops where id=$1`,[g1])).rows[0].num === free && (await sf50(free)).length === 1);
+  await q(G,`delete from public.shops where id=$1`,[g2]); m = await my(G);
+  ok('мои номера: удалили страницу — именной номер остался у хозяина и свободен', m.owned.length === 1 && m.owned[0].shops.length === 0 && (await sf50('77888')).length === 0);
+  const g3 = await mkS(G,'Новая');
+  ok('мои номера: номер переносится на новую страницу', !(await q(G,`select public.number_attach('77888',$1)`,[g3])).error && (await sf50('77888'))[0].id === g3);
+  // запись удалили и вернулись с той же почтой
+  await db.query(`delete from public.shops where owner = $1`,[G]); await db.query(`delete from auth.users where id = $1`,[G]);
+  const left = (await db.query(`select owner, mail_hash from public.owned_numbers where num='77888'`)).rows[0];
+  ok('мои номера: после удаления записи номер ждёт; хранится отпечаток, а не почта', left.owner === null && /^[0-9a-f]{64}$/.test(left.mail_hash) && !left.mail_hash.includes('gold'));
+  const G2 = await mk('gold@x','goldman2','Вернулся'); await code('otp');
+  ok('мои номера: пока почта не подтверждена, номер не показывается и не отдаётся', (await my(G2)).owned.length === 0 && !!(await q(G2,`select public.number_claim('77888')`)).error);
+  await db.query(`update auth.users set email_confirmed_at = now() where id = $1`,[G2]);
+  m = await my(G2); ok('мои номера: вернулся с той же почтой — номер ждёт меня', m.owned.length === 1 && m.owned[0].waiting === true, JSON.stringify(m.owned));
+  ok('мои номера: человек с другой почтой чужой ждущий номер забрать не может', !!(await q(R2,`select public.number_claim('77888')`)).error);
+  await code('none'); ok('мои номера: забрать можно только с кодом', !!(await q(G2,`select public.number_claim('77888')`)).error);
+  await code('otp'); ok('мои номера: с кодом номер снова мой', (await q(G2,`select public.number_claim('77888') v`)).rows?.[0]?.v === '77888' && (await my(G2)).owned[0].waiting === false);
+  ok('мои номера: таблица напрямую не читается', !!(await q(G2,`select * from public.owned_numbers`)).error);
+  await code('none');
+}
 await db.query(`insert into public.wallets (person, balance) values ($1, 0) on conflict do nothing`,[R1]);
 ok('удаление учётной записи убирает и каналы человека', !(await q(R1,`select public.account_delete('')`)).error && (await db.query(`select count(*)::int n from public.rooms where id=$1`,[CH])).rows[0].n === 0);
 
@@ -1131,7 +1179,7 @@ ok('удаление учётной записи убирает и каналы 
 // ---------- 00: проверочный запрос ----------
 const chkSql = fs.readFileSync('00-check.txt','utf8');
 const c1 = (await db.query(chkSql)).rows;
-ok('проверка: 49 файлов, все выполнены', c1.length === 49 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
+ok('проверка: 50 файлов, все выполнены', c1.length === 50 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
 await db.exec(`drop function public.terms_mine(); drop function public.wallet_me(); drop function public.wallet_move(uuid,numeric,text,text); drop function public.topup_request(numeric,text); drop function public.topup_cancel(bigint); drop function public.topup_paid(bigint,boolean); drop function public.boost_pay_wallet(uuid); drop function public.wallet_total(); drop table public.topups, public.wallet_tx, public.wallets cascade;`);
 const c2 = (await db.query(chkSql)).rows;
 ok('проверка видит пропуски: 21 не полностью, 20 не выполнен', c2.find(r => r['файл'] === 'файл 21')['итог'].startsWith('⚠️') && c2.find(r => r['файл'] === 'файл 21')['чего не хватает'] === 'terms_mine' && c2.find(r => r['файл'] === 'файл 20')['итог'].startsWith('❌'), JSON.stringify(c2.slice(-2)));

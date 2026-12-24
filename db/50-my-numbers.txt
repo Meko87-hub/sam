@@ -1,0 +1,163 @@
+-- СЭМ: «Мои номера» — именные номера и их перенос по коду с почты.
+-- Купленный (особый) номер принадлежит человеку, а не странице, и записан за его почтой.
+-- Хозяин ставит его на свои страницы дел — на одну или сразу на несколько — и снимает, когда захочет.
+-- Удалил страницу дела — номер остаётся в «Моих номерах» и ждёт новую страницу.
+-- Удалил всю учётную запись и вернулся с той же почтой — номер можно забрать обратно.
+-- Для этого после удаления записи хранится не сама почта, а её отпечаток (sha-256): по нему почту не прочитать.
+-- Каждое действие с именным номером требует свежего кода с почты: человек только что (не больше 10 минут назад)
+-- вошёл по коду из письма. Пароля для этого недостаточно.
+-- Бесплатный номер страницы на время уступает место именному: по нему страницу находят ещё 90 дней,
+-- а когда именной номер снимают, бесплатный возвращается на свою страницу.
+-- Продажи здесь нет: номер человеку записывает только владелец базы, функцией number_grant из SQL Editor.
+-- Выполнять после файла 49. Можно запускать повторно.
+
+create table if not exists public.owned_numbers (
+  num text primary key references public.app_numbers (num),
+  owner uuid references auth.users (id) on delete set null,
+  mail_hash text not null,
+  got_at timestamptz not null default now()
+);
+create index if not exists owned_numbers_owner_idx on public.owned_numbers (owner);
+create index if not exists owned_numbers_hash_idx on public.owned_numbers (mail_hash);
+alter table public.owned_numbers enable row level security;
+revoke all on public.owned_numbers from public, anon, authenticated;
+
+alter table public.shop_num_free add column if not exists swapped_at timestamptz;
+
+create or replace function public.mail_hash(pmail text) returns text
+language sql immutable as $$ select encode(sha256(convert_to(lower(btrim(coalesce(pmail, ''))), 'UTF8')), 'hex'); $$;
+revoke all on function public.mail_hash(text) from public, anon, authenticated;
+
+-- Отпечаток моей подтверждённой почты; пусто — почты нет или она не подтверждена.
+create or replace function public.my_mail_hash() returns text
+language sql stable security definer set search_path = public, auth as $$
+  select public.mail_hash(u.email) from auth.users u
+  where u.id = auth.uid() and coalesce(u.email, '') <> '' and u.email_confirmed_at is not null;
+$$;
+revoke all on function public.my_mail_hash() from public, anon, authenticated;
+
+-- Вошёл ли человек по коду из письма не больше 10 минут назад.
+create or replace function public.code_fresh() returns boolean
+language plpgsql stable as $$
+declare amr jsonb := auth.jwt() -> 'amr';
+begin
+  if amr is null or jsonb_typeof(amr) <> 'array' then return false; end if;
+  return exists (select 1 from jsonb_array_elements(amr) a
+    where jsonb_typeof(a) = 'object' and a ->> 'method' in ('otp', 'magiclink')
+      and (a ->> 'timestamp') ~ '^[0-9]+$' and (a ->> 'timestamp')::bigint > extract(epoch from now()) - 600);
+exception when others then return false;
+end $$;
+revoke all on function public.code_fresh() from public, anon;
+grant execute on function public.code_fresh() to authenticated;
+
+-- Записать номер за человеком по его почте. Только из SQL Editor: приложению эта функция недоступна.
+-- Пример: select public.number_grant('77777', 'pochta@example.com');
+create or replace function public.number_grant(pnum text, pmail text) returns text
+language plpgsql security definer set search_path = public, auth as $$
+declare d text := regexp_replace(coalesce(pnum, ''), '[^0-9]', '', 'g'); h text := public.mail_hash(pmail); o uuid;
+begin
+  if d !~ '^[1-9][0-9]{4,8}$' or length(d) = 7 then raise exception 'именной номер — 5, 6, 8 или 9 цифр, не с нуля'; end if;
+  if coalesce(btrim(pmail), '') !~ '^[^@ ]+@[^@ ]+$' then raise exception 'укажите почту хозяина'; end if;
+  if exists (select 1 from public.owned_numbers where num = d) then raise exception 'номер % уже записан за человеком', d; end if;
+  if exists (select 1 from public.people where num = d) or exists (select 1 from public.shops where num = d) then raise exception 'номер % уже занят', d; end if;
+  insert into public.app_numbers (num, kind) values (d, 'gold') on conflict (num) do nothing;
+  select u.id into o from auth.users u where lower(u.email) = lower(btrim(pmail)) and u.email_confirmed_at is not null limit 1;
+  insert into public.owned_numbers (num, owner, mail_hash) values (d, o, h);
+  return d;
+end $$;
+revoke all on function public.number_grant(text, text) from public, anon, authenticated;
+
+-- Мои номера: личный, номера страниц дел, именные (и те, что ждут меня после возвращения).
+create or replace function public.my_numbers() returns jsonb
+language plpgsql stable security definer set search_path = public, auth as $$
+declare me uuid := auth.uid(); h text := public.my_mail_hash();
+begin
+  if me is null then return '{}'::jsonb; end if;
+  return jsonb_build_object(
+    'fresh', public.code_fresh(),
+    'mail', (select u.email from auth.users u where u.id = me and u.email_confirmed_at is not null),
+    'personal', (select jsonb_build_array(p.num, coalesce(a.kind, 'plain')) from public.people p left join public.app_numbers a on a.num = p.num where p.id = me and p.num is not null),
+    'shops', coalesce((select jsonb_agg(jsonb_build_object('id', s.id, 'name', s.name, 'num', s.num,
+        'kind', case when s.num is null then null when exists (select 1 from public.owned_numbers o where o.num = s.num) then 'gold' else 'biz' end) order by s.created_at)
+      from public.shops s where s.owner = me), '[]'::jsonb),
+    'owned', coalesce((select jsonb_agg(jsonb_build_object('num', o.num, 'waiting', o.owner is null,
+        'shops', coalesce((select jsonb_agg(s.id order by s.created_at) from public.shops s where s.owner = me and s.num = o.num), '[]'::jsonb)) order by o.got_at)
+      from public.owned_numbers o where o.owner = me or (o.owner is null and h is not null and o.mail_hash = h)), '[]'::jsonb));
+end $$;
+revoke all on function public.my_numbers() from public, anon;
+grant execute on function public.my_numbers() to authenticated;
+
+-- Забрать номер, который ждёт меня: запись удаляли, почта та же.
+create or replace function public.number_claim(pnum text) returns text
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); h text := public.my_mail_hash();
+begin
+  if me is null then raise exception 'нужно войти'; end if;
+  if h is null then raise exception 'сначала подтвердите почту'; end if;
+  if not public.code_fresh() then raise exception 'нужен код с почты'; end if;
+  update public.owned_numbers set owner = me where num = pnum and owner is null and mail_hash = h;
+  if not found then raise exception 'номер не найден'; end if;
+  return pnum;
+end $$;
+revoke all on function public.number_claim(text) from public, anon;
+grant execute on function public.number_claim(text) to authenticated;
+
+-- Поставить мой именной номер на мою страницу дела.
+create or replace function public.number_attach(pnum text, pshop uuid) returns text
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); s public.shops;
+begin
+  if me is null then raise exception 'нужно войти'; end if;
+  if not public.code_fresh() then raise exception 'нужен код с почты'; end if;
+  if not exists (select 1 from public.owned_numbers o where o.num = pnum and o.owner = me) then raise exception 'номер не найден'; end if;
+  select * into s from public.shops where id = pshop and owner = me;
+  if s.id is null then raise exception 'страница не найдена'; end if;
+  if s.num = pnum then return pnum; end if;
+  if s.num is not null and exists (select 1 from public.owned_numbers o where o.num = s.num) then raise exception 'сначала снимите с этой страницы прежний именной номер'; end if;
+  update public.shop_num_free set swapped_at = now() where owner = me and shop = pshop and num = s.num;
+  update public.shops set num = pnum where id = pshop;
+  return pnum;
+end $$;
+revoke all on function public.number_attach(text, uuid) from public, anon;
+grant execute on function public.number_attach(text, uuid) to authenticated;
+
+-- Снять именной номер со страницы дела: бесплатный номер, если он был у этой страницы, возвращается.
+create or replace function public.number_detach(pshop uuid) returns text
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); s public.shops; back text;
+begin
+  if me is null then raise exception 'нужно войти'; end if;
+  if not public.code_fresh() then raise exception 'нужен код с почты'; end if;
+  select * into s from public.shops where id = pshop and owner = me;
+  if s.id is null then raise exception 'страница не найдена'; end if;
+  if s.num is null or not exists (select 1 from public.owned_numbers o where o.num = s.num and o.owner = me) then raise exception 'на этой странице нет именного номера'; end if;
+  select f.num into back from public.shop_num_free f where f.owner = me and f.shop = pshop;
+  update public.shop_num_free set swapped_at = null where owner = me and shop = pshop;
+  update public.shops set num = back where id = pshop;
+  return coalesce(back, '');
+end $$;
+revoke all on function public.number_detach(uuid) from public, anon;
+grant execute on function public.number_detach(uuid) to authenticated;
+
+-- Поиск страниц дел по номеру (замена функции из файла 49): находит и по прежнему бесплатному номеру,
+-- если страница сменила его на именной не больше 90 дней назад.
+create or replace function public.shop_number_find(pnum text) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare d text := regexp_replace(coalesce(pnum, ''), '[^0-9]', '', 'g'); mine text;
+begin
+  if auth.uid() is null then return '[]'::jsonb; end if;
+  if length(d) = 7 then
+    select num into mine from public.people where id = auth.uid();
+    if mine is null or length(mine) <> 12 then return '[]'::jsonb; end if;
+    d := left(mine, 5) || d;
+  end if;
+  if length(d) not in (5, 6, 8, 9, 12) then return '[]'::jsonb; end if;
+  return coalesce((select jsonb_agg(jsonb_build_object('id', s.id, 'name', s.name, 'kind', s.kind, 'city', s.city, 'num', s.num) order by s.created_at)
+    from public.shops s
+    where (s.num = d or exists (select 1 from public.shop_num_free f where f.shop = s.id and f.num = d and f.swapped_at > now() - interval '90 days'))
+      and not exists (select 1 from public.blocks b where b.blocker = s.owner and b.blocked = auth.uid())), '[]'::jsonb);
+end $$;
+revoke all on function public.shop_number_find(text) from public, anon;
+grant execute on function public.shop_number_find(text) to authenticated;
+
+notify pgrst, 'reload schema';

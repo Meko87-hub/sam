@@ -344,6 +344,7 @@
   var shopOf = function (p) { return { id: p.id, name: p.name, photo: /^https?:/.test(p.photo || '') ? p.photo : '' }; };
   $('bvCall').addEventListener('click', function () { if (viewing && window.APP_CALL) { window.APP_CALL.to({ shop: shopOf(viewing) }, false); } });
   $('bvWrite').addEventListener('click', function () { if (viewing && window.APP_CALL) { window.APP_CALL.write(null, shopOf(viewing)); } });
+  $('bvMyNums').addEventListener('click', function () { if (window.APP_NUM && window.APP_NUM.mine) { window.APP_NUM.mine(); } });
   $('bvCalls').addEventListener('click', function () { if (window.APP_CALL) { window.APP_CALL.rules(); } });
   /* удаление в два касания: первое спрашивает, второе удаляет */
   $('bvDel').addEventListener('click', function () {
