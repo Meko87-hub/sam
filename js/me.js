@@ -448,6 +448,7 @@
   var ICON = { wallet: '<path d="M4 7.5A2.5 2.5 0 016.5 5H18v3"/><path d="M4 7.5V17a2 2 0 002 2h13a1 1 0 001-1V9a1 1 0 00-1-1H6.5A2.5 2.5 0 014 5.5"/><circle cx="16" cy="13.5" r="1.2"/>', coupons: '<path d="M4 7h16v3a2 2 0 000 4v3H4v-3a2 2 0 000-4z"></path><path d="M10 7v10" stroke-dasharray="2 2"></path>', redeem: '<path d="M5 12l4 4 10-10"></path>', deals: '<path d="M8 6h11M8 12h11M8 18h7"></path><path d="M4 6h.01M4 12h.01M4 18h.01"></path>',
     write: '<path d="M4 5.5h16v10.5H9.5L5 20v-4H4z"/>',
     call: '<path d="M6.6 3.5h3l1.5 4.2-2.2 1.5a11 11 0 005.9 5.9l1.5-2.2 4.2 1.5v3a2 2 0 01-2.2 2A17 17 0 014.6 5.7a2 2 0 012-2.2z"/>',
+    video: '<rect x="3" y="6.5" width="12.5" height="11" rx="2.5"/><path d="M15.5 10.5l5-3v9l-5-3z"/>',
     save: '<path d="M7 4h10v16l-5-4-5 4z"/>',
     share: '<path d="M12 15V4M7.5 8.5L12 4l4.5 4.5M5 13v6h14v-6"/>',
     edit: '<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/>',
@@ -481,15 +482,10 @@
   /* Порядок сверху вниз: чем ниже кнопка, тем легче до неё достать, поэтому самая частая стоит последней. */
   function drawRail(p, own) {
     var main = $('pfRail'), rare = $('pfRare'), top = $('pfTop'), talk = $('pfTalk'); main.textContent = ''; rare.textContent = ''; top.textContent = ''; talk.textContent = ''; talk.hidden = true;
-    /* телефон: «Написать» и «Позвонить» — обычным рядом под «Подписаться», чтобы ничего не закрывать;
-       планшет: сбоку под рабочей рукой, там для них есть свободное поле */
-    var wide = window.matchMedia && window.matchMedia('(min-width: 700px)').matches;
-    var go = function (act, label, fn, cls) {
-      if (wide) { var r = rb(act, label, fn, cls); r.classList.add('pf-go'); main.appendChild(r); return r; }
-      var b = el('button', 'pf-go pf-tk' + (cls ? ' ' + cls : '')); b.type = 'button'; b.setAttribute('data-act', act); b.setAttribute('aria-label', label);
-      b.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICON[act] + '</svg>';
-      b.appendChild(el('span', '', label)); b.addEventListener('click', fn); talk.appendChild(b); talk.hidden = false; return b;
-    };
+    /* чужая страница: три стеклянные кнопки-иконки сбоку, на уровне имени и номера, — видеозвонок, звонок, написать.
+       Они стоят на месте, а страница проезжает под ними: пока экран движется — полупрозрачные, остановился — яркие, как сфера. */
+    $('me').classList.remove('has-side'); main.classList.remove('side'); main.style.top = '';
+    var go = function (act, label, fn) { var r = rb(act, label, fn, 'pf-go'); main.appendChild(r); return r; };
     var act = $('pfActions'); act.classList.toggle('row', !!own);
     /* своя страница: кнопки стоят рядом под цифрами, а не плавают поверх альбома и вкладок */
     if (own) { act.hidden = false; act.textContent = ''; main = act; }
@@ -508,8 +504,10 @@
       soon(on ? 'Закреплено. Человек появится вверху раздела «Люди».' : 'Убрано из закреплённых.')();
     });
     sv.classList.toggle('on', !p.demo && isSaved(p.id)); top.appendChild(sv);
-    go('write', 'Написать', p.remote ? function () { window.APP_CHAT.openWith(p); } : soon('Это пример страницы. Настоящим людям можно написать: найдите их в разделе «Люди».'), 'prime');
-    if (p.remote && window.APP_CALL && window.APP_CALL.able && window.APP_CALL.able()) { go('call', 'Позвонить', function () { window.APP_CALL.to({ person: p }, false); }); }
+    var canCall = p.remote && window.APP_CALL && window.APP_CALL.able && window.APP_CALL.able();
+    if (canCall) { go('video', 'Видеозвонок', function () { window.APP_CALL.to({ person: p }, true); }); go('call', 'Позвонить', function () { window.APP_CALL.to({ person: p }, false); }); }
+    go('write', 'Написать', p.remote ? function () { window.APP_CHAT.openWith(p); } : soon('Это пример страницы. Настоящим людям можно написать: найдите их в разделе «Люди».'));
+    main.classList.add('side'); $('me').classList.add('has-side'); placeSide();
     if (p.remote) {
       var fl = rb('flag', 'Жалоба', function () {
         if (fl.getAttribute('data-sure') !== '1') { fl.setAttribute('data-sure', '1'); fl.querySelector('.pf-rl').textContent = 'Отправить?'; window.setTimeout(function () { fl.removeAttribute('data-sure'); fl.querySelector('.pf-rl').textContent = 'Жалоба'; }, 4000); return; }
@@ -519,6 +517,27 @@
       rare.appendChild(fl);
     }
   }
+  /* боковые кнопки встают чуть ниже земного шара — на уровне имени; ниже блока с цифрами не опускаются */
+  function placeSide() {
+    var rail = $('pfRail'), page = $('me'); if (!rail.classList.contains('side')) { return; }
+    /* страница появляется с короткой анимацией, поэтому место уточняем несколько раз */
+    [0, 150, 650].forEach(function (ms) { window.setTimeout(function () {
+      if (page.hidden || !rail.classList.contains('side')) { return; }
+      var body = $('pfBody'), sc = body.scrollTop || 0, m = page.getBoundingClientRect(), n = $('pfName').getBoundingClientRect(), st = $('pfStats').getBoundingClientRect(), h = rail.offsetHeight || 170;
+      var top = n.top - m.top + sc - 6, max = st.top - m.top + sc - h - 8;
+      var rr = rail.getBoundingClientRect();
+      if (st.height && st.right > rr.left && st.left < rr.right && top > max) { top = max; }   // блок с цифрами доходит до кнопок — встаём выше него
+      rail.style.top = Math.max(70, Math.round(top)) + 'px';
+    }, ms); });
+  }
+  window.addEventListener('resize', placeSide);
+  (function () {
+    var t = 0;
+    document.addEventListener('scroll', function (e) {
+      var rail = $('pfRail'); if (!rail || !rail.classList.contains('side') || !e.target || e.target.id !== 'pfBody') { return; }
+      rail.classList.add('dim'); window.clearTimeout(t); t = window.setTimeout(function () { rail.classList.remove('dim'); }, 700);
+    }, { capture: true, passive: true });
+  }());
   applyHand();
   $('meHand').addEventListener('click', function () { try { window.localStorage.setItem('app.hand', hand() === 'left' ? 'right' : 'left'); } catch (e) { /* хранилище закрыто */ } applyHand(); });
 

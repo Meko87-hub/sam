@@ -57,24 +57,24 @@ try:
         A=user2(); B=user2(); page(A,'Мерет','meret'+name); sync(A,B); page(B,'Айка','ayka'+name); B.wait_for_timeout(300)
         d=D(B); me=[x for x in d['people'] if x['handle']=='ayka'+name][0]; me['tags']=['Футбол','Бокс','Спорт','Автомобили','Музыка','Технологии','Бизнес','Семья и дети']; B.evaluate("v=>localStorage.setItem('fake.db',v)",json.dumps(d)); sync(B,A)
         for hand in ['right','left']:
-            A.evaluate("h=>localStorage.setItem('app.hand',h)",hand); A.reload(); A.wait_for_timeout(1200); openPage(A,'ayka')
+            A.evaluate("h=>localStorage.setItem('app.hand',h)",hand); A.reload(); A.wait_for_timeout(1200); openPage(A,'ayka'); A.wait_for_timeout(900)
             bx=lambda s: A.locator(s).bounding_box()
-            wr=bx('.pf-go[data-act=write]'); cl=bx('.pf-go[data-act=call]'); sh=bx('#pfTop [data-act=share]'); sv=bx('#pfTop [data-act=save]'); fl=bx('#pfRare [data-act=flag]')
-            ok(name+' '+hand+': «Поделиться» и «Закрепить» вверху слева, в один ряд', sh and sv and sh['y']<90 and abs(sh['y']-sv['y'])<3 and sv['x']+sv['width']<w*0.6, (sh,sv))
-            if name=='tab':
-                ok(name+' '+hand+': планшет — «Написать» и «Позвонить» сбоку под рабочей рукой', A.locator('#pfRail .pf-rb').count()==2 and A.is_hidden('#pfTalk') and ((wr['x']>w*0.8) if hand=='right' else (wr['x']<w*0.2)) and cl['y']>wr['y'], (wr,cl))
-                ok(name+' '+hand+': жалоба с другой стороны', fl and ((fl['x']<w/2) if hand=='right' else (fl['x']>w/2)), fl)
-                top=min(wr['y'],cl['y']); over=[]
-                for s in ['#pfSocial','.pf-tabs','#pfTags','.pf-stats']:
-                    r=A.locator(s).first.bounding_box()
-                    if r and r['y']+r['height']>top+2 and not (r['x']>wr['x']+wr['width'] or r['x']+r['width']<wr['x']): over.append(s)
-                ok(name+' '+hand+': боковые кнопки ничего не закрывают', not over, over)
-            else:
-                ac=bx('#pfSocial'); tg=bx('#pfTags') or bx('.pf-tabs')
-                ok(name+' '+hand+': телефон — «Написать» и «Позвонить» рядом, сразу под «Подписаться», плавающих кнопок нет', A.locator('#pfRail .pf-rb').count()==0 and A.locator('#pfTalk .pf-tk').count()==2 and abs(wr['y']-cl['y'])<2 and wr['x']<cl['x'] and wr['y']>=ac['y']+ac['height'] and wr['y']+wr['height']<=tg['y']+1, (wr,cl,ac,tg))
-                ok(name+' '+hand+': кнопки крупные, удобны пальцу', wr['height']>=50 and wr['width']>=150 and cl['width']>=150, (wr,cl))
+            vd=bx('.pf-go[data-act=video]'); cl=bx('.pf-go[data-act=call]'); wr=bx('.pf-go[data-act=write]'); sh=bx('#pfTop [data-act=share]'); sv=bx('#pfTop [data-act=save]'); fl=bx('#pfRare [data-act=flag]')
+            nm=bx('#pfName'); pl=bx('#pfSub ~ .nm'); st=bx('#pfStats'); gl=bx('.pf-planet') if A.locator('.pf-planet').count() else None
+            ok(name+' '+hand+': три кнопки-иконки: видеозвонок, звонок, написать — сверху вниз, без подписей', A.locator('#pfRail .pf-go').count()==3 and vd and cl and wr and vd['y']<cl['y']<wr['y'] and A.locator('#pfRail .pf-rl:visible').count()==0, (vd,cl,wr))
+            ok(name+' '+hand+': стоят сбоку под рабочей рукой, у края', ((vd['x']>w-90) if hand=='right' else (vd['x']+vd['width']<90)), vd)
+            ok(name+' '+hand+': на уровне имени и номера, выше блока с цифрами', vd['y']>=nm['y']-12 and vd['y']<nm['y']+40 and (wr['y']+wr['height']<=st['y']+1 or st['x']+st['width']<=vd['x'] or st['x']>=vd['x']+vd['width']), (nm,vd,wr,st))
+            ok(name+' '+hand+': не закрывают имя и номер', (vd['x']>=max(nm['x']+nm['width'],pl['x']+pl['width'])) if hand=='right' else (vd['x']+vd['width']<=min(nm['x'],pl['x'])), (nm,pl,vd))
+            ok(name+' '+hand+': удобны пальцу', min(vd['width'],vd['height'],cl['height'],wr['height'])>=48 and cl['y']-(vd['y']+vd['height'])>=6, (vd,cl))
+            ok(name+' '+hand+': «Поделиться» и «Закрепить» вверху слева, жалоба внизу с другой стороны', sh and sv and sh['y']<90 and fl and ((fl['x']<w/2) if hand=='right' else (fl['x']>w/2)), (sh,fl))
+            y0=vd['y']; A.evaluate("(function(){var b=document.getElementById('pfBody');var sp=document.createElement('div');sp.style.height='400px';sp.id='tsp';b.appendChild(sp);b.scrollTop=160;})()"); A.wait_for_timeout(120)
+            ok(name+' '+hand+': страница движется — кнопки на месте и стеклянные', abs(bx('.pf-go[data-act=video]')['y']-y0)<1 and 'dim' in A.get_attribute('#pfRail','class') and bx('#pfName')['y']<nm['y']-100)
+            if hand=='right': A.screenshot(path='/home/claude/wip/rail_%s_dim.png'%name)
+            A.wait_for_timeout(1000); ok(name+' '+hand+': остановилась — снова яркие', 'dim' not in A.get_attribute('#pfRail','class'))
+            A.evaluate("document.getElementById('pfBody').scrollTop=0;var x=document.getElementById('tsp');if(x){x.remove();}"); A.wait_for_timeout(1000)
             A.screenshot(path='/home/claude/wip/rail_%s_%s.png'%(name,hand))
             A.click('#pfTop [data-act=save]'); A.wait_for_timeout(200); ok(name+' '+hand+': «Закрепить» работает', A.inner_text('#pfTop [data-act=save] .pf-rl')=='Закреплено'); A.click('#pfTop [data-act=save]'); A.wait_for_timeout(200)
+            A.click('.pf-go[data-act=video]'); A.wait_for_timeout(900); ok(name+' '+hand+': видеозвонок чужому — по правилу, отказ с объяснением', A.is_visible('#callNoBox')); A.click('#callNoOk') if A.is_visible('#callNoOk') else A.evaluate("document.getElementById('callNoBox').hidden=true")
             A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(200); A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(200)
     ok('ошибок нет', not errs, errs)
 finally:

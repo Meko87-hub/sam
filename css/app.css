@@ -2915,3 +2915,23 @@ html.fv-on { overflow: hidden; }
 .pf-tk.prime { border-color: transparent; background: linear-gradient(135deg, #38BDF8, #6366F1); box-shadow: 0 8px 26px rgba(56,189,248,0.3); }
 .pf-tk[data-act="call"] { border-color: rgba(74,222,128,0.7); color: #BBF7D0; }
 .pf-tk:active { transform: scale(0.97); }
+
+/* ---------- чужая страница: три стеклянные кнопки сбоку от имени и номера ---------- */
+.pf-rail.main.side { bottom: auto; top: 46%; right: 8px; gap: 10px; transition: opacity 0.3s ease; }
+html[data-hand="left"] .pf-rail.main.side { right: auto; left: 8px; }
+.pf-rail.side .pf-rb { width: 52px; }
+.pf-rail.side .pf-rl { display: none; }
+.pf-rail.side .pf-ric { width: 50px; height: 50px; border: 1px solid rgba(255,255,255,0.5); color: #fff;
+  backdrop-filter: blur(14px) saturate(1.6); -webkit-backdrop-filter: blur(14px) saturate(1.6);
+  box-shadow: 0 8px 24px rgba(1,3,12,0.5), inset 0 1px 0 rgba(255,255,255,0.55), inset 0 -8px 14px rgba(1,3,12,0.22);
+  transition: background 0.35s ease, box-shadow 0.35s ease, border-color 0.35s ease, transform 0.12s; }
+.pf-rail.side .pf-ric svg { width: 23px; height: 23px; }
+.pf-rail.side [data-act="video"] .pf-ric { background: radial-gradient(circle at 32% 26%, rgba(255,255,255,0.55), rgba(255,255,255,0) 42%), linear-gradient(140deg, #A78BFA, #6D28D9); box-shadow: 0 8px 26px rgba(139,92,246,0.55), inset 0 1px 0 rgba(255,255,255,0.6), inset 0 -8px 14px rgba(30,10,80,0.35); }
+.pf-rail.side [data-act="call"] .pf-ric { background: radial-gradient(circle at 32% 26%, rgba(255,255,255,0.55), rgba(255,255,255,0) 42%), linear-gradient(140deg, #4ADE80, #15803D); box-shadow: 0 8px 26px rgba(34,197,94,0.55), inset 0 1px 0 rgba(255,255,255,0.6), inset 0 -8px 14px rgba(5,46,22,0.35); }
+.pf-rail.side [data-act="write"] .pf-ric { background: radial-gradient(circle at 32% 26%, rgba(255,255,255,0.55), rgba(255,255,255,0) 42%), linear-gradient(140deg, #38BDF8, #4F46E5); box-shadow: 0 8px 26px rgba(56,189,248,0.55), inset 0 1px 0 rgba(255,255,255,0.6), inset 0 -8px 14px rgba(10,20,80,0.35); }
+/* экран движется: только стекло */
+.pf-rail.side.dim .pf-ric { background: rgba(255,255,255,0.10) !important; border-color: rgba(255,255,255,0.3); box-shadow: 0 4px 14px rgba(1,3,12,0.3), inset 0 1px 0 rgba(255,255,255,0.3) !important; }
+.pf-rail.side.dim { opacity: 0.62; }
+#me.has-side .pf-nrow, #me.has-side .pf-sub, #me.has-side .pf-about { max-width: calc(100% - 124px); }
+@media (min-width: 700px) { .pf-rail.main.side { right: 22px; } html[data-hand="left"] .pf-rail.main.side { left: 22px; right: auto; } .pf-rail.side .pf-ric { width: 56px; height: 56px; } .pf-rail.side .pf-rb { width: 58px; } }
+@media (prefers-reduced-motion: reduce) { .pf-rail.side .pf-ric, .pf-rail.main.side { transition: none; } }
