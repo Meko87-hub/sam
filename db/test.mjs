@@ -986,6 +986,39 @@ await db.exec(m46); await db.exec(m46);
   ok('оценка: через неделю изменить нельзя', /нельзя изменить/.test((await rate(R2,A,2)).error||''));
   ok('оценка: напрямую в таблицу звёзды не поставить', !!(await q(R2,`update public.orders set stars=5 where id=$1`,[A])).error);
 }
+const m47 = fs.readFileSync('47-numbers.txt','utf8').replace(/notify[^;]*;/,'');
+await db.exec(m47); await db.exec(m47);
+{
+  const all = (await db.query(`select p.id, p.num, a.kind from public.people p left join public.app_numbers a on a.num = p.num order by p.created_at, p.id`)).rows;
+  ok('номера: у всех, у кого есть страница, появился номер из 10 цифр', all.length > 0 && all.every(r => /^[1-9][0-9]{9}$/.test(r.num)), JSON.stringify(all.slice(0,3)));
+  ok('номера: все разные и это номера основателей', new Set(all.map(r => r.num)).size === all.length && all.every(r => r.kind === 'founder'));
+  ok('номера: повторный запуск файла номера не меняет и новые не тратит', (await db.query(`select count(*)::int n from public.app_numbers where taken_at is not null`)).rows[0].n === all.length);
+  ok('номера: в списке основателей 1000 номеров', (await db.query(`select count(*)::int n from public.app_numbers where kind='founder'`)).rows[0].n === 1000);
+  const mine = (await q(R1,`select num from public.people where id=$1`,[R1])).rows[0].num;
+  await q(R1,`update public.people set num='1111111111' where id=$1`,[R1]);
+  ok('номера: человек не может поменять себе номер', (await q(R1,`select num from public.people where id=$1`,[R1])).rows[0].num === mine);
+  await q(R1,`update public.people set about='новое о себе' where id=$1`,[R1]);
+  ok('номера: правка страницы номер не трогает и новые не тратит', (await q(R1,`select num from public.people where id=$1`,[R1])).rows[0].num === mine && (await db.query(`select count(*)::int n from public.app_numbers where taken_at is not null`)).rows[0].n === all.length);
+  const nf = async (who, n) => (await q(who,`select public.number_find($1) v`,[n])).rows[0].v;
+  ok('номера: поиск по полному номеру находит человека, пробелы не мешают', (await nf(R2, mine.slice(0,3)+' '+mine.slice(3,6)+' '+mine.slice(6)))?.id === R1);
+  ok('номера: по части номера никого не находит', (await nf(R2, mine.slice(0,6))) === null);
+  const no = await q(R2,`select public.numbers_of($1::uuid[]) v`,[[R1,R2]]);
+  ok('номера: numbers_of отдаёт номер и вид', no.rows[0].v[R1][0] === mine && no.rows[0].v[R1][1] === 'founder' && !!no.rows[0].v[R2]);
+  ok('номера: таблица номеров закрыта от чтения', !!(await q(R2,`select num from public.app_numbers limit 1`)).error);
+  ok('номера: обычный номер без рисунков проходит проверку, с рисунком — нет', (await db.query(`select public.num_is_plain('4821773055') a, public.num_is_plain('4827193055') b, public.num_is_plain('4827193065') c, public.num_is_plain('4827191234') d, public.num_is_plain('0827193065') e`)).rows[0], '');
+  const NU = (await db.query(`insert into auth.users (email) values ('num@x') returning id`)).rows[0].id;
+  const before = (await db.query(`select count(*)::int n from public.app_numbers where taken_at is not null`)).rows[0].n;
+  const bad = await q(NU,`insert into public.people (handle,name,num) values ('numnew','Новый','9999999999')`);
+  const ins = await tryq(`insert into public.people (id,handle,name,num) values ($1,'numnew','Новый','9999999999')`,[NU]);
+  const nn = (await db.query(`select p.num, a.kind from public.people p join public.app_numbers a on a.num=p.num where p.id=$1`,[NU])).rows[0];
+  ok('номера: новой странице номер выдаётся сам, подставленный человеком не принимается', !!bad.error && !ins.error && nn && nn.num !== '9999999999' && nn.kind === 'founder' && (await db.query(`select count(*)::int n from public.app_numbers where taken_at is not null`)).rows[0].n === before + 1, ins.error || JSON.stringify(nn));
+  await tryq(`insert into public.people (id,handle,name) values ($1,'numnew','Новый 2') on conflict (id) do update set name = excluded.name`,[NU]);
+  ok('номера: повторное сохранение страницы номер не тратит', (await db.query(`select count(*)::int n from public.app_numbers where taken_at is not null`)).rows[0].n === before + 1 && (await db.query(`select num from public.people where id=$1`,[NU])).rows[0].num === nn.num);
+  await db.query(`update public.app_numbers set taken_at = now() where kind='founder' and taken_at is null`);
+  const pl = (await db.query(`select public.num_next() n from generate_series(1,40)`)).rows.map(r => r.n);
+  const chk = (await db.query(`select bool_and(public.num_is_plain(x)) ok from unnest($1::text[]) x`,[pl])).rows[0].ok;
+  ok('номера: когда основатели кончились, выдаются обычные номера без рисунков и без повторов', chk === true && new Set(pl).size === 40 && (await db.query(`select count(*)::int n from public.app_numbers where kind='plain'`)).rows[0].n === 40, pl.slice(0,3).join(' '));
+}
 await db.query(`insert into public.wallets (person, balance) values ($1, 0) on conflict do nothing`,[R1]);
 ok('удаление учётной записи убирает и каналы человека', !(await q(R1,`select public.account_delete('')`)).error && (await db.query(`select count(*)::int n from public.rooms where id=$1`,[CH])).rows[0].n === 0);
 
@@ -993,7 +1026,7 @@ ok('удаление учётной записи убирает и каналы 
 // ---------- 00: проверочный запрос ----------
 const chkSql = fs.readFileSync('00-check.txt','utf8');
 const c1 = (await db.query(chkSql)).rows;
-ok('проверка: 46 файлов, все выполнены', c1.length === 46 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
+ok('проверка: 47 файлов, все выполнены', c1.length === 47 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
 await db.exec(`drop function public.terms_mine(); drop function public.wallet_me(); drop function public.wallet_move(uuid,numeric,text,text); drop function public.topup_request(numeric,text); drop function public.topup_cancel(bigint); drop function public.topup_paid(bigint,boolean); drop function public.boost_pay_wallet(uuid); drop function public.wallet_total(); drop table public.topups, public.wallet_tx, public.wallets cascade;`);
 const c2 = (await db.query(chkSql)).rows;
 ok('проверка видит пропуски: 21 не полностью, 20 не выполнен', c2.find(r => r['файл'] === 'файл 21')['итог'].startsWith('⚠️') && c2.find(r => r['файл'] === 'файл 21')['чего не хватает'] === 'terms_mine' && c2.find(r => r['файл'] === 'файл 20')['итог'].startsWith('❌'), JSON.stringify(c2.slice(-2)));

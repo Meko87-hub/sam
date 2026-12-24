@@ -166,12 +166,14 @@
     var q = $('peQ').value.trim();
     window.clearTimeout(findTimer);
     if (q.replace(/^@/, '').length < 2) { $('peSub').textContent = 'Чаты и поиск'; drawChats(); return; }
+    var digits = q.replace(/[\s\-()]/g, ''), byNum = /^\d{3,}$/.test(digits);   // ищут по номеру в приложении
+    if (byNum && digits.length !== 10) { window.clearTimeout(findTimer); $('peList').textContent = ''; $('peSub').textContent = 'Поиск по номеру'; $('peEmpty').hidden = false; $('peEmpty').textContent = digits.length < 10 ? 'Введите номер целиком — 10 цифр. Осталось: ' + (10 - digits.length) + '.' : 'В номере 10 цифр. Проверьте, нет ли лишних.'; return; }
     findTimer = window.setTimeout(function () {
       SRV.findPeople(q).then(function (list) {
         if ($('peQ').value.trim() !== q) { return; }
         var box = $('peList'); box.textContent = ''; $('peSub').textContent = 'Поиск';
-        list.forEach(function (p) { box.appendChild(row(p, '@' + p.handle + (p.city ? ' · ' + p.city : ''), '', 0, function () { window.APP_ME.show(p); })); });
-        $('peEmpty').hidden = list.length > 0; $('peEmpty').textContent = 'Никого не нашлось. Проверьте имя: его пишут латинскими буквами, как в @meret.';
+        list.forEach(function (p) { box.appendChild(row(p, (p.num && window.APP_NUM ? window.APP_NUM.fmt(p.num) + ' · ' : '') + '@' + p.handle + (p.city ? ' · ' + p.city : ''), '', 0, function () { window.APP_ME.show(p); })); });
+        $('peEmpty').hidden = list.length > 0; $('peEmpty').textContent = byNum ? 'По этому номеру никого нет. Проверьте цифры.' : 'Никого не нашлось. Проверьте имя: его пишут латинскими буквами, как в @meret.';
         info('');
       }).catch(function () { info('Поиск не получился: нет связи с сервером.', true); });
     }, 350);

@@ -444,6 +444,16 @@ rows = rows.filter(function (r) { return r.id === u.id; });
           cd.chat_clears = cd.chat_clears.filter(function (x) { return !(x.person === cu.id && x.chat_id === args.c); }); cd.chat_clears.push({ person: cu.id, chat_id: args.c, at: new Date().toISOString() }); put(cd);
           return Promise.resolve({ data: true, error: null });
         }
+        if (name === 'numbers_of' || name === 'number_find') {
+          /* fake.no47 = файл 47 ещё не выполнен. Номера выдаются по порядку появления страниц. */
+          if (localStorage.getItem('fake.no47') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + name } }); }
+          var nd = db(), POOL = ['4821773055', '7125927337', '2061392112', '2306126633', '5837143113', '9138063208'], ch = false;
+          (nd.people || []).forEach(function (p) { if (!p.num) { var used = (nd.people || []).filter(function (x) { return x.num; }).length; p.num = POOL[used] || String(3000000000 + used * 7919); p.numk = used < 5 ? 'founder' : 'plain'; ch = true; } });
+          if (ch) { put(nd); }
+          if (name === 'numbers_of') { var no = {}; (nd.people || []).forEach(function (p) { if ((args.pids || []).indexOf(p.id) >= 0) { no[p.id] = [p.num, p.numk]; } }); return Promise.resolve({ data: no, error: null }); }
+          var want = String(args.pnum || '').replace(/\D/g, ''), hit = (nd.people || []).filter(function (p) { return p.num === want; })[0];
+          return Promise.resolve({ data: hit ? { id: hit.id, handle: hit.handle, name: hit.name, city: hit.city, about: hit.about, photo: hit.photo, tags: hit.tags, seen_at: hit.seen_at, num: hit.num } : null, error: null });
+        }
         if (name === 'order_rate' || name === 'ratings_for') {
           /* fake.no46 = файл 46 ещё не выполнен */
           if (localStorage.getItem('fake.no46') === '1' || localStorage.getItem('fake.no45') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + name } }); }
