@@ -57,6 +57,7 @@ try:
     n=[x for x in db(A).get('notifies',[]) if x['kind']=='msg']
     ok('сообщения: серия после первого — одним уведомлением', len(n)==2, n)
     chat_id=n[-1]['chat'] if n else ''
+    _d=db(A); _d['call_rules']={x['id']:'all' for x in _d['people']}; A.evaluate("v=>localStorage.setItem('fake.db',v)",json.dumps(_d))
     A.evaluate("APP_CONFIG.ice=[]"); A.click('#chCall'); A.wait_for_timeout(2500)
     ok('звонок: сигнал «звонок» сразу', any(x['kind']=='call' for x in db(A).get('notifies',[])))
     A.click('#callEnd'); A.wait_for_timeout(600)
@@ -69,7 +70,7 @@ try:
     cdp2.send('ServiceWorker.deliverPushMessage',{'origin':'http://localhost:8800','registrationId':rid,'data':json.dumps({'type':'call','title':'📞 Звонок — Мерет','body':'Нажмите, чтобы ответить','tag':'call-'+chat_id,'url':U+'?call='+chat_id})})
     B.wait_for_timeout(1200); B.goto(U); B.wait_for_timeout(900)
     nots=B.evaluate("navigator.serviceWorker.ready.then(r=>r.getNotifications()).then(l=>l.map(n=>({t:n.title,b:n.body,ri:n.requireInteraction,a:n.actions.map(x=>x.title)})))")
-    ok('СЭМ закрыт: телефон показал звонок с кнопками', any(x['t'].startswith('📞 Звонок') and x['ri'] and x['a']==['Ответить','Отклонить'] for x in nots), nots)
+    ok('СЭМ закрыт: телефон показал звонок с кнопками', any(x['t']=='Мерет' and x['b']=='Входящий звонок' and 'Нажмите' not in x['b'] and x['ri'] and x['a']==['Ответить','Отклонить'] for x in nots), nots)
     sync(A,B); B.goto(U+'?chat='+chat_id); B.wait_for_timeout(2500)
     ok('нажатие на уведомление открывает этот чат', B.is_visible('#chat') and 'Мерет' in B.inner_text('#chName') and 'chat=' not in B.url, B.url)
     # выход отписывает телефон

@@ -77,8 +77,12 @@ self.addEventListener('push', function (e) {
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (list) {
     /* приложение открыто и на экране — оно само покажет сообщение или звонок */
     if (list.some(function (c) { return c.visibilityState === 'visible' && c.focused; })) { return null; }
-    return self.registration.showNotification(d.title || 'СЭМ', {
-      body: d.body || '', tag: d.tag || undefined, renotify: true,
+    /* Звонок: спокойный текст без значков и без «Нажмите…». Фильтр спама в Chrome читает заголовок, текст и кнопки
+       и прячет уведомления, похожие на приманку; имя звонящего берём из того, что прислал сервер. */
+    var title = d.title || 'СЭМ', text = d.body || '';
+    if (call) { var who = String(d.title || '').split(' — ').slice(1).join(' — ').trim(); title = who || 'СЭМ'; text = d.video ? 'Входящий видеозвонок' : 'Входящий звонок'; }
+    return self.registration.showNotification(title, {
+      body: text, tag: d.tag || undefined, renotify: true,
       icon: 'assets/icon-192.png', badge: 'assets/badge-96.png',
       data: { url: d.url || './' }, requireInteraction: call,
       vibrate: call ? [600, 300, 600, 300, 600, 300, 600] : [120, 60, 120],
