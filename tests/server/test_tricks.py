@@ -37,7 +37,7 @@ try:
     A.screenshot(path='shots/t_person.png')
     A.evaluate("document.getElementById('meBtn').click()") if False else None
     # ---- чат: звёзды ----
-    A.click('#pfRail [data-act=write]'); A.wait_for_timeout(500)
+    A.click('.pf-go[data-act=write]'); A.wait_for_timeout(500)
     for t in ['Привет! Видел ваши фото, очень красиво','Можно заказать съёмку на субботу?']:
         A.fill('#chText',t); A.click('#chSend'); A.wait_for_timeout(500)
     sync(A,B); B.reload(); t0=time.time()

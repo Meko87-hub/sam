@@ -14,7 +14,7 @@ def page(pg,name,handle):
     pg.fill('#meName',name); pg.fill('#meCity','Ашхабад'); pg.fill('#meHandle',handle); pg.wait_for_timeout(2300); pg.click('#meEditClose'); (pg.click('#meClose') if pg.is_visible('#meClose') else pg.evaluate('window.APP_NAV.back()')); pg.wait_for_timeout(200)
 def write(pg,handle,text):
     pg.evaluate("document.getElementById('dockPeople').click()"); pg.wait_for_timeout(300); pg.fill('#peQ',handle); pg.wait_for_timeout(700); pg.click('.pe-row'); pg.wait_for_timeout(300)
-    pg.click('#pfRail [data-act=write]'); pg.wait_for_timeout(500); pg.fill('#chText',text); pg.click('#chSend'); pg.wait_for_timeout(400); pg.click('#chBack'); pg.wait_for_timeout(300)
+    pg.click('.pf-go[data-act=write]'); pg.wait_for_timeout(500); pg.fill('#chText',text); pg.click('#chSend'); pg.wait_for_timeout(400); pg.click('#chBack'); pg.wait_for_timeout(300)
 def people(pg):
     pg.evaluate("document.getElementById('dockPeople').click()"); pg.wait_for_timeout(700)
 def names(pg): return pg.locator('.pe-item .pe-mid strong').all_inner_texts()
@@ -59,7 +59,7 @@ try:
     page(A,'Мерет','meret'); sync(A,B); page(B,'Айка','ayka_g'); sync(B,A)
     aid=idof(A,'meret'); bid=idof(A,'ayka_g')
     # 1. страница человека: по умолчанию чужому позвонить нельзя
-    openPage(A,'ayka'); cb=A.locator('#pfRail [data-act=call]')
+    openPage(A,'ayka'); cb=A.locator('.pf-go[data-act=call]')
     ok('на странице человека есть кнопка «Позвонить»', cb.count()==1 and cb.is_visible())
     A.screenshot(path='wip/call_page.png')
     cb.click(); A.wait_for_timeout(700)
@@ -80,7 +80,7 @@ try:
     ok('выбрали «Все»: сохранено', B.get_attribute('#cr-all','aria-checked')=='true' and D(B)['call_rules'][bid]=='all')
     sync(B,A)
     # 3. теперь звонок проходит
-    home(A); openPage(A,'ayka'); A.click('#pfRail [data-act=call]'); A.wait_for_timeout(1800)
+    home(A); openPage(A,'ayka'); A.click('.pf-go[data-act=call]'); A.wait_for_timeout(1800)
     ok('«Все»: со страницы идёт звонок', A.is_visible('#call') and A.inner_text('#callName')=='Айка' and 'Звоним' in A.inner_text('#callStatus'), A.inner_text('#callStatus') if A.is_visible('#call') else A.inner_text('#callNoBox') if A.locator('#callNoBox').count() else '')
     B.wait_for_timeout(4500)
     ok('у Айки входящий', B.is_visible('#callIn') and B.inner_text('#callName')=='Мерет')
@@ -89,16 +89,16 @@ try:
     B.evaluate("window.APP_NAV.back()"); B.wait_for_timeout(200)
     rules(B); B.click('#cr-none'); B.wait_for_timeout(500)
     d=D(A); d['call_rules'][bid]='all'; setdb(A,d)
-    home(A); openPage(A,'ayka'); A.click('#pfRail [data-act=call]'); A.wait_for_timeout(1500)
+    home(A); openPage(A,'ayka'); A.click('.pf-go[data-act=call]'); A.wait_for_timeout(1500)
     A.wait_for_timeout(5000)
     ok('обход: телефон хозяйки не зазвонил, звонящему — отказ', B.is_hidden('#call') and A.is_hidden('#call') and A.is_visible('#callNoBox'), (B.is_hidden('#call'), A.is_hidden('#call')))
     A.click('#callNoOk') if A.is_visible('#callNoOk') else A.click('#callNoWrite'); A.wait_for_timeout(200)
-    sync(B,A); home(A); openPage(A,'ayka'); A.click('#pfRail [data-act=call]'); A.wait_for_timeout(800)
+    sync(B,A); home(A); openPage(A,'ayka'); A.click('.pf-go[data-act=call]'); A.wait_for_timeout(800)
     ok('«Никто»: отказ «Звонки отключены»', A.is_visible('#callNoBox') and 'отключены' in A.inner_text('#callNoH'))
     A.click('#callNoOk'); A.wait_for_timeout(200)
     # 5. друзья звонят при правиле по умолчанию
     d=D(B); d['call_rules'][bid]='near'; d.setdefault('friends',[]).append({'who':aid,'whom':bid,'ok':True}); setdb(B,d); sync(B,A)
-    home(A); openPage(A,'ayka'); A.click('#pfRail [data-act=call]'); A.wait_for_timeout(1500)
+    home(A); openPage(A,'ayka'); A.click('.pf-go[data-act=call]'); A.wait_for_timeout(1500)
     ok('друг звонит при правиле «друзья и подписки»', A.is_visible('#call')); A.click('#callEnd'); A.wait_for_timeout(1200)
     d=D(A); d['friends']=[]; setdb(A,d); sync(A,B)
     # 6. страница дела

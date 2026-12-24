@@ -26,7 +26,7 @@ try:
         pg=ctx.new_page(); pg.on('pageerror',lambda e:errs.append(str(e))); pg.add_init_script(MOCK); pg.add_init_script(REC); pg.goto(U); pg.wait_for_timeout(400); return pg
     A=user(390,844); B=user(390,844)
     page(A,'Мерет','meret'); sync(A,B); page(B,'Айлар','aylar_photo'); sync(B,A)
-    A.evaluate("document.getElementById('dockPeople').click()"); A.wait_for_timeout(300); A.fill('#peQ','aylar'); A.wait_for_timeout(700); A.click('.pe-row'); A.wait_for_timeout(400); A.click('#pfRail [data-act=write]'); A.wait_for_timeout(500)
+    A.evaluate("document.getElementById('dockPeople').click()"); A.wait_for_timeout(300); A.fill('#peQ','aylar'); A.wait_for_timeout(700); A.click('.pe-row'); A.wait_for_timeout(400); A.click('.pf-go[data-act=write]'); A.wait_for_timeout(500)
     ok('пустое поле: кнопка-микрофон и кнопка фото', 'mic' in A.get_attribute('#chSend','class') and A.is_visible('#chPic') and A.is_enabled('#chSend') and 'Записать' in A.get_attribute('#chSend','aria-label'))
     A.fill('#chText','Привет'); ok('с текстом кнопка становится стрелкой', 'mic' not in (A.get_attribute('#chSend','class') or '') and A.get_attribute('#chSend','aria-label')=='Отправить')
     A.click('#chSend'); A.wait_for_timeout(500); ok('текст уходит как раньше', A.locator('.ch-msg.mine').count()==1 and 'mic' in A.get_attribute('#chSend','class'))

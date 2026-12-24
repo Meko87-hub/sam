@@ -480,7 +480,16 @@
   }
   /* Порядок сверху вниз: чем ниже кнопка, тем легче до неё достать, поэтому самая частая стоит последней. */
   function drawRail(p, own) {
-    var main = $('pfRail'), rare = $('pfRare'); main.textContent = ''; rare.textContent = '';
+    var main = $('pfRail'), rare = $('pfRare'), top = $('pfTop'), talk = $('pfTalk'); main.textContent = ''; rare.textContent = ''; top.textContent = ''; talk.textContent = ''; talk.hidden = true;
+    /* телефон: «Написать» и «Позвонить» — обычным рядом под «Подписаться», чтобы ничего не закрывать;
+       планшет: сбоку под рабочей рукой, там для них есть свободное поле */
+    var wide = window.matchMedia && window.matchMedia('(min-width: 700px)').matches;
+    var go = function (act, label, fn, cls) {
+      if (wide) { var r = rb(act, label, fn, cls); r.classList.add('pf-go'); main.appendChild(r); return r; }
+      var b = el('button', 'pf-go pf-tk' + (cls ? ' ' + cls : '')); b.type = 'button'; b.setAttribute('data-act', act); b.setAttribute('aria-label', label);
+      b.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICON[act] + '</svg>';
+      b.appendChild(el('span', '', label)); b.addEventListener('click', fn); talk.appendChild(b); talk.hidden = false; return b;
+    };
     var act = $('pfActions'); act.classList.toggle('row', !!own);
     /* своя страница: кнопки стоят рядом под цифрами, а не плавают поверх альбома и вкладок */
     if (own) { act.hidden = false; act.textContent = ''; main = act; }
@@ -491,15 +500,16 @@
       var dl = rb('deals', 'Мои запросы', function () { window.APP_DEALS.openList(); }); if (document.getElementById('dockDeals').classList.contains('news')) { dl.classList.add('news'); } main.appendChild(dl);
       return;
     }
-    main.appendChild(rb('share', 'Поделиться', function () { share(p); }));
+    /* редкие действия — вверху слева, в один ряд; под рукой внизу остаются «Написать» и «Позвонить» */
+    top.appendChild(rb('share', 'Поделиться', function () { share(p); }));
     var sv = rb('save', isSaved(p.id) ? 'Закреплено' : 'Закрепить', function () {
       if (p.demo) { soon('Это пример страницы: закрепить можно настоящего человека.')(); return; }
       var on = toggleSaved(p); sv.classList.toggle('on', on); sv.querySelector('.pf-rl').textContent = on ? 'Закреплено' : 'Закрепить'; sv.setAttribute('aria-label', on ? 'Закреплено' : 'Закрепить');
       soon(on ? 'Закреплено. Человек появится вверху раздела «Люди».' : 'Убрано из закреплённых.')();
     });
-    sv.classList.toggle('on', !p.demo && isSaved(p.id)); main.appendChild(sv);
-    main.appendChild(rb('write', 'Написать', p.remote ? function () { window.APP_CHAT.openWith(p); } : soon('Это пример страницы. Настоящим людям можно написать: найдите их в разделе «Люди».'), 'prime'));
-    if (p.remote && window.APP_CALL && window.APP_CALL.able && window.APP_CALL.able()) { main.appendChild(rb('call', 'Позвонить', function () { window.APP_CALL.to({ person: p }, false); })); }
+    sv.classList.toggle('on', !p.demo && isSaved(p.id)); top.appendChild(sv);
+    go('write', 'Написать', p.remote ? function () { window.APP_CHAT.openWith(p); } : soon('Это пример страницы. Настоящим людям можно написать: найдите их в разделе «Люди».'), 'prime');
+    if (p.remote && window.APP_CALL && window.APP_CALL.able && window.APP_CALL.able()) { go('call', 'Позвонить', function () { window.APP_CALL.to({ person: p }, false); }); }
     if (p.remote) {
       var fl = rb('flag', 'Жалоба', function () {
         if (fl.getAttribute('data-sure') !== '1') { fl.setAttribute('data-sure', '1'); fl.querySelector('.pf-rl').textContent = 'Отправить?'; window.setTimeout(function () { fl.removeAttribute('data-sure'); fl.querySelector('.pf-rl').textContent = 'Жалоба'; }, 4000); return; }

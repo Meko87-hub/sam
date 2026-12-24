@@ -49,7 +49,7 @@ try:
     A.screenshot(path='shots/groups_soon.png'); A.click('#grToAds'); A.wait_for_timeout(400); ok('кнопка ведёт в «Объявления»', A.is_visible('#comm') and A.is_hidden('#groups') and A.inner_text('#cmTitle')=='Объявления' and A.is_visible('#cmPost'))
     A.screenshot(path='shots/ads_catalog.png')
     sph(A); A.click('.orb-pl[data-go=feed]'); A.wait_for_timeout(400); ok('лента возвращается', A.is_hidden('#me') and A.is_hidden('#people') and A.is_visible('#feed'))
-    A.click('.fd-face'); A.wait_for_timeout(500); A.click('#pfRail [data-act=write]'); A.wait_for_timeout(800)
+    A.click('.fd-face'); A.wait_for_timeout(500); A.click('.pf-go[data-act=write]'); A.wait_for_timeout(800)
     ok('«Написать» открывает чат, сферы нет', A.is_visible('#chat') and A.is_hidden('#orb') and 'Сельби' in A.inner_text('#chWho'))
     A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(500); A.wait_for_timeout(200); A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(400); ok('«назад» из чата и со страницы возвращает в ленту', A.is_hidden('#chat') and A.is_hidden('#people') and A.is_hidden('#me') and A.is_visible('#orbSphere'))
     A.click('.fd-face'); A.wait_for_timeout(500); ok('«Страница» открывает человека', A.is_visible('#me') and 'Сельби' in A.inner_text('#pfName'))

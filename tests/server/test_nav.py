@@ -27,7 +27,7 @@ try:
     # чат
     A.evaluate("""()=>{const d={requests:[],offers:[],profiles:[],professions:[],people:[{id:'u2',handle:'sam_ai',name:'Сэм',about:'',city:'',photo:'',tags:[],seen_at:new Date().toISOString()}]};localStorage.setItem('fake.db',JSON.stringify(d))}""")
     A.evaluate("APP_ME.edit()"); A.fill('#meName','Меко'); A.fill('#meHandle','meko'); A.wait_for_timeout(2200); back(); back(); ok('после настройки на главном', home())
-    A.evaluate("document.getElementById('dockPeople').click()"); A.wait_for_timeout(300); A.fill('#peQ','sam'); A.wait_for_timeout(700); A.tap('.pe-row'); A.wait_for_timeout(300); A.tap('#pfRail [data-act=write]'); A.wait_for_timeout(700)
+    A.evaluate("document.getElementById('dockPeople').click()"); A.wait_for_timeout(300); A.fill('#peQ','sam'); A.wait_for_timeout(700); A.tap('.pe-row'); A.wait_for_timeout(300); A.tap('.pf-go[data-act=write]'); A.wait_for_timeout(700)
     ok('чат открыт', vis('chat')); A.wait_for_timeout(1000); ok('подсказка про жесты один раз', 'Проведите пальцем вправо' in A.inner_text('#toast'))
     A.tap('#chEbtn'); A.wait_for_timeout(250); back(); ok('назад при смайликах: закрылась только панель', vis('chat') and not vis('chEmoji') and A.evaluate("document.activeElement.id")!='chText')
     back(); ok('назад из чата: список чатов', vis('people') and not vis('chat')); back(); ok('назад из списка: главный экран', home() and A.url.startswith(U))

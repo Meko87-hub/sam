@@ -110,7 +110,7 @@ try:
         step('люди', lambda: (A.evaluate("window.APP_FEED.go('feed')"), A.wait_for_timeout(300), A.evaluate("document.getElementById('dockPeople').click()"), A.wait_for_timeout(700), shot(A, 'чаты-список'),
                               A.fill('#peQ', 'aylar'), A.wait_for_timeout(800), shot(A, 'чаты-поиск')))
         step('чужая', lambda: (A.click('.pe-row >> nth=0'), A.wait_for_timeout(700), shot(A, 'страница-собеседника')))
-        step('чат', lambda: (A.click('#pfRail [data-act=write]'), A.wait_for_timeout(700), A.fill('#chText', 'Привет! Как дела?'), A.click('#chSend'), A.wait_for_timeout(500), shot(A, 'чат')))
+        step('чат', lambda: (A.click('.pf-go[data-act=write]'), A.wait_for_timeout(700), A.fill('#chText', 'Привет! Как дела?'), A.click('#chSend'), A.wait_for_timeout(500), shot(A, 'чат')))
         step('чат-скрепка', lambda: (A.click('#chPic'), A.wait_for_timeout(400), shot(A, 'чат-скрепка'), A.click('#chPic'), A.wait_for_timeout(200)))
         step('чат-смайлы', lambda: (A.click('#chEbtn'), A.wait_for_timeout(400), shot(A, 'чат-смайлики'), A.click('#chEbtn'), A.wait_for_timeout(200)))
         
