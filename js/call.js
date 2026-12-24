@@ -288,7 +288,7 @@
       if (window.APP_CHAT && !window.APP_CHAT.chatWith(person.id)) { window.APP_CHAT.reload().then(go, go); } else { go(); }
     };
     SRV.callOpen(t.person ? t.person.id : null, t.shop ? t.shop.id : null).then(function (r) {
-      if (!r || !r.ok) { asking = false; refuse(r && r.why, t.person || null, t.shop || null); return; }
+      if (!r || !r.ok) { asking = false; refuse(r && r.why, t.person || null, t.shop || null, false, r && r.hours); return; }
       begin(r.chat, r.person);
     }).catch(function (e) {
       if (e && e.noFn && t.person) { SRV.openChat(t.person.id).then(function (id) { begin(id, t.person); }, function () { asking = false; toast('Не получилось позвонить. Проверьте связь.'); }); return; }
@@ -308,13 +308,27 @@
     near: ['Звонки только от близких', 'Этот человек принимает звонки от друзей и от тех, на кого подписан сам. Напишите ему — сообщение дойдёт сразу.'],
     none: ['Звонки отключены', 'Этот человек отключил звонки. Напишите ему — сообщение дойдёт сразу.'],
     shop_none: ['Страница не принимает звонки', 'Напишите сообщение — вам ответят в переписке.'],
+    shop_hours: ['Сейчас не время звонков', 'Напишите сообщение — вам ответят в переписке.'],
     block: ['Позвонить нельзя', 'Позвонить этому человеку не получится.'],
     nopage: ['Сначала заполните страницу', 'Чтобы звонить, укажите на своей странице имя и @имя.'],
     gone: ['Позвонить нельзя', 'Эта страница больше не существует.'], self: ['Это ваша страница', 'Себе позвонить нельзя.']
   };
+  /* ---------- часы звонков страницы дела: как их назвать человеку ---------- */
+  var DAY = ['', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'];
+  function daysText(d) {
+    d = (d || []).slice().sort(function (a, b) { return a - b; }); var k = d.join('');
+    if (k === '1234567') { return 'каждый день'; } if (k === '12345') { return 'по будням'; } if (k === '67') { return 'по выходным'; }
+    var run = d.length > 2 && d.every(function (x, i) { return i === 0 || x === d[i - 1] + 1; });
+    return run ? DAY[d[0]] + '–' + DAY[d[d.length - 1]] : d.map(function (x) { return DAY[x]; }).join(', ');
+  }
+  function clock(t) { return String(t || '').replace(/^0/, ''); }
+  function hoursText(h) { return h ? daysText(h.days) + ' с ' + clock(h.from) + ' до ' + clock(h.to) : 'круглосуточно'; }
+  function myTz() { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch (e) { return 'UTC'; } }
+  function tzNote(h) { return h && h.tz && h.tz !== myTz() ? ' Время указано местное для страницы.' : ''; }
   var noBox = null;
-  function refuse(why, person, shop, inChat) {
-    var w = WHY[why] || WHY.gone, canWrite = !inChat && (why === 'near' || why === 'none' || why === 'shop_none') && (person || shop);
+  function refuse(why, person, shop, inChat, hours) {
+    var w = WHY[why] || WHY.gone, canWrite = !inChat && (why === 'near' || why === 'none' || why === 'shop_none' || why === 'shop_hours') && (person || shop);
+    if (why === 'shop_hours' && hours) { w = [w[0], 'Страница принимает звонки ' + hoursText(hours) + '.' + tzNote(hours) + ' Напишите сообщение — вам ответят в переписке.']; }
     if (!noBox) {
       noBox = el('section', 'cl-no'); noBox.id = 'callNoBox'; noBox.hidden = true; noBox.setAttribute('role', 'dialog'); noBox.setAttribute('aria-modal', 'true');
       var card = el('div', 'cl-no-card'); card.innerHTML = '<span class="cl-no-ic">' + PHONE + '</span><h3 id="callNoH"></h3><p id="callNoP"></p>';
@@ -389,15 +403,57 @@
             SRV.callRuleSet(sh.id, on ? 'all' : 'none').then(function () { r.disabled = false; toast(on ? 'Клиенты могут звонить по странице «' + sh.name + '».' : 'Звонки по странице «' + sh.name + '» отключены.'); }, function () { on = !on; show(); r.disabled = false; toast('Не сохранилось. Проверьте связь.'); });
           });
           sc.appendChild(r);
+          var hr = el('button', 'pv-row cr-hours'); hr.type = 'button'; hr.id = 'cr-hours-' + sh.id;
+          var ht = el('span', 'pv-txt'), hv = el('span', ''); ht.appendChild(el('b', '', 'Часы звонков')); ht.appendChild(hv); hr.appendChild(ht); hr.appendChild(el('i', 'cr-go', '›'));
+          var hshow = function () { hv.textContent = sh.hours ? hoursText(sh.hours).replace(/^./, function (x) { return x.toUpperCase(); }) : 'Круглосуточно'; hr.hidden = !on; };
+          hshow(); r.addEventListener('click', function () { window.setTimeout(hshow, 0); });
+          hr.addEventListener('click', function () { editHours(sh, hshow); });
+          sc.appendChild(hr);
         });
         b.appendChild(sc);
         b.appendChild(el('p', 'cr-note', 'Звонок по странице дела приходит вам с пометкой, по какой странице звонят.'));
       }
     }).catch(function (e) { wait.remove(); b.appendChild(el('p', 'pv-lead', e && e.noFn ? 'Чтобы эта настройка заработала, выполните в базе файл «48 — кто может звонить».' : 'Не получилось загрузить. Проверьте связь.')); });
   }
+  /* ---------- окно «Часы звонков» ---------- */
+  function editHours(sh, done) {
+    var a = $('crHours'); if (!a) { a = el('div', 'mn-ask'); a.id = 'crHours'; rl.appendChild(a); }
+    a.textContent = ''; a.hidden = false; var card = el('div', 'mn-ask-card cr-hcard'); a.appendChild(card);
+    a.onclick = function (e) { if (e.target === a) { a.hidden = true; } };
+    var h = sh.hours, all = !h, from = h ? h.from : '09:00', to = h ? h.to : '20:00', days = h ? h.days.slice() : [1, 2, 3, 4, 5, 6, 7];
+    card.appendChild(el('h3', '', 'Часы звонков')); card.appendChild(el('p', '', 'Когда клиенты могут звонить по странице «' + sh.name + '». В остальное время они смогут только написать.'));
+    var modes = el('div', 'cr-modes'), mAll = el('button', 'cr-mode', 'Круглосуточно'), mSet = el('button', 'cr-mode', 'По часам'); mAll.type = 'button'; mSet.type = 'button'; mAll.id = 'hrAll'; mSet.id = 'hrSet';
+    modes.appendChild(mAll); modes.appendChild(mSet); card.appendChild(modes);
+    var box = el('div', 'cr-hbox'), times = el('div', 'cr-times');
+    var tf = el('input', 'cr-time'), tt = el('input', 'cr-time'); tf.type = 'time'; tt.type = 'time'; tf.id = 'hrFrom'; tt.id = 'hrTo'; tf.value = from; tt.value = to; tf.setAttribute('aria-label', 'Звонки с'); tt.setAttribute('aria-label', 'Звонки до');
+    times.appendChild(el('span', '', 'с')); times.appendChild(tf); times.appendChild(el('span', '', 'до')); times.appendChild(tt); box.appendChild(times);
+    var quick = el('div', 'cr-quick'); [['09:00', '18:00'], ['09:00', '21:00'], ['10:00', '22:00']].forEach(function (x) { var q = el('button', 'cr-chip', clock(x[0]) + '–' + clock(x[1])); q.type = 'button'; q.addEventListener('click', function () { tf.value = x[0]; tt.value = x[1]; paint(); }); quick.appendChild(q); }); box.appendChild(quick);
+    var dw = el('div', 'cr-days'); dw.setAttribute('role', 'group'); dw.setAttribute('aria-label', 'Дни недели'); var db = {};
+    [1, 2, 3, 4, 5, 6, 7].forEach(function (d) { var x = el('button', 'cr-day', DAY[d]); x.type = 'button'; x.setAttribute('data-day', d); x.addEventListener('click', function () { var i = days.indexOf(d); if (i >= 0) { days.splice(i, 1); } else { days.push(d); } paint(); }); db[d] = x; dw.appendChild(x); }); box.appendChild(dw);
+    var note = el('p', 'cr-hnote'); note.id = 'hrNote'; box.appendChild(note); card.appendChild(box);
+    var save = el('button', 'cl-no-main', 'Сохранить'); save.type = 'button'; save.id = 'hrSave'; var no = el('button', 'cl-no-x', 'Отмена'); no.type = 'button'; no.addEventListener('click', function () { a.hidden = true; });
+    card.appendChild(save); card.appendChild(no);
+    function paint() {
+      mAll.classList.toggle('on', all); mSet.classList.toggle('on', !all); box.hidden = all;
+      [1, 2, 3, 4, 5, 6, 7].forEach(function (d) { db[d].classList.toggle('on', days.indexOf(d) >= 0); db[d].setAttribute('aria-pressed', days.indexOf(d) >= 0 ? 'true' : 'false'); });
+      var bad = !all && (!tf.value || !tt.value || tf.value === tt.value || !days.length);
+      note.textContent = all ? '' : (!days.length ? 'Выберите хотя бы один день.' : (tf.value === tt.value ? 'Начало и конец не должны совпадать.' : ('Звонки ' + hoursText({ from: tf.value, to: tt.value, days: days }) + (tf.value > tt.value ? ' следующего дня' : '') + '. Время — как на этом устройстве.')));
+      note.classList.toggle('bad', bad); save.disabled = bad;
+    }
+    mAll.addEventListener('click', function () { all = true; paint(); }); mSet.addEventListener('click', function () { all = false; paint(); });
+    tf.addEventListener('input', paint); tt.addEventListener('input', paint);
+    save.addEventListener('click', function () {
+      if (save.disabled) { return; } save.disabled = true;
+      SRV.callHoursSet(sh.id, all ? '' : tf.value, all ? '' : tt.value, all ? [] : days, all ? null : myTz()).then(function (r) {
+        sh.hours = r || null; a.hidden = true; done(); can = { man: {}, shop: {} }; canAt = 0;
+        toast(sh.hours ? 'Звонки по странице «' + sh.name + '»: ' + hoursText(sh.hours) + '.' : 'Звонки по странице «' + sh.name + '» — круглосуточно.');
+      }, function (e) { save.disabled = false; toast(e && e.noFn ? 'Чтобы часы заработали, выполните в базе файл «51 — часы звонков».' : 'Не сохранилось. Проверьте связь.'); });
+    });
+    paint();
+  }
   window.APP_CALL = {
-    start: start, to: to, write: write, button: button, rules: rules, able: function () { return ONLINE && CAN; },
+    start: start, to: to, write: write, button: button, rules: rules, hoursText: hoursText, refuse: refuse, able: function () { return ONLINE && CAN; },
     active: function () { return !!c; },
-    back: function () { if (noBox && !noBox.hidden) { noBox.hidden = true; return true; } if (rl && !rl.hidden) { rl.hidden = true; return true; } if ($('call').hidden) { return false; } if (c && !c.out && !c.local) { decline(); } return true; }
+    back: function () { if (noBox && !noBox.hidden) { noBox.hidden = true; return true; } if (rl && !rl.hidden) { var hb = $('crHours'); if (hb && !hb.hidden) { hb.hidden = true; return true; } rl.hidden = true; return true; } if ($('call').hidden) { return false; } if (c && !c.out && !c.local) { decline(); } return true; }
   };
 }());

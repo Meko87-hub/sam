@@ -138,9 +138,9 @@ try:
     sw=B.locator('#cr-shop-shop-b'); ok('в настройке есть выключатель страницы дела, включён', sw.count()==1 and sw.get_attribute('aria-checked')=='true')
     B.screenshot(path='wip/call_rules_shop.png')
     sw.click(); B.wait_for_timeout(500); ok('выключили: сохранено', sw.get_attribute('aria-checked')=='false' and [s for s in D(B)['shops'] if s['id']=='shop-b'][0]['calls']=='none')
-    sync(B,A); home(A); A.reload(); A.wait_for_timeout(1500); A.evaluate("window.APP_BIZ.view("+SHOP+")"); A.wait_for_timeout(600); A.click('#bvCall'); A.wait_for_timeout(800)
-    ok('страница закрыла звонки: отказ и «Написать»', A.is_visible('#callNoBox') and 'не принимает' in A.inner_text('#callNoH') and A.is_visible('#callNoWrite'))
-    A.click('#callNoWrite'); A.wait_for_timeout(1000)
+    sync(B,A); home(A); A.reload(); A.wait_for_timeout(1500); A.evaluate("window.APP_BIZ.view("+SHOP+")"); A.wait_for_timeout(900)
+    ok('страница закрыла звонки: кнопки «Позвонить» у гостя нет, «Написать» есть', A.is_hidden('#bvCall') and A.is_visible('#bvWrite'))
+    A.click('#bvWrite'); A.wait_for_timeout(1000)
     ok('«Написать» открывает переписку с тем, кто ведёт страницу', A.is_visible('#chText') and A.is_hidden('#bizView') and 'Айка' in A.inner_text('#chName'), A.inner_text('#chName') if A.locator('#chName').count() else '')
     # 9. база без файла 48: всё как раньше
     A.evaluate("localStorage.setItem('fake.no48','1')"); B.evaluate("localStorage.setItem('fake.no48','1')")

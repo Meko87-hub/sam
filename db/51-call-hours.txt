@@ -1,0 +1,138 @@
+-- СЭМ: часы звонков страницы дела.
+-- Хозяин задаёт, в какие часы и дни клиенты могут звонить по странице: например с 9:00 до 20:00, с понедельника по субботу.
+-- Вне этих часов кнопка «Позвонить» у клиента превращается в «Написать», а звонок не проходит.
+-- Время считается по часовому поясу хозяина: его называет телефон хозяина в момент настройки (не по адресу в сети,
+-- поэтому с VPN всё верно). Часы «через полночь» (с 20:00 до 02:00) тоже работают.
+-- Ничего не задано — звонить можно круглосуточно, как раньше.
+-- Выполнять после файла 50. Можно запускать повторно.
+
+alter table public.shops add column if not exists call_from smallint;
+alter table public.shops add column if not exists call_to smallint;
+alter table public.shops add column if not exists call_days smallint[];
+alter table public.shops add column if not exists call_tz text;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'shops_call_hours_check') then
+    alter table public.shops add constraint shops_call_hours_check check (
+      (call_from is null and call_to is null)
+      or (call_from between 0 and 1439 and call_to between 0 and 1439 and call_from <> call_to and call_tz is not null
+          and call_days is not null and cardinality(call_days) between 1 and 7 and call_days <@ array[1,2,3,4,5,6,7]::smallint[]));
+  end if;
+end $$;
+
+-- Открыта ли страница для звонков в момент pat. Дни: 1 — понедельник … 7 — воскресенье.
+create or replace function public.shop_calls_open(pfrom smallint, pto smallint, pdays smallint[], ptz text, pat timestamptz) returns boolean
+language plpgsql stable as $$
+declare loc timestamp; t int; d int; prev int;
+begin
+  if pfrom is null or pto is null then return true; end if;
+  begin loc := pat at time zone ptz; exception when others then loc := pat at time zone 'UTC'; end;
+  t := extract(hour from loc)::int * 60 + extract(minute from loc)::int;
+  d := extract(isodow from loc)::int; prev := case when d = 1 then 7 else d - 1 end;
+  if pfrom < pto then return d = any (pdays) and t >= pfrom and t < pto; end if;
+  return (d = any (pdays) and t >= pfrom) or (prev = any (pdays) and t < pto);   -- через полночь
+end $$;
+revoke all on function public.shop_calls_open(smallint, smallint, smallint[], text, timestamptz) from public, anon, authenticated;
+
+-- Часы страницы для показа: { from: '09:00', to: '20:00', days: [1..7], tz, open } или null — круглосуточно.
+create or replace function public.shop_hours_json(s public.shops) returns jsonb
+language sql stable as $$
+  select case when s.call_from is null then null else jsonb_build_object(
+    'from', to_char(s.call_from / 60, 'FM00') || ':' || to_char(s.call_from % 60, 'FM00'),
+    'to', to_char(s.call_to / 60, 'FM00') || ':' || to_char(s.call_to % 60, 'FM00'),
+    'days', to_jsonb(s.call_days), 'tz', s.call_tz,
+    'open', public.shop_calls_open(s.call_from, s.call_to, s.call_days, s.call_tz, now())) end;
+$$;
+revoke all on function public.shop_hours_json(public.shops) from public, anon, authenticated;
+
+-- Можно ли позвонить (замена функции из файла 48): для страницы дела добавлена причина shop_hours — сейчас не часы звонков.
+create or replace function public.call_why(pfrom uuid, pto uuid, pshop uuid) returns text
+language plpgsql stable security definer set search_path = public as $$
+declare r text; s public.shops;
+begin
+  if pfrom is null or pto is null or pfrom = pto then return 'none'; end if;
+  if exists (select 1 from public.blocks b where (b.blocker = pto and b.blocked = pfrom) or (b.blocker = pfrom and b.blocked = pto)) then return 'block'; end if;
+  if pshop is not null then
+    select * into s from public.shops where id = pshop;
+    if s.id is null or s.owner <> pto then return 'shop'; end if;
+    if s.calls <> 'all' then return 'shop_none'; end if;
+    if not public.shop_calls_open(s.call_from, s.call_to, s.call_days, s.call_tz, now()) then return 'shop_hours'; end if;
+    return '';
+  end if;
+  select c.rule into r from public.call_rules c where c.id = pto;
+  r := coalesce(r, 'near');
+  if r = 'all' then return ''; end if;
+  if r = 'none' then return 'none'; end if;
+  if exists (select 1 from public.friends f where f.ok and ((f.who = pto and f.whom = pfrom) or (f.who = pfrom and f.whom = pto)))
+     or exists (select 1 from public.follows w where w.who = pto and w.person = pfrom) then return ''; end if;
+  return 'near';
+end $$;
+revoke all on function public.call_why(uuid, uuid, uuid) from public, anon, authenticated;
+
+-- Я хочу позвонить (замена функции из файла 48): при отказе по часам в ответе есть сами часы.
+create or replace function public.call_open(pperson uuid, pshop uuid) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); o uuid; why text; s public.shops;
+begin
+  if me is null then raise exception 'нужно войти'; end if;
+  if pshop is not null then select * into s from public.shops where id = pshop; o := s.owner; else o := pperson; end if;
+  if o is null then return jsonb_build_object('ok', false, 'why', 'gone'); end if;
+  if o = me then return jsonb_build_object('ok', false, 'why', 'self'); end if;
+  if not exists (select 1 from public.people where id = me) then return jsonb_build_object('ok', false, 'why', 'nopage'); end if;
+  if not exists (select 1 from public.people where id = o) then return jsonb_build_object('ok', false, 'why', 'gone'); end if;
+  why := public.call_why(me, o, pshop);
+  if why <> '' then return jsonb_build_object('ok', false, 'why', why, 'hours', case when why = 'shop_hours' then public.shop_hours_json(s) else null end); end if;
+  return jsonb_build_object('ok', true, 'why', '', 'chat', public.open_chat(o), 'person', public.call_man(o));
+end $$;
+revoke all on function public.call_open(uuid, uuid) from public, anon;
+grant execute on function public.call_open(uuid, uuid) to authenticated;
+
+-- Что показать на странице дела гостю: можно ли сейчас звонить и какие часы. Переписку не открывает.
+create or replace function public.shop_call_info(pshop uuid) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare me uuid := auth.uid(); s public.shops; why text;
+begin
+  select * into s from public.shops where id = pshop;
+  if me is null or s.id is null then return jsonb_build_object('ok', false, 'why', 'gone'); end if;
+  if s.owner = me then return jsonb_build_object('ok', false, 'why', 'self', 'hours', public.shop_hours_json(s)); end if;
+  why := public.call_why(me, s.owner, pshop);
+  return jsonb_build_object('ok', why = '', 'why', why, 'hours', public.shop_hours_json(s));
+end $$;
+revoke all on function public.shop_call_info(uuid) from public, anon;
+grant execute on function public.shop_call_info(uuid) to authenticated;
+
+-- Мои правила (замена функции из файла 48): у каждой страницы дела — ещё и часы.
+create or replace function public.call_rules_mine() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object(
+    'personal', coalesce((select c.rule from public.call_rules c where c.id = auth.uid()), 'near'),
+    'shops', coalesce((select jsonb_agg(jsonb_build_object('id', s.id, 'name', s.name, 'rule', s.calls, 'hours', public.shop_hours_json(s)) order by s.created_at) from public.shops s where s.owner = auth.uid()), '[]'::jsonb));
+$$;
+revoke all on function public.call_rules_mine() from public, anon;
+grant execute on function public.call_rules_mine() to authenticated;
+
+-- Задать часы звонков моей страницы. pfrom и pto — «ЧЧ:ММ»; оба пустые — круглосуточно.
+-- pdays — дни недели (1 — понедельник … 7 — воскресенье), ptz — часовой пояс телефона хозяина, например Asia/Ashgabat.
+create or replace function public.call_hours_set(pshop uuid, pfrom text, pto text, pdays int[], ptz text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); f int; t int; d smallint[]; s public.shops;
+begin
+  if me is null then raise exception 'нужно войти'; end if;
+  if not exists (select 1 from public.shops where id = pshop and owner = me) then raise exception 'страница не найдена'; end if;
+  if coalesce(pfrom, '') = '' and coalesce(pto, '') = '' then
+    update public.shops set call_from = null, call_to = null, call_days = null, call_tz = null where id = pshop;
+  else
+    if pfrom !~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' or pto !~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' then raise exception 'время — в виде ЧЧ:ММ'; end if;
+    f := split_part(pfrom, ':', 1)::int * 60 + split_part(pfrom, ':', 2)::int; t := split_part(pto, ':', 1)::int * 60 + split_part(pto, ':', 2)::int;
+    if f = t then raise exception 'начало и конец совпадают'; end if;
+    select array_agg(distinct x::smallint order by x::smallint) into d from unnest(coalesce(pdays, '{}'::int[])) x where x between 1 and 7;
+    if d is null then raise exception 'выберите хотя бы один день'; end if;
+    if ptz is null or not exists (select 1 from pg_timezone_names z where z.name = ptz) then raise exception 'неизвестный часовой пояс'; end if;
+    update public.shops set call_from = f, call_to = t, call_days = d, call_tz = ptz where id = pshop;
+  end if;
+  select * into s from public.shops where id = pshop;
+  return coalesce(public.shop_hours_json(s), 'null'::jsonb);
+end $$;
+revoke all on function public.call_hours_set(uuid, text, text, int[], text) from public, anon;
+grant execute on function public.call_hours_set(uuid, text, text, int[], text) to authenticated;
+
+notify pgrst, 'reload schema';

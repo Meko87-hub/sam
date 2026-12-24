@@ -482,16 +482,26 @@ rows = rows.filter(function (r) { return r.id === u.id; });
           so.status = ps; so.updated_at = new Date().toISOString(); if (su2.id === so.seller && args.preply) { so.reply = args.preply; } put(sd2);
           return Promise.resolve({ data: ps, error: null });
         }
-        if (['call_open', 'call_can', 'call_list', 'call_rules_mine', 'call_rule_set', 'shop_chat'].indexOf(name) >= 0) {
+        if (['call_open', 'call_can', 'call_list', 'call_rules_mine', 'call_rule_set', 'shop_chat', 'shop_call_info', 'call_hours_set'].indexOf(name) >= 0) {
           /* fake.no48 = файл 48 ещё не выполнен */
           if (localStorage.getItem('fake.no48') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + name } }); }
           var kd = db(), ku = me(), KOK = function (v) { return Promise.resolve({ data: v, error: null }); }, KNO = function (m) { return Promise.resolve({ data: null, error: { code: 'P0001', message: m } }); };
           kd.call_rules = kd.call_rules || {}; kd.chats = kd.chats || []; kd.friends = kd.friends || []; kd.follows = kd.follows || []; kd.blocks = kd.blocks || [];
           var kshop = function (id) { return (kd.shops || []).filter(function (x) { return x.id === id; })[0]; }, kman = function (id) { return (kd.people || []).filter(function (x) { return x.id === id; })[0]; };
+          /* часы звонков (файл 51): s.callh = { from, to, days, tz }; fake.no51 = файла ещё нет; fake.clock = «чч:мм д» — подставное время */
+          var kmin = function (t) { return Number(t.slice(0, 2)) * 60 + Number(t.slice(3)); };
+          var khopen = function (s) {
+            var h = s.callh; if (!h || localStorage.getItem('fake.no51') === '1') { return true; }
+            var fc = localStorage.getItem('fake.clock'), now = new Date(), t, d;
+            if (fc) { t = kmin(fc.slice(0, 5)); d = Number(fc.slice(6)); } else { var loc = new Date(now.toLocaleString('en-US', { timeZone: h.tz })); t = loc.getHours() * 60 + loc.getMinutes(); d = loc.getDay() || 7; }
+            var f = kmin(h.from), e = kmin(h.to), prev = d === 1 ? 7 : d - 1;
+            return f < e ? (h.days.indexOf(d) >= 0 && t >= f && t < e) : ((h.days.indexOf(d) >= 0 && t >= f) || (h.days.indexOf(prev) >= 0 && t < e));
+          };
+          var khours = function (s) { return s.callh && localStorage.getItem('fake.no51') !== '1' ? { from: s.callh.from, to: s.callh.to, days: s.callh.days, tz: s.callh.tz, open: khopen(s) } : null; };
           var kwhy = function (from, to, shop) {
             if (!from || !to || from === to) { return 'none'; }
             if (kd.blocks.some(function (b) { return (b.blocker === to && b.blocked === from) || (b.blocker === from && b.blocked === to); })) { return 'block'; }
-            if (shop) { var s = kshop(shop); if (!s || s.owner !== to) { return 'shop'; } return (s.calls || 'all') === 'all' ? '' : 'shop_none'; }
+            if (shop) { var s = kshop(shop); if (!s || s.owner !== to) { return 'shop'; } if ((s.calls || 'all') !== 'all') { return 'shop_none'; } return khopen(s) ? '' : 'shop_hours'; }
             var r = kd.call_rules[to] || 'near'; if (r === 'all') { return ''; } if (r === 'none') { return 'none'; }
             return kd.friends.some(function (f) { return f.ok && ((f.who === to && f.whom === from) || (f.who === from && f.whom === to)); }) || kd.follows.some(function (f) { return f.who === to && f.person === from; }) ? '' : 'near';
           };
@@ -499,12 +509,21 @@ rows = rows.filter(function (r) { return r.id === u.id; });
           if (name === 'call_open') {
             var ko = args.pshop ? (kshop(args.pshop) || {}).owner : args.pperson;
             if (!ko || !kman(ko)) { return KOK({ ok: false, why: 'gone' }); } if (ko === ku.id) { return KOK({ ok: false, why: 'self' }); } if (!kman(ku.id)) { return KOK({ ok: false, why: 'nopage' }); }
-            var kw = kwhy(ku.id, ko, args.pshop); if (kw) { return KOK({ ok: false, why: kw }); }
+            var kw = kwhy(ku.id, ko, args.pshop); if (kw) { return KOK({ ok: false, why: kw, hours: kw === 'shop_hours' ? khours(kshop(args.pshop)) : null }); }
             return KOK({ ok: true, why: '', chat: kchat(ko), person: kman(ko) });
           }
           if (name === 'call_can') { var kc = kwhy(args.pfrom, ku.id, args.pshop); return KOK({ ok: !kc, shop: !kc && args.pshop ? kshop(args.pshop).name : null }); }
           if (name === 'call_list') { return KOK({ people: (args.ppeople || []).filter(function (x) { return !kwhy(ku.id, x, null); }), shops: (args.pshops || []).filter(function (x) { var s = kshop(x); return s && !kwhy(ku.id, s.owner, x); }) }); }
-          if (name === 'call_rules_mine') { return KOK({ personal: kd.call_rules[ku.id] || 'near', shops: (kd.shops || []).filter(function (x) { return x.owner === ku.id; }).map(function (x) { return { id: x.id, name: x.name, rule: x.calls || 'all' }; }) }); }
+          if (name === 'call_rules_mine') { return KOK({ personal: kd.call_rules[ku.id] || 'near', shops: (kd.shops || []).filter(function (x) { return x.owner === ku.id; }).map(function (x) { return { id: x.id, name: x.name, rule: x.calls || 'all', hours: khours(x) }; }) }); }
+          if (name === 'shop_call_info' || name === 'call_hours_set') {
+            if (localStorage.getItem('fake.no51') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + name } }); }
+            var kh = kshop(args.pshop);
+            if (name === 'shop_call_info') { if (!kh) { return KOK({ ok: false, why: 'gone' }); } if (kh.owner === ku.id) { return KOK({ ok: false, why: 'self', hours: khours(kh) }); } var ky = kwhy(ku.id, kh.owner, kh.id); return KOK({ ok: !ky, why: ky, hours: khours(kh) }); }
+            if (!kh || kh.owner !== ku.id) { return KNO('страница не найдена'); }
+            if (!args.pfrom && !args.pto) { delete kh.callh; put(kd); return KOK(null); }
+            if (!/^\d\d:\d\d$/.test(args.pfrom) || !/^\d\d:\d\d$/.test(args.pto) || args.pfrom === args.pto || !(args.pdays || []).length || !args.ptz) { return KNO('время — в виде ЧЧ:ММ'); }
+            kh.callh = { from: args.pfrom, to: args.pto, days: args.pdays.slice().sort(), tz: args.ptz }; put(kd); return KOK(khours(kh));
+          }
           if (name === 'call_rule_set') {
             if (!args.pshop) { if (['all', 'near', 'none'].indexOf(args.prule) < 0) { return KNO('неверное правило'); } kd.call_rules[ku.id] = args.prule; put(kd); return KOK(args.prule); }
             var ks = kshop(args.pshop); if (!ks || ks.owner !== ku.id || ['all', 'none'].indexOf(args.prule) < 0) { return KNO('страница не найдена'); } ks.calls = args.prule; put(kd); return KOK(args.prule);

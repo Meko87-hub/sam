@@ -330,6 +330,17 @@
     var CL = window.APP_CALL, real = !!p.id && !fresh && !p.demo;
     $('bvAct').hidden = own || !real || !CL; $('bvCall').hidden = !CL || !CL.able || !CL.able();
     $('bvCalls').hidden = !own || !real || !CL || !CL.rules; $('bvCallsV').textContent = '';
+    /* часы звонков: гостю — строка под кнопками и честная подпись на кнопке; хозяину — справа в строке настройки */
+    var cb = $('bvCall'), cbt = cb.querySelector('span'); cbt.textContent = 'Позвонить'; cb.classList.remove('off'); cb._no = null; $('bvCallHours').hidden = true;
+    if (real && CL && SRV.callInfo) {
+      SRV.callInfo(p.id).then(function (r) {
+        if (viewing !== p || !r) { return; }
+        if (own) { $('bvCallsV').textContent = r.hours ? CL.hoursText(r.hours) : ''; return; }
+        if (r.hours) { $('bvCallHours').textContent = 'Звонки: ' + CL.hoursText(r.hours); $('bvCallHours').hidden = false; }
+        if (r.why === 'shop_none') { cb.hidden = true; }
+        if (r.why === 'shop_hours') { cb.classList.add('off'); cbt.textContent = 'Звонки с ' + String(r.hours.from).replace(/^0/, ''); cb._no = r; }
+      }).catch(function () { /* базы 51 ещё нет — кнопка работает как раньше */ });
+    }
     /* рабочий номер страницы; хозяину страницы без номера — честная подсказка */
     $('bvNoNum').hidden = true;
     if (window.APP_NUM && window.APP_NUM.placeShop) { window.APP_NUM.placeShop($('bvWhere').parentNode, real ? p.id : '', $('bvAddr'), function (has) { if (viewing === p && own && has === false) { $('bvNoNum').hidden = false; } }); }
@@ -342,7 +353,7 @@
   $('bizViewClose').addEventListener('click', function () { $('bizView').hidden = true; if (window.APP_ROOMS && window.APP_ROOMS.claim && window.APP_ROOMS.claim()) { return; } if (window.APP_COMM && window.APP_COMM.claim()) { return; } if (window.APP_FEED && window.APP_FEED.claim()) { return; } if (window.APP_ME) { window.APP_ME.open(); } });
   $('bvEdit').addEventListener('click', function () { if (viewing) { start(viewing); } });
   var shopOf = function (p) { return { id: p.id, name: p.name, photo: /^https?:/.test(p.photo || '') ? p.photo : '' }; };
-  $('bvCall').addEventListener('click', function () { if (viewing && window.APP_CALL) { window.APP_CALL.to({ shop: shopOf(viewing) }, false); } });
+  $('bvCall').addEventListener('click', function () { if (!viewing || !window.APP_CALL) { return; } var no = $('bvCall')._no; if (no) { window.APP_CALL.refuse('shop_hours', null, shopOf(viewing), false, no.hours); return; } window.APP_CALL.to({ shop: shopOf(viewing) }, false); });
   $('bvWrite').addEventListener('click', function () { if (viewing && window.APP_CALL) { window.APP_CALL.write(null, shopOf(viewing)); } });
   $('bvMyNums').addEventListener('click', function () { if (window.APP_NUM && window.APP_NUM.mine) { window.APP_NUM.mine(); } });
   $('bvCalls').addEventListener('click', function () { if (window.APP_CALL) { window.APP_CALL.rules(); } });

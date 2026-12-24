@@ -1172,6 +1172,40 @@ await db.exec(m47); await db.exec(m47);
   ok('мои номера: таблица напрямую не читается', !!(await q(G2,`select * from public.owned_numbers`)).error);
   await code('none');
 }
+// ---------- 51: часы звонков страницы дела ----------
+{
+  const m51 = fs.readFileSync('51-call-hours.txt','utf8').replace(/notify[^;]*;/,'');
+  await db.exec(m51); await db.exec(m51);
+  const open = async (f,t,d,tz,at) => (await db.query(`select public.shop_calls_open($1::smallint,$2::smallint,$3::smallint[],$4,$5::timestamptz) v`,[f,t,d,tz,at])).rows[0].v;
+  // 24.12.2026 — четверг (4). Ашхабад = UTC+5.
+  ok('часы: без часов — круглосуточно', await open(null,null,null,null,'2026-12-24T23:00:00Z'));
+  ok('часы: 9–20 по Ашхабаду: 10:00 местного — открыто, 21:00 — закрыто, ровно 20:00 — закрыто', (await open(540,1200,[1,2,3,4,5,6],'Asia/Ashgabat','2026-12-24T05:00:00Z')) && !(await open(540,1200,[1,2,3,4,5,6],'Asia/Ashgabat','2026-12-24T16:00:00Z')) && !(await open(540,1200,[1,2,3,4,5,6],'Asia/Ashgabat','2026-12-24T15:00:00Z')));
+  ok('часы: время считается по поясу хозяина, а не по UTC', (await open(540,1200,[4],'Asia/Ashgabat','2026-12-24T04:30:00Z')) && !(await open(540,1200,[4],'UTC','2026-12-24T04:30:00Z')));
+  ok('часы: выходной день закрыт (воскресенье 27.12)', !(await open(540,1200,[1,2,3,4,5,6],'Asia/Ashgabat','2026-12-27T07:00:00Z')));
+  ok('часы: через полночь 20:00–02:00: в 23:00 четверга открыто, в 01:00 пятницы открыто (смена четверга), в 03:00 закрыто', (await open(1200,120,[4],'Asia/Ashgabat','2026-12-24T18:00:00Z')) && (await open(1200,120,[4],'Asia/Ashgabat','2026-12-24T20:00:00Z')) && !(await open(1200,120,[4],'Asia/Ashgabat','2026-12-24T22:00:00Z')));
+  ok('часы: через полночь — ночь после выходного дня закрыта', !(await open(1200,120,[5],'Asia/Ashgabat','2026-12-24T20:00:00Z')));
+  const H = await mk('hours@x','hoursman','Хозяин часов'); const hs = (await q(H,`insert into public.shops (name, kind, city) values ('Кафе по часам','cafe','Ашхабад') returning id`)).rows[0].id;
+  const co51 = async () => (await q(R2,`select public.call_open(null,$1) v`,[hs])).rows[0].v;
+  const info = async u => (await q(u,`select public.shop_call_info($1) v`,[hs])).rows[0].v;
+  ok('часы: пока не заданы — звонок проходит, в сведениях часов нет', (await co51()).ok === true && (await info(R2)).ok === true && (await info(R2)).hours === null);
+  ok('часы: чужую страницу не настроить; неверное время, пустые дни и выдуманный пояс — отказ', !!(await q(R2,`select public.call_hours_set($1,'09:00','20:00','{1,2}','Asia/Ashgabat')`,[hs])).error && !!(await q(H,`select public.call_hours_set($1,'9:00','20:00','{1}','Asia/Ashgabat')`,[hs])).error && !!(await q(H,`select public.call_hours_set($1,'09:00','09:00','{1}','Asia/Ashgabat')`,[hs])).error && !!(await q(H,`select public.call_hours_set($1,'09:00','20:00','{}','Asia/Ashgabat')`,[hs])).error && !!(await q(H,`select public.call_hours_set($1,'09:00','20:00','{1}','Moon/Base')`,[hs])).error);
+  // часы, которые сейчас точно закрыты: окно в одну минуту 12 часов назад по UTC, все дни
+  const nowM = new Date().getUTCHours()*60 + new Date().getUTCMinutes(), far = (nowM + 720) % 1440, hh = m => String(Math.floor(m/60)).padStart(2,'0') + ':' + String(m%60).padStart(2,'0');
+  const set = (await q(H,`select public.call_hours_set($1,$2,$3,'{7,1,2,3,4,5,6,6}','UTC') v`,[hs, hh(far), hh((far+1)%1440)])).rows?.[0]?.v;
+  ok('часы: сохранены, дни без повторов и по порядку', set && set.from === hh(far) && JSON.stringify(set.days) === '[1,2,3,4,5,6,7]' && set.tz === 'UTC' && set.open === false, JSON.stringify(set));
+  let r51 = await co51();
+  ok('часы: вне часов звонок не проходит, в отказе — сами часы, переписка не открыта', r51.ok === false && r51.why === 'shop_hours' && r51.hours.from === hh(far) && !r51.chat, JSON.stringify(r51));
+  ok('часы: телефон хозяина вне часов звонок тоже не пустит; на объявлениях кнопки не будет', (await q(H,`select public.call_can($1,$2) v`,[R2,hs])).rows[0].v.ok === false && !(await q(R2,`select public.call_list('{}'::uuid[],$1::uuid[]) v`,[[hs]])).rows[0].v.shops.includes(hs));
+  ok('часы: гостю видно, что сейчас закрыто и когда открыто; хозяину — его часы', (await info(R2)).why === 'shop_hours' && (await info(R2)).hours.open === false && (await info(H)).why === 'self' && (await info(H)).hours.from === hh(far));
+  ok('часы: написать можно и вне часов', !!(await q(R2,`select public.shop_chat($1) v`,[hs])).rows?.[0]?.v?.chat);
+  await q(H,`select public.call_hours_set($1,$2,$3,'{1,2,3,4,5,6,7}','UTC')`,[hs, hh((nowM+1439)%1440), hh((nowM+2)%1440)]);
+  ok('часы: в часы звонок проходит', (await co51()).ok === true && (await info(R2)).hours.open === true);
+  const rm = (await q(H,`select public.call_rules_mine() v`)).rows[0].v;
+  ok('часы: в моих правилах у страницы есть часы', rm.shops.some(s => s.id === hs && s.hours && s.hours.tz === 'UTC'), JSON.stringify(rm.shops));
+  ok('часы: «круглосуточно» снимает часы', (await q(H,`select public.call_hours_set($1,'','','{}',null) v`,[hs])).rows[0].v === null && (await info(R2)).hours === null && (await co51()).ok === true);
+  ok('часы: колонки напрямую не читаются и не пишутся', !!(await q(R2,`select call_from from public.shops`)).error && !!(await q(H,`update public.shops set call_from = 1, call_to = 2 where id = $1`,[hs])).error);
+  await db.query(`delete from public.shops where id=$1`,[hs]);
+}
 await db.query(`insert into public.wallets (person, balance) values ($1, 0) on conflict do nothing`,[R1]);
 ok('удаление учётной записи убирает и каналы человека', !(await q(R1,`select public.account_delete('')`)).error && (await db.query(`select count(*)::int n from public.rooms where id=$1`,[CH])).rows[0].n === 0);
 
@@ -1179,7 +1213,7 @@ ok('удаление учётной записи убирает и каналы 
 // ---------- 00: проверочный запрос ----------
 const chkSql = fs.readFileSync('00-check.txt','utf8');
 const c1 = (await db.query(chkSql)).rows;
-ok('проверка: 50 файлов, все выполнены', c1.length === 50 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
+ok('проверка: 51 файлов, все выполнены', c1.length === 51 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
 await db.exec(`drop function public.terms_mine(); drop function public.wallet_me(); drop function public.wallet_move(uuid,numeric,text,text); drop function public.topup_request(numeric,text); drop function public.topup_cancel(bigint); drop function public.topup_paid(bigint,boolean); drop function public.boost_pay_wallet(uuid); drop function public.wallet_total(); drop table public.topups, public.wallet_tx, public.wallets cascade;`);
 const c2 = (await db.query(chkSql)).rows;
 ok('проверка видит пропуски: 21 не полностью, 20 не выполнен', c2.find(r => r['файл'] === 'файл 21')['итог'].startsWith('⚠️') && c2.find(r => r['файл'] === 'файл 21')['чего не хватает'] === 'terms_mine' && c2.find(r => r['файл'] === 'файл 20')['итог'].startsWith('❌'), JSON.stringify(c2.slice(-2)));

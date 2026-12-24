@@ -108,6 +108,9 @@
     callCan: function (from, shop) { return rpcN('call_can', { pfrom: from, pshop: shop || null }); },
     callList: function (people, shops) { return rpcN('call_list', { ppeople: people || [], pshops: shops || [] }).then(function (r) { return r || { people: [], shops: [] }; }); },
     callRules: function () { return rpcN('call_rules_mine', {}); },
+    /* Часы звонков страницы дела (файл базы 51) */
+    callInfo: function (shop) { return rpcN('shop_call_info', { pshop: shop }); },
+    callHoursSet: function (shop, from, to, days, tz) { return rpcN('call_hours_set', { pshop: shop, pfrom: from || '', pto: to || '', pdays: days || [], ptz: tz || null }); },
     callRuleSet: function (shop, rule) { return rpcN('call_rule_set', { pshop: shop || null, prule: rule }); },
     shopChat: function (shop) { return rpcN('shop_chat', { pshop: shop }); },
     /* Мои номера и перенос именного номера по коду с почты (файл базы 50) */
