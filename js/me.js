@@ -405,6 +405,7 @@
     if (p.photo) { var im = el('img'); im.src = p.photo; im.alt = ''; pic.appendChild(im); } else { pic.textContent = (p.name || 'Я').trim().charAt(0).toUpperCase(); }
     pic.className = 'pf-pic' + (p.demo ? ' demo' : '');
     $('pfName').textContent = p.name || 'Ваше имя';
+    if (window.APP_RATING) { window.APP_RATING.place($('pfName').parentNode, 'pf', 'man', (p.remote || own) && p.id ? p.id : '', $('pfName')); }   // рейтинг продавца по выполненным заказам
     $('pfName').classList.toggle('bd-name', !!(p && p.id && window.APP_BDAY && window.APP_BDAY.is(p.id)));
     $('pfName').classList.toggle('blank', !p.name);
     $('pfSub').textContent = [p.handle ? '@' + p.handle : '', p.city, p.online ? 'в сети' : ''].filter(Boolean).join(' · ');

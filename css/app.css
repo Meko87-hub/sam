@@ -2755,3 +2755,17 @@ html.au-wait .au { animation: none; }
 .orp-mid { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; } .orp-mid strong { font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .orp-mid span { font-size: 14px; color: #CBD5E1; }
 .orp-mid em { font-style: normal; font-size: 13px; font-weight: 700; color: #BAE6FD; } .orp-mid em.s-ok, .orp-mid em.s-done { color: #86EFAC; } .orp-mid em.s-no, .orp-mid em.s-cancel { color: #FCA5A5; } .orp-mid em.s-offer { color: #FDE68A; }
 .orp-row small { flex: 0 0 auto; font-size: 12.5px; color: #94A3B8; }
+
+/* оценка продавца и значок рейтинга */
+.rt { display: inline-flex; align-items: center; gap: 3px; margin-left: 8px; padding: 2px 8px; border-radius: 10px; background: rgba(251,191,36,0.16); border: 1px solid rgba(251,191,36,0.4); font-size: 12.5px; line-height: 1.4; white-space: nowrap; vertical-align: middle; }
+.rt[hidden] { display: none; } .rt i { font-style: normal; color: #FBBF24; } .rt b { color: #FDE68A; font-weight: 700; } .rt span { color: #CBD5E1; font-weight: 400; }
+.rt-stars { display: inline-flex; gap: 1px; letter-spacing: 0; } .rt-stars i { font-style: normal; color: #475569; } .rt-stars i.on { color: #FBBF24; }
+.od-rate { display: flex; flex-direction: column; gap: 6px; margin: 10px 12px 0; padding: 10px 12px; border-radius: 12px; background: rgba(251,191,36,0.08); border: 1px solid rgba(251,191,36,0.3); font-size: 14px; }
+.od-rate b { font-size: 14.5px; color: #FDE68A; } .od-rate-sub { font-size: 13px; color: #94A3B8; } .od-rate-note { color: #E2E8F0; overflow-wrap: anywhere; } .od-rate .rt-stars { font-size: 20px; }
+.od-rate-row { display: flex; gap: 2px; }
+.od-star { width: 46px; height: 46px; padding: 0; border: 0; background: transparent; color: #475569; font-size: 32px; line-height: 1; } .od-star.on { color: #FBBF24; text-shadow: 0 0 12px rgba(251,191,36,0.55); }
+.od-rate-word { min-height: 18px; font-size: 13.5px; font-weight: 600; color: #FDE68A; }
+.od-rate-more { display: flex; flex-direction: column; gap: 10px; } .od-rate-more[hidden] { display: none; } .od-rate-more .ors-in { margin-top: 0; }
+.odr .rt-stars { font-size: 20px; }
+.orp-mid em .rt-stars { font-size: 14px; vertical-align: -1px; }
+.rt[data-k="bv"] { margin: 6px 0 0; }

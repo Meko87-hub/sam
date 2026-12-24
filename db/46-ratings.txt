@@ -1,0 +1,47 @@
+-- 46 — ОЦЕНКА ПРОДАВЦА ПОСЛЕ ЗАКАЗА
+-- Оценить продавца может только покупатель и только по выполненному заказу: накрутить оценку без настоящего заказа нельзя.
+-- В рейтинге продавца от каждого покупателя считается одна, последняя оценка — десять заказов одного человека не поднимут рейтинг в десять раз.
+-- Рейтинг человека складывается из заказов по его частным объявлениям, рейтинг страницы для работы — из заказов этой страницы.
+-- Файл можно выполнять повторно. Нужен файл 45.
+
+alter table public.orders add column if not exists stars smallint check (stars between 1 and 5);
+alter table public.orders add column if not exists rate_note text check (char_length(rate_note) <= 200);
+alter table public.orders add column if not exists rated_at timestamptz;
+create index if not exists orders_rated_idx on public.orders (seller) where stars is not null;
+
+-- Поставить или изменить оценку. Изменить можно в течение 7 дней после первой оценки.
+create or replace function public.order_rate(pid uuid, pstars int, pnote text) returns int
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); r public.orders;
+begin
+  select * into r from public.orders where id = pid;
+  if r.id is null or r.buyer <> me then raise exception 'заказ не найден'; end if;
+  if r.status <> 'done' then raise exception 'оценить можно только выполненный заказ'; end if;
+  if pstars is null or pstars < 1 or pstars > 5 then raise exception 'оценка от 1 до 5'; end if;
+  if r.rated_at is not null and r.rated_at < now() - interval '7 days' then raise exception 'оценку уже нельзя изменить'; end if;
+  update public.orders set stars = pstars, rate_note = nullif(left(btrim(coalesce(pnote, '')), 200), ''),
+    rated_at = coalesce(rated_at, now()) where id = pid;
+  return pstars;
+end $$;
+revoke all on function public.order_rate(uuid, int, text) from public, anon;
+grant execute on function public.order_rate(uuid, int, text) to authenticated;
+
+-- Рейтинги сразу для нескольких людей и страниц: { "people": { id: [средняя, сколько покупателей] }, "shops": { id: [..] } }.
+-- Видны всем вошедшим: это общая витрина доверия. Отдельные оценки и слова покупателей здесь не раскрываются.
+create or replace function public.ratings_for(ppeople uuid[], pshops uuid[]) returns jsonb
+language sql stable security definer set search_path = public as $$
+  with last_p as (
+    select distinct on (seller, buyer) seller, stars from public.orders
+    where stars is not null and shop is null and seller = any(coalesce(ppeople, '{}')) order by seller, buyer, rated_at desc
+  ), last_s as (
+    select distinct on (shop, buyer) shop, stars from public.orders
+    where stars is not null and shop = any(coalesce(pshops, '{}')) order by shop, buyer, rated_at desc
+  )
+  select jsonb_build_object(
+    'people', coalesce((select jsonb_object_agg(seller, jsonb_build_array(a, n)) from (select seller, round(avg(stars)::numeric, 1) a, count(*) n from last_p group by seller) x), '{}'::jsonb),
+    'shops', coalesce((select jsonb_object_agg(shop, jsonb_build_array(a, n)) from (select shop, round(avg(stars)::numeric, 1) a, count(*) n from last_s group by shop) y), '{}'::jsonb));
+$$;
+revoke all on function public.ratings_for(uuid[], uuid[]) from public, anon;
+grant execute on function public.ratings_for(uuid[], uuid[]) to authenticated;
+
+notify pgrst, 'reload schema';

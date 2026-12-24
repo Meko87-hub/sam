@@ -444,6 +444,22 @@ rows = rows.filter(function (r) { return r.id === u.id; });
           cd.chat_clears = cd.chat_clears.filter(function (x) { return !(x.person === cu.id && x.chat_id === args.c); }); cd.chat_clears.push({ person: cu.id, chat_id: args.c, at: new Date().toISOString() }); put(cd);
           return Promise.resolve({ data: true, error: null });
         }
+        if (name === 'order_rate' || name === 'ratings_for') {
+          /* fake.no46 = файл 46 ещё не выполнен */
+          if (localStorage.getItem('fake.no46') === '1' || localStorage.getItem('fake.no45') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + name } }); }
+          var rd = db(), ru = me(); rd.orders = rd.orders || [];
+          if (name === 'order_rate') {
+            var ro = rd.orders.filter(function (x) { return x.id === args.pid && x.buyer === ru.id; })[0];
+            if (!ro) { return Promise.resolve({ data: null, error: { code: 'P0001', message: 'заказ не найден' } }); }
+            if (ro.status !== 'done') { return Promise.resolve({ data: null, error: { code: 'P0001', message: 'оценить можно только выполненный заказ' } }); }
+            if (!(args.pstars >= 1 && args.pstars <= 5)) { return Promise.resolve({ data: null, error: { code: 'P0001', message: 'оценка от 1 до 5' } }); }
+            ro.stars = args.pstars; ro.rate_note = String(args.pnote || '').trim().slice(0, 200) || null; ro.rated_at = ro.rated_at || new Date().toISOString(); put(rd);
+            return Promise.resolve({ data: args.pstars, error: null });
+          }
+          var agg = function (rows, key) { var last = {}, out = {}; rows.forEach(function (x) { var k = x[key] + '|' + x.buyer; if (!last[k] || last[k].rated_at <= x.rated_at) { last[k] = x; } }); Object.keys(last).forEach(function (k) { var x = last[k]; out[x[key]] = out[x[key]] || []; out[x[key]].push(x.stars); }); Object.keys(out).forEach(function (id) { var a = out[id]; out[id] = [Math.round(a.reduce(function (s, v) { return s + v; }, 0) / a.length * 10) / 10, a.length]; }); return out; };
+          var rated = rd.orders.filter(function (x) { return x.stars; });
+          return Promise.resolve({ data: { people: agg(rated.filter(function (x) { return !x.shop && (args.ppeople || []).indexOf(x.seller) >= 0; }), 'seller'), shops: agg(rated.filter(function (x) { return x.shop && (args.pshops || []).indexOf(x.shop) >= 0; }), 'shop') }, error: null });
+        }
         if (name === 'order_set') {
           if (localStorage.getItem('fake.no45') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.order_set' } }); }
           var sd2 = db(), su2 = me(), so = (sd2.orders || []).filter(function (x) { return x.id === args.pid && (x.buyer === su2.id || x.seller === su2.id); })[0], ps = args.pstatus, good = false;

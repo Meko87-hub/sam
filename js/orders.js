@@ -32,7 +32,7 @@
     get(id, true).then(function (o) { Array.prototype.slice.call(document.querySelectorAll('.od[data-order="' + id + '"]')).forEach(function (b) { paint(b, o); }); if (page && !page.hidden) { drawList(); } }).catch(function () {});
   }
   function paint(box, o) {
-    Array.prototype.slice.call(box.querySelectorAll('.od-state, .od-acts, .od-reply')).forEach(function (n) { n.remove(); });
+    Array.prototype.slice.call(box.querySelectorAll('.od-state, .od-acts, .od-reply, .od-rate')).forEach(function (n) { n.remove(); });
     if (!o) { return; }
     var seller = o.seller === meId, st = el('div', 'od-state s-' + o.status, (STATE[o.status] || ['', ''])[seller ? 1 : 0]); st.setAttribute('data-status', o.status);
     var note = box.querySelector('.od-note'); box.insertBefore(st, note);
@@ -50,6 +50,33 @@
       if (o.status === 'new' || o.status === 'offer' || o.status === 'ok') { add('Отменить', 'quiet', function (b) { twice(b, function () { act(o, 'cancel', null, SAY.cancel, b); }); }); }
     }
     if (acts.firstChild) { box.insertBefore(acts, note); }
+    if (o.status === 'done') { var rb2 = rateBox(o, seller); if (rb2) { box.insertBefore(rb2, note); } }
+  }
+  /* ---------- оценка продавца ---------- */
+  function stars(n) { var s = el('span', 'rt-stars'); s.setAttribute('aria-label', n + ' из 5'); for (var i = 1; i <= 5; i += 1) { s.appendChild(el('i', i <= n ? 'on' : '', '★')); } return s; }
+  function rateBox(o, seller) {
+    var box = el('div', 'od-rate');
+    if (o.stars) { box.appendChild(el('b', '', seller ? 'Оценка покупателя' : 'Ваша оценка')); box.appendChild(stars(o.stars)); if (o.rate_note) { box.appendChild(el('span', 'od-rate-note', o.rate_note)); } return box; }
+    if (seller) { return null; }
+    box.classList.add('ask'); box.appendChild(el('b', '', 'Оцените продавца')); box.appendChild(el('span', 'od-rate-sub', 'Ваша оценка помогает честным продавцам подняться выше.'));
+    var row = el('div', 'od-rate-row'), pick = 0, more = el('div', 'od-rate-more'); more.hidden = true; row.setAttribute('role', 'radiogroup'); row.setAttribute('aria-label', 'Оценка от 1 до 5');
+    var WORD = ['', 'Плохо', 'Так себе', 'Нормально', 'Хорошо', 'Отлично'], word = el('span', 'od-rate-word', '');
+    for (var i = 1; i <= 5; i += 1) { (function (n) { var b = el('button', 'od-star', '★'); b.type = 'button'; b.setAttribute('role', 'radio'); b.setAttribute('aria-label', n + ' из 5'); b.setAttribute('aria-checked', 'false');
+      b.addEventListener('click', function (e) { e.stopPropagation(); pick = n; Array.prototype.slice.call(row.children).forEach(function (c, k) { c.classList.toggle('on', k < n); c.setAttribute('aria-checked', k === n - 1 ? 'true' : 'false'); }); word.textContent = WORD[n]; more.hidden = false; });
+      row.appendChild(b); }(i)); }
+    box.appendChild(row); box.appendChild(word);
+    var inp = el('input', 'ors-in'); inp.type = 'text'; inp.maxLength = 200; inp.placeholder = 'Пара слов о заказе (не обязательно)'; inp.addEventListener('click', function (e) { e.stopPropagation(); }); more.appendChild(inp);
+    var go = el('button', 'od-act main', 'Отправить оценку'); go.type = 'button';
+    go.addEventListener('click', function (e) {
+      e.stopPropagation(); if (!pick) { return; } go.disabled = true; var note = inp.value.trim();
+      SRV.orderRate(o.id, pick, note).then(function () {
+        var msg = '⭐ Оценка заказа: ' + pick + ' из 5' + (note ? '\n' + note : '') + '\n‹oreply:' + o.id + '.rate›';
+        var inChat = window.APP_CHAT && window.APP_CHAT.say && window.APP_CHAT.say(msg, o.chat_id); if (window.APP_RATING) { window.APP_RATING.forget(); }
+        return inChat ? null : SRV.sendMessage(o.chat_id, msg);
+      }).then(function () { refresh(o.id); }).catch(function (er) { go.disabled = false; toast(er && er.noFn ? 'Оценки включатся после обновления базы.' : 'Не получилось отправить оценку. Проверьте связь.'); });
+    });
+    more.appendChild(go); box.appendChild(more);
+    return box;
   }
   function twice(b, fn) { if (b.classList.contains('sure')) { fn(); return; } var t = b.textContent; b.classList.add('sure'); b.textContent = 'Нажмите ещё раз'; window.setTimeout(function () { if (b.isConnected && b.classList.contains('sure')) { b.classList.remove('sure'); b.textContent = t; } }, 3000); }
   function replyLines(r) {
@@ -104,11 +131,12 @@
   }
 
   /* ---------- сообщение о смене состояния в чате ---------- */
-  var RT = /\n‹oreply:([0-9a-zA-Z-]{1,40})\.(ok|offer|no|done|cancel)›\s*$/;
+  var RT = /\n‹oreply:([0-9a-zA-Z-]{1,40})\.(ok|offer|no|done|cancel|rate)›\s*$/;
   function parseReply(text) { var m = RT.exec(String(text || '')); if (!m) { return null; } var L = String(text).slice(0, m.index).split('\n').filter(function (l) { return l.trim(); }); return { id: m[1], status: m[2], head: L.shift() || '', lines: L }; }
   function replyNode(r) {
     var box = el('div', 'odr s-' + r.status); box.appendChild(el('strong', '', r.head)); r.lines.forEach(function (l) { box.appendChild(el('span', '', l)); });
     if (r.status === 'ok') { box.appendChild(el('small', '', 'Оплата — напрямую продавцу: при встрече или курьеру.')); }
+    if (r.status === 'rate') { var m5 = /: (\d) из 5/.exec(r.head); if (m5) { box.textContent = ''; box.appendChild(el('strong', '', 'Оценка заказа')); box.appendChild(stars(+m5[1])); r.lines.forEach(function (l) { box.appendChild(el('span', '', l)); }); } }
     window.setTimeout(function () { refresh(r.id); }, 60);
     return box;
   }
@@ -139,7 +167,9 @@
         var other = listed.people[tab === 'buy' ? o.seller : o.buyer] || { id: tab === 'buy' ? o.seller : o.buyer, name: 'Человек' }, s = sumOf(o.items), r = el('button', 'orp-row'); r.type = 'button'; r.setAttribute('data-order', o.id);
         var av = el('span', 'cartp-ava'); if (other.photo) { var im = el('img'); im.src = other.photo; im.alt = ''; av.appendChild(im); } else { av.textContent = String(other.name || '?').trim().charAt(0).toUpperCase(); } r.appendChild(av);
         var mid = el('span', 'orp-mid'); mid.appendChild(el('strong', '', other.name || 'Человек')); mid.appendChild(el('span', '', s.n + ' ' + plural(s.n, 'товар', 'товара', 'товаров') + ' · ' + s.text));
-        mid.appendChild(el('em', 's-' + o.status, (STATE[o.status] || ['', ''])[tab === 'buy' ? 0 : 1])); r.appendChild(mid);
+        var em2 = el('em', 's-' + o.status, (STATE[o.status] || ['', ''])[tab === 'buy' ? 0 : 1]); mid.appendChild(em2);
+        if (o.status === 'done') { if (o.stars) { em2.textContent = 'Выполнен · '; em2.appendChild(stars(o.stars)); } else if (tab === 'buy') { em2.textContent = 'Выполнен · оцените продавца'; em2.className = 's-offer'; } }
+        r.appendChild(mid);
         var d = new Date(o.created_at); r.appendChild(el('small', '', ('0' + d.getDate()).slice(-2) + '.' + ('0' + (d.getMonth() + 1)).slice(-2)));
         r.addEventListener('click', function () { close(); if (window.APP_CART) { window.APP_CART.back(); } if (window.APP_FEED && window.APP_FEED.leave) { window.APP_FEED.leave(); } if (window.APP_CHAT) { window.APP_CHAT.openWith(other); } });
         body.appendChild(r);
@@ -148,6 +178,28 @@
   }
   function open(which) { build(); if (which) { tab = which; } listed = null; page.hidden = false; drawList(); }
   function close() { if (page) { page.hidden = true; } }
+  /* ---------- рейтинг продавца: значок «★ 4,8 (12)» ----------
+     Значки собираются пачкой: сколько бы их ни появилось на экране за раз, к серверу уходит один запрос. */
+  var rc = { p: {}, s: {} }, wait = [], timer = 0, off = false;
+  function fill(n, v) { if (!v || !v[1]) { n.hidden = true; return; } n.textContent = ''; n.appendChild(el('i', '', '★')); n.appendChild(el('b', '', String(Number(v[0]).toFixed(1)).replace('.', ','))); n.appendChild(el('span', '', '(' + v[1] + ')')); n.hidden = false; n.setAttribute('aria-label', 'Рейтинг продавца ' + v[0] + ' из 5, оценок: ' + v[1]); }
+  function flush() {
+    timer = 0; var list = wait; wait = []; var pp = [], ss = [];
+    list.forEach(function (w) { var a = w.kind === 'shop' ? ss : pp; if (a.indexOf(w.id) < 0) { a.push(w.id); } });
+    SRV.ratingsFor(pp, ss).then(function (r) {
+      pp.forEach(function (id) { rc.p[id] = (r.people || {})[id] || [0, 0]; }); ss.forEach(function (id) { rc.s[id] = (r.shops || {})[id] || [0, 0]; });
+      list.forEach(function (w) { fill(w.n, (w.kind === 'shop' ? rc.s : rc.p)[w.id]); });
+    }).catch(function (e) { if (e && e.noFn) { off = true; } });
+  }
+  /* kind: 'shop' | 'man'. Возвращает значок; он пуст и скрыт, пока у продавца нет оценок. */
+  function badge(kind, id) {
+    var n = el('span', 'rt'); n.hidden = true; if (!id || off || !live()) { return n; }
+    var c = (kind === 'shop' ? rc.s : rc.p)[id]; if (c) { fill(n, c); return n; }
+    wait.push({ kind: kind, id: id, n: n }); if (!timer) { timer = window.setTimeout(flush, 60); }
+    return n;
+  }
+  /* поставить значок рядом с элементом (один на место: старый убирается) */
+  function place(host, key, kind, id, after) { if (!host) { return; } var old = host.querySelector('.rt[data-k="' + key + '"]'); if (old) { old.remove(); } if (!id) { return; } var b = badge(kind, id); b.setAttribute('data-k', key); if (after && after.parentNode === host) { host.insertBefore(b, after.nextSibling); } else { host.appendChild(b); } }
+  window.APP_RATING = { badge: badge, place: place, forget: function () { rc = { p: {}, s: {} }; } };
   window.APP_ORDERS = { hydrate: hydrate, refresh: refresh, parseReply: parseReply, replyNode: replyNode, open: open,
     back: function () { if (sheet && !sheet.hidden) { sheet.hidden = true; return true; } if (page && !page.hidden) { close(); return true; } return false; } };
 }());

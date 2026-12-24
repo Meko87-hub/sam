@@ -110,7 +110,7 @@
     gs.forEach(function (g) {
       var box = el('div', 'cartp-group'); box.setAttribute('data-seller', g.key);
       var sh = el('div', 'cartp-seller'), av = el('span', 'cartp-ava'); if (g.photo) { var im = el('img'); im.src = g.photo; im.alt = ''; av.appendChild(im); } else { av.textContent = String(g.name || '?').trim().charAt(0).toUpperCase(); }
-      sh.appendChild(av); var st = el('span', 'cartp-sn'); st.appendChild(el('strong', '', g.name)); st.appendChild(el('small', '', g.kind === 'shop' ? 'Страница для работы' : 'Частное объявление')); sh.appendChild(st); box.appendChild(sh);
+      sh.appendChild(av); var st = el('span', 'cartp-sn'); var gn = el('strong', '', g.name); st.appendChild(gn); if (window.APP_RATING) { window.APP_RATING.place(st, 'cart', g.kind === 'shop' ? 'shop' : 'man', g.id); } st.appendChild(el('small', '', g.kind === 'shop' ? 'Страница для работы' : 'Частное объявление')); sh.appendChild(st); box.appendChild(sh);
       g.items.forEach(function (x) { box.appendChild(row(x)); });
       var t = total(g.items), sum = el('div', 'cartp-sum'); sum.appendChild(el('span', '', 'Итого'));
       sum.appendChild(el('strong', '', t.text || 'по договорённости'));

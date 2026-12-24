@@ -959,6 +959,33 @@ await db.exec(m45); await db.exec(m45);
   ok('заказ: ответ продавца покупатель переписать не может', !(await os(R2,O1,'done','{"sale":"99%"}')).error && (await q(R1,`select reply from public.orders where id=$1`,[O1])).rows[0].reply.sale === '10%');
   ok('заказ: выполненный заказ больше не меняется', /нельзя/.test((await os(R1,O1,'no')).error||''));
 }
+const m46 = fs.readFileSync('46-ratings.txt','utf8').replace(/notify[^;]*;/,'');
+await db.exec(m46); await db.exec(m46);
+{
+  const IT = JSON.stringify([{id:'a1',t:'Кроссовки',q:1,price:450,cur:'TMT'}]);
+  const mk = async (who, seller, shop) => (await q(who,`select public.order_new($1,$2,$3::jsonb,'{}'::text[]) v`,[seller,shop,IT])).rows[0].v.id;
+  const st = async (who, id, s) => await q(who,`select public.order_set($1,$2,null) v`,[id,s]);
+  const rate = async (who, id, n, note=null) => await q(who,`select public.order_rate($1,$2,$3) v`,[id,n,note]);
+  const rf = async () => (await q(R3,`select public.ratings_for($1::uuid[],$2::uuid[]) v`,[[R1],[SH1]])).rows[0].v;
+  const A = await mk(R2, R1, null);
+  ok('оценка: новый заказ оценить нельзя', /выполненный/.test((await rate(R2,A,5)).error||''));
+  await st(R1,A,'ok'); await st(R1,A,'done');
+  ok('оценка: продавец сам себе оценку не ставит', /не найден/.test((await rate(R1,A,5)).error||''));
+  ok('оценка: посторонний не ставит', /не найден/.test((await rate(R3,A,5)).error||''));
+  ok('оценка: 0 и 6 отклонены', /от 1 до 5/.test((await rate(R2,A,0)).error||'') && /от 1 до 5/.test((await rate(R2,A,6)).error||''));
+  ok('оценка: покупатель ставит 4 со словами', !(await rate(R2,A,4,'  Всё хорошо  ')).error && (await q(R1,`select stars, rate_note from public.orders where id=$1`,[A])).rows[0].rate_note === 'Всё хорошо');
+  let v = await rf(); ok('рейтинг: у человека 4.0 от одного покупателя, у страницы пусто', Number(v.people[R1][0]) === 4 && v.people[R1][1] === 1 && !v.shops[SH1], JSON.stringify(v));
+  ok('оценка: в течение недели можно изменить', !(await rate(R2,A,5)).error);
+  const B = await mk(R2, R1, null); await st(R1,B,'ok'); await st(R2,B,'done'); await rate(R2,B,1);
+  v = await rf(); ok('рейтинг: от одного покупателя считается последняя оценка, а не все', v.people[R1][1] === 1 && Number(v.people[R1][0]) === 1, JSON.stringify(v));
+  const C = await mk(R3, R1, null); await st(R1,C,'ok'); await st(R1,C,'done'); await rate(R3,C,5);
+  v = await rf(); ok('рейтинг: два покупателя — средняя 3.0', v.people[R1][1] === 2 && Number(v.people[R1][0]) === 3, JSON.stringify(v));
+  const S = await mk(R2, null, SH1); await st(R1,S,'ok'); await st(R1,S,'done'); await rate(R2,S,5);
+  v = await rf(); ok('рейтинг: заказ страницы идёт в рейтинг страницы, а не человека', Number(v.shops[SH1][0]) === 5 && v.shops[SH1][1] === 1 && v.people[R1][1] === 2, JSON.stringify(v));
+  await db.query(`update public.orders set rated_at = now() - interval '8 days' where id=$1`,[A]);
+  ok('оценка: через неделю изменить нельзя', /нельзя изменить/.test((await rate(R2,A,2)).error||''));
+  ok('оценка: напрямую в таблицу звёзды не поставить', !!(await q(R2,`update public.orders set stars=5 where id=$1`,[A])).error);
+}
 await db.query(`insert into public.wallets (person, balance) values ($1, 0) on conflict do nothing`,[R1]);
 ok('удаление учётной записи убирает и каналы человека', !(await q(R1,`select public.account_delete('')`)).error && (await db.query(`select count(*)::int n from public.rooms where id=$1`,[CH])).rows[0].n === 0);
 
@@ -966,7 +993,7 @@ ok('удаление учётной записи убирает и каналы 
 // ---------- 00: проверочный запрос ----------
 const chkSql = fs.readFileSync('00-check.txt','utf8');
 const c1 = (await db.query(chkSql)).rows;
-ok('проверка: 45 файлов, все выполнены', c1.length === 45 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
+ok('проверка: 46 файлов, все выполнены', c1.length === 46 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
 await db.exec(`drop function public.terms_mine(); drop function public.wallet_me(); drop function public.wallet_move(uuid,numeric,text,text); drop function public.topup_request(numeric,text); drop function public.topup_cancel(bigint); drop function public.topup_paid(bigint,boolean); drop function public.boost_pay_wallet(uuid); drop function public.wallet_total(); drop table public.topups, public.wallet_tx, public.wallets cascade;`);
 const c2 = (await db.query(chkSql)).rows;
 ok('проверка видит пропуски: 21 не полностью, 20 не выполнен', c2.find(r => r['файл'] === 'файл 21')['итог'].startsWith('⚠️') && c2.find(r => r['файл'] === 'файл 21')['чего не хватает'] === 'terms_mine' && c2.find(r => r['файл'] === 'файл 20')['итог'].startsWith('❌'), JSON.stringify(c2.slice(-2)));

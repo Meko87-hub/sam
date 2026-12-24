@@ -316,7 +316,7 @@
   function openView(p, fresh) {
     viewing = p; var own = pages.indexOf(p) >= 0, pic = $('bvPic');
     pic.textContent = ''; if (p.photo) { var im = el('img'); im.src = p.photo; im.alt = ''; pic.appendChild(im); } else { pic.textContent = (p.name || 'Д').charAt(0).toUpperCase(); }
-    $('bvName').textContent = p.name; $('bvKind').textContent = NAME[p.kind] || 'Своё дело';
+    $('bvName').textContent = p.name; if (window.APP_RATING) { window.APP_RATING.place($('bvName').parentNode, 'bv', 'shop', p && p.id && !fresh ? p.id : '', $('bvName')); } $('bvKind').textContent = NAME[p.kind] || 'Своё дело';
     $('bvWhere').textContent = [p.city, p.area, MODE[p.mode]].filter(Boolean).join(' · ');
     var ad = [p.street, p.mark].filter(Boolean).join(' · '), far = window.APP_GEO && typeof p.lat === 'number' ? window.APP_GEO.far(p) : '';
     $('bvAddr').textContent = [ad, far].filter(Boolean).join(' · '); $('bvAddr').hidden = !ad && !far;
