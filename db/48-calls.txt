@@ -74,10 +74,10 @@ grant execute on function public.call_open(uuid, uuid) to authenticated;
 create or replace function public.call_list(ppeople uuid[], pshops uuid[]) returns jsonb
 language sql stable security definer set search_path = public as $$
   select jsonb_build_object(
-    'people', coalesce((select jsonb_agg(x) from (select distinct x from unnest(coalesce(ppeople, '{}'::uuid[])[1:200]) x) t
+    'people', coalesce((select jsonb_agg(x) from (select distinct x from unnest((coalesce(ppeople, '{}'::uuid[]))[1:200]) x) t
                          where auth.uid() is not null and public.call_why(auth.uid(), x, null) = ''), '[]'::jsonb),
     'shops', coalesce((select jsonb_agg(s.id) from public.shops s
-                        where auth.uid() is not null and s.id = any (coalesce(pshops, '{}'::uuid[])[1:200]) and public.call_why(auth.uid(), s.owner, s.id) = ''), '[]'::jsonb));
+                        where auth.uid() is not null and s.id = any ((coalesce(pshops, '{}'::uuid[]))[1:200]) and public.call_why(auth.uid(), s.owner, s.id) = ''), '[]'::jsonb));
 $$;
 revoke all on function public.call_list(uuid[], uuid[]) from public, anon;
 grant execute on function public.call_list(uuid[], uuid[]) to authenticated;

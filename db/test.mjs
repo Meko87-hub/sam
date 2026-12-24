@@ -1088,6 +1088,42 @@ await db.exec(m47); await db.exec(m47);
   ok('звонки: таблица правил и колонка страницы напрямую не читаются', !!(await q(R2,`select * from public.call_rules`)).error && !!(await q(R2,`select calls from public.shops`)).error && !!(await q(R2,`select public.call_why($1,$2,null)`,[R2,R3])).error);
   await db.query(`delete from public.shops where id=$1`,[S3]);
 }
+// ---------- 49: номер страницы дела ----------
+{
+  const before49 = (await db.query(`select id, owner from public.shops order by owner, created_at, id`)).rows;
+  const m49 = fs.readFileSync('49-shop-numbers.txt','utf8').replace(/notify[^;]*;/,'');
+  await db.exec(m49); await db.exec(m49);
+  const firsts = {}; before49.forEach(s => { if (!firsts[s.owner]) firsts[s.owner] = s.id; });
+  const got = (await db.query(`select s.id, s.owner, s.num, a.kind from public.shops s left join public.app_numbers a on a.num = s.num`)).rows;
+  ok('номер дела: у уже существующих — номер только у первой страницы каждого человека, вид biz', before49.length > 0 && got.every(s => (firsts[s.owner] === s.id) === (s.num !== null)) && got.filter(s => s.num).every(s => /^[1-9][0-9]{11}$/.test(s.num) && s.kind === 'biz'), JSON.stringify(got.slice(0,4)));
+  const NB = await mk('biznum@x','biznum','Хозяин'); await db.query(`update public.people set city='Мары' where id=$1`,[NB]);
+  const mk49 = async (name, city) => (await q(NB,`insert into public.shops (name, kind, city) values ($1,'shop',$2) returning id`,[name, city])).rows?.[0]?.id;
+  const s1 = await mk49('Первая','Мары'), s2 = await mk49('Вторая','Мары');
+  const no = async ids => (await q(NB,`select public.shop_numbers_of($1::uuid[]) v`,[ids])).rows[0].v;
+  let nums = await no([s1, s2]);
+  const pn = (await db.query(`select num from public.people where id=$1`,[NB])).rows[0].num;
+  ok('номер дела: первая страница получает номер своего города, вторая — нет', !!s1 && !!s2 && nums[s1] && nums[s1][0].startsWith('10161') && nums[s1][1] === 'biz' && !nums[s2], JSON.stringify(nums));
+  ok('номер дела: не совпадает с личным и не из списка основателей', nums[s1][0] !== pn && (await db.query(`select count(*)::int n from public.num_founders where part = right($1,7)`,[nums[s1][0]])).rows[0].n === 0);
+  ok('номер дела: подставить или сменить номер самому нельзя', !!(await q(NB,`update public.shops set num='101617777777' where id=$1`,[s2])).error && !!(await q(NB,`insert into public.shops (name, kind, num) values ('Хитрая','shop','101617777777')`)).error);
+  const mine49 = (await q(NB,`select public.shop_numbers_mine() v`)).rows[0].v;
+  ok('номер дела: хозяин видит, у какой страницы номер есть', mine49.free_used === true && mine49.shops.length === 2 && mine49.shops[0].num === nums[s1][0] && mine49.shops[1].num === null, JSON.stringify(mine49));
+  const sf = async (u, n) => (await q(u,`select public.shop_number_find($1) v`,[n])).rows[0].v;
+  let f49 = await sf(R2, nums[s1][0]);
+  ok('номер дела: по 12 цифрам страницу находит любой; хозяин в ответе не раскрывается', f49.length === 1 && f49[0].id === s1 && f49[0].name === 'Первая' && !('owner' in f49[0]), JSON.stringify(f49));
+  ok('номер дела: 7 цифр — только из своего города', (await sf(R2, nums[s1][0].slice(5))).length === 1 && (await sf(R1, nums[s1][0].slice(5))).length === 0);
+  ok('номер дела: по личному номеру страница дела не находится, по куску номера — тоже', (await sf(R2, pn)).length === 0 && (await sf(R2, nums[s1][0].slice(0,9))).length === 0);
+  await q(NB,`delete from public.shops where id=$1`,[s1]);
+  const s3 = await mk49('Третья','Мары'); nums = await no([s2, s3]);
+  ok('номер дела: удалили страницу — номер сгорел, новый бесплатный не выдаётся', !nums[s2] && !nums[s3] && (await sf(R2, f49[0].num)).length === 0 && (await db.query(`select count(*)::int n from public.app_numbers where num=$1`,[f49[0].num])).rows[0].n === 1);
+  const NC = await mk('biznum2@x','biznum2','Без города'); await db.query(`update public.people set city='' where id=$1`,[NC]);
+  const c1 = (await q(NC,`insert into public.shops (name, kind) values ('Без города','shop') returning id`)).rows?.[0]?.id;
+  const n0 = (await db.query(`select num from public.shops where id=$1`,[c1])).rows[0].num;
+  await q(NC,`update public.shops set city='Ашхабад' where id=$1`,[c1]); const n1 = (await db.query(`select num from public.shops where id=$1`,[c1])).rows[0].num;
+  await q(NC,`update public.shops set city='Мары' where id=$1`,[c1]); const n2 = (await db.query(`select num from public.shops where id=$1`,[c1])).rows[0].num;
+  ok('номер дела: без города — 100 00, после выбора города номер один раз меняется на городской', !!c1 && n0.startsWith('10000') && n1.startsWith('10111') && n2 === n1, JSON.stringify([n0,n1,n2]));
+  ok('номер дела: таблицы напрямую не читаются', !!(await q(R2,`select * from public.shop_num_free`)).error && !!(await q(R2,`select num from public.shops`)).error);
+  await db.query(`delete from public.shops where owner in ($1,$2)`,[NB,NC]);
+}
 await db.query(`insert into public.wallets (person, balance) values ($1, 0) on conflict do nothing`,[R1]);
 ok('удаление учётной записи убирает и каналы человека', !(await q(R1,`select public.account_delete('')`)).error && (await db.query(`select count(*)::int n from public.rooms where id=$1`,[CH])).rows[0].n === 0);
 
@@ -1095,7 +1131,7 @@ ok('удаление учётной записи убирает и каналы 
 // ---------- 00: проверочный запрос ----------
 const chkSql = fs.readFileSync('00-check.txt','utf8');
 const c1 = (await db.query(chkSql)).rows;
-ok('проверка: 48 файлов, все выполнены', c1.length === 48 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
+ok('проверка: 49 файлов, все выполнены', c1.length === 49 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
 await db.exec(`drop function public.terms_mine(); drop function public.wallet_me(); drop function public.wallet_move(uuid,numeric,text,text); drop function public.topup_request(numeric,text); drop function public.topup_cancel(bigint); drop function public.topup_paid(bigint,boolean); drop function public.boost_pay_wallet(uuid); drop function public.wallet_total(); drop table public.topups, public.wallet_tx, public.wallets cascade;`);
 const c2 = (await db.query(chkSql)).rows;
 ok('проверка видит пропуски: 21 не полностью, 20 не выполнен', c2.find(r => r['файл'] === 'файл 21')['итог'].startsWith('⚠️') && c2.find(r => r['файл'] === 'файл 21')['чего не хватает'] === 'terms_mine' && c2.find(r => r['файл'] === 'файл 20')['итог'].startsWith('❌'), JSON.stringify(c2.slice(-2)));

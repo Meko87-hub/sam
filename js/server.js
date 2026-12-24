@@ -110,6 +110,10 @@
     callRules: function () { return rpcN('call_rules_mine', {}); },
     callRuleSet: function (shop, rule) { return rpcN('call_rule_set', { pshop: shop || null, prule: rule }); },
     shopChat: function (shop) { return rpcN('shop_chat', { pshop: shop }); },
+    /* Номера страниц дел (файл базы 49) */
+    shopNumbersOf: function (ids) { return rpcN('shop_numbers_of', { pids: ids || [] }).then(function (r) { return r || {}; }); },
+    shopNumbersMine: function () { return rpcN('shop_numbers_mine', {}); },
+    shopNumberFind: function (num) { return rpcN('shop_number_find', { pnum: String(num || '').replace(/\D/g, '') }).then(function (r) { return r || []; }).catch(function (e) { if (e && e.noFn) { return []; } throw e; }); },
     numbersOf: function (ids) { return rpcN('numbers_of', { pids: ids || [] }).then(function (r) { return r || {}; }); },
     /* Человек по номеру: все 12 цифр, 7 личных (в своём городе) или короткий особый номер; иначе null */
     numberFind: function (num) { return rpcN('number_find', { pnum: String(num || '').replace(/\D/g, '') }); },

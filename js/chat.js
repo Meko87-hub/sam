@@ -173,6 +173,19 @@
         if ($('peQ').value.trim() !== q) { return; }
         var box = $('peList'); box.textContent = ''; $('peSub').textContent = 'Поиск';
         list.forEach(function (p) { box.appendChild(row(p, (p.num && window.APP_NUM ? window.APP_NUM.fmt(p.num) + ' · ' : '') + '@' + p.handle + (p.city ? ' · ' + p.city : ''), '', 0, function () { window.APP_ME.show(p); })); });
+        /* по номеру находятся и страницы дел */
+        if (byNum && SRV.shopNumberFind) {
+          SRV.shopNumberFind(digits).then(function (shops) {
+            if ($('peQ').value.trim() !== q || !shops.length) { return; }
+            shops.forEach(function (s) {
+              var r = row({ name: s.name, handle: '', photo: '' }, (window.APP_NUM ? window.APP_NUM.fmt(s.num) + ' · ' : '') + 'Страница дела' + (s.city ? ' · ' + s.city : ''), '', 0, function () {
+                SRV.shopById(s.id).then(function (full) { if (full && window.APP_BIZ) { people.hidden = true; window.APP_BIZ.view(full); } }, function () { info('Страница не открылась: нет связи с сервером.', true); });
+              });
+              r.classList.add('pe-shop'); box.appendChild(r);
+            });
+            $('peEmpty').hidden = true;
+          }).catch(function () {});
+        }
         $('peEmpty').hidden = list.length > 0; $('peEmpty').textContent = byNum ? (digits.length === 7 ? 'В вашем городе такого номера нет. Если человек из другого города, введите все 12 цифр.' : (digits.length < 12 ? 'Такого номера нет. Для обычного номера введите 7 цифр (свой город) или все 12.' : 'По этому номеру никого нет. Проверьте цифры.')) : 'Никого не нашлось. Проверьте имя: его пишут латинскими буквами, как в @meret.';
         info('');
       }).catch(function () { info('Поиск не получился: нет связи с сервером.', true); });

@@ -512,6 +512,19 @@ rows = rows.filter(function (r) { return r.id === u.id; });
           var kq = kshop(args.pshop); if (!kq) { return KNO('страница не найдена'); } if (kq.owner === ku.id) { return KNO('это ваша страница'); }
           return KOK({ chat: kchat(kq.owner), person: kman(kq.owner) });
         }
+        if (['shop_numbers_of', 'shop_numbers_mine', 'shop_number_find'].indexOf(name) >= 0) {
+          /* fake.no49 = файл 49 ещё не выполнен. Номер получает первая страница дела каждого человека. */
+          if (localStorage.getItem('fake.no49') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + name } }); }
+          var zd = db(), zu = me(), ZOK = function (v) { return Promise.resolve({ data: v, error: null }); }, zch = false, ZP = ['3916284', '6274051', '8140592', '2759310'];
+          zd.shop_num_free = zd.shop_num_free || {};
+          (zd.shops || []).forEach(function (s) { if (!s.num && !zd.shop_num_free[s.owner]) { var zo = (zd.people || []).filter(function (p) { return p.id === s.owner; })[0], zpre = zo && zo.num && zo.num.length === 12 ? zo.num.slice(0, 5) : '10111'; s.num = zpre + ZP[Object.keys(zd.shop_num_free).length % ZP.length]; zd.shop_num_free[s.owner] = s.num; zch = true; } });
+          if (zch) { put(zd); }
+          if (name === 'shop_numbers_of') { var zo2 = {}; (zd.shops || []).forEach(function (s) { if (s.num && (args.pids || []).indexOf(s.id) >= 0) { zo2[s.id] = [s.num, s.num.length === 12 ? 'biz' : 'gold']; } }); return ZOK(zo2); }
+          if (name === 'shop_numbers_mine') { return ZOK({ free_used: !!zd.shop_num_free[zu.id], shops: (zd.shops || []).filter(function (s) { return s.owner === zu.id; }).map(function (s) { return { id: s.id, num: s.num || null }; }) }); }
+          var zw = String(args.pnum || '').replace(/\D/g, ''), zme = (zd.people || []).filter(function (p) { return p.id === zu.id; })[0];
+          if (zw.length === 7) { zw = zme && zme.num && zme.num.length === 12 ? zme.num.slice(0, 5) + zw : ''; }
+          return ZOK([5, 6, 8, 9, 12].indexOf(zw.length) < 0 ? [] : (zd.shops || []).filter(function (s) { return s.num === zw; }).map(function (s) { return { id: s.id, name: s.name, kind: s.kind, city: s.city, num: s.num }; }));
+        }
         if (name === 'order_new') {
           /* fake.no45 = файл 45 ещё не выполнен */
           if (localStorage.getItem('fake.no45') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.order_new' } }); }

@@ -2812,3 +2812,10 @@ html.au-wait .au { animation: none; }
 .cr-pick.on .cr-dot::after { content: ''; position: absolute; inset: 4px; border-radius: 50%; background: #22C55E; }
 .cr-note { margin: 10px 4px 0; font-size: 13.5px; line-height: 1.4; color: #94A3B8; }
 @media (prefers-reduced-motion: reduce) { .cl-no-card { animation: none; } }
+
+/* ---------- номер страницы дела ---------- */
+.nm.biz { border-color: rgba(52,211,153,0.55); background: rgba(6,32,30,0.72); color: #A7F3D0; }
+.nm.biz.gold { border-color: #FBBF24; background: linear-gradient(135deg, #FBBF24, #F59E0B); color: #1C1300; }
+.bz-hero .nm { margin-top: 10px; }
+.bz-nonum { margin: 0; padding: 12px 14px; border-radius: 14px; border: 1px dashed rgba(148,163,184,0.35); font-size: 14px; line-height: 1.45; color: #94A3B8; }
+.bz-nonum[hidden] { display: none; }
