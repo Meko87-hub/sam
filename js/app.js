@@ -931,6 +931,7 @@
     function tap(id) { var n = $(id); if (n) { n.click(); } }
     /* Закрывает то, что сейчас сверху. Возвращает false, если закрывать нечего (мы на главном экране). */
     function back() {
+      if (window.APP_VIEW && window.APP_VIEW.back()) { return true; }
       if (window.APP_AUTH && window.APP_AUTH.back()) { return true; }
       if (window.APP_CALL && window.APP_CALL.back()) { return true; }
       if (window.APP_NUM && window.APP_NUM.back && window.APP_NUM.back()) { return true; }

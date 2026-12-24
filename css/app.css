@@ -2842,3 +2842,38 @@ html.au-wait .au { animation: none; }
 .mn-code:focus { outline: none; border-color: #7DD3FC; box-shadow: 0 0 0 3px rgba(125,211,252,0.2); }
 .bz-link { display: inline; padding: 0; border: 0; background: transparent; color: #7DD3FC; font: inherit; font-weight: 600; text-decoration: underline; }
 @media (prefers-reduced-motion: reduce) { .mn-ask-card { animation: none; } }
+
+/* ---------- фото в объявлении целиком и просмотр на весь экран ---------- */
+.fd-card .fd-photo .fd-slide:not(.wide) img.bk { display: none; }
+.ad-one .fd-photo .fd-slide img.bk { display: block !important; }
+.ad-one .fd-photo .fd-slide img.fg, .ad-one .fd-photo .fd-slide video, .ad-one .fd-photo video { object-fit: contain; }
+.ad-one .fd-photo { cursor: zoom-in; }
+.fd-full { position: absolute; left: 14px; top: 96px; z-index: 3; width: 44px; height: 44px; border: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: rgba(2,4,14,0.55); color: #fff; -webkit-tap-highlight-color: transparent; }
+.fd-clip .fd-full { top: 150px; }
+.fd-full:active { transform: scale(0.92); }
+.ad-one .fd-full, .ad-one .fd-clip .fd-full { left: auto; top: auto; right: 12px; bottom: 12px; width: 46px; height: 46px; background: rgba(2,4,14,0.66); border: 1px solid rgba(255,255,255,0.28); }
+.fv { position: fixed; inset: 0; z-index: 4200; background: #000; color: #fff; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; animation: fvIn 0.22s ease-out; }
+.fv[hidden] { display: none; }
+@keyframes fvIn { from { opacity: 0; } }
+.fv-track { position: absolute; inset: 0; display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior: contain; scrollbar-width: none; touch-action: pan-x; transform-origin: center; }
+.fv-track::-webkit-scrollbar { display: none; }
+.fv-track.lock { overflow-x: hidden; touch-action: none; }
+.fv:not(.pull) .fv-track { transition: transform 0.2s ease-out; }
+.fv-slide { position: relative; flex: 0 0 100%; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; overflow: hidden; scroll-snap-align: start; scroll-snap-stop: always; }
+.fv-slide img, .fv-slide video { max-width: 100%; max-height: 100%; width: 100%; height: 100%; object-fit: contain; }
+.fv-slide img { will-change: transform; -webkit-user-drag: none; cursor: zoom-in; }
+.fv-slide img.zoomed { cursor: grab; }
+.fv-slide img.smooth { transition: transform 0.24s ease-out; }
+.fv-top { position: absolute; left: 0; right: 0; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; padding: calc(10px + env(safe-area-inset-top)) 12px 26px 18px; background: linear-gradient(rgba(0,0,0,0.6), rgba(0,0,0,0)); pointer-events: none; transition: opacity 0.2s; }
+.fv-count { font-size: 15.5px; font-weight: 600; letter-spacing: 0.02em; text-shadow: 0 1px 6px rgba(0,0,0,0.6); }
+.fv-x { pointer-events: auto; width: 48px; height: 48px; border: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,0.14); color: #fff; }
+.fv-dots { position: absolute; left: 0; right: 0; bottom: calc(18px + env(safe-area-inset-bottom)); z-index: 2; display: flex; justify-content: center; gap: 6px; pointer-events: none; transition: opacity 0.2s; }
+.fv-dots[hidden] { display: none; }
+.fv-dots i { width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,0.38); transition: all 0.2s; }
+.fv-dots i.on { width: 18px; border-radius: 3px; background: #fff; }
+.fv-hint { position: absolute; left: 50%; bottom: calc(52px + env(safe-area-inset-bottom)); z-index: 2; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); padding: 10px 18px; border-radius: 18px; line-height: 1.4; background: rgba(15,23,42,0.82); border: 1px solid rgba(255,255,255,0.16); font-size: 13.5px; text-align: center; pointer-events: none; animation: fvIn 0.3s ease-out; }
+.fv-hint[hidden] { display: none; }
+.fv.bare .fv-top, .fv.bare .fv-dots, .fv.bare .fv-hint { opacity: 0; }
+.fv.bare .fv-x { pointer-events: none; }
+html.fv-on { overflow: hidden; }
+@media (prefers-reduced-motion: reduce) { .fv, .fv-hint { animation: none; } .fv:not(.pull) .fv-track, .fv-slide img.smooth { transition: none; } }

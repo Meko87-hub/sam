@@ -119,7 +119,7 @@
       var bg = el('div', 'fd-photo'), more = o.more || [];
       var slide = function (url, wide, lazy) {
         var sl = el('div', 'fd-slide' + (wide ? ' wide' : ''));
-        if (url && wide) { var bk = el('img', 'bk'); bk.alt = ''; bk.decoding = 'async'; if (lazy) { bk.loading = 'lazy'; } bk.src = url; sl.appendChild(bk); }
+        if (url) { var bk = el('img', 'bk'); bk.alt = ''; bk.decoding = 'async'; if (lazy) { bk.loading = 'lazy'; } bk.src = url; sl.appendChild(bk); }
         if (url) { var im = el('img', 'fg'); im.alt = ''; im.decoding = 'async'; if (lazy) { im.loading = 'lazy'; } im.src = url; sl.appendChild(im); }
         return sl;
       };
@@ -130,6 +130,19 @@
         more.forEach(function (x) { strip.appendChild(slide(x.url, !!x.wide, true)); });
         strip.addEventListener('scroll', function () { var k = Math.round(strip.scrollLeft / Math.max(1, strip.clientWidth)); cnt.textContent = (Math.min(total - 1, Math.max(0, k)) + 1) + ' / ' + total; }, { passive: true });
         bg.appendChild(strip); bg.classList.add('gal'); c.appendChild(cnt); c.classList.add('fd-many');
+      }
+      /* на весь экран: кнопка в углу фото; в открытом объявлении — ещё и касание самого фото */
+      if (window.APP_VIEW) {
+        var media = [{ url: o.photo || '', video: o.video || '' }].concat(more.map(function (x) { return { url: x.url }; }));
+        var cur = function () { var st = bg.querySelector('.fd-strip'); return st ? Math.round(st.scrollLeft / Math.max(1, st.clientWidth)) : 0; };
+        var full = function () {
+          var v = bg.querySelector('video'), was = v && !v.paused; if (v) { v.pause(); c.classList.add('held'); }
+          window.APP_VIEW.open(media, cur(), { onClose: function (k) { var st = bg.querySelector('.fd-strip'); if (st) { st.scrollLeft = k * st.clientWidth; } if (v && was && !c.closest('#adBody')) { c.classList.remove('held'); run(v); } } });
+        };
+        var fb = el('button', 'fd-full'); fb.type = 'button'; fb.setAttribute('aria-label', 'На весь экран');
+        fb.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
+        fb.addEventListener('click', function (e) { e.stopPropagation(); full(); }); bg.appendChild(fb);
+        bg.addEventListener('click', function (e) { if (!c.closest('#adBody') || e.target.closest('button')) { return; } e.stopPropagation(); full(); });
       }
       c.appendChild(bg);
     }

@@ -47,7 +47,7 @@ try:
     ok('все 8 файлов в хранилище, каждое фото до 1600 по длинной стороне и легче 1 МБ', sum(1 for k in files if k.startswith('posts:'))==8 and all(files[k][0]<1000000 for k in files) and '1600x1200' in post[0]['photo'], [post[0]['photo'],[files[k][0] for k in files]])
     A.wait_for_timeout(1200)
     g=A.evaluate("(()=>{var c=document.querySelector('.fd-many');if(!c)return null;var s=c.querySelector('.fd-strip');return {slides:s.children.length,cnt:c.querySelector('.fd-count').innerText,wide:s.querySelectorAll('.fd-slide.wide').length,bk:s.querySelectorAll('img.bk').length,w:s.clientWidth,sw:s.scrollWidth}})()")
-    ok('в ленте: 8 слайдов, счётчик «1 / 8», широкие фото с размытой подложкой', g and g['slides']==8 and g['cnt']=='1 / 8' and g['wide']==4 and g['bk']==4 and g['sw']>=g['w']*8-4, g)
+    ok('в ленте: 8 слайдов, счётчик «1 / 8», широкие фото с размытой подложкой', g and g['slides']==8 and g['cnt']=='1 / 8' and g['wide']==4 and g['bk']==8 and g['sw']>=g['w']*8-4, g)
     r=A.evaluate("(()=>{var i=document.querySelector('.fd-many .fd-slide.wide img.fg').getBoundingClientRect();return [Math.round(i.left),Math.round(i.width),innerWidth]})()")
     ok('широкое фото занимает всю ширину экрана', r[0]==0 and r[1]==r[2], r)
     A.evaluate("(()=>{document.querySelectorAll('.fd-many .fd-slide').forEach(function(sl){sl.querySelectorAll('img').forEach(function(i){i.src=sl.classList.contains('wide')?'tests/server/w.jpg':'tests/server/t.jpg'})})})()"); A.wait_for_timeout(700)
