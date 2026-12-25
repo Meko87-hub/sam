@@ -366,6 +366,12 @@
     /* страница дела, открытая с полки, при закрытии возвращает на ту же полку */
     claim: function () { if (!away) { return false; } away = false; at = 0; $('comm').hidden = false; refresh(); draw(); return true; },
     groups: function () { return G; }, placeKey: placeKey,
+    /* картинки плиток — те же, что в каталоге объявлений: раздел, сообщество (обложка или любая из его полок), подраздел */
+    pic: {
+      group: function (g) { if (!PICS[g.id]) { return ''; } if (picAt[g.id] === undefined) { picAt[g.id] = Math.floor(Math.random() * PICS[g.id]); } return picUrl(g, picAt[g.id]); },
+      com: function (c) { var h = subPics(c).have; return h.length ? subSrc(c, h.indexOf(0) >= 0 ? 0 : h[0]) : ''; },
+      sub: function (c, u) { return subSrc(c, c.u.indexOf(u) + 1); }
+    },
     /* страницу сохранили — каталог читает список дел заново, чтобы она сразу встала на выбранные полки */
     fresh: function () { at = 0; },
     /* режим каталога: true — «Поиск» (только смотреть), false — «Объявления» */
