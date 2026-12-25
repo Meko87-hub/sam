@@ -3128,3 +3128,10 @@ html.orb-open .wake-line { bottom: 292px; z-index: 31; background: transparent; 
 .dl-empty.small { margin: 18px 10px 4px; font-size: 14px; }
 .dl-others .dl-hint { margin: 8px 6px 0; text-align: left; font-size: 13px; }
 .dl-log { padding-bottom: calc(110px + env(safe-area-inset-bottom)); }
+
+/* комментарии: аватар и имя ведут на страницу человека */
+button.fd-cm-ava { padding: 0; border: 0; color: inherit; font: inherit; font-weight: 700; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+button.fd-cm-ava:active, .fd-cm-go:active { opacity: 0.6; }
+button.fd-cm-ava::after { content: ''; position: absolute; inset: -6px; }
+button.fd-cm-ava { position: relative; overflow: visible; } button.fd-cm-ava img { border-radius: 50%; }
+.fd-cm-go { cursor: pointer; }

@@ -165,6 +165,17 @@ try:
     B.screenshot(path='wip/dial_chat.png')
     nb.first.click(); B.wait_for_timeout(1100); ok('нажатие на номер в переписке открывает набор с этим номером', B.is_visible('#dialPage') and numtxt(B)=='101 11 391 6284')
     B.evaluate("window.APP_NAV.back()"); B.wait_for_timeout(200); ok('«назад» закрывает набор', B.is_hidden('#dialPage'))
+    # комментарии под публикацией: аватар и имя ведут на страницу автора комментария
+    d=D(A); pid='ad-cm'; d.setdefault('posts',[]).append({'id':pid,'author':aid,'created_at':'2026-12-24T01:00:00.000Z','hidden':False,'person':aid,'shop':None,'topic':'food','body':'Продаю комплект','city':'Ашхабад','photo':'','pics':[],'sub':'','title':'Комплект','facts':[],'price':30,'cur':'TMT'})
+    d.setdefault('post_comments',[]).append({'id':'cm-1','post':pid,'person':bid,'body':'Owadan eken','created_at':'2026-12-24T01:00:00.000Z'}); setdb(A,d)
+    A.reload(); A.wait_for_timeout(2200); A.locator('.fd-post').first.locator('.fd-cmt').click(); A.wait_for_timeout(900)
+    ok('в комментарии аватар — кнопка', A.locator('button.fd-cm-ava').count()==1 and 'Owadan' in A.inner_text('#fdSheetList'), A.inner_text('#fdSheet')[:150])
+    A.locator('.fd-cm-ava').first.click(); A.wait_for_timeout(1200)
+    ok('касание аватара: шторка закрылась, открыта страница автора комментария', A.is_hidden('#fdSheet') and A.is_visible('#pfName') and 'Айка' in A.inner_text('#pfName'), A.inner_text('#pfName'))
+    A.screenshot(path='wip/cm_page.png'); A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(800)
+    ok('«назад» возвращает к публикации', A.is_hidden('#pfName') and A.locator('.fd-post').first.is_visible())
+    A.locator('.fd-post').first.locator('.fd-cmt').click(); A.wait_for_timeout(900); A.locator('.fd-cm-go').first.click(); A.wait_for_timeout(1000)
+    ok('касание имени тоже открывает страницу', A.is_visible('#pfName') and 'Айка' in A.inner_text('#pfName'))
     ok('ошибок нет', not errs, errs)
 finally:
   srv.terminate(); print('ошибок:',bad)

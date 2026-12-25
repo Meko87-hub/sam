@@ -555,9 +555,11 @@
     $('fdSheetTitle').textContent = 'Комментарии' + (l.length ? ' · ' + l.length : '');
     if (!l.length) { box.appendChild(el('p', 'fd-sheet-empty', 'Пока никто не написал. Будьте первым — по-доброму.')); return; }
     l.forEach(function (k) {
-      var r = el('div', 'fd-cm'), who = k.who || { name: 'Человек', photo: '' }, ava = el('span', 'fd-cm-ava');
+      var r = el('div', 'fd-cm'), who = k.who || { name: 'Человек', photo: '' }, canGo = !!(who.id && window.APP_ME), ava = el(canGo ? 'button' : 'span', 'fd-cm-ava');
+      if (canGo) { ava.type = 'button'; ava.setAttribute('aria-label', 'Страница: ' + (who.name || 'человек')); }
       if (who.photo) { var im = el('img'); im.src = who.photo; im.alt = ''; ava.appendChild(im); } else { ava.textContent = String(who.name || '?').charAt(0).toUpperCase(); }
-      var t = el('div', 'fd-cm-t'); var h = el('div', 'fd-cm-h'); h.appendChild(el('strong', '', who.name || 'Человек')); h.appendChild(el('span', '', ago2(k.created_at))); t.appendChild(h); t.appendChild(el('p', '', k.body));
+      var t = el('div', 'fd-cm-t'); var h = el('div', 'fd-cm-h'); var nmB = el('strong', canGo ? 'fd-cm-go' : '', who.name || 'Человек'); h.appendChild(nmB); h.appendChild(el('span', '', ago2(k.created_at)));
+      if (canGo) { var goPage = function () { var own = me.id && who.id === me.id; closeComments(); if (own) { go('me'); } else { leave(); window.APP_ME.show(who); } }; ava.addEventListener('click', goPage); nmB.setAttribute('role', 'link'); nmB.tabIndex = 0; nmB.addEventListener('click', goPage); } t.appendChild(h); t.appendChild(el('p', '', k.body));
       var mineC = me.id && k.person === me.id, act = el('button', 'fd-cm-act', mineC || myPost ? 'Удалить' : 'Пожаловаться'); act.type = 'button';
       act.addEventListener('click', function () {
         if (mineC || myPost) { twice(act, 'Коснитесь ещё раз, чтобы удалить комментарий.', function () { SRV.removeComment(k.id).then(function (okk) { if (okk) { r.remove(); bumpC(-1); } }).catch(function () { toast('Не удалилось: нет связи.'); }); }); }
