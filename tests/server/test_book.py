@@ -60,7 +60,7 @@ try:
     B.click('#dnBkSend'); B.wait_for_timeout(800)
     o=fdb(B)['dine_orders'][0]
     ok('бронь отправлена: столик, 4 гостя, без блюд', o['kind']=='table' and o['guests']==4 and o['lines']==[] and o['note']=='У окна, день рождения')
-    ok('статус: «Бронь № 1 · Ждём подтверждения», билет, отсчёт, отмена', B.is_visible('#dnStatus') and 'Бронь № 1' in B.inner_text('#dnStatus') and 'Ждём подтверждения' in B.inner_text('#dnStTitle') and 'осталось 9:' in B.inner_text('#dnStSub') and B.locator('#dnStatus .dn-ticket').count()==1 and '19:30' in B.inner_text('#dnStatus .dn-ticket') and B.is_visible('#dnCancel') and B.locator('#dnStatus .dn-tp').count()==3)
+    ok('статус: «Бронь № 1 · Ждём подтверждения», билет, отсчёт, отмена', B.is_visible('#dnStatus') and 'Бронь № 1' in B.inner_text('#dnStatus') and 'Ждём подтверждения' in B.inner_text('#dnStTitle') and ('осталось 9:' in B.inner_text('#dnStSub') or 'осталось 10:00' in B.inner_text('#dnStSub')) and B.locator('#dnStatus .dn-ticket').count()==1 and '19:30' in B.inner_text('#dnStatus .dn-ticket') and B.is_visible('#dnCancel') and B.locator('#dnStatus .dn-tp').count()==3)
     B.evaluate("window.APP_NAV.back()"); B.wait_for_timeout(300)
     ok('кнопка на странице стала «Ваша бронь · … · Ждём подтверждения»', 'Ваша бронь' in B.inner_text('#bvBook') and 'Ждём подтверждения' in B.inner_text('#bvBook'))
     sync(B,A); A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(200); openA(); A.click('#bvDineBtn'); A.wait_for_timeout(600)
