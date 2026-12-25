@@ -3444,3 +3444,17 @@ button.fd-cm-ava { position: relative; overflow: visible; } button.fd-cm-ava img
 .dn-acts .dn-link { grid-column: 1 / -1; color: #FCA5A5; }
 .tbl.st-accepted .dn-ring { animation: none; border-color: #22C55E; background: #22C55E; position: relative; } .tbl.st-accepted .dn-ring::after { content: ''; position: absolute; left: 13px; top: 6px; width: 9px; height: 18px; border: solid #04140A; border-width: 0 4px 4px 0; transform: rotate(45deg); }
 .tbl.st-accepted .dn-hero { background: linear-gradient(135deg, rgba(34,197,94,0.22), rgba(13,148,136,0.12)); border-color: rgba(34,197,94,0.4); }
+
+/* ---------- QR-меню, стол, оценка ---------- */
+.mn-qr { width: 100%; margin-top: 10px; color: #FDE68A; border-color: rgba(251,191,36,0.45); font: inherit; font-size: 15px; font-weight: 700; }
+.dn-qrcv { width: 100%; max-width: 340px; height: auto; align-self: center; border-radius: 22px; box-shadow: 0 16px 44px rgba(0,0,0,0.5); }
+.dn-fine.left { text-align: left; margin: 2px 2px 6px; }
+.dn-tbl { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; padding: 12px 16px; border-radius: 18px; background: linear-gradient(135deg, rgba(251,191,36,0.2), rgba(249,115,22,0.08)); border: 1px solid rgba(251,191,36,0.45); }
+.dn-tbl b { font-size: 19px; color: #FDE68A; } .dn-tbl span { flex: 1; min-width: 150px; font-size: 13.5px; color: #CBD5E1; } .dn-tbl button { min-height: 36px; padding: 0; border: 0; background: transparent; color: #93C5FD; font: inherit; font-size: 13.5px; font-weight: 600; }
+.dn-tno { flex: 0 0 auto; padding: 5px 12px; border-radius: 10px; background: linear-gradient(135deg, #FBBF24, #F97316); color: #1C1002; font-style: normal; font-size: 15px; font-weight: 800; }
+.dn-rate { margin: 6px 0 0; } .dn-rate textarea { margin-top: 4px; } .dn-rate .dn-link { align-self: flex-start; min-height: 36px; padding: 0; }
+.dn-zbox { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; padding: 14px; border-radius: 18px; border: 1px solid rgba(148,163,184,0.16); background: rgba(15,23,52,0.6); }
+.dn-zbox > b { font-size: 16px; } .dn-zbox > span { font-size: 13.5px; line-height: 1.35; color: #94A3B8; }
+.dn-zadd { display: flex; gap: 8px; } .dn-zadd input { flex: 1; min-width: 0; height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid rgba(148,163,184,0.28); background: rgba(15,23,52,0.8); color: #F1F5F9; font: inherit; font-size: 15px; }
+.dn-zone-line { margin: 0; } .dn-zone { display: inline-block; padding: 6px 12px; border-radius: 10px; background: rgba(56,189,248,0.18); border: 1px solid rgba(56,189,248,0.4); color: #BAE6FD; font-style: normal; font-size: 14px; font-weight: 700; }
+.dn-stat .dn-zone-line { text-align: center; margin-top: 4px; }

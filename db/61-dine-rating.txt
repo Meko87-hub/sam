@@ -1,0 +1,162 @@
+-- СЭМ: оценка заведения после заказа или брони и зоны зала для брони.
+-- Зоны зала: заведение само перечисляет свои зоны — «Общий зал», «Для курящих», «Терраса», «VIP-кабинка» и другие (до 8).
+-- Гость при брони выбирает зону или оставляет «Любая»; заведение видит выбранную зону на карточке брони.
+-- Далее — оценка.
+-- Оценить может только гость и только по выданному заказу или состоявшейся брони: накрутить оценку без настоящего визита нельзя.
+-- Оценка от 1 до 5 и несколько слов. Слова видит только заведение; всем виден общий рейтинг страницы.
+-- В рейтинге от каждого гостя считается одна, последняя оценка — вместе с оценками за покупки через корзину (файл 46).
+-- Изменить оценку можно в течение 7 дней.
+-- Выполнять после файла 60. Можно запускать повторно.
+
+alter table public.dine_orders add column if not exists stars smallint check (stars between 1 and 5);
+alter table public.dine_orders add column if not exists rate_note text check (char_length(rate_note) <= 200);
+alter table public.dine_orders add column if not exists rated_at timestamptz;
+create index if not exists dine_orders_rated on public.dine_orders (shop) where stars is not null;
+
+create or replace function public.dine_json(o public.dine_orders, owner_view boolean) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('id', o.id, 'num', o.num, 'shop', o.shop, 'created_at', o.created_at, 'kind', o.kind, 'want_at', o.want_at, 'guests', o.guests,
+    'note', o.note, 'lines', o.lines, 'status', o.status, 'status_at', o.status_at, 'expires_at', o.expires_at, 'why', o.why, 'now', now(),
+    'stars', o.stars, 'rate_note', o.rate_note, 'rated_at', o.rated_at)
+  || case when owner_view then jsonb_build_object('buyer', jsonb_build_object('id', o.buyer,
+        'name', coalesce((select p.name from public.people p where p.id = o.buyer), 'Гость'),
+        'handle', coalesce((select p.handle from public.people p where p.id = o.buyer), ''),
+        'done', (select count(*) from public.dine_orders x where x.buyer = o.buyer and x.status = 'done'),
+        'noshow', (select count(*) from public.dine_orders x where x.buyer = o.buyer and x.status = 'noshow')))
+     else jsonb_build_object('shop_name', coalesce((select s.name from public.shops s where s.id = o.shop), '')) end;
+$$;
+
+-- Поставить или изменить оценку
+create or replace function public.dine_rate(i bigint, st integer, n text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare o public.dine_orders;
+begin
+  select * into o from public.dine_orders where id = i and buyer = auth.uid();
+  if o.id is null then raise exception 'Заказ не найден.'; end if;
+  if o.status <> 'done' then raise exception 'Оценить можно только выданный заказ или состоявшуюся бронь.'; end if;
+  if st is null or st < 1 or st > 5 then raise exception 'Оценка от 1 до 5.'; end if;
+  if o.rated_at is not null and o.rated_at < now() - interval '7 days' then raise exception 'Оценку уже нельзя изменить.'; end if;
+  update public.dine_orders set stars = st, rate_note = nullif(left(btrim(coalesce(n, '')), 200), ''), rated_at = coalesce(rated_at, now()) where id = i returning * into o;
+  return public.dine_json(o, false);
+end $$;
+revoke all on function public.dine_rate(bigint, integer, text) from public, anon, authenticated;
+grant execute on function public.dine_rate(bigint, integer, text) to authenticated;
+
+-- Рейтинги людей и страниц: к оценкам за покупки добавлены оценки за заказы по меню и брони
+do $$
+begin
+  if to_regclass('public.orders') is null or not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'orders' and column_name = 'stars') then
+    raise notice 'Файл 46 ещё не выполнен: общий рейтинг появится после него.'; return;
+  end if;
+  execute $f$
+    create or replace function public.ratings_for(ppeople uuid[], pshops uuid[]) returns jsonb
+    language sql stable security definer set search_path = public as $q$
+      with last_p as (
+        select distinct on (seller, buyer) seller, stars from public.orders
+        where stars is not null and shop is null and seller = any(coalesce(ppeople, '{}')) order by seller, buyer, rated_at desc
+      ), all_s as (
+        select shop, buyer, stars, rated_at from public.orders where stars is not null and shop = any(coalesce(pshops, '{}'))
+        union all
+        select shop, buyer, stars::int, rated_at from public.dine_orders where stars is not null and shop = any(coalesce(pshops, '{}'))
+      ), last_s as (
+        select distinct on (shop, buyer) shop, stars from all_s order by shop, buyer, rated_at desc
+      )
+      select jsonb_build_object(
+        'people', coalesce((select jsonb_object_agg(seller, jsonb_build_array(a, n)) from (select seller, round(avg(stars)::numeric, 1) a, count(*) n from last_p group by seller) x), '{}'::jsonb),
+        'shops', coalesce((select jsonb_object_agg(shop, jsonb_build_array(a, n)) from (select shop, round(avg(stars)::numeric, 1) a, count(*) n from last_s group by shop) y), '{}'::jsonb));
+    $q$;
+  $f$;
+end $$;
+
+-- ===== зоны зала =====
+alter table public.dine_cfg add column if not exists zones text[] not null default '{}';
+alter table public.dine_orders add column if not exists zone text not null default '';
+alter table public.dine_orders drop constraint if exists dine_orders_zone_ok;
+alter table public.dine_orders add constraint dine_orders_zone_ok check (char_length(zone) <= 30);
+
+-- заказ глазами гостя и заведения: добавлена зона (оценка — выше в этом же файле)
+create or replace function public.dine_json(o public.dine_orders, owner_view boolean) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('id', o.id, 'num', o.num, 'shop', o.shop, 'created_at', o.created_at, 'kind', o.kind, 'want_at', o.want_at, 'guests', o.guests,
+    'note', o.note, 'lines', o.lines, 'status', o.status, 'status_at', o.status_at, 'expires_at', o.expires_at, 'why', o.why, 'now', now(),
+    'stars', o.stars, 'rate_note', o.rate_note, 'rated_at', o.rated_at, 'zone', o.zone)
+  || case when owner_view then jsonb_build_object('buyer', jsonb_build_object('id', o.buyer,
+        'name', coalesce((select p.name from public.people p where p.id = o.buyer), 'Гость'),
+        'handle', coalesce((select p.handle from public.people p where p.id = o.buyer), ''),
+        'done', (select count(*) from public.dine_orders x where x.buyer = o.buyer and x.status = 'done'),
+        'noshow', (select count(*) from public.dine_orders x where x.buyer = o.buyer and x.status = 'noshow')))
+     else jsonb_build_object('shop_name', coalesce((select s.name from public.shops s where s.id = o.shop), '')) end;
+$$;
+
+-- Хозяин задаёт зоны зала
+create or replace function public.dine_zones_set(s uuid, z text[]) returns text[]
+language plpgsql security definer set search_path = public as $$
+declare res text[] := '{}'; x text; v text;
+begin
+  if not exists (select 1 from public.shops where id = s and owner = auth.uid()) then raise exception 'Страница не найдена.'; end if;
+  foreach x in array coalesce(z, '{}') loop
+    v := btrim(regexp_replace(coalesce(x, ''), '\s+', ' ', 'g'));
+    if v = '' then continue; end if;
+    if char_length(v) > 30 then raise exception 'Название зоны: не больше 30 знаков.'; end if;
+    if not exists (select 1 from unnest(res) r where lower(r) = lower(v)) then res := res || v; end if;
+  end loop;
+  if coalesce(array_length(res, 1), 0) > 8 then raise exception 'Не больше 8 зон.'; end if;
+  insert into public.dine_cfg (shop, zones) values (s, res) on conflict (shop) do update set zones = excluded.zones;
+  return res;
+end $$;
+
+create or replace function public.dine_info(s uuid) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); mine boolean; act public.dine_orders; bk public.dine_orders;
+begin
+  perform public.dine_tick();
+  select (owner = me) into mine from public.shops where id = s;
+  select * into act from public.dine_orders where shop = s and buyer = me and kind <> 'table' and status in ('new', 'accepted', 'ready') order by id desc limit 1;
+  select * into bk from public.dine_orders where shop = s and buyer = me and kind = 'table' and status in ('new', 'accepted') order by id desc limit 1;
+  return jsonb_build_object('accept', coalesce((select accept from public.dine_cfg where shop = s), false), 'book', coalesce((select book from public.dine_cfg where shop = s), false),
+    'zones', coalesce((select to_jsonb(zones) from public.dine_cfg where shop = s), '[]'::jsonb), 'mine', coalesce(mine, false),
+    'fresh', case when mine then (select count(*) from public.dine_orders where shop = s and status = 'new') else 0 end,
+    'active', case when act.id is null then null else public.dine_json(act, false) end,
+    'booking', case when bk.id is null then null else public.dine_json(bk, false) end);
+end $$;
+
+create or replace function public.dine_list(s uuid) returns jsonb
+language plpgsql security definer set search_path = public as $$
+begin
+  if not exists (select 1 from public.shops where id = s and owner = auth.uid()) then raise exception 'Страница не найдена.'; end if;
+  perform public.dine_tick();
+  return jsonb_build_object('accept', coalesce((select accept from public.dine_cfg where shop = s), false), 'book', coalesce((select book from public.dine_cfg where shop = s), false),
+    'zones', coalesce((select to_jsonb(zones) from public.dine_cfg where shop = s), '[]'::jsonb),
+    'list', coalesce((select jsonb_agg(public.dine_json(o, true) order by o.id desc) from (
+      (select * from public.dine_orders where shop = s and status in ('new', 'accepted', 'ready') order by id desc limit 100)
+      union all (select * from public.dine_orders where shop = s and status not in ('new', 'accepted', 'ready') order by id desc limit 40)) o), '[]'::jsonb));
+end $$;
+
+-- Бронь с выбором зоны (z пусто — любая)
+drop function if exists public.dine_book(uuid, timestamptz, integer, text);
+create or replace function public.dine_book(s uuid, w timestamptz, g integer, n text, z text default '') returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); own uuid; o public.dine_orders; vn text := btrim(coalesce(n, '')); vz text := btrim(coalesce(z, ''));
+begin
+  if me is null then raise exception 'нужен вход'; end if;
+  perform public.dine_tick();
+  select owner into own from public.shops where id = s;
+  if own is null then raise exception 'Страница не найдена.'; end if;
+  if own = me then raise exception 'Это ваша страница: бронировать у себя не нужно.'; end if;
+  if not coalesce((select book from public.dine_cfg where shop = s), false) then raise exception 'Заведение сейчас не принимает бронь.'; end if;
+  if w is null or w < now() + interval '15 minutes' or w > now() + interval '30 days' then raise exception 'Выберите время: не раньше чем через 15 минут и не позже чем через 30 дней.'; end if;
+  if coalesce(g, 0) < 1 or g > 30 then raise exception 'Укажите, сколько будет гостей: от 1 до 30.'; end if;
+  if char_length(vn) > 200 then raise exception 'Пожелания: не больше 200 знаков.'; end if;
+  if vz <> '' and not exists (select 1 from public.dine_cfg c where c.shop = s and vz = any (c.zones)) then raise exception 'Такой зоны у заведения больше нет. Выберите другую.'; end if;
+  if exists (select 1 from public.dine_orders where shop = s and buyer = me and kind = 'table' and status in ('new', 'accepted')) then raise exception 'У вас уже есть бронь в этом заведении. Отмените её, чтобы сделать новую.'; end if;
+  if (select count(*) from public.dine_orders where buyer = me and kind = 'table' and status in ('new', 'accepted')) >= 3 then raise exception 'У вас уже три брони. Сначала отмените лишнюю.'; end if;
+  perform pg_advisory_xact_lock(hashtext('dine:' || s::text));
+  insert into public.dine_orders (shop, buyer, num, kind, want_at, guests, note, lines, expires_at, zone)
+    values (s, me, coalesce((select max(num) from public.dine_orders where shop = s), 0) + 1, 'table', w, g, vn, '[]'::jsonb, now() + interval '10 minutes', vz) returning * into o;
+  return public.dine_json(o, false);
+end $$;
+
+revoke all on function public.dine_zones_set(uuid, text[]), public.dine_book(uuid, timestamptz, integer, text, text) from public, anon, authenticated;
+grant execute on function public.dine_zones_set(uuid, text[]), public.dine_book(uuid, timestamptz, integer, text, text) to authenticated;
+
+notify pgrst, 'reload schema';

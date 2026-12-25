@@ -111,6 +111,7 @@
     var body = $('meBody'), y = body.scrollTop, groups = byCat(); body.textContent = '';
     body.appendChild(el('p', 'pv-lead', has ? 'Гости видят меню на вашей странице. Блюдо закончилось — выключите его одним касанием, удалять не нужно.' : 'Соберите меню: гости увидят его на вашей странице с фото и ценами. Начните с самых ходовых блюд — остальное добавите позже.'));
     var add = el('button', 'pf-main mn-add', '+ Добавить блюдо'); add.type = 'button'; add.id = 'meAdd'; add.addEventListener('click', function () { openForm(null, lastCat); }); body.appendChild(add);
+    if (has && OR() && OR().qr) { var qb = el('button', 'pf-ghost mn-qr', 'QR-меню на стол'); qb.type = 'button'; qb.id = 'meQr'; qb.addEventListener('click', function () { OR().qr(page); }); body.appendChild(qb); }
     if (has) { var offN = menu.items.filter(function (d) { return d.off; }).length; body.appendChild(el('p', 'me-sum', many(menu.items.length, 'позиция', 'позиции', 'позиций') + ' · ' + many(groups.length, 'раздел', 'раздела', 'разделов') + (offN ? ' · закончилось: ' + offN : ''))); }
     groups.forEach(function (g, gi) {
       var h = el('div', 'me-cat'); h.appendChild(el('b', '', g.name));
