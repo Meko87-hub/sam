@@ -31,7 +31,7 @@ try:
             B.evaluate("window.APP_NAV.back()"); B.wait_for_timeout(120)
         B.evaluate("document.getElementById('meBtn').click()"); B.wait_for_timeout(300); B.evaluate("window.APP_SETTINGS.open()"); B.wait_for_timeout(400); B.click('#stNums'); B.wait_for_timeout(900)
     openNums()
-    ok('«Мои номера»: личный номер виден, именных нет — честная подсказка про витрину', B.is_visible('#myNums') and '482 7355' in B.inner_text('#mnPersonal') and B.is_visible('#mnEmpty') and 'скоро' in B.inner_text('#mnEmpty'), B.inner_text('#mnBody')[:200])
+    ok('«Мои номера»: личный номер виден, именных нет — честная подсказка про витрину', B.is_visible('#myNums') and '482 7355' in B.inner_text('#mnPersonal') and B.is_visible('#mnEmpty') and 'витрине' in B.inner_text('#mnEmpty') and B.is_visible('#mnShop'), B.inner_text('#mnBody')[:200])
     B.screenshot(path='/home/claude/wip/mn_empty.png')
     # почта, две страницы дел и именной номер, записанный владельцем базы
     u=json.loads(B.evaluate("k=>localStorage.getItem(k)",KEY)); u['email']='ayna@mail.tm'; B.evaluate("([k,v])=>localStorage.setItem(k,v)",[KEY,json.dumps(u)])
