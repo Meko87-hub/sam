@@ -1,0 +1,131 @@
+-- СЭМ: тихие часы и «Семья и близкие» для личных звонков.
+-- Тихие часы: в это время на личную страницу не дозвониться — человеку можно только написать.
+-- «Семья и близкие»: до 20 человек из друзей и подписок, которые дозваниваются всегда — и в тихие часы,
+-- и когда звонки открыты только близким. Если звонки отключены совсем («Никто»), не дозвонится никто.
+-- Блокировка сильнее всего. На страницы дел это не влияет: у них свои часы (файл 51).
+-- Выполнять после файла 54. Можно запускать повторно.
+
+alter table public.call_rules add column if not exists quiet_from smallint check (quiet_from between 0 and 1439);
+alter table public.call_rules add column if not exists quiet_to smallint check (quiet_to between 0 and 1439);
+alter table public.call_rules add column if not exists quiet_tz text;
+
+create table if not exists public.call_family (
+  owner uuid not null references auth.users (id) on delete cascade,
+  person uuid not null references public.people (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (owner, person)
+);
+alter table public.call_family enable row level security;
+revoke all on public.call_family from public, anon, authenticated;
+
+-- Тихие часы человека для показа: { from: '22:00', to: '08:00', tz, now } или null.
+create or replace function public.quiet_json(pid uuid) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select case when c.quiet_from is null then null else jsonb_build_object(
+    'from', to_char(c.quiet_from / 60, 'FM00') || ':' || to_char(c.quiet_from % 60, 'FM00'),
+    'to', to_char(c.quiet_to / 60, 'FM00') || ':' || to_char(c.quiet_to % 60, 'FM00'), 'tz', c.quiet_tz,
+    'now', public.shop_calls_open(c.quiet_from, c.quiet_to, '{1,2,3,4,5,6,7}'::smallint[], c.quiet_tz, now())) end
+  from (select 1) x left join public.call_rules c on c.id = pid;
+$$;
+revoke all on function public.quiet_json(uuid) from public, anon, authenticated;
+
+-- Можно ли позвонить (замена функции из файла 51): добавлены тихие часы ('quiet') и «Семья и близкие».
+create or replace function public.call_why(pfrom uuid, pto uuid, pshop uuid) returns text
+language plpgsql stable security definer set search_path = public as $$
+declare c public.call_rules; r text; s public.shops;
+begin
+  if pfrom is null or pto is null or pfrom = pto then return 'none'; end if;
+  if exists (select 1 from public.blocks b where (b.blocker = pto and b.blocked = pfrom) or (b.blocker = pfrom and b.blocked = pto)) then return 'block'; end if;
+  if pshop is not null then
+    select * into s from public.shops where id = pshop;
+    if s.id is null or s.owner <> pto then return 'shop'; end if;
+    if s.calls <> 'all' then return 'shop_none'; end if;
+    if not public.shop_calls_open(s.call_from, s.call_to, s.call_days, s.call_tz, now()) then return 'shop_hours'; end if;
+    return '';
+  end if;
+  select * into c from public.call_rules where id = pto;
+  r := coalesce(c.rule, 'near');
+  if r = 'none' then return 'none'; end if;
+  if exists (select 1 from public.call_family f where f.owner = pto and f.person = pfrom) then return ''; end if;
+  if r = 'near' and not (exists (select 1 from public.friends f where f.ok and ((f.who = pto and f.whom = pfrom) or (f.who = pfrom and f.whom = pto)))
+     or exists (select 1 from public.follows w where w.who = pto and w.person = pfrom)) then return 'near'; end if;
+  if c.quiet_from is not null and public.shop_calls_open(c.quiet_from, c.quiet_to, '{1,2,3,4,5,6,7}'::smallint[], c.quiet_tz, now()) then return 'quiet'; end if;
+  return '';
+end $$;
+revoke all on function public.call_why(uuid, uuid, uuid) from public, anon, authenticated;
+
+-- Я хочу позвонить (замена функции из файла 51): при отказе из-за тихих часов в ответе есть сами часы.
+create or replace function public.call_open(pperson uuid, pshop uuid) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); o uuid; why text; s public.shops;
+begin
+  if me is null then raise exception 'нужно войти'; end if;
+  if pshop is not null then select * into s from public.shops where id = pshop; o := s.owner; else o := pperson; end if;
+  if o is null then return jsonb_build_object('ok', false, 'why', 'gone'); end if;
+  if o = me then return jsonb_build_object('ok', false, 'why', 'self'); end if;
+  if not exists (select 1 from public.people where id = me) then return jsonb_build_object('ok', false, 'why', 'nopage'); end if;
+  if not exists (select 1 from public.people where id = o) then return jsonb_build_object('ok', false, 'why', 'gone'); end if;
+  why := public.call_why(me, o, pshop);
+  if why <> '' then return jsonb_build_object('ok', false, 'why', why,
+    'hours', case when why = 'shop_hours' then public.shop_hours_json(s) else null end,
+    'quiet', case when why = 'quiet' then public.quiet_json(o) else null end); end if;
+  return jsonb_build_object('ok', true, 'why', '', 'chat', public.open_chat(o), 'person', public.call_man(o));
+end $$;
+revoke all on function public.call_open(uuid, uuid) from public, anon;
+grant execute on function public.call_open(uuid, uuid) to authenticated;
+
+-- Мои правила (замена функции из файла 51): добавлены тихие часы и список «Семья и близкие».
+create or replace function public.call_rules_mine() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object(
+    'personal', coalesce((select c.rule from public.call_rules c where c.id = auth.uid()), 'near'),
+    'quiet', public.quiet_json(auth.uid()),
+    'family', coalesce((select jsonb_agg(public.call_man(f.person) order by f.created_at) from public.call_family f where f.owner = auth.uid()), '[]'::jsonb),
+    'shops', coalesce((select jsonb_agg(jsonb_build_object('id', s.id, 'name', s.name, 'rule', s.calls, 'hours', public.shop_hours_json(s)) order by s.created_at) from public.shops s where s.owner = auth.uid()), '[]'::jsonb));
+$$;
+revoke all on function public.call_rules_mine() from public, anon;
+grant execute on function public.call_rules_mine() to authenticated;
+
+-- Задать мои тихие часы. pfrom и pto — «ЧЧ:ММ»; оба пустые — тихих часов нет. ptz — часовой пояс моего телефона.
+create or replace function public.call_quiet_set(pfrom text, pto text, ptz text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); f int; t int;
+begin
+  if me is null then raise exception 'нужно войти'; end if;
+  insert into public.call_rules (id) values (me) on conflict (id) do nothing;
+  if coalesce(pfrom, '') = '' and coalesce(pto, '') = '' then
+    update public.call_rules set quiet_from = null, quiet_to = null, quiet_tz = null, updated_at = now() where id = me;
+  else
+    if pfrom !~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' or pto !~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' then raise exception 'время — в виде ЧЧ:ММ'; end if;
+    f := split_part(pfrom, ':', 1)::int * 60 + split_part(pfrom, ':', 2)::int; t := split_part(pto, ':', 1)::int * 60 + split_part(pto, ':', 2)::int;
+    if f = t then raise exception 'начало и конец совпадают'; end if;
+    if ptz is null or not exists (select 1 from pg_timezone_names z where z.name = ptz) then raise exception 'неизвестный часовой пояс'; end if;
+    update public.call_rules set quiet_from = f, quiet_to = t, quiet_tz = ptz, updated_at = now() where id = me;
+  end if;
+  return coalesce(public.quiet_json(me), 'null'::jsonb);
+end $$;
+revoke all on function public.call_quiet_set(text, text, text) from public, anon;
+grant execute on function public.call_quiet_set(text, text, text) to authenticated;
+
+-- Добавить человека в «Семья и близкие» или убрать. Добавить можно друга или того, на кого я подписан. Не больше 20.
+create or replace function public.call_family_set(pperson uuid, pon boolean) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid();
+begin
+  if me is null then raise exception 'нужно войти'; end if;
+  if not coalesce(pon, false) then
+    delete from public.call_family where owner = me and person = pperson;
+  else
+    if pperson is null or pperson = me or not exists (select 1 from public.people where id = pperson) then raise exception 'человек не найден'; end if;
+    if exists (select 1 from public.blocks b where (b.blocker = me and b.blocked = pperson) or (b.blocker = pperson and b.blocked = me)) then raise exception 'человек не найден'; end if;
+    if not (exists (select 1 from public.friends f where f.ok and ((f.who = me and f.whom = pperson) or (f.who = pperson and f.whom = me)))
+       or exists (select 1 from public.follows w where w.who = me and w.person = pperson)) then raise exception 'сначала добавьте человека в друзья или подпишитесь'; end if;
+    if (select count(*) from public.call_family where owner = me) >= 20 and not exists (select 1 from public.call_family where owner = me and person = pperson) then raise exception 'в списке уже 20 человек'; end if;
+    insert into public.call_family (owner, person) values (me, pperson) on conflict do nothing;
+  end if;
+  return coalesce((select jsonb_agg(public.call_man(f.person) order by f.created_at) from public.call_family f where f.owner = me), '[]'::jsonb);
+end $$;
+revoke all on function public.call_family_set(uuid, boolean) from public, anon;
+grant execute on function public.call_family_set(uuid, boolean) to authenticated;
+
+notify pgrst, 'reload schema';

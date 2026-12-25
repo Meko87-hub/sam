@@ -184,7 +184,7 @@
     /* звонок из переписки: сначала спрашиваем сервер, принимает ли человек звонки от меня */
     if (!opt.checked && SRV.callOpen) {
       if (asking) { return; } asking = true;
-      SRV.callOpen(other.id, null).then(function (r) { asking = false; if (r && r.ok === false) { refuse(r.why, other, null, true); return; } start(chatInfo, video, { checked: true }); },
+      SRV.callOpen(other.id, null).then(function (r) { asking = false; if (r && r.ok === false) { refuse(r.why, other, null, true, r.quiet); return; } start(chatInfo, video, { checked: true }); },
         function () { asking = false; start(chatInfo, video, { checked: true }); });   // базы 48 ещё нет или нет связи — как раньше
       return;
     }
@@ -301,7 +301,7 @@
       if (window.APP_CHAT && !window.APP_CHAT.chatWith(person.id)) { window.APP_CHAT.reload().then(go, go); } else { go(); }
     };
     SRV.callOpen(t.person ? t.person.id : null, t.shop ? t.shop.id : null).then(function (r) {
-      if (!r || !r.ok) { asking = false; refuse(r && r.why, t.person || null, t.shop || null, false, r && r.hours); return; }
+      if (!r || !r.ok) { asking = false; refuse(r && r.why, t.person || null, t.shop || null, false, r && (r.hours || r.quiet)); return; }
       begin(r.chat, r.person);
     }).catch(function (e) {
       if (e && e.noFn && t.person) { SRV.openChat(t.person.id).then(function (id) { begin(id, t.person); }, function () { asking = false; toast('Не получилось позвонить. Проверьте связь.'); }); return; }
@@ -322,6 +322,7 @@
     none: ['Звонки отключены', 'Этот человек отключил звонки. Напишите ему — сообщение дойдёт сразу.'],
     shop_none: ['Страница не принимает звонки', 'Напишите сообщение — вам ответят в переписке.'],
     shop_hours: ['Сейчас не время звонков', 'Напишите сообщение — вам ответят в переписке.'],
+    quiet: ['Сейчас тихие часы', 'Этот человек сейчас не принимает звонки. Напишите ему — сообщение дойдёт сразу.'],
     block: ['Позвонить нельзя', 'Позвонить этому человеку не получится.'],
     nopage: ['Сначала заполните страницу', 'Чтобы звонить, укажите на своей странице имя и @имя.'],
     gone: ['Позвонить нельзя', 'Эта страница больше не существует.'], self: ['Это ваша страница', 'Себе позвонить нельзя.']
@@ -340,7 +341,8 @@
   function tzNote(h) { return h && h.tz && h.tz !== myTz() ? ' Время указано местное для страницы.' : ''; }
   var noBox = null;
   function refuse(why, person, shop, inChat, hours) {
-    var w = WHY[why] || WHY.gone, canWrite = !inChat && (why === 'near' || why === 'none' || why === 'shop_none' || why === 'shop_hours') && (person || shop);
+    var w = WHY[why] || WHY.gone, canWrite = !inChat && (why === 'near' || why === 'none' || why === 'quiet' || why === 'shop_none' || why === 'shop_hours') && (person || shop);
+    if (why === 'quiet' && hours && hours.from) { w = [w[0], 'Этот человек не принимает звонки с ' + clock(hours.from) + ' до ' + clock(hours.to) + '.' + tzNote(hours).replace('для страницы', 'для него') + ' Напишите ему — сообщение дойдёт сразу.']; }
     if (why === 'shop_hours' && hours) { w = [w[0], 'Страница принимает звонки ' + hoursText(hours) + '.' + tzNote(hours) + ' Напишите сообщение — вам ответят в переписке.']; }
     if (!noBox) {
       noBox = el('section', 'cl-no'); noBox.id = 'callNoBox'; noBox.hidden = true; noBox.setAttribute('role', 'dialog'); noBox.setAttribute('aria-modal', 'true');
@@ -350,7 +352,7 @@
       x.addEventListener('click', function () { noBox.hidden = true; });
       noBox.addEventListener('click', function (e) { if (e.target === noBox) { noBox.hidden = true; } });
     }
-    $('callNoH').textContent = w[0]; $('callNoP').textContent = inChat && (why === 'near' || why === 'none') ? w[1].replace(/ Напишите ему.*$/, ' Напишите ему здесь, в переписке.') : w[1];
+    $('callNoH').textContent = w[0]; $('callNoP').textContent = inChat && (why === 'near' || why === 'none' || why === 'quiet') ? w[1].replace(/ Напишите ему.*$/, ' Напишите ему здесь, в переписке.') : w[1];
     var wb = $('callNoWrite'); wb.hidden = !canWrite; wb.onclick = function () { noBox.hidden = true; write(person, shop); };
     $('callNoOk').className = canWrite ? 'cl-no-x' : 'cl-no-main';
     noBox.hidden = false;
@@ -403,6 +405,18 @@
         rows[x[0]] = r; card.appendChild(r);
       });
       paint(); b.appendChild(card);
+      /* тихие часы и «Семья и близкие» — когда в базе есть файл 55 */
+      if (Object.prototype.hasOwnProperty.call(s, 'quiet')) {
+        var qc = el('div', 'pv-card cr-extra');
+        var qr = el('button', 'pv-row cr-hours'); qr.type = 'button'; qr.id = 'crQuiet'; var qt = el('span', 'pv-txt'), qv = el('span', ''); qt.appendChild(el('b', '', 'Тихие часы')); qt.appendChild(qv); qr.appendChild(qt); qr.appendChild(el('i', 'cr-go', '›'));
+        var qshow = function () { qv.textContent = s.quiet ? 'Не звонить с ' + clock(s.quiet.from) + ' до ' + clock(s.quiet.to) : 'Выключены: звонить можно в любое время'; };
+        qshow(); qr.addEventListener('click', function () { editQuiet(s, qshow); }); qc.appendChild(qr);
+        var fr = el('button', 'pv-row cr-hours'); fr.type = 'button'; fr.id = 'crFamily'; var ft = el('span', 'pv-txt'), fv = el('span', ''); ft.appendChild(el('b', '', 'Семья и близкие')); ft.appendChild(fv); fr.appendChild(ft); fr.appendChild(el('i', 'cr-go', '›'));
+        var fshow = function () { var f = s.family || []; fv.textContent = f.length ? f.slice(0, 3).map(function (p) { return p.name || '@' + p.handle; }).join(', ') + (f.length > 3 ? ' и ещё ' + (f.length - 3) : '') : 'Никого: добавьте тех, кто дозвонится всегда'; };
+        fshow(); fr.addEventListener('click', function () { family(s, fshow); }); qc.appendChild(fr);
+        b.appendChild(qc);
+        b.appendChild(el('p', 'cr-note', 'Близкие дозваниваются и в тихие часы. Если выбрано «Никто», не дозвонится никто.'));
+      }
       if ((s.shops || []).length) {
         b.appendChild(el('h4', 'cr-h', s.shops.length > 1 ? 'Страницы дел' : 'Страница дела'));
         var sc = el('div', 'pv-card');
@@ -427,6 +441,76 @@
         b.appendChild(el('p', 'cr-note', 'Звонок по странице дела приходит вам с пометкой, по какой странице звонят.'));
       }
     }).catch(function (e) { wait.remove(); b.appendChild(el('p', 'pv-lead', e && e.noFn ? 'Чтобы эта настройка заработала, выполните в базе файл «48 — кто может звонить».' : 'Не получилось загрузить. Проверьте связь.')); });
+  }
+  /* ---------- окно «Тихие часы» ---------- */
+  function editQuiet(s, done) {
+    var a = $('crQuietBox'); if (!a) { a = el('div', 'mn-ask'); a.id = 'crQuietBox'; rl.appendChild(a); }
+    a.textContent = ''; a.hidden = false; var card = el('div', 'mn-ask-card cr-hcard'); a.appendChild(card); a.onclick = function (e) { if (e.target === a) { a.hidden = true; } };
+    var h = s.quiet, off = !h;
+    card.appendChild(el('h3', '', 'Тихие часы')); card.appendChild(el('p', '', 'В это время вам не дозвонятся — только напишут. Сообщения приходят как обычно. Близкие дозваниваются всегда.'));
+    var modes = el('div', 'cr-modes'), mOff = el('button', 'cr-mode', 'Выключены'), mOn = el('button', 'cr-mode', 'По часам'); mOff.type = 'button'; mOn.type = 'button'; mOff.id = 'qtOff'; mOn.id = 'qtOn'; modes.appendChild(mOff); modes.appendChild(mOn); card.appendChild(modes);
+    var box = el('div', 'cr-hbox'), times = el('div', 'cr-times'), tf = el('input', 'cr-time'), tt = el('input', 'cr-time'); tf.type = 'time'; tt.type = 'time'; tf.id = 'qtFrom'; tt.id = 'qtTo'; tf.value = h ? h.from : '22:00'; tt.value = h ? h.to : '08:00'; tf.setAttribute('aria-label', 'Не звонить с'); tt.setAttribute('aria-label', 'Не звонить до');
+    times.appendChild(el('span', '', 'с')); times.appendChild(tf); times.appendChild(el('span', '', 'до')); times.appendChild(tt); box.appendChild(times);
+    var quick = el('div', 'cr-quick'); [['22:00', '07:00'], ['23:00', '08:00'], ['00:00', '09:00']].forEach(function (x) { var q = el('button', 'cr-chip', clock(x[0]) + '–' + clock(x[1])); q.type = 'button'; q.addEventListener('click', function () { tf.value = x[0]; tt.value = x[1]; paint(); }); quick.appendChild(q); }); box.appendChild(quick);
+    var note = el('p', 'cr-hnote'); note.id = 'qtNote'; box.appendChild(note); card.appendChild(box);
+    var save = el('button', 'cl-no-main', 'Сохранить'); save.type = 'button'; save.id = 'qtSave'; var no = el('button', 'cl-no-x', 'Отмена'); no.type = 'button'; no.addEventListener('click', function () { a.hidden = true; }); card.appendChild(save); card.appendChild(no);
+    function paint() {
+      mOff.classList.toggle('on', off); mOn.classList.toggle('on', !off); box.hidden = off;
+      var bad = !off && (!tf.value || !tt.value || tf.value === tt.value);
+      note.textContent = off ? '' : (bad ? 'Начало и конец не должны совпадать.' : 'Не звонить с ' + clock(tf.value) + ' до ' + clock(tt.value) + (tf.value > tt.value ? ' следующего дня' : '') + ', каждый день. Время — как на этом устройстве.');
+      note.classList.toggle('bad', bad); save.disabled = bad;
+    }
+    mOff.addEventListener('click', function () { off = true; paint(); }); mOn.addEventListener('click', function () { off = false; paint(); }); tf.addEventListener('input', paint); tt.addEventListener('input', paint);
+    save.addEventListener('click', function () {
+      if (save.disabled) { return; } save.disabled = true;
+      SRV.callQuietSet(off ? '' : tf.value, off ? '' : tt.value, off ? null : myTz()).then(function (r) { s.quiet = r || null; a.hidden = true; done(); toast(s.quiet ? 'Тихие часы: с ' + clock(s.quiet.from) + ' до ' + clock(s.quiet.to) + '.' : 'Тихие часы выключены.'); },
+        function () { save.disabled = false; toast('Не сохранилось. Проверьте связь.'); });
+    });
+    paint();
+  }
+  /* ---------- страница «Семья и близкие» ---------- */
+  var fam = null;
+  function family(s, done) {
+    if (!fam) {
+      fam = el('section', 'ppl pv'); fam.id = 'callFam'; fam.hidden = true;
+      var head = el('header', 'ppl-head'), back = el('button', 'ppl-back', '‹'); back.type = 'button'; back.id = 'cfBack'; back.setAttribute('aria-label', 'Назад'); back.addEventListener('click', function () { fam.hidden = true; });
+      head.appendChild(back); head.appendChild(el('b', 'ppl-title', 'Семья и близкие')); head.appendChild(el('span', 'ppl-gap')); fam.appendChild(head);
+      var body = el('div', 'ppl-body'); body.id = 'cfBody'; fam.appendChild(body); document.body.appendChild(fam);
+    }
+    var b = $('cfBody'); b.textContent = ''; fam.hidden = false;
+    b.appendChild(el('p', 'pv-lead', 'Эти люди дозвонятся вам всегда: и в тихие часы, и ночью. Добавить можно друга или того, на кого вы подписаны. Не больше 20 человек. Сами они об этом не узнают.'));
+    var find = el('label', 'dl-find cf-find'); find.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>';
+    var q = el('input'); q.type = 'text'; q.id = 'cfQ'; q.maxLength = 30; q.placeholder = 'Имя или @имя'; q.setAttribute('aria-label', 'Поиск среди друзей и подписок'); q.autocomplete = 'off'; find.appendChild(q); b.appendChild(find);
+    var list = el('div', 'cf-list'); list.id = 'cfList'; b.appendChild(list); list.appendChild(el('div', 'ppl-wait', 'Загружаю…'));
+    var all = [], isIn = function (id) { return (s.family || []).some(function (p) { return p.id === id; }); };
+    var draw = function () {
+      list.textContent = ''; var t = (q.value || '').trim().toLowerCase().replace(/^@/, '');
+      var rows = all.filter(function (p) { return !t || String(p.name || '').toLowerCase().indexOf(t) >= 0 || String(p.handle || '').toLowerCase().indexOf(t) >= 0; })
+        .sort(function (x, y) { return (isIn(y.id) - isIn(x.id)) || String(x.name).localeCompare(String(y.name), 'ru', { sensitivity: 'base' }); });
+      if (!all.length) { list.appendChild(el('p', 'pv-lead', 'Пока некого добавить. Сначала найдите близких в приложении и добавьте их в друзья.')); return; }
+      if (!rows.length) { list.appendChild(el('p', 'pv-lead', 'Среди друзей и подписок такого нет.')); return; }
+      var card = el('div', 'pv-card');
+      rows.forEach(function (p) {
+        var on = isIn(p.id), r = el('button', 'pv-row cf-row' + (on ? ' on' : '')); r.type = 'button'; r.setAttribute('role', 'switch'); r.setAttribute('aria-checked', on ? 'true' : 'false'); r.setAttribute('data-id', p.id);
+        var av = el('span', 'cf-ava'); if (/^https?:/.test(p.photo || '')) { var im = document.createElement('img'); im.src = p.photo; im.alt = ''; av.appendChild(im); } else { av.textContent = String(p.name || p.handle || '?').trim().charAt(0).toUpperCase(); } r.appendChild(av);
+        var tx = el('span', 'pv-txt'); tx.appendChild(el('b', '', p.name || '@' + p.handle)); tx.appendChild(el('span', '', on ? 'Дозвонится всегда' : (p.handle ? '@' + p.handle : ''))); r.appendChild(tx); r.appendChild(el('i', 'pv-sw'));
+        r.addEventListener('click', function () {
+          r.disabled = true;
+          SRV.callFamilySet(p.id, !on).then(function (f) { s.family = f || []; done(); draw(); toast(on ? (p.name || 'Человек') + ' — больше не в близких.' : (p.name || 'Человек') + ' дозвонится вам всегда.'); },
+            function (e) { r.disabled = false; toast(/20 человек/.test(String(e && e.message)) ? 'В списке уже 20 человек. Сначала уберите кого-нибудь.' : 'Не сохранилось. Проверьте связь.'); });
+        });
+        card.appendChild(r);
+      });
+      list.appendChild(card);
+    };
+    q.addEventListener('input', draw);
+    var pageAll = function (id, kind) { var out = [], step = function (off) { return SRV.peopleList(id, kind, '', off).then(function (rows) { out = out.concat(rows || []); return rows && rows.length >= 30 && off < 570 ? step(off + 30) : out; }); }; return step(0); };
+    SRV.myId().then(function (id) { return Promise.all([pageAll(id, 'friends'), pageAll(id, 'following')]); }).then(function (r) {
+      var by = {}; (s.family || []).forEach(function (p) { by[p.id] = p; });
+      r[0].forEach(function (x) { if (x.friend === 'ok') { by[x.id] = by[x.id] || { id: x.id, name: x.name, handle: x.handle, photo: x.photo }; } });
+      r[1].forEach(function (x) { if (x.what !== 'shop') { by[x.id] = by[x.id] || { id: x.id, name: x.name, handle: x.handle, photo: x.photo }; } });
+      all = Object.keys(by).map(function (k) { return by[k]; }); draw();
+    }).catch(function () { list.textContent = ''; list.appendChild(el('p', 'pv-lead', 'Не получилось загрузить. Проверьте связь.')); });
   }
   /* ---------- окно «Часы звонков» ---------- */
   function editHours(sh, done) {
@@ -467,6 +551,6 @@
   window.APP_CALL = {
     start: start, to: to, write: write, button: button, rules: rules, hoursText: hoursText, refuse: refuse, able: function () { return ONLINE && CAN; },
     active: function () { return !!c; },
-    back: function () { if (noBox && !noBox.hidden) { noBox.hidden = true; return true; } if (rl && !rl.hidden) { var hb = $('crHours'); if (hb && !hb.hidden) { hb.hidden = true; return true; } rl.hidden = true; return true; } if ($('call').hidden) { return false; } if (c && !c.out && !c.local) { decline(); } return true; }
+    back: function () { if (noBox && !noBox.hidden) { noBox.hidden = true; return true; } if (fam && !fam.hidden) { fam.hidden = true; return true; } if (rl && !rl.hidden) { var qb = $('crQuietBox'); if (qb && !qb.hidden) { qb.hidden = true; return true; } var hb = $('crHours'); if (hb && !hb.hidden) { hb.hidden = true; return true; } rl.hidden = true; return true; } if ($('call').hidden) { return false; } if (c && !c.out && !c.local) { decline(); } return true; }
   };
 }());

@@ -1358,10 +1358,51 @@ ok('удаление учётной записи убирает и каналы 
   ok('бесплатный номер: удалил страницу с именным — бесплатный перешёл ко второй, именной остался у хозяина', (await numOf(g2)) === gfree && (await q(G,`select public.my_numbers() v`)).rows[0].v.owned.some(o => o.num === '54545' && o.shops.length === 0));
   await db.query(`select set_config('request.jwt.claims', '', false)`);
 }
+// ---------- 55: тихие часы и «Семья и близкие» ----------
+{
+  const m55 = fs.readFileSync('55-quiet-family.txt','utf8').replace(/notify[^;]*;/,'');
+  await db.exec(m55); await db.exec(m55);
+  const mk = async (mail, handle, name) => { const id = (await db.query(`insert into auth.users (email) values ($1) returning id`,[mail])).rows[0].id;
+    await q(id,`select * from public.account_save('Туркменистан','','Ашхабад',$1,'')`,['+9936' + String(Math.floor(Math.random()*1e7)).padStart(7,'0')]);
+    await q(id,`select public.terms_accept('2026-12-18','test')`); await q(id,`insert into public.people (handle,name,city) values ($1,$2,'Ашхабад')`,[handle,name]); return id; };
+  const M = await mk('me55@x','owner55','Хозяин'), F = await mk('fr55@x','friend55','Друг'), W = await mk('wife55@x','wife55','Жена'), X = await mk('str55@x','stranger55','Незнакомый');
+  await db.query(`insert into public.friends (who, whom, ok) values ($1,$2,true),($1,$3,true)`,[M,F,W]);
+  const why = async (from) => (await q(from,`select public.call_open($1,null) v`,[M])).rows[0].v;
+  const hm = d => String(d.getUTCHours()).padStart(2,'0') + ':' + String(d.getUTCMinutes()).padStart(2,'0'), now = new Date();
+  const inFrom = hm(new Date(now - 3600e3)), inTo = hm(new Date(+now + 3600e3)), outFrom = hm(new Date(+now + 2*3600e3)), outTo = hm(new Date(+now + 4*3600e3));
+  let r = (await q(M,`select public.call_rules_mine() v`)).rows[0].v;
+  ok('тихие часы: по умолчанию их нет, список близких пуст', r.quiet === null && Array.isArray(r.family) && r.family.length === 0 && r.personal === 'near');
+  ok('тихие часы: друг дозванивается, незнакомый — нет', (await why(F)).ok === true && (await why(X)).why === 'near');
+  const qs = (await q(M,`select public.call_quiet_set($1,$2,'UTC') v`,[inFrom, inTo])).rows?.[0]?.v;
+  ok('тихие часы: заданы и сейчас действуют', qs && qs.from === inFrom && qs.to === inTo && qs.now === true, JSON.stringify(qs));
+  r = await why(F);
+  ok('тихие часы: другу отказ с понятной причиной и самими часами', r.ok === false && r.why === 'quiet' && r.quiet && r.quiet.from === inFrom && r.quiet.to === inTo, JSON.stringify(r));
+  ok('тихие часы: незнакомому причина прежняя — про часы он не узнаёт', (await why(X)).why === 'near' && (await why(X)).quiet == null);
+  ok('тихие часы: входящий звонок от друга не принимается', (await q(M,`select public.call_can($1,null) v`,[F])).rows[0].v.ok === false);
+  ok('близкие: чужого и себя добавить нельзя', /друзья|подпишитесь/.test((await q(M,`select public.call_family_set($1,true)`,[X])).error || '') && /не найден/.test((await q(M,`select public.call_family_set($1,true)`,[M])).error || ''));
+  const fam = (await q(M,`select public.call_family_set($1,true) v`,[W])).rows?.[0]?.v;
+  ok('близкие: жена добавлена и видна в списке', fam && fam.length === 1 && fam[0].id === W && (await q(M,`select public.call_rules_mine() v`)).rows[0].v.family[0].name === 'Жена');
+  ok('близкие: жена дозванивается в тихие часы, друг — по-прежнему нет', (await why(W)).ok === true && (await why(F)).why === 'quiet' && (await q(M,`select public.call_can($1,null) v`,[W])).rows[0].v.ok === true);
+  await q(M,`select public.call_quiet_set($1,$2,'UTC')`,[outFrom, outTo]);
+  ok('тихие часы: вне тихих часов друг снова дозванивается', (await why(F)).ok === true && (await q(M,`select public.call_rules_mine() v`)).rows[0].v.quiet.now === false);
+  await q(M,`select public.call_rule_set(null,'all')`); await q(M,`select public.call_quiet_set($1,$2,'UTC')`,[inFrom, inTo]);
+  ok('тихие часы: при «Все» незнакомому в тихие часы тоже отказ по часам', (await why(X)).why === 'quiet');
+  await q(M,`select public.call_rule_set(null,'none')`);
+  ok('близкие: если звонки отключены совсем, не дозвонится и жена', (await why(W)).why === 'none');
+  await q(M,`select public.call_rule_set(null,'near')`);
+  await db.query(`insert into public.blocks (blocker, blocked) values ($1,$2)`,[M,W]);
+  ok('близкие: блокировка сильнее списка близких', (await why(W)).why === 'block');
+  await db.query(`delete from public.blocks where blocker = $1`,[M]);
+  ok('близкие: убрал из списка — правила обычные', (await q(M,`select public.call_family_set($1,false) v`,[W])).rows[0].v.length === 0 && (await why(W)).why === 'quiet');
+  ok('тихие часы: проверки ввода', /ЧЧ:ММ/.test((await q(M,`select public.call_quiet_set('25:00','08:00','UTC')`)).error || '') && /совпадают/.test((await q(M,`select public.call_quiet_set('08:00','08:00','UTC')`)).error || '') && /пояс/.test((await q(M,`select public.call_quiet_set('22:00','08:00','Mars/Base')`)).error || ''));
+  ok('тихие часы: выключил — друг дозванивается', (await q(M,`select public.call_quiet_set('','',null) v`)).rows[0].v === null && (await why(F)).ok === true);
+  const sh = (await q(M,`insert into public.shops (name, kind, city) values ('Дело 55','shop','Ашхабад') returning id`)).rows[0].id; await q(M,`select public.call_quiet_set($1,$2,'UTC')`,[inFrom, inTo]);
+  ok('тихие часы: на страницу дела не влияют', (await q(X,`select public.call_open(null,$1) v`,[sh])).rows[0].v.ok === true);
+}
 // ---------- 00: проверочный запрос ----------
 const chkSql = fs.readFileSync('00-check.txt','utf8');
 const c1 = (await db.query(chkSql)).rows;
-ok('проверка: 54 файлов, все выполнены', c1.length === 54 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
+ok('проверка: 55 файлов, все выполнены', c1.length === 55 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
 await db.exec(`drop function public.terms_mine(); drop function public.wallet_me(); drop function public.wallet_move(uuid,numeric,text,text); drop function public.topup_request(numeric,text); drop function public.topup_cancel(bigint); drop function public.topup_paid(bigint,boolean); drop function public.boost_pay_wallet(uuid); drop function public.wallet_total(); drop table public.topups, public.wallet_tx, public.wallets cascade;`);
 const c2 = (await db.query(chkSql)).rows;
 ok('проверка видит пропуски: 21 не полностью, 20 не выполнен', c2.find(r => r['файл'] === 'файл 21')['итог'].startsWith('⚠️') && c2.find(r => r['файл'] === 'файл 21')['чего не хватает'] === 'terms_mine' && c2.find(r => r['файл'] === 'файл 20')['итог'].startsWith('❌'), JSON.stringify(c2.slice(-2)));

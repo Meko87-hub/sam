@@ -3148,3 +3148,12 @@ button.fd-cm-ava { position: relative; overflow: visible; } button.fd-cm-ava img
 .bz-nonum-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 10px; }
 .bz-getnum { min-height: 44px; padding: 0 18px; border-radius: 14px; border: 0; background: linear-gradient(135deg, #38BDF8, #6366F1); color: #fff; font: inherit; font-size: 15px; font-weight: 700; }
 .mn-get { flex: 0 0 auto; min-height: 40px; padding: 0 14px; border-radius: 12px; border: 1px solid rgba(125,211,252,0.5); background: rgba(56,189,248,0.12); color: #BAE6FD; font: inherit; font-size: 14px; font-weight: 600; }
+
+/* ---------- тихие часы и «Семья и близкие» ---------- */
+.cr-extra { margin-top: 12px; }
+
+.cf-find { margin: 4px 0 12px; }
+.cf-row { gap: 12px; }
+.cf-ava { flex: 0 0 auto; width: 44px; height: 44px; border-radius: 50%; overflow: hidden; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 18px; color: #fff; background: linear-gradient(135deg, #38BDF8, #6366F1 55%, #C084FC); }
+.cf-ava img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cf-row.on .pv-txt span { color: #86EFAC; }

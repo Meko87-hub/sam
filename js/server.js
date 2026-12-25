@@ -111,6 +111,8 @@
     /* Часы звонков страницы дела (файл базы 51) */
     callInfo: function (shop) { return rpcN('shop_call_info', { pshop: shop }); },
     callHoursSet: function (shop, from, to, days, tz) { return rpcN('call_hours_set', { pshop: shop, pfrom: from || '', pto: to || '', pdays: days || [], ptz: tz || null }); },
+    callQuietSet: function (from, to, tz) { return rpcN('call_quiet_set', { pfrom: from || '', pto: to || '', ptz: tz || null }); },
+    callFamilySet: function (person, on) { return rpcN('call_family_set', { pperson: person, pon: !!on }); },
     callRuleSet: function (shop, rule) { return rpcN('call_rule_set', { pshop: shop || null, prule: rule }); },
     shopChat: function (shop) { return rpcN('shop_chat', { pshop: shop }); },
     /* Журнал звонков: записи «звонок» из моих переписок. Запись делает тот, кто звонил, поэтому чужая — входящий. */
