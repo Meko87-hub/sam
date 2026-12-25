@@ -119,7 +119,8 @@
         b.appendChild(sc);
       }
       b.appendChild(el('h4', 'cr-h', 'Именные номера'));
-      if (!owned.length) { var em = el('p', 'mn-empty', 'Именных номеров у вас пока нет. Красивые короткие номера появятся в витрине — скоро.'); em.id = 'mnEmpty'; b.appendChild(em); return; }
+      var shopBtn = function () { var sb = el('button', 'mn-shop'); sb.type = 'button'; sb.id = 'mnShop'; sb.appendChild(el('b', '', 'Витрина красивых номеров')); sb.appendChild(el('span', '', 'Короткие номера: 77 777, 12 321, 500 500…')); sb.appendChild(el('i', '', '›')); sb.addEventListener('click', function () { if (window.APP_NUMSHOP) { window.APP_NUMSHOP.open(); } }); return sb; };
+      if (!owned.length) { var em = el('p', 'mn-empty', 'Именных номеров у вас пока нет. Выберите красивый короткий номер в витрине.'); em.id = 'mnEmpty'; b.appendChild(em); b.appendChild(shopBtn()); return; }
       b.appendChild(el('p', 'cr-note mn-note', 'Именной номер записан за вашей почтой' + (d.mail ? ' ' + d.mail : '') + '. Его можно ставить на страницы дел и переносить на новые. Каждое действие подтверждается кодом из письма.'));
       owned.forEach(function (o) {
         var card = el('div', 'pv-card mn-own'); card.setAttribute('data-num', o.num);
@@ -155,6 +156,7 @@
         }
         b.appendChild(card);
       });
+      b.appendChild(shopBtn());
     }).catch(function (e) { wait.remove(); b.appendChild(el('p', 'pv-lead', e && e.noFn ? 'Чтобы этот раздел заработал, выполните в базе файл «50 — мои номера».' : 'Не получилось загрузить. Проверьте связь.')); });
   }
   /* подтверждение, затем — если нужно — код с почты, затем действие */
@@ -188,6 +190,6 @@
     }
     stepAsk();
   }
-  window.APP_NUM = { fmt: fmt, plate: plate, place: place, placeShop: placeShop, get: get, mine: mine, forget: function () { cache = {}; scache = {}; },
+  window.APP_NUM = { fmt: fmt, plate: plate, place: place, placeShop: placeShop, get: get, mine: mine, reload: function () { if (mn && !mn.hidden) { load(); } }, forget: function () { cache = {}; scache = {}; },
     back: function () { if (!mn || mn.hidden) { return false; } var a = document.getElementById('mnAsk'); if (a && !a.hidden) { if (!busy) { a.hidden = true; } return true; } mn.hidden = true; return true; } };
 }());

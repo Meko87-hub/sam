@@ -1206,6 +1206,53 @@ await db.exec(m47); await db.exec(m47);
   ok('часы: колонки напрямую не читаются и не пишутся', !!(await q(R2,`select call_from from public.shops`)).error && !!(await q(H,`update public.shops set call_from = 1, call_to = 2 where id = $1`,[hs])).error);
   await db.query(`delete from public.shops where id=$1`,[hs]);
 }
+// ---------- 52: витрина красивых номеров ----------
+{
+  const m52 = fs.readFileSync('52-number-shop.txt','utf8').replace(/notify[^;]*;/,'');
+  await db.exec(m52);
+  const cnt52 = (await db.query(`select count(*)::int n, count(*) filter (where length(num)=7)::int seven, count(*) filter (where num like '0%')::int zero from public.num_shop`)).rows[0];
+  await db.exec(m52);
+  const again = (await db.query(`select count(*)::int n from public.num_shop`)).rows[0].n;
+  ok('витрина: наполнена красивыми номерами, без 7 цифр и без нуля в начале, повторный запуск ничего не дублирует', cnt52.n > 3000 && cnt52.seven === 0 && cnt52.zero === 0 && again === cnt52.n, JSON.stringify(cnt52));
+  const by = (await db.query(`select tier, count(*)::int n from public.num_shop group by tier`)).rows.reduce((o, r) => (o[r.tier] = r.n, o), {});
+  ok('витрина: во всех шести группах есть номера; «Особые» — одинаковые цифры', ['top','n5a','n5','n6','n8','n9'].every(k => by[k] > 0) && by.top <= 36 && (await db.query(`select tier from public.num_shop where num='55555'`)).rows[0].tier === 'top' && (await db.query(`select tier from public.num_shop where num='12321'`)).rows[0].tier === 'n5', JSON.stringify(by));
+  ok('витрина: уже занятого номера в ней нет', (await db.query(`select count(*)::int n from public.num_shop where num in ('77888','77777')`)).rows[0].n === 0);
+  const BY = await mk('buyer@x','buyer52','Покупатель'); await db.query(`update auth.users set email_confirmed_at = now() where id = $1`,[BY]);
+  const OP = await mk('oper52@x','oper52','Оператор'); await db.query(`insert into public.profiles (id, role) values ($1,'operator') on conflict (id) do update set role='operator'`,[OP]);
+  const list = async (u, q, tier, off) => (await q_(u, q, tier, off));
+  async function q_(u, qq, tier, off) { return (await q(u,`select public.num_shop_list($1,$2,$3) v`,[qq||'', tier||'', off||0])).rows[0].v; }
+  const has = async (u, n) => (await q_(u, n)).items.some(i => i.num === n);
+  await db.query(`update auth.users set email_confirmed_at = now() where id = $1`,[R2]);
+  let L = await q_(BY);
+  ok('витрина: видны группы с ценами и остатком, первые 60 номеров, продажа пока закрыта', L.sale === false && L.tiers.length === 6 && L.tiers[0].id === 'top' && Number(L.tiers[0].price) === 10000 && L.tiers.every(t => t.left > 0) && L.items.length === 60 && L.items[0].tier === 'top' && L.hold === null && L.contact === null && L.mail === true, JSON.stringify(L).slice(0,300));
+  ok('витрина: поиск по цифрам и по группе, листание', (await q_(BY,'555')).items.every(i => i.num.includes('555')) && (await q_(BY,'','n9')).items.every(i => i.tier === 'n9' && i.num.length === 9) && (await q_(BY,'','n9',60)).items[0].num !== (await q_(BY,'','n9')).items[0].num && (await q_(BY,'55 555')).items[0].num === '55555');
+  ok('витрина: пока продажа закрыта, заявку не оформить', /не открыта/.test((await q(BY,`select public.num_shop_want('55555')`)).error || ''));
+  ok('витрина: открыть продажу и менять цены может только оператор', !!(await q(BY,`select public.num_shop_sale(true)`)).error && !!(await q(BY,`select public.num_tier_price('top', 1)`)).error && !!(await q(BY,`select public.num_orders_open()`)).error && !!(await q(BY,`select public.num_order_paid(gen_random_uuid(), true)`)).error);
+  ok('витрина: оператор открыл продажу и поправил цену', (await q(OP,`select public.num_shop_sale(true) v`)).rows[0].v === true && Number((await q(OP,`select public.num_tier_price('top', 12000) v`)).rows[0].v) === 12000 && !!(await q(OP,`select public.num_tier_price('top', -5)`)).error);
+  L = await q_(BY); ok('витрина: продажа открыта, покупателю виден продавец для переписки и новая цена', L.sale === true && L.contact && L.contact.id === OP && Number(L.items[0].price) === 12000);
+  const NM = await mk('nomail52@x','nomail52','Без почты'); await db.query(`update auth.users set email_confirmed_at = null where id = $1`,[NM]);
+  ok('витрина: без подтверждённой почты заявку не оформить', /почту/.test((await q(NM,`select public.num_shop_want('66666')`)).error || ''));
+  const w = (await q(BY,`select public.num_shop_want('55555') v`)).rows?.[0]?.v;
+  ok('витрина: «Хочу этот номер» — бронь на 24 часа по цене группы', w && w.num === '55555' && Number(w.price) === 12000 && (new Date(w.until) - Date.now()) > 23.9*3600e3, JSON.stringify(w));
+  L = await q_(BY); ok('витрина: бронь видна мне, номер из витрины пропал', L.hold.num === '55555' && !(await has(R2,'55555')) && (await q_(R2)).hold === null);
+  ok('витрина: забронированный номер не взять другому; вторую бронь себе — тоже', /занят/.test((await q(R2,`select public.num_shop_want('55555')`)).error || '') && /уже есть бронь/.test((await q(BY,`select public.num_shop_want('66666')`)).error || ''));
+  let O = (await q(OP,`select public.num_orders_open() v`)).rows[0].v;
+  ok('витрина: оператор видит заявку — номер, цена, имя и почта покупателя', O.sale === true && O.orders.length === 1 && O.orders[0].num === '55555' && O.orders[0].handle === 'buyer52' && O.orders[0].mail === 'buyer@x' && Number(O.orders[0].price) === 12000, JSON.stringify(O.orders));
+  await q(OP,`select public.num_tier_price('top', 20000)`); ok('витрина: смена цены не меняет уже оформленную заявку', Number((await q_(BY)).hold.price) === 12000);
+  ok('витрина: покупатель отказался — номер вернулся в витрину', (await q(BY,`select public.num_shop_cancel() v`)).rows[0].v === true && (await has(R2,'55555')) && (await q_(BY)).hold === null && (await q(OP,`select public.num_orders_open() v`)).rows[0].v.orders.length === 0);
+  await q(BY,`select public.num_shop_want('55555')`); await db.query(`update public.num_orders set until = now() - interval '1 minute' where status='wait'`); await db.query(`update public.num_shop set held_until = now() - interval '1 minute' where num='55555'`);
+  ok('витрина: не оплатил за 24 часа — бронь снята сама', (await has(R2,'55555')) && (await q_(BY)).hold === null && (await db.query(`select status from public.num_orders where num='55555' order by created_at desc limit 1`)).rows[0].status === 'expired');
+  await q(BY,`select public.num_shop_want('55555')`); O = (await q(OP,`select public.num_orders_open() v`)).rows[0].v;
+  ok('витрина: оператор нажал «Оплачено» — номер записан за покупателем', (await q(OP,`select public.num_order_paid($1,true) v`,[O.orders[0].id])).rows[0].v === 'paid');
+  const mine52 = (await q(BY,`select public.my_numbers() v`)).rows[0].v;
+  ok('витрина: купленный номер появился в «Моих номерах», из витрины исчез навсегда', mine52.owned.some(o => o.num === '55555' && !o.waiting) && !(await has(R2,'55555')) && (await db.query(`select kind from public.app_numbers where num='55555'`)).rows[0].kind === 'gold' && (await q_(BY)).hold === null);
+  ok('витрина: закрытую заявку второй раз не провести', !!(await q(OP,`select public.num_order_paid($1,true)`,[O.orders[0].id])).error);
+  await q(BY,`select public.num_shop_want('66666')`); O = (await q(OP,`select public.num_orders_open() v`)).rows[0].v;
+  ok('витрина: оператор отменил заявку — номер снова свободен', (await q(OP,`select public.num_order_paid($1,false) v`,[O.orders[0].id])).rows[0].v === 'cancel' && (await has(R2,'66666')));
+  await db.exec(m52); ok('витрина: повторный запуск файла не возвращает проданный номер в продажу', (await db.query(`select status from public.num_shop where num='55555'`)).rows[0].status === 'sold');
+  ok('витрина: таблицы напрямую не читаются', !!(await q(BY,`select * from public.num_shop`)).error && !!(await q(BY,`select * from public.num_orders`)).error && !!(await q(BY,`select * from public.num_tiers`)).error && !!(await q(BY,`update public.num_shop_cfg set sale = true`)).error);
+  await q(OP,`select public.num_shop_sale(false)`);
+}
 await db.query(`insert into public.wallets (person, balance) values ($1, 0) on conflict do nothing`,[R1]);
 ok('удаление учётной записи убирает и каналы человека', !(await q(R1,`select public.account_delete('')`)).error && (await db.query(`select count(*)::int n from public.rooms where id=$1`,[CH])).rows[0].n === 0);
 
@@ -1213,7 +1260,7 @@ ok('удаление учётной записи убирает и каналы 
 // ---------- 00: проверочный запрос ----------
 const chkSql = fs.readFileSync('00-check.txt','utf8');
 const c1 = (await db.query(chkSql)).rows;
-ok('проверка: 51 файлов, все выполнены', c1.length === 51 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
+ok('проверка: 52 файлов, все выполнены', c1.length === 52 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
 await db.exec(`drop function public.terms_mine(); drop function public.wallet_me(); drop function public.wallet_move(uuid,numeric,text,text); drop function public.topup_request(numeric,text); drop function public.topup_cancel(bigint); drop function public.topup_paid(bigint,boolean); drop function public.boost_pay_wallet(uuid); drop function public.wallet_total(); drop table public.topups, public.wallet_tx, public.wallets cascade;`);
 const c2 = (await db.query(chkSql)).rows;
 ok('проверка видит пропуски: 21 не полностью, 20 не выполнен', c2.find(r => r['файл'] === 'файл 21')['итог'].startsWith('⚠️') && c2.find(r => r['файл'] === 'файл 21')['чего не хватает'] === 'terms_mine' && c2.find(r => r['файл'] === 'файл 20')['итог'].startsWith('❌'), JSON.stringify(c2.slice(-2)));

@@ -1,0 +1,230 @@
+-- СЭМ: витрина красивых номеров и продажа по заявке.
+-- В витрине — короткие номера (5, 6, 8 и 9 цифр) без кода страны и города. Человек нажимает «Хочу этот номер»:
+-- номер бронируется за ним на 24 часа, заявка приходит оператору. Деньги приложение не принимает и не хранит:
+-- оплату оператор получает сам, а потом нажимает «Оплачено» — и номер записывается за покупателем (файл 50).
+-- Не оплатил за 24 часа — бронь снимается, номер возвращается в витрину.
+-- Продажа включается оператором; пока она выключена, витрина видна, а кнопка заявки — «Скоро».
+-- Цены — по группам, оператор меняет их в своей панели. Цены ниже — только начальное предложение.
+-- Выполнять после файла 51. Можно запускать повторно: уже проданные и забронированные номера не трогаются.
+
+create table if not exists public.num_tiers (
+  id text primary key,
+  pos smallint not null,
+  title text not null,
+  price numeric(10,2) not null check (price >= 0),
+  cur text not null default 'TMT'
+);
+alter table public.num_tiers enable row level security;
+revoke all on public.num_tiers from public, anon, authenticated;
+insert into public.num_tiers (id, pos, title, price) values
+  ('top', 1, 'Особые', 10000), ('n5a', 2, '5 цифр, лучшие', 3000), ('n5', 3, '5 цифр', 1200),
+  ('n6', 4, '6 цифр', 600), ('n8', 5, '8 цифр', 250), ('n9', 6, '9 цифр', 120)
+on conflict (id) do nothing;
+
+create table if not exists public.num_shop (
+  num text primary key check (num ~ '^[1-9][0-9]{4,8}$' and length(num) <> 7),
+  tier text not null references public.num_tiers (id),
+  status text not null default 'free' check (status in ('free', 'held', 'sold')),
+  holder uuid references auth.users (id) on delete set null,
+  held_until timestamptz
+);
+create index if not exists num_shop_tier_idx on public.num_shop (tier, num) where status <> 'sold';
+alter table public.num_shop enable row level security;
+revoke all on public.num_shop from public, anon, authenticated;
+
+create table if not exists public.num_orders (
+  id uuid primary key default gen_random_uuid(),
+  num text not null,
+  buyer uuid references auth.users (id) on delete set null,
+  price numeric(10,2) not null,
+  cur text not null,
+  status text not null default 'wait' check (status in ('wait', 'paid', 'cancel', 'expired')),
+  created_at timestamptz not null default now(),
+  until timestamptz not null,
+  closed_at timestamptz
+);
+create index if not exists num_orders_wait_idx on public.num_orders (status, created_at);
+alter table public.num_orders enable row level security;
+revoke all on public.num_orders from public, anon, authenticated;
+
+-- Настройка витрины: одна строка. contact — оператор, которому покупатель пишет про оплату.
+create table if not exists public.num_shop_cfg (
+  id boolean primary key default true check (id),
+  sale boolean not null default false,
+  contact uuid references auth.users (id) on delete set null
+);
+alter table public.num_shop_cfg enable row level security;
+revoke all on public.num_shop_cfg from public, anon, authenticated;
+insert into public.num_shop_cfg (id) values (true) on conflict (id) do nothing;
+
+-- Наполнение витрины красивыми номерами. Занятые и уже лежащие в витрине пропускаются.
+do $$
+declare a int; b int; c int; x text; y text; z text;
+begin
+  create temp table if not exists _ns (num text, tier text) on commit drop;
+  truncate _ns;
+  for a in 1..9 loop
+    x := a::text;
+    insert into _ns values (repeat(x, 5), 'top'), (repeat(x, 6), 'top'), (repeat(x, 8), 'top'), (repeat(x, 9), 'top');
+    for b in 0..9 loop
+      continue when b = a; y := b::text;
+      insert into _ns values
+        (x||y||x||y||x, 'n5a'), (x||x||y||x||x, 'n5a'), (x||y||y||y||x, 'n5a'), (x||x||x||y||y, 'n5a'), (x||x||y||y||y, 'n5a'), (x||x||x||x||y, 'n5a'), (x||y||y||y||y, 'n5a'),
+        (x||y||x||y||x||y, 'n6'), (x||x||x||y||y||y, 'n6'), (x||x||y||y||x||x, 'n6'), (x||y||y||x||x||y, 'n6'), (x||y||y||y||y||x, 'n6'),
+        (x||x||x||x||y||y||y||y, 'n8'), (x||y||x||y||x||y||x||y, 'n8'), (x||x||y||y||x||x||y||y, 'n8'), (x||y||y||x||x||y||y||x, 'n8'),
+        (x||x||x||y||y||y||x||x||x, 'n9'), (x||y||x||y||x||y||x||y||x, 'n9');
+      for c in 0..9 loop
+        continue when c = a or c = b; z := c::text;
+        insert into _ns values
+          (x||y||z||y||x, 'n5'),
+          (x||y||z||x||y||z, 'n6'), (x||y||z||z||y||x, 'n6'), (x||x||y||y||z||z, 'n6'),
+          (x||x||x||y||y||y||z||z||z, 'n9'), (x||y||z||x||y||z||x||y||z, 'n9');
+      end loop;
+    end loop;
+  end loop;
+  insert into _ns values ('12345', 'n5a'), ('54321', 'n5a'), ('98765', 'n5a'), ('123456', 'n6'), ('654321', 'n6'), ('12345678', 'n8'), ('87654321', 'n8'), ('123456789', 'n9'), ('987654321', 'n9');
+  insert into public.num_shop (num, tier)
+    select distinct on (n.num) n.num, n.tier from _ns n
+    where n.num ~ '^[1-9][0-9]{4,8}$' and length(n.num) <> 7 and not exists (select 1 from public.app_numbers p where p.num = n.num)
+    order by n.num, (select t.pos from public.num_tiers t where t.id = n.tier)
+  on conflict (num) do nothing;
+end $$;
+
+-- Снять просроченные брони.
+create or replace function public.num_shop_sweep() returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  update public.num_orders set status = 'expired', closed_at = now() where status = 'wait' and until < now();
+  update public.num_shop set status = 'free', holder = null, held_until = null where status = 'held' and held_until < now();
+end $$;
+revoke all on function public.num_shop_sweep() from public, anon, authenticated;
+
+-- Витрина: группы с ценами, свободные номера (по 60), моя бронь. pq — цифры для поиска, ptier — группа, poff — сдвиг.
+create or replace function public.num_shop_list(pq text, ptier text, poff int) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); q text := regexp_replace(coalesce(pq, ''), '[^0-9]', '', 'g'); cfg public.num_shop_cfg; res jsonb;
+begin
+  if me is null then return '{}'::jsonb; end if;
+  perform public.num_shop_sweep();
+  select * into cfg from public.num_shop_cfg where id;
+  select jsonb_build_object(
+    'sale', cfg.sale, 'contact', case when cfg.sale and cfg.contact is not null then public.call_man(cfg.contact) else null end,
+    'tiers', (select jsonb_agg(jsonb_build_object('id', t.id, 'title', t.title, 'price', t.price, 'cur', t.cur,
+        'left', (select count(*) from public.num_shop s where s.tier = t.id and s.status = 'free')) order by t.pos) from public.num_tiers t),
+    'total', (select count(*) from public.num_shop s where s.status = 'free' and (coalesce(ptier, '') = '' or s.tier = ptier) and (q = '' or s.num like '%' || q || '%')),
+    'items', coalesce((select jsonb_agg(jsonb_build_object('num', x.num, 'tier', x.tier, 'price', x.price, 'cur', x.cur) order by x.hit desc, x.pos, length(x.num), x.num)
+      from (select s.num, s.tier, t.price, t.cur, t.pos, (s.num = q) as hit from public.num_shop s join public.num_tiers t on t.id = s.tier
+            where s.status = 'free' and (coalesce(ptier, '') = '' or s.tier = ptier) and (q = '' or s.num like '%' || q || '%')
+            order by (s.num = q) desc, t.pos, length(s.num), s.num limit 60 offset greatest(coalesce(poff, 0), 0)) x), '[]'::jsonb),
+    'hold', (select jsonb_build_object('num', o.num, 'price', o.price, 'cur', o.cur, 'until', o.until) from public.num_orders o where o.buyer = me and o.status = 'wait' order by o.created_at desc limit 1),
+    'mail', public.my_mail_hash() is not null
+  ) into res;
+  return res;
+end $$;
+revoke all on function public.num_shop_list(text, text, int) from public, anon;
+grant execute on function public.num_shop_list(text, text, int) to authenticated;
+
+-- «Хочу этот номер»: бронь на 24 часа и заявка оператору. Одна бронь на человека.
+create or replace function public.num_shop_want(pnum text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); s public.num_shop; t public.num_tiers; u timestamptz := now() + interval '24 hours';
+begin
+  if me is null then raise exception 'нужно войти'; end if;
+  perform public.num_shop_sweep();
+  if not (select sale from public.num_shop_cfg where id) then raise exception 'продажа ещё не открыта'; end if;
+  if not exists (select 1 from public.people where id = me) then raise exception 'сначала заполните свою страницу'; end if;
+  if public.my_mail_hash() is null then raise exception 'сначала подтвердите почту'; end if;
+  if exists (select 1 from public.num_orders where buyer = me and status = 'wait') then raise exception 'у вас уже есть бронь'; end if;
+  if (select count(*) from public.num_orders where buyer = me and created_at > now() - interval '24 hours') >= 5 then raise exception 'слишком много заявок за сутки'; end if;
+  select * into s from public.num_shop where num = pnum for update;
+  if s.num is null or s.status <> 'free' then raise exception 'номер уже занят'; end if;
+  select * into t from public.num_tiers where id = s.tier;
+  update public.num_shop set status = 'held', holder = me, held_until = u where num = pnum;
+  insert into public.num_orders (num, buyer, price, cur, until) values (pnum, me, t.price, t.cur, u);
+  return jsonb_build_object('num', pnum, 'price', t.price, 'cur', t.cur, 'until', u);
+end $$;
+revoke all on function public.num_shop_want(text) from public, anon;
+grant execute on function public.num_shop_want(text) to authenticated;
+
+-- Отказаться от своей брони.
+create or replace function public.num_shop_cancel() returns boolean
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); n text;
+begin
+  if me is null then raise exception 'нужно войти'; end if;
+  update public.num_orders set status = 'cancel', closed_at = now() where buyer = me and status = 'wait' returning num into n;
+  if n is null then return false; end if;
+  update public.num_shop set status = 'free', holder = null, held_until = null where num = n and status = 'held' and holder = me;
+  return true;
+end $$;
+revoke all on function public.num_shop_cancel() from public, anon;
+grant execute on function public.num_shop_cancel() to authenticated;
+
+-- ===== оператор =====
+-- Заявки, которые ждут оплаты, и настройки витрины.
+create or replace function public.num_orders_open() returns jsonb
+language plpgsql security definer set search_path = public, auth as $$
+begin
+  if not public.is_operator() then raise exception 'только оператор'; end if;
+  perform public.num_shop_sweep();
+  return jsonb_build_object(
+    'sale', (select sale from public.num_shop_cfg where id),
+    'tiers', (select jsonb_agg(jsonb_build_object('id', t.id, 'title', t.title, 'price', t.price, 'cur', t.cur,
+        'left', (select count(*) from public.num_shop s where s.tier = t.id and s.status = 'free'),
+        'sold', (select count(*) from public.num_shop s where s.tier = t.id and s.status = 'sold')) order by t.pos) from public.num_tiers t),
+    'orders', coalesce((select jsonb_agg(jsonb_build_object('id', o.id, 'num', o.num, 'price', o.price, 'cur', o.cur, 'created_at', o.created_at, 'until', o.until,
+        'name', p.name, 'handle', p.handle, 'mail', u.email) order by o.created_at)
+      from public.num_orders o left join public.people p on p.id = o.buyer left join auth.users u on u.id = o.buyer where o.status = 'wait'), '[]'::jsonb));
+end $$;
+revoke all on function public.num_orders_open() from public, anon;
+grant execute on function public.num_orders_open() to authenticated;
+
+-- Деньги получены (pok = true): номер записывается за покупателем. Иначе заявка отменяется, номер возвращается в витрину.
+create or replace function public.num_order_paid(pid uuid, pok boolean) returns text
+language plpgsql security definer set search_path = public, auth as $$
+declare o public.num_orders; h text;
+begin
+  if not public.is_operator() then raise exception 'только оператор'; end if;
+  select * into o from public.num_orders where id = pid and status = 'wait' for update;
+  if o.id is null then raise exception 'заявка не найдена или уже закрыта'; end if;
+  if not coalesce(pok, false) then
+    update public.num_orders set status = 'cancel', closed_at = now() where id = pid;
+    update public.num_shop set status = 'free', holder = null, held_until = null where num = o.num and status = 'held';
+    return 'cancel';
+  end if;
+  select public.mail_hash(u.email) into h from auth.users u where u.id = o.buyer and coalesce(u.email, '') <> '' and u.email_confirmed_at is not null;
+  if h is null then raise exception 'у покупателя нет подтверждённой почты'; end if;
+  insert into public.app_numbers (num, kind) values (o.num, 'gold') on conflict (num) do nothing;
+  insert into public.owned_numbers (num, owner, mail_hash) values (o.num, o.buyer, h);
+  update public.num_shop set status = 'sold', holder = o.buyer, held_until = null where num = o.num;
+  update public.num_orders set status = 'paid', closed_at = now() where id = pid;
+  return 'paid';
+end $$;
+revoke all on function public.num_order_paid(uuid, boolean) from public, anon;
+grant execute on function public.num_order_paid(uuid, boolean) to authenticated;
+
+-- Открыть или закрыть продажу. Тот, кто открыл, становится тем, кому покупатели пишут про оплату.
+create or replace function public.num_shop_sale(pon boolean) returns boolean
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_operator() then raise exception 'только оператор'; end if;
+  update public.num_shop_cfg set sale = coalesce(pon, false), contact = case when coalesce(pon, false) then auth.uid() else contact end where id;
+  return coalesce(pon, false);
+end $$;
+revoke all on function public.num_shop_sale(boolean) from public, anon;
+grant execute on function public.num_shop_sale(boolean) to authenticated;
+
+-- Цена группы. Уже оформленных заявок не касается.
+create or replace function public.num_tier_price(ptier text, pprice numeric) returns numeric
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_operator() then raise exception 'только оператор'; end if;
+  if pprice is null or pprice < 0 or pprice > 10000000 then raise exception 'неверная цена'; end if;
+  update public.num_tiers set price = round(pprice, 2) where id = ptier;
+  if not found then raise exception 'группа не найдена'; end if;
+  return round(pprice, 2);
+end $$;
+revoke all on function public.num_tier_price(text, numeric) from public, anon;
+grant execute on function public.num_tier_price(text, numeric) to authenticated;
+
+notify pgrst, 'reload schema';

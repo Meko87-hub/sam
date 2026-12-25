@@ -123,6 +123,10 @@
         });
       });
     },
+    /* Витрина красивых номеров (файл базы 52) */
+    numShop: function (q, tier, off) { return rpcN('num_shop_list', { pq: q || '', ptier: tier || '', poff: off || 0 }); },
+    numShopWant: function (num) { return rpcN('num_shop_want', { pnum: num }); },
+    numShopCancel: function () { return rpcN('num_shop_cancel', {}); },
     /* Мои номера и перенос именного номера по коду с почты (файл базы 50) */
     myNumbers: function () { return rpcN('my_numbers', {}); },
     numberClaim: function (num) { return rpcN('number_claim', { pnum: num }); },

@@ -59,6 +59,7 @@
       <button type="button" class="ghost small" data-f="misses">Вопросы без ответа</button>
       <button type="button" class="ghost small" data-f="money">Оплаты и комиссия</button>
       <button type="button" class="ghost small" data-f="rooms">Каналы: жалобы</button>
+      <button type="button" class="ghost small" data-f="nums">Красивые номера</button>
       <span style="flex:1"></span>
       <small id="stamp"></small>
       <button type="button" class="ghost small" id="refresh">Обновить</button>
@@ -108,6 +109,7 @@
     if (filter === 'misses') { return loadMisses(); }
     if (filter === 'money') { return loadMoney(); }
     if (filter === 'rooms') { return loadRooms(); }
+    if (filter === 'nums') { return loadNums(); }
     busy = true;
     var q = db.from('requests').select('*').order('created_at', { ascending: false }).limit(100);
     if (filter === 'open') { q = q.in('status', ['new', 'offers']); } else if (filter === 'chosen') { q = q.in('status', ['chosen', 'done']); }
@@ -186,6 +188,56 @@
   /* Вопросы, на которые СЭМ не ответил: одинаковые собраны вместе, частые сверху. */
   var MISS = { none: 'нет ответа', clarify: 'переспросил', buy: 'поиск товара' };
   /* Каналы и группы: жалобы людей. «Закрыть» прячет канал от всех (и из поиска), «Открыть» возвращает. */
+  /* Красивые номера: продажа по заявке. Покупатель бронирует номер на 24 часа и платит вам напрямую.
+     «Оплачено» записывает номер за покупателем — нажимайте только когда деньги получены. */
+  function loadNums() {
+    busy = true; var box = $('list');
+    return db.rpc('num_orders_open').then(function (r) {
+      box.textContent = '';
+      if (r.error) { box.appendChild(el('p', 'card', /function/.test(r.error.message) ? 'Выполните в базе файл «52 — витрина номеров».' : 'Не получилось загрузить: ' + r.error.message)); return; }
+      var d = r.data || {}, orders = d.orders || [];
+      box.appendChild(el('h2', '', 'Продажа'));
+      var sc = el('div', 'card' + (d.sale ? '' : ' new'));
+      sc.appendChild(el('div', '', d.sale ? 'Продажа открыта: покупатели могут бронировать номера и пишут вам про оплату.' : 'Продажа закрыта: витрина видна, но кнопка заявки подписана «Скоро».'));
+      sc.appendChild(el('small', '', 'Открывайте продажу, когда решён вопрос с оплатой и с юристом. Тот, кто открыл, получает сообщения покупателей на свою личную страницу.'));
+      var sr = el('div', 'bar'), sb = el('button', d.sale ? 'ghost small' : 'small', d.sale ? 'Закрыть продажу' : 'Открыть продажу'); sb.type = 'button';
+      sb.addEventListener('click', function () {
+        if (!sb.dataset.sure) { sb.dataset.sure = '1'; sb.textContent = d.sale ? 'Точно закрыть?' : 'Точно открыть?'; return; }
+        sb.disabled = true; db.rpc('num_shop_sale', { pon: !d.sale }).then(function (rr) { check(rr); msg(d.sale ? 'Продажа закрыта.' : 'Продажа открыта.', true); loadNums(); }).catch(function (e) { msg('Не получилось: ' + e.message); sb.disabled = false; });
+      });
+      sr.appendChild(sb); sc.appendChild(sr); box.appendChild(sc);
+      box.appendChild(el('h2', '', 'Заявки, которые ждут оплаты'));
+      if (!orders.length) { box.appendChild(el('p', 'card', 'Заявок нет.')); }
+      orders.forEach(function (o) {
+        var c = el('div', 'card new');
+        c.appendChild(el('div', '', 'Номер ' + o.num + ' · ' + (+o.price) + ' ' + o.cur + ' · бронь до ' + when(o.until)));
+        c.appendChild(el('small', '', 'Покупатель: ' + (o.name || 'без имени') + (o.handle ? ' (@' + o.handle + ')' : '') + (o.mail ? ' · ' + o.mail : '') + ' · заявка от ' + when(o.created_at)));
+        var row = el('div', 'bar');
+        [['Оплачено, выдать номер', true], ['Отменить заявку', false]].forEach(function (x) {
+          var b = el('button', x[1] ? 'small' : 'ghost small', x[0]); b.type = 'button';
+          b.addEventListener('click', function () {
+            if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = x[1] ? 'Деньги точно получены?' : 'Точно отменить?'; return; }
+            b.disabled = true; db.rpc('num_order_paid', { pid: o.id, pok: x[1] }).then(function (rr) { check(rr); msg(x[1] ? 'Номер ' + o.num + ' записан за покупателем.' : 'Заявка отменена, номер вернулся в витрину.', true); loadNums(); }).catch(function (e) { msg('Не получилось: ' + e.message); b.disabled = false; });
+          });
+          row.appendChild(b);
+        });
+        c.appendChild(row); box.appendChild(c);
+      });
+      box.appendChild(el('h2', '', 'Цены по группам'));
+      (d.tiers || []).forEach(function (t) {
+        var c = el('div', 'card'), row = el('div', 'bar');
+        c.appendChild(el('div', '', t.title + ' — свободно ' + t.left + ', продано ' + t.sold));
+        var inp = document.createElement('input'); inp.type = 'number'; inp.min = '0'; inp.step = '1'; inp.value = String(+t.price); inp.style.width = '130px'; inp.setAttribute('aria-label', 'Цена группы «' + t.title + '»');
+        var b = el('button', 'ghost small', 'Сохранить цену'); b.type = 'button';
+        b.addEventListener('click', function () {
+          var v = Number(inp.value); if (!(v >= 0)) { msg('Цена — число не меньше нуля.'); return; }
+          b.disabled = true; db.rpc('num_tier_price', { ptier: t.id, pprice: v }).then(function (rr) { check(rr); msg('Цена группы «' + t.title + '»: ' + v + ' ' + t.cur + '. Уже оформленные заявки остаются по старой цене.', true); loadNums(); }).catch(function (e) { msg('Не получилось: ' + e.message); b.disabled = false; });
+        });
+        row.appendChild(inp); row.appendChild(el('span', '', t.cur)); row.appendChild(b); c.appendChild(row); box.appendChild(c);
+      });
+    }).catch(function (e) { box.textContent = ''; box.appendChild(el('p', 'card', 'Не получилось загрузить: ' + e.message)); })
+      .then(function () { busy = false; });
+  }
   function loadRooms() {
     busy = true; var box = $('list');
     return db.rpc('room_reported').then(function (r) {
