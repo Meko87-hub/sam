@@ -472,7 +472,13 @@
     /* вкладки и счётчики, как на личной странице */
     vtab = 'items'; vads = null; $('bvStItems').textContent = String((p.items || []).length); $('bvStMedia').textContent = '0'; $('bvStAds').textContent = '0'; $('bvAds').textContent = '';
     showMedia(p); showAds(p); showTab();
-    $('bvOwner').hidden = !own; $('bvSecret').hidden = !own; $('bvPower').hidden = !own;
+    $('bvOwner').hidden = !own; $('bvSecret').hidden = !own; $('bvPower').hidden = !own; $('bvManage').hidden = !own; $('bvAsOthers').hidden = !own;
+    /* хозяину: что обязательно нужно исправить, чтобы страницу находили */
+    var todo = $('bvTodo'); todo.textContent = ''; todo.hidden = true;
+    if (own) {
+      var need = []; if (catOn() && !cleanPlaces(p.places).length) { need.push('Не выбрано место в каталоге — страницу трудно найти.'); } if (SRV.hasCountry && SRV.hasCountry() && !p.country) { need.push('Не указана страна.'); }
+      need.forEach(function (x) { var r = el('button', 'bz-todo-row'); r.type = 'button'; r.appendChild(el('span', '', x)); r.appendChild(el('b', '', 'Исправить')); r.addEventListener('click', function () { start(p); }); todo.appendChild(r); }); todo.hidden = !need.length;
+    }
     /* гость: позвонить и написать; хозяин: кто может звонить по странице */
     var CL = window.APP_CALL, real = !!p.id && !fresh && !p.demo;
     $('bvAct').hidden = own || !real || !CL; $('bvCall').hidden = !CL || !CL.able || !CL.able(); $('bizView').classList.toggle('has-side', !$('bvAct').hidden);
@@ -494,7 +500,7 @@
     $('bvNoNum').hidden = true;
     if (window.APP_NUM && window.APP_NUM.placeShop) { window.APP_NUM.placeShop($('bvWhere').parentNode, real ? p.id : '', $('bvAddr'), function (has) { if (viewing === p && own && has === false) { $('bvNoNum').hidden = false; } }, { shop: { id: p.id, name: p.name, photo: /^https?:/.test(p.photo || '') ? p.photo : '' }, own: own }); }
     if (own) { var w = power(p); $('bvBar').style.width = w.pct + '%'; $('bvPct').textContent = 'Заполнено на ' + w.pct + '%'; $('bvTip').textContent = w.tip; }
-    $('bvDel').textContent = 'Удалить'; $('bvDel').removeAttribute('data-sure');
+    $('bvDel').textContent = 'Удалить страницу'; $('bvDel').removeAttribute('data-sure');
     if (window.APP_ME) { window.APP_ME.hide(); }
     $('biz').hidden = true; $('bizView').hidden = false; $('bizViewBody').scrollTop = 0; $('bvSpace').style.setProperty('--sy', '0px'); $('bvAct').classList.remove('dim');
     if (fresh) { toast('Страница создана. Заполните её до конца, чтобы вас выбирали чаще.'); }
