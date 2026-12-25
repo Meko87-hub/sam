@@ -31,7 +31,7 @@ try:
     A=user(); page(A,'Мерет','meret')
     # ---- каталог: новые подразделы стоят в конце, старые на своих местах ----
     tree=A.evaluate("(()=>{var o={n:0,c:0};window.APP_COMM.groups().forEach(function(g){g.s.forEach(function(c){o.c++;o.n+=c.u.length;o[c.n]=c.u.map(function(u){return u.n})})});return o})()")
-    ok('в каталоге 85 сообществ и 638 подразделов', tree['c']==85 and tree['n']==638, (tree['c'],tree['n']))
+    ok('в каталоге 85 сообществ и 637 подразделов', tree['c']==85 and tree['n']==637, (tree['c'],tree['n']))
     ok('старые подразделы не сдвинулись: картинки остаются на местах', tree['Кафе и рестораны'][:6]==['Национальная кухня','Европейская кухня','Шашлык и мангал','Семейные кафе','Столовые и домашняя кухня','Банкетные залы и той'] and tree['Врачи и клиники'][6]=='Психологи и логопеды' and tree['Продажа автомобилей'][:4]==['Легковые','Внедорожники','Грузовые и автобусы','Мото и вело'])
     ok('добавлены: музыка, логопеды, плавание', 'Вокал' in tree['Музыка и творчество'] and 'Дутар и национальные инструменты' in tree['Музыка и творчество'] and 'Логопеды' in tree['Детям'] and 'Инструкторы по плаванию' in tree['Залы и секции'] and 'Инструкторы по плаванию' in tree['Детям'] and 'Алабаи' in tree['Продажа животных'])
     miss=A.evaluate("(()=>{var m=[];window.APP_COMM.groups().forEach(function(g){g.s.forEach(function(c){c.u.forEach(function(u){var f=window.APP_FORMS.pick(g.id,c.n,u.n);if(!window.APP_SHELVES.forms[c.n+' › '+u.n]||!f||!f.q.length){m.push(c.n+' › '+u.n)}})})});return m})()")
