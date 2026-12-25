@@ -406,10 +406,41 @@
   }
   /* Фото и видео на странице дела: лента маленьких картинок, касание открывает на весь экран. */
   var gal = [], galAt = 0;
+  /* ---------- вкладки страницы: услуги, фото и видео, объявления ---------- */
+  var vtab = 'items', vads = null, vfollow = null;
+  function showTab() {
+    Array.prototype.slice.call($('bvTabs').children).forEach(function (b) { b.setAttribute('aria-selected', b.getAttribute('data-tab') === vtab ? 'true' : 'false'); });
+    var p = viewing || {}, own = pages.indexOf(p) >= 0, n = { items: (p.items || []).length, media: gal.length, ads: vads ? vads.list.length : 0 }[vtab];
+    $('bvItems').hidden = vtab !== 'items' || !n; $('bvMedia').hidden = vtab !== 'media' || !n; $('bvAds').hidden = vtab !== 'ads' || !n;
+    var e = $('bvEmpty'); e.hidden = !!n;
+    if (!n) { e.textContent = vtab === 'items' ? 'Услуг и товаров пока нет.' : (vtab === 'media' ? (own ? 'Фото и видео пока нет. Добавьте их в «Изменить страницу»: страницы с фото открывают чаще.' : 'Фото и видео пока нет.') : (vads === null && p.id ? 'Загружаю…' : (own ? 'Объявлений от этой страницы пока нет. Подайте объявление в каталоге и выберите эту страницу автором.' : 'Объявлений пока нет.'))); }
+  }
+  function showAds(p) {
+    if (!p.id || !ONLINE || !SRV.posts) { vads = { list: [] }; return; }
+    SRV.posts(null, null, null, p.id).then(function (d) {
+      if (viewing !== p) { return; } vads = d && d.list ? d : { list: [] }; $('bvStAds').textContent = String(vads.list.length);
+      var box = $('bvAds'); box.textContent = '';
+      vads.list.forEach(function (a) {
+        var r = el('button', 'bz-adrow'); r.type = 'button'; var pic = el('span', 'bz-adpic'); if (a.url) { var im = el('img'); im.src = a.url; im.alt = ''; im.loading = 'lazy'; pic.appendChild(im); } r.appendChild(pic);
+        var t = el('span', 'bz-adtxt'); t.appendChild(el('b', '', a.title || String(a.body || '').slice(0, 60) || 'Объявление')); var pr = window.APP_FEED && window.APP_FEED.price ? window.APP_FEED.price(a) : ''; if (pr) { t.appendChild(el('strong', '', pr)); }
+        t.appendChild(el('span', '', [String(a.sub || '').split(' › ').pop(), window.APP_FEED && window.APP_FEED.ago ? window.APP_FEED.ago(a.created_at) : ''].filter(Boolean).join(' · '))); r.appendChild(t);
+        r.addEventListener('click', function () { if (window.APP_FEED && window.APP_FEED.view) { var d2 = { people: vads.people || [], shops: [p], mine: vads.mine || [] }; window.APP_FEED.view(a, d2); } });
+        box.appendChild(r);
+      });
+      showTab();
+    }).catch(function () { if (viewing === p) { vads = { list: [] }; showTab(); } });
+  }
+  /* подписка на страницу дела и «Поделиться» */
+  function drawFollow(p) {
+    var b = $('bvFollow'), paint = function (on) { b._on = on; b.textContent = on ? 'Вы подписаны' : 'Подписаться'; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); };
+    paint(!!(vfollow && vfollow.indexOf(p.id) >= 0)); b.disabled = false;
+    if (!ONLINE || !SRV.myFollows) { return; }
+    SRV.myFollows().then(function (f) { if (!f) { b.hidden = true; return; } vfollow = f.shops || []; if (viewing === p) { b.hidden = false; paint(vfollow.indexOf(p.id) >= 0); } }).catch(function () { /* без связи кнопка остаётся как была */ });
+  }
   function showMedia(p) {
     var box = $('bvMedia'); box.textContent = ''; box.hidden = true; gal = []; if (!p.id) { return; }
     SRV.shopMediaList(p.id).then(function (list) {
-      if (viewing !== p || !list.length) { return; } gal = list; box.hidden = false;
+      if (viewing !== p) { return; } $('bvStMedia').textContent = String(list.length); if (!list.length) { showTab(); return; } gal = list; showTab();
       list.forEach(function (m, i) {
         var t = el('button', 'bz-gt' + (m.kind === 'video' ? ' video' : '')); t.type = 'button'; t.setAttribute('aria-label', m.kind === 'video' ? 'Видео' : 'Фото'); t.style.animationDelay = (i * 0.040) + 's';
         var src = SRV.shopMediaUrl(m.thumb || (m.kind === 'photo' ? m.path : '')); if (src) { var im = el('img'); im.loading = 'lazy'; im.alt = ''; im.src = src; t.appendChild(im); }
@@ -438,21 +469,25 @@
     $('bvHours').textContent = p.hours ? 'Часы работы: ' + p.hours : ''; $('bvHours').hidden = !p.hours;
     var box = $('bvItems'); box.textContent = '';
     (p.items || []).forEach(function (it, i) { var r = el('div', 'bz-line'); r.style.animationDelay = (i * 0.05) + 's'; r.appendChild(el('span', '', it.t)); if (it.p) { r.appendChild(el('strong', '', price(it))); } box.appendChild(r); });
-    showMedia(p);
+    /* вкладки и счётчики, как на личной странице */
+    vtab = 'items'; vads = null; $('bvStItems').textContent = String((p.items || []).length); $('bvStMedia').textContent = '0'; $('bvStAds').textContent = '0'; $('bvAds').textContent = '';
+    showMedia(p); showAds(p); showTab();
     $('bvOwner').hidden = !own; $('bvSecret').hidden = !own; $('bvPower').hidden = !own;
     /* гость: позвонить и написать; хозяин: кто может звонить по странице */
     var CL = window.APP_CALL, real = !!p.id && !fresh && !p.demo;
-    $('bvAct').hidden = own || !real || !CL; $('bvCall').hidden = !CL || !CL.able || !CL.able();
+    $('bvAct').hidden = own || !real || !CL; $('bvCall').hidden = !CL || !CL.able || !CL.able(); $('bizView').classList.toggle('has-side', !$('bvAct').hidden);
+    /* гость: подписаться на страницу и поделиться ею */
+    $('bvMain').hidden = own || !real; if (!own && real) { drawFollow(p); }
     $('bvCalls').hidden = !own || !real || !CL || !CL.rules; $('bvCallsV').textContent = '';
     /* часы звонков: гостю — строка под кнопками и честная подпись на кнопке; хозяину — справа в строке настройки */
-    var cb = $('bvCall'), cbt = cb.querySelector('span'); cbt.textContent = 'Позвонить'; cb.classList.remove('off'); cb._no = null; $('bvCallHours').hidden = true;
+    var cb = $('bvCall'), cbt = cb.querySelector('.pf-rl'); cbt.textContent = 'Позвонить'; cb.setAttribute('aria-label', 'Позвонить'); cb.classList.remove('off'); cb._no = null; $('bvCallHours').hidden = true;
     if (real && CL && SRV.callInfo) {
       SRV.callInfo(p.id).then(function (r) {
         if (viewing !== p || !r) { return; }
         if (own) { $('bvCallsV').textContent = r.hours ? CL.hoursText(r.hours) : ''; return; }
         if (r.hours) { $('bvCallHours').textContent = 'Звонки: ' + CL.hoursText(r.hours); $('bvCallHours').hidden = false; }
         if (r.why === 'shop_none') { cb.hidden = true; }
-        if (r.why === 'shop_hours') { cb.classList.add('off'); cbt.textContent = 'Звонки с ' + String(r.hours.from).replace(/^0/, ''); cb._no = r; }
+        if (r.why === 'shop_hours') { cb.classList.add('off'); cbt.textContent = 'Звонки с ' + String(r.hours.from).replace(/^0/, ''); cb.setAttribute('aria-label', cbt.textContent); cb._no = r; }
       }).catch(function () { /* базы 51 ещё нет — кнопка работает как раньше */ });
     }
     /* рабочий номер страницы; хозяину страницы без номера — честная подсказка */
@@ -461,13 +496,36 @@
     if (own) { var w = power(p); $('bvBar').style.width = w.pct + '%'; $('bvPct').textContent = 'Заполнено на ' + w.pct + '%'; $('bvTip').textContent = w.tip; }
     $('bvDel').textContent = 'Удалить'; $('bvDel').removeAttribute('data-sure');
     if (window.APP_ME) { window.APP_ME.hide(); }
-    $('biz').hidden = true; $('bizView').hidden = false; $('bizViewBody').scrollTop = 0;
+    $('biz').hidden = true; $('bizView').hidden = false; $('bizViewBody').scrollTop = 0; $('bvSpace').style.setProperty('--sy', '0px'); $('bvAct').classList.remove('dim');
     if (fresh) { toast('Страница создана. Заполните её до конца, чтобы вас выбирали чаще.'); }
   }
   $('bizViewClose').addEventListener('click', function () { $('bizView').hidden = true; if (window.APP_ROOMS && window.APP_ROOMS.claim && window.APP_ROOMS.claim()) { return; } if (window.APP_COMM && window.APP_COMM.claim()) { return; } if (window.APP_FEED && window.APP_FEED.claim()) { return; } if (window.APP_ME) { window.APP_ME.open(); } });
   $('bvEdit').addEventListener('click', function () { if (viewing) { start(viewing); } });
   var shopOf = function (p) { return { id: p.id, name: p.name, photo: /^https?:/.test(p.photo || '') ? p.photo : '' }; };
   $('bvCall').addEventListener('click', function () { if (!viewing || !window.APP_CALL) { return; } var no = $('bvCall')._no; if (no) { window.APP_CALL.refuse('shop_hours', null, shopOf(viewing), false, no.hours); return; } window.APP_CALL.to({ shop: shopOf(viewing) }, false); });
+  Array.prototype.slice.call($('bvTabs').children).concat(Array.prototype.slice.call($('bvStats').children)).forEach(function (b) {
+    b.addEventListener('click', function () { vtab = b.getAttribute('data-tab'); showTab(); if (b.parentNode.id === 'bvStats') { $('bvTabs').scrollIntoView({ block: 'start', behavior: 'smooth' }); } });
+  });
+  $('bvFollow').addEventListener('click', function () {
+    var b = this, p = viewing, on = !b._on; if (!p || !p.id || b.disabled) { return; } b.disabled = true;
+    SRV.follow('shop', p.id, on).then(function () { b.disabled = false; vfollow = (vfollow || []).filter(function (x) { return x !== p.id; }); if (on) { vfollow.push(p.id); } if (viewing === p) { b._on = on; b.textContent = on ? 'Вы подписаны' : 'Подписаться'; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); } toast(on ? 'Вы подписаны: новости страницы «' + p.name + '» будут в ленте.' : 'Подписка снята.'); },
+      function () { b.disabled = false; toast('Не получилось. Проверьте связь.'); });
+  });
+  $('bvShare').addEventListener('click', function () {
+    var p = viewing; if (!p) { return; }
+    var send = function (num) {
+      var url = window.location.origin + window.location.pathname + (num ? '?n=' + num : ''), text = 'Страница «' + p.name + '» в приложении СЭМ' + (num && window.APP_NUM ? '. Номер: ' + window.APP_NUM.fmt(num) : '');
+      if (navigator.share) { navigator.share({ title: p.name, text: text, url: url }).catch(function () { /* закрыли окно */ }); }
+      else if (navigator.clipboard) { navigator.clipboard.writeText(text + ' ' + url).then(function () { toast('Ссылка скопирована.'); }, function () { toast('Не получилось скопировать.'); }); }
+    };
+    if (window.APP_NUM && window.APP_NUM.get && p.id) { window.APP_NUM.get('shop', p.id).then(function (v) { send(v ? v[0] : ''); }, function () { send(''); }); } else { send(''); }
+  });
+  /* Земля уходит вверх медленнее страницы; стеклянные кнопки бледнеют, пока палец ведёт экран */
+  var dimT = 0;
+  $('bizViewBody').addEventListener('scroll', function () {
+    $('bvSpace').style.setProperty('--sy', Math.round(this.scrollTop * 0.55) + 'px');
+    var r = $('bvAct'); r.classList.add('dim'); window.clearTimeout(dimT); dimT = window.setTimeout(function () { r.classList.remove('dim'); }, 350);
+  }, { passive: true });
   $('bvWrite').addEventListener('click', function () { if (viewing && window.APP_CALL) { window.APP_CALL.write(null, shopOf(viewing)); } });
   $('bvGetNum').addEventListener('click', function () { var p = viewing; if (p && window.APP_NUMSHOP && window.APP_NUMSHOP.forShop) { window.APP_NUMSHOP.forShop({ id: p.id, name: p.name }, function () { if (viewing === p && window.APP_BIZ && window.APP_BIZ.view) { window.APP_BIZ.view(p); } }); } });
   $('bvMyNums').addEventListener('click', function () { if (window.APP_NUM && window.APP_NUM.mine) { window.APP_NUM.mine(); } });

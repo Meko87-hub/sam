@@ -111,7 +111,7 @@ try:
     SHOP="{id:'shop-b',name:'Кафе «Айка»',kind:'cafe',items:[{t:'Плов',p:'30'}],city:'Ашхабад',area:'',mode:'place',about:'Домашняя кухня',hours:'9–22',photo:''}"
     A.evaluate("window.APP_BIZ.view("+SHOP+")"); A.wait_for_timeout(600)
     ok('страница дела: гостю видны «Позвонить» и «Написать», кнопок хозяина нет', A.is_visible('#bvCall') and A.is_visible('#bvWrite') and A.is_hidden('#bvOwner') and A.is_hidden('#bvCalls'))
-    bx=A.locator('#bvCall').bounding_box(); ok('кнопки удобны пальцу', bx and bx['height']>=50 and bx['width']>=140, str(bx))
+    bx=A.locator('#bvCall').bounding_box(); ok('кнопки удобны пальцу', bx and bx['height']>=48 and bx['width']>=48, str(bx))
     A.screenshot(path='wip/call_biz.png')
     A.click('#bvCall'); A.wait_for_timeout(1800)
     ok('звонок по странице дела идёт, хотя личные звонки — только близким; на экране имя страницы', A.is_visible('#call') and A.inner_text('#callName')=='Кафе «Айка»', A.inner_text('#callName') if A.is_visible('#call') else '')

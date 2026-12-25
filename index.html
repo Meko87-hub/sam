@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-title" content="СЭМ">
 <script>try{if(localStorage.getItem('lock.on')&&localStorage.getItem('lock.id')){document.documentElement.classList.add('locked');}}catch(e){}</script>
 <script>try{(function(){var L=localStorage,t=L.getItem('auth.test');if(navigator.webdriver&&!t){return;}if(/[?&]demo(?:[=&]|$)/.test(location.search)){return;}var s=JSON.parse(L.getItem('sam.session')||'null'),u=s&&(s.user||(s.currentSession&&s.currentSession.user)||(s.id?s:null));var f=L.getItem('auth.force');if((f&&f!=='null'&&f!=='false')||!u||u.is_anonymous||!(u.email||u.phone)){document.documentElement.classList.add('au-wait');setTimeout(function(){document.documentElement.classList.remove('au-wait');},9000);}})();}catch(e){}</script>
-<link rel="stylesheet" href="css/app.css?v=12251653">
+<link rel="stylesheet" href="css/app.css?v=12251720">
 </head>
 <body>
 <div class="app" id="app">
@@ -70,7 +70,7 @@
   <!-- Лента «Рядом»: главный экран приложения -->
   <section class="feed" id="feed" aria-label="Лента">
     <div class="fd-top">
-      <small class="ver" id="ver">версия 25.12 16:53</small>
+      <small class="ver" id="ver">версия 25.12 17:20</small>
       <button type="button" class="fd-new" id="fdNew" aria-label="Новая публикация" hidden><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
       <div class="fd-tabs2" id="fdTabs" role="tablist" aria-label="Лента">
         <button type="button" role="tab" data-tab="friends">Друзья</button>
@@ -469,33 +469,65 @@
   </section>
 
   <!-- Бизнес-страница -->
-  <section class="page" id="bizView" hidden aria-label="Бизнес-страница">
+  <section class="page pf bzp" id="bizView" hidden aria-label="Бизнес-страница">
     <div class="al-view" id="bvZoom" hidden><div class="al-vtop"><span id="bvZoomN"></span><button type="button" class="rm-sh-x" id="bvZoomX" aria-label="Закрыть">×</button></div><div class="al-stage" id="bvStage"></div><button type="button" class="al-nav prev" id="bvPrev" aria-label="Предыдущее">‹</button><button type="button" class="al-nav next" id="bvNext" aria-label="Следующее">›</button></div>
-    <div class="a-head" hidden></div>
-    <div class="page-body bz-view" id="bizViewBody">
-      <button type="button" class="icon-btn bz-close" id="bizViewClose" aria-label="Закрыть"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
-      <div class="bz-hero">
-        <span class="bz-logo" id="bvPic"></span>
-        <h2 id="bvName"></h2>
-        <p class="bz-kind" id="bvKind"></p>
-        <p class="bz-where" id="bvWhere"></p>
-        <p class="bz-addr-v" id="bvAddr" hidden></p>
+    <!-- та же Земля с орбиты, что на личной странице: страница дела — часть того же мира -->
+    <div class="pf-space" id="bvSpace" aria-hidden="true">
+      <div class="pf-earth">
+        <div class="pf-map">
+          <div class="pf-l night"><i></i></div>
+          <div class="pf-l day"><i></i></div>
+          <div class="pf-l clouds"><i></i></div>
+        </div>
+        <div class="pf-limb"></div>
       </div>
-      <div class="bz-gal" id="bvMedia" hidden></div>
+    </div>
+    <!-- гость: стеклянные кнопки сбоку, как на личной странице -->
+    <div class="pf-rail main side bz-rail" id="bvAct" hidden>
+      <button type="button" class="pf-rb bz-go" id="bvCall" data-act="call" aria-label="Позвонить"><span class="pf-ric"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M6.6 3.5h3l1.5 4.2-2.2 1.5a11 11 0 005.9 5.9l1.5-2.2 4.2 1.5v3a2 2 0 01-2.2 2A17 17 0 014.6 5.7a2 2 0 012-2.2z"></path></svg></span><span class="pf-rl">Позвонить</span></button>
+      <button type="button" class="pf-rb bz-go" id="bvWrite" data-act="write" aria-label="Написать"><span class="pf-ric"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5h16v10.5H9.5L5 20v-4H4z"></path></svg></span><span class="pf-rl">Написать</span></button>
+    </div>
+    <div class="a-head" hidden></div>
+    <div class="page-body pf-body bz-view" id="bizViewBody">
+      <div class="pf-hero bz-hero">
+        <div class="pf-flare" aria-hidden="true"></div>
+        <button type="button" class="icon-btn pf-close bz-close" id="bizViewClose" aria-label="Закрыть"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+        <div class="pf-ava bz-ava">
+          <span class="pf-orbit" aria-hidden="true"><i></i></span>
+          <span class="pf-pic bz-logo" id="bvPic"></span>
+        </div>
+        <div class="pf-nrow"><h2 class="pf-name" id="bvName"></h2></div>
+        <p class="bz-kind" id="bvKind"></p>
+        <p class="pf-sub bz-where" id="bvWhere"></p>
+        <p class="bz-addr-v" id="bvAddr" hidden></p>
+        <p class="bz-callh" id="bvCallHours" hidden></p>
+        <div class="pf-stats bz-stats" id="bvStats">
+          <button type="button" data-tab="items"><b id="bvStItems">0</b><span>Услуги</span></button>
+          <button type="button" data-tab="media"><b id="bvStMedia">0</b><span>Фото и видео</span></button>
+          <button type="button" data-tab="ads"><b id="bvStAds">0</b><span>Объявления</span></button>
+        </div>
+        <div class="pf-actions" id="bvMain" hidden>
+          <button type="button" class="pf-main" id="bvFollow">Подписаться</button>
+          <button type="button" class="pf-ghost" id="bvShare">Поделиться</button>
+        </div>
+      </div>
       <div class="bz-power" id="bvPower" hidden>
         <div class="bz-bar"><i id="bvBar"></i></div>
         <strong id="bvPct"></strong><span id="bvTip"></span>
       </div>
-      <p class="bz-about" id="bvAbout" hidden></p>
-      <div class="bz-list" id="bvItems"></div>
-      <p class="bz-hours" id="bvHours" hidden></p>
-      <p class="bz-secret" id="bvSecret" hidden>Страница опубликована: её видят в каталоге, в ленте и находят по номеру. Кто её ведёт, другим людям не показывается.</p>
-      <div class="bz-act" id="bvAct" hidden>
-        <button type="button" class="pf-main" id="bvCall"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M6.6 3.5h3l1.5 4.2-2.2 1.5a11 11 0 005.9 5.9l1.5-2.2 4.2 1.5v3a2 2 0 01-2.2 2A17 17 0 014.6 5.7a2 2 0 012-2.2z"></path></svg><span>Позвонить</span></button>
-        <button type="button" class="pf-ghost" id="bvWrite"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5h16v10.5H9.5L5 20v-4H4z"></path></svg><span>Написать</span></button>
-      </div>
       <p class="bz-nonum" id="bvNoNum" hidden>У этой страницы пока нет своего номера. Бесплатный номер — у одной страницы дела, остальным его можно подключить. Позвонить и написать вам клиенты могут и без номера. <span class="bz-nonum-row"><button type="button" class="bz-getnum" id="bvGetNum">Подключить номер</button><button type="button" class="bz-link" id="bvMyNums">Мои номера</button></span></p>
-      <p class="bz-callh" id="bvCallHours" hidden></p>
+      <p class="bz-about" id="bvAbout" hidden></p>
+      <p class="bz-hours" id="bvHours" hidden></p>
+      <div class="pf-tabs bz-tabs" id="bvTabs" role="tablist">
+        <button type="button" role="tab" data-tab="items" aria-selected="true">Услуги и цены</button>
+        <button type="button" role="tab" data-tab="media" aria-selected="false">Фото и видео</button>
+        <button type="button" role="tab" data-tab="ads" aria-selected="false">Объявления</button>
+      </div>
+      <div class="bz-list" id="bvItems"></div>
+      <div class="bz-gal" id="bvMedia" hidden></div>
+      <div class="bz-ads" id="bvAds" hidden></div>
+      <p class="d-empty" id="bvEmpty" hidden></p>
+      <p class="bz-secret" id="bvSecret" hidden>Страница опубликована: её видят в каталоге, в ленте и находят по номеру. Кто её ведёт, другим людям не показывается.</p>
       <button type="button" class="bz-calls" id="bvCalls" hidden><span>Кто может звонить по странице</span><b id="bvCallsV"></b></button>
       <div class="bz-owner" id="bvOwner" hidden>
         <button type="button" class="pf-main" id="bvEdit">Изменить страницу</button>
@@ -889,54 +921,54 @@
 
   <div class="toast" id="toast" role="status" hidden></div>
 </div>
-<script src="js/faq.js?v=12251653"></script>
-<script src="js/matcher.js?v=12251653"></script>
-<script src="js/region.js?v=12251653"></script>
-<script src="js/places.js?v=12251653"></script>
-<script src="js/catalog.js?v=12251653"></script>
-<script src="js/vendor/supabase.js?v=12251653"></script>
-<script src="js/config.js?v=12251653"></script>
-<script src="js/server.js?v=12251653"></script>
-<script src="js/app.js?v=12251653"></script>
-<script src="js/deals.js?v=12251653"></script>
-<script src="js/me.js?v=12251653"></script>
-<script src="js/geo.js?v=12251653"></script>
-<script src="js/world.js?v=12251653"></script>
-<script src="js/biz.js?v=12251653"></script>
-<script src="js/forms.js?v=12251653"></script>
-<script src="js/shelves.js?v=12251653"></script>
-<script src="js/subpics.js?v=12251653"></script>
-<script src="js/comm.js?v=12251653"></script>
-<script src="js/stars.js?v=12251653"></script>
-<script src="js/globe.js?v=12251653"></script>
-<script src="js/trust.js?v=12251653"></script>
-<script src="js/roomfind.js?v=12251653"></script>
-<script src="js/rooms.js?v=12251653"></script>
-<script src="js/social.js?v=12251653"></script>
-<script src="js/people.js?v=12251653"></script>
-<script src="js/intro.js?v=12251653"></script>
-<script src="js/viewer.js?v=12251653"></script>
-<script src="js/feed.js?v=12251653"></script>
-<script src="js/tell.js?v=12251653"></script>
-<script src="js/find.js?v=12251653"></script>
-<script src="js/ads.js?v=12251653"></script>
-<script src="js/chat.js?v=12251653"></script>
-<script src="js/auth.js?v=12251653"></script>
-<script src="js/call.js?v=12251653"></script>
-<script src="js/push.js?v=12251653"></script>
-<script src="js/pushtest.js?v=12251653"></script>
-<script src="js/lock.js?v=12251653"></script>
-<script src="js/bday.js?v=12251653"></script>
-<script src="js/cardtexts.js?v=12251653"></script>
-<script src="js/numbers.js?v=12251653"></script>
-<script src="js/dial.js?v=12251653"></script>
-<script src="js/numshop.js?v=12251653"></script>
-<script src="js/cart.js?v=12251653"></script>
-<script src="js/orders.js?v=12251653"></script>
-<script src="js/cardfx.js?v=12251653"></script>
-<script src="js/cardpics.js?v=12251653"></script>
-<script src="js/cards.js?v=12251653"></script>
-<script src="js/settings.js?v=12251653"></script>
-<script src="js/home.js?v=12251653"></script>
+<script src="js/faq.js?v=12251720"></script>
+<script src="js/matcher.js?v=12251720"></script>
+<script src="js/region.js?v=12251720"></script>
+<script src="js/places.js?v=12251720"></script>
+<script src="js/catalog.js?v=12251720"></script>
+<script src="js/vendor/supabase.js?v=12251720"></script>
+<script src="js/config.js?v=12251720"></script>
+<script src="js/server.js?v=12251720"></script>
+<script src="js/app.js?v=12251720"></script>
+<script src="js/deals.js?v=12251720"></script>
+<script src="js/me.js?v=12251720"></script>
+<script src="js/geo.js?v=12251720"></script>
+<script src="js/world.js?v=12251720"></script>
+<script src="js/biz.js?v=12251720"></script>
+<script src="js/forms.js?v=12251720"></script>
+<script src="js/shelves.js?v=12251720"></script>
+<script src="js/subpics.js?v=12251720"></script>
+<script src="js/comm.js?v=12251720"></script>
+<script src="js/stars.js?v=12251720"></script>
+<script src="js/globe.js?v=12251720"></script>
+<script src="js/trust.js?v=12251720"></script>
+<script src="js/roomfind.js?v=12251720"></script>
+<script src="js/rooms.js?v=12251720"></script>
+<script src="js/social.js?v=12251720"></script>
+<script src="js/people.js?v=12251720"></script>
+<script src="js/intro.js?v=12251720"></script>
+<script src="js/viewer.js?v=12251720"></script>
+<script src="js/feed.js?v=12251720"></script>
+<script src="js/tell.js?v=12251720"></script>
+<script src="js/find.js?v=12251720"></script>
+<script src="js/ads.js?v=12251720"></script>
+<script src="js/chat.js?v=12251720"></script>
+<script src="js/auth.js?v=12251720"></script>
+<script src="js/call.js?v=12251720"></script>
+<script src="js/push.js?v=12251720"></script>
+<script src="js/pushtest.js?v=12251720"></script>
+<script src="js/lock.js?v=12251720"></script>
+<script src="js/bday.js?v=12251720"></script>
+<script src="js/cardtexts.js?v=12251720"></script>
+<script src="js/numbers.js?v=12251720"></script>
+<script src="js/dial.js?v=12251720"></script>
+<script src="js/numshop.js?v=12251720"></script>
+<script src="js/cart.js?v=12251720"></script>
+<script src="js/orders.js?v=12251720"></script>
+<script src="js/cardfx.js?v=12251720"></script>
+<script src="js/cardpics.js?v=12251720"></script>
+<script src="js/cards.js?v=12251720"></script>
+<script src="js/settings.js?v=12251720"></script>
+<script src="js/home.js?v=12251720"></script>
 </body>
 </html>

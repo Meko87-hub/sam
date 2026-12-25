@@ -19,7 +19,7 @@ try:
         if extra: pg.evaluate(extra)
         pg.reload(); pg.wait_for_timeout(900); return pg
     def wizard(pg):
-        pg.evaluate("window.APP_BIZ.start()"); pg.click('#bizKinds .bz-group >> text="Другое"'); pg.fill('#bizItem','Услуга'); pg.click('#bizNext'); pg.wait_for_timeout(200)
+        pg.evaluate("window.APP_BIZ.start()"); pg.click('#bizKinds .bz-group >> text="Другое"'); pg.wait_for_timeout(200); (pg.is_visible('#bizPlacesBtn') and (pg.click('#bizPlacesBtn'), pg.wait_for_timeout(300), pg.fill('#bcQ','доставка'), pg.wait_for_timeout(300), pg.locator('#bcBody .bz-cat-row').first.click(), pg.click('#bcDone'), pg.wait_for_timeout(200))); pg.fill('#bizItem','Услуга'); pg.click('#bizNext'); pg.wait_for_timeout(200)
     A=user(); wizard(A)
     ok('шаг «Где»: улица, ориентир и кнопка точки', A.is_visible('#bizStreet') and A.is_visible('#bizMark') and 'поставить точку' in A.inner_text('#bizGeo'))
     A.fill('#bizArea','мир 2'); A.fill('#bizStreet','ул. Айтакова, 12'); A.fill('#bizMark','напротив аптеки, синие ворота')

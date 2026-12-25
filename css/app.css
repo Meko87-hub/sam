@@ -3196,3 +3196,42 @@ button.fd-cm-ava { position: relative; overflow: visible; } button.fd-cm-ava img
 .bz-cat-ck { flex: 0 0 auto; width: 26px; height: 26px; border-radius: 8px; border: 2px solid rgba(148,163,184,0.55); position: relative; }
 .bz-cat-row.on .bz-cat-ck { border-color: #22C55E; background: #22C55E; }
 .bz-cat-row.on .bz-cat-ck::after { content: ''; position: absolute; left: 7px; top: 2px; width: 6px; height: 12px; border: solid #04140A; border-width: 0 3px 3px 0; transform: rotate(45deg); }
+
+/* ---------- страница дела в том же виде, что личная ---------- */
+#bizView.bzp > .a-head { display: none; }
+.bzp .bz-view { padding-top: 0; }
+.bzp .bz-hero { padding: 0 12px 6px; gap: 0; }
+.bzp .bz-close { position: absolute; top: 4px; right: 2px; z-index: 4; }
+.bzp .bz-ava { margin-top: 100px; }
+.bzp .pf-orbit { border-color: rgba(251,191,36,0.65); box-shadow: 0 0 22px rgba(251,191,36,0.4), inset 0 0 14px rgba(245,158,11,0.3); }
+.bzp .pf-orbit i { background: #FFF7D6; box-shadow: 0 0 12px 3px #FBBF24; }
+.bzp .bz-logo { width: auto; height: auto; border-radius: 50%; background: linear-gradient(135deg, #F59E0B, #B45309); color: #fff; box-shadow: 0 0 0 1px rgba(253,230,138,0.6), 0 12px 34px rgba(1,3,12,0.7); }
+.bzp .bz-hero h2 { margin: 0; font-size: 30px; }
+.bzp .bz-kind { margin: 8px 0 0; background: rgba(4,9,28,0.6); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.bzp .bz-where { margin-top: 6px; color: #BAE6FD; }
+.bzp .bz-addr-v { margin: 4px 0 0; font-size: 13.5px; color: #CBD5E1; text-shadow: 0 1px 10px rgba(1,3,12,0.95); }
+.bzp .bz-callh { margin-top: 6px; color: #86EFAC; text-shadow: 0 1px 10px rgba(1,3,12,0.95); }
+.bzp .bz-hero .nm { margin-top: 12px; }
+.bzp .bz-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 14px; overflow: hidden; }
+.bzp .bz-stats button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 62px; padding: 8px 4px; border: 0; border-left: 1px solid rgba(186,230,253,0.18); background: transparent; color: inherit; font: inherit; }
+.bzp .bz-stats button:first-child { border-left: 0; }
+.bzp .bz-stats b { font-size: 20px; font-weight: 700; color: #fff; } .bzp .bz-stats span { font-size: 12.5px; color: #CBD5E1; }
+.bzp #bvMain { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
+.bzp #bvFollow.on { background: rgba(8,14,38,0.78); border: 1px solid rgba(74,222,128,0.55); color: #BBF7D0; box-shadow: none; }
+.bzp .bz-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.bzp .bz-tabs button { font-size: 13.5px; padding: 0 4px; }
+.bzp .bz-gal { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; overflow: visible; padding: 0; }
+.bzp .bz-gal[hidden], .bzp .bz-list[hidden], .bz-ads[hidden] { display: none; }
+.bzp .bz-gal .bz-gt { width: auto; height: auto; aspect-ratio: 1; flex: none; }
+.bz-ads { display: flex; flex-direction: column; gap: 8px; }
+.bz-adrow { display: flex; align-items: center; gap: 12px; min-height: 76px; padding: 8px 12px 8px 8px; border-radius: 18px; border: 1px solid rgba(125,211,252,0.22); background: rgba(8,14,40,0.55); color: #F1F5F9; font: inherit; text-align: left; }
+.bz-adpic { flex: 0 0 60px; width: 60px; height: 60px; border-radius: 14px; overflow: hidden; background: linear-gradient(135deg, #1B2A66, #0A1230); }
+.bz-adpic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.bz-adtxt { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.bz-adtxt b { font-size: 15.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .bz-adtxt strong { font-size: 14.5px; color: #FDE68A; } .bz-adtxt span { font-size: 13px; color: #94A3B8; }
+/* стеклянные кнопки гостя: у имени, справа */
+.bz-rail[hidden] { display: none; }
+.bz-rail #bvCall.off .pf-ric { background: rgba(255,255,255,0.10) !important; border-color: rgba(255,255,255,0.3); box-shadow: 0 4px 14px rgba(1,3,12,0.3) !important; color: #CBD5E1; }
+#bizView.has-side .pf-nrow, #bizView.has-side .bz-where, #bizView.has-side .bz-addr-v { max-width: calc(100% - 124px); }
+.bzp .bz-power, .bzp .bz-secret, .bzp .bz-calls, .bzp .bz-line, .bzp .bz-nonum { background: rgba(4,9,28,0.72); }
+@media (max-width: 620px) { #bizView.has-side .bz-stats, #bizView.has-side #bvMain { width: calc(100% - 66px); max-width: none; align-self: flex-start; } }

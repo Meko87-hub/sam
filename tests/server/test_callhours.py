@@ -88,18 +88,18 @@ try:
     def view(clock):
         sync(B,A); A.evaluate("c=>localStorage.setItem('fake.clock',c)",clock); A.reload(); A.wait_for_timeout(1300); A.evaluate("window.APP_BIZ.view("+SHOP+")"); A.wait_for_timeout(800)
     view('10:30 4')
-    ok('в часы: кнопка «Позвонить» обычная, под ней строка с часами', A.inner_text('#bvCall').strip()=='Позвонить' and 'off' not in (A.get_attribute('#bvCall','class') or '') and A.is_visible('#bvCallHours') and 'пн–сб с 9:00 до 20:00' in A.inner_text('#bvCallHours'), A.inner_text('#bvCallHours'))
+    ok('в часы: кнопка «Позвонить» обычная, под ней строка с часами', A.get_attribute('#bvCall','aria-label')=='Позвонить' and 'off' not in (A.get_attribute('#bvCall','class') or '') and A.is_visible('#bvCallHours') and 'пн–сб с 9:00 до 20:00' in A.inner_text('#bvCallHours'), A.inner_text('#bvCallHours'))
     A.click('#bvCall'); A.wait_for_timeout(1500); ok('в часы звонок идёт', A.is_visible('#call')); A.click('#callEnd'); A.wait_for_timeout(1200)
     # вне часов: четверг 21:15
     view('21:15 4')
-    ok('вне часов: на кнопке «Звонки с 9:00», она приглушена; «Написать» на месте', A.inner_text('#bvCall').strip()=='Звонки с 9:00' and 'off' in A.get_attribute('#bvCall','class') and A.is_visible('#bvWrite'), A.inner_text('#bvCall'))
+    ok('вне часов: на кнопке «Звонки с 9:00», она приглушена; «Написать» на месте', A.get_attribute('#bvCall','aria-label')=='Звонки с 9:00' and 'off' in A.get_attribute('#bvCall','class') and A.is_visible('#bvWrite'), A.inner_text('#bvCall'))
     A.screenshot(path='wip/hours_closed.png')
     A.click('#bvCall'); A.wait_for_timeout(600)
     ok('нажатие: окно «Сейчас не время звонков» с часами и кнопкой «Написать», звонка нет', A.is_visible('#callNoBox') and 'не время' in A.inner_text('#callNoH') and 'пн–сб с 9:00 до 20:00' in A.inner_text('#callNoP') and A.is_visible('#callNoWrite') and A.is_hidden('#call'), A.inner_text('#callNoBox'))
     A.screenshot(path='wip/hours_refuse.png')
     A.click('#callNoWrite'); A.wait_for_timeout(1000); ok('«Написать» вне часов открывает переписку', A.is_visible('#chText'))
     # выходной: воскресенье 12:00
-    view('12:00 7'); ok('выходной день: кнопка тоже «Звонки с 9:00»', A.inner_text('#bvCall').strip()=='Звонки с 9:00')
+    view('12:00 7'); ok('выходной день: кнопка тоже «Звонки с 9:00»', A.get_attribute('#bvCall','aria-label')=='Звонки с 9:00')
     A.click('#bizViewClose'); A.wait_for_timeout(200)
     OPEN="(function(t){var c=Array.from(document.querySelectorAll('.cm-adc')).filter(function(x){return x.textContent.indexOf(t)>=0})[0];if(c){c.click();}return !!c;})"
     A.evaluate("window.APP_FEED.go('new')"); A.wait_for_timeout(1400); A.evaluate(OPEN+"('Плов на заказ')"); A.wait_for_timeout(900)
@@ -113,10 +113,10 @@ try:
     # круглосуточно
     B.evaluate("localStorage.removeItem('fake.clock')"); rules(B); B.click('#cr-hours-shop-b'); B.wait_for_timeout(300); B.click('#hrAll'); B.click('#hrSave'); B.wait_for_timeout(500)
     ok('вернули «Круглосуточно»', 'Круглосуточно' in B.inner_text('#cr-hours-shop-b') and not [s for s in D(B)['shops'] if s['id']=='shop-b'][0].get('callh'))
-    view('03:00 7'); ok('круглосуточно: кнопка «Позвонить», строки часов нет', A.inner_text('#bvCall').strip()=='Позвонить' and A.is_hidden('#bvCallHours'))
+    view('03:00 7'); ok('круглосуточно: кнопка «Позвонить», строки часов нет', A.get_attribute('#bvCall','aria-label')=='Позвонить' and A.is_hidden('#bvCallHours'))
     # без файла 51
     A.evaluate("localStorage.setItem('fake.no51','1')"); A.reload(); A.wait_for_timeout(1300); A.evaluate("window.APP_BIZ.view("+SHOP+")"); A.wait_for_timeout(800)
-    ok('без файла 51 страница дела работает как раньше', A.inner_text('#bvCall').strip()=='Позвонить' and A.is_visible('#bvCall'))
+    ok('без файла 51 страница дела работает как раньше', A.get_attribute('#bvCall','aria-label')=='Позвонить' and A.is_visible('#bvCall'))
     ok('ошибок нет', not errs, errs)
 finally:
   srv.terminate(); print('ошибок:',bad)

@@ -383,9 +383,9 @@
     /* null означает, что база ещё без публикаций: лента работает по-старому, кнопка «+» не показывается. */
     /* null означает, что база ещё без публикаций: лента работает по-старому, кнопка «+» не показывается.
        topic задан — это полки одной группы сообществ: только объявления этой темы. */
-    posts: function (topic, person, id) {
+    posts: function (topic, person, id, shop) {
       var base = 'id, created_at, person, shop, topic, body, photo, city', ad = ', sub, title, facts, price, cur';
-      function ask(cols) { var q = client.from('posts').select(cols); if (topic) { q = q.eq('topic', topic); } if (person) { q = q.eq('person', person); } if (id) { q = q.eq('id', id); } return q.order('created_at', { ascending: false }).limit(topic ? 200 : (person ? 90 : 60)); }
+      function ask(cols) { var q = client.from('posts').select(cols); if (topic) { q = q.eq('topic', topic); } if (person) { q = q.eq('person', person); } if (shop) { q = q.eq('shop', shop); } if (id) { q = q.eq('id', id); } return q.order('created_at', { ascending: false }).limit(topic ? 200 : (person ? 90 : 60)); }
       var vid = ', video, vdur';   /* ролики появляются после файла 38; без него лента грузится как раньше */
       var gal = ', pics';         /* несколько фото появляются после файла 39 */
       function cols() { return base + (adsOk ? ad : '') + (videoOk ? vid : '') + (picsOk ? gal : ''); }
