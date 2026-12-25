@@ -121,24 +121,36 @@
       b.appendChild(el('h4', 'cr-h', 'Именные номера'));
       var shopBtn = function () { var sb = el('button', 'mn-shop'); sb.type = 'button'; sb.id = 'mnShop'; sb.appendChild(el('b', '', 'Витрина красивых номеров')); sb.appendChild(el('span', '', 'Короткие номера: 77 777, 12 321, 500 500…')); sb.appendChild(el('i', '', '›')); sb.addEventListener('click', function () { if (window.APP_NUMSHOP) { window.APP_NUMSHOP.open(); } }); return sb; };
       if (!owned.length) { var em = el('p', 'mn-empty', 'Именных номеров у вас пока нет. Выберите красивый короткий номер в витрине.'); em.id = 'mnEmpty'; b.appendChild(em); b.appendChild(shopBtn()); return; }
-      b.appendChild(el('p', 'cr-note mn-note', 'Именной номер записан за вашей почтой' + (d.mail ? ' ' + d.mail : '') + '. Его можно ставить на страницы дел и переносить на новые. Каждое действие подтверждается кодом из письма.'));
+      b.appendChild(el('p', 'cr-note mn-note', 'Именной номер записан за вашей почтой' + (d.mail ? ' ' + d.mail : '') + '. Его можно поставить на личную страницу или на страницы дел и переносить на новые. Каждое действие подтверждается кодом из письма.'));
+      var canMe = Object.prototype.hasOwnProperty.call(d, 'personal_free');
       owned.forEach(function (o) {
         var card = el('div', 'pv-card mn-own'); card.setAttribute('data-num', o.num);
         var top = el('div', 'mn-top'); top.appendChild(show([o.num, 'gold']));
-        top.appendChild(el('span', 'mn-sub', o.waiting ? 'Ждёт вас' : (o.shops.length ? (o.shops.length > 1 ? 'Общий для ' + o.shops.length + ' страниц' : 'Стоит на странице «' + nameOf(o.shops[0]) + '»') : 'Свободен: не стоит ни на одной странице')));
+        top.appendChild(el('span', 'mn-sub', o.waiting ? 'Ждёт вас' : o.me ? 'Стоит на вашей личной странице' : (o.shops.length ? (o.shops.length > 1 ? 'Общий для ' + o.shops.length + ' страниц' : 'Стоит на странице «' + nameOf(o.shops[0]) + '»') : 'Свободен: не стоит ни на одной странице')));
         card.appendChild(top);
         if (o.waiting) {
           var cb = el('button', 'mn-btn main', 'Вернуть номер'); cb.type = 'button'; cb.addEventListener('click', function () {
             confirmAsk(d, 'Вернуть номер ' + fmt(o.num) + '?', 'Номер записан за вашей почтой. После кода из письма он снова станет вашим.', 'Вернуть', function () { return SRV.numberClaim(o.num); }, 'Номер ' + fmt(o.num) + ' снова ваш.');
           });
           card.appendChild(cb);
-        } else if (!shops.length) {
-          card.appendChild(el('p', 'mn-sub pad', 'Создайте страницу дела — и поставьте на неё этот номер.'));
         } else {
+          /* личная страница: именной номер стоит либо на ней, либо на страницах дел */
+          if (canMe) {
+            var busy = !o.me && o.shops.length > 0, mr = el('button', 'pv-row mn-me' + (o.me ? ' on' : '')); mr.type = 'button'; mr.setAttribute('role', 'switch'); mr.setAttribute('aria-checked', o.me ? 'true' : 'false'); mr.setAttribute('data-me', '1');
+            var mt = el('span', 'pv-txt'); mt.appendChild(el('b', '', 'Моя личная страница')); mt.appendChild(el('span', '', o.me ? 'Номер стоит на вашей странице' : (busy ? 'Сначала снимите номер со страниц дел' : 'Сделать этот номер своим личным'))); mr.appendChild(mt); mr.appendChild(el('i', 'pv-sw'));
+            mr.disabled = busy;
+            mr.addEventListener('click', function () {
+              if (o.me) { confirmAsk(d, 'Снять номер ' + fmt(o.num) + ' с личной страницы?', 'Номер останется вашим и вернётся в «Мои номера».' + (d.personal_free ? ' На страницу вернётся ваш обычный номер ' + fmt(d.personal_free) + '.' : ' На страницу вернётся обычный номер.'), 'Снять', function () { return SRV.numberOffMe(); }, 'Номер снят с личной страницы.'); return; }
+              var cur = d.personal ? d.personal[0] : '', curGold = d.personal && d.personal[1] === 'gold' && owned.some(function (x) { return x.num === cur; });
+              confirmAsk(d, 'Сделать ' + fmt(o.num) + ' личным номером?', 'Друзья будут звонить вам по этому номеру.' + (cur ? (curGold ? ' Номер ' + fmt(cur) + ' вернётся в «Мои номера».' : ' По прежнему номеру ' + fmt(cur) + ' вас будут находить ещё 90 дней, а после снятия именного он вернётся.') : ''), 'Согласен', function () { return SRV.numberToMe(o.num); }, 'Теперь ваш личный номер — ' + fmt(o.num) + '.');
+            });
+            card.appendChild(mr);
+          }
+          if (!shops.length) { card.appendChild(el('p', 'mn-sub pad', canMe ? 'Создадите страницу дела — номер можно будет поставить и на неё.' : 'Создайте страницу дела — и поставьте на неё этот номер.')); }
           shops.forEach(function (s) {
-            var on = o.shops.indexOf(s.id) >= 0, other = s.kind === 'gold' && !on;
+            var on = o.shops.indexOf(s.id) >= 0, other = (s.kind === 'gold' && !on) || !!o.me;
             var r = el('button', 'pv-row' + (on ? ' on' : '')); r.type = 'button'; r.setAttribute('role', 'switch'); r.setAttribute('aria-checked', on ? 'true' : 'false'); r.setAttribute('data-shop', s.id);
-            var t = el('span', 'pv-txt'); t.appendChild(el('b', '', s.name)); t.appendChild(el('span', '', on ? 'Номер стоит на этой странице' : (other ? 'Здесь уже стоит другой именной номер' : 'Поставить номер на эту страницу'))); r.appendChild(t); r.appendChild(el('i', 'pv-sw'));
+            var t = el('span', 'pv-txt'); t.appendChild(el('b', '', s.name)); t.appendChild(el('span', '', on ? 'Номер стоит на этой странице' : (o.me ? 'Сначала снимите номер с личной страницы' : other ? 'Здесь уже стоит другой именной номер' : 'Поставить номер на эту страницу'))); r.appendChild(t); r.appendChild(el('i', 'pv-sw'));
             r.disabled = other;
             r.addEventListener('click', function () {
               if (on) {

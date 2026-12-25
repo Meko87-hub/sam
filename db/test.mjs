@@ -1257,10 +1257,45 @@ await db.query(`insert into public.wallets (person, balance) values ($1, 0) on c
 ok('удаление учётной записи убирает и каналы человека', !(await q(R1,`select public.account_delete('')`)).error && (await db.query(`select count(*)::int n from public.rooms where id=$1`,[CH])).rows[0].n === 0);
 
 }
+// ---------- 53: именной номер на личной странице ----------
+{
+  const m53 = fs.readFileSync('53-personal-gold.txt','utf8').replace(/notify[^;]*;/,'');
+  await db.exec(m53); await db.exec(m53);
+  const code = async (how) => { const ts = Math.floor(Date.now()/1000) - 5; await db.query(`select set_config('request.jwt.claims', $1, false)`,[how === 'none' ? '' : JSON.stringify({ amr: [{ method: 'otp', timestamp: ts }] })]); };
+  const mk = async (mail, handle, name) => { const id = (await db.query(`insert into auth.users (email) values ($1) returning id`,[mail])).rows[0].id;
+    await q(id,`select * from public.account_save('Туркменистан','','Ашхабад',$1,'')`,['+9936' + String(Math.floor(Math.random()*1e7)).padStart(7,'0')]);
+    await q(id,`select public.terms_accept('2026-12-18','test')`); await q(id,`insert into public.people (handle,name,city) values ($1,$2,'Ашхабад')`,[handle,name]); return id; };
+  const P = await mk('pg53@x','pg53','Личный золотой'); await db.query(`update auth.users set email_confirmed_at = now() where id = $1`,[P]);
+  const V = await mk('v53@x','sosed53','Сосед'); await db.query(`update public.people set city = (select city from public.people where id = $1) where id = $2`,[P, V]);
+  const base = (await db.query(`select num from public.people where id=$1`,[P])).rows[0].num;
+  await db.query(`select public.number_grant('55155','pg53@x')`); await db.query(`select public.number_grant('55166','pg53@x')`);
+  const my = async u => (await q(u,`select public.my_numbers() v`)).rows[0].v;
+  const nf = async (u, n) => (await q(u,`select public.number_find($1) v`,[n])).rows[0].v;
+  await code('none');
+  ok('личный именной: без кода с почты не поставить', /код с почты/.test((await q(P,`select public.number_to_me('55155')`)).error || ''));
+  await code('otp');
+  ok('личный именной: чужой номер не поставить', /не найден/.test((await q(V,`select public.number_to_me('55155')`)).error || ''));
+  ok('личный именной: номер встал на личную страницу', (await q(P,`select public.number_to_me('55155') v`)).rows?.[0]?.v === '55155' && (await db.query(`select num from public.people where id=$1`,[P])).rows[0].num === '55155');
+  let m = await my(P);
+  ok('личный именной: в «Моих номерах» видно — золотой, стоит на мне, обычный ждёт в запасе', m.personal[0] === '55155' && m.personal[1] === 'gold' && m.personal_free === base && m.owned.find(o => o.num === '55155').me === true && m.owned.find(o => o.num === '55166').me === false, JSON.stringify(m));
+  ok('личный именной: человека находят по новому номеру и ещё 90 дней — по прежнему', (await nf(V,'55155'))?.id === P && (await nf(V, base))?.id === P && (await nf(V, base)).num === '55155');
+  ok('личный именной: 7 цифр «своего города» у хозяина продолжают работать', (await nf(P, (await db.query(`select num from public.people where id=$1`,[V])).rows[0].num.slice(5)))?.id === V);
+  const sh = (await q(P,`insert into public.shops (name, kind, city) values ('Дело 53','shop','Ашхабад') returning id`)).rows[0].id;
+  ok('личный именной: тот же номер на страницу дела поставить нельзя, пока он на личной', /с личной страницы/.test((await q(P,`select public.number_attach('55155',$1)`,[sh])).error || ''));
+  ok('личный именной: другой мой номер на страницу дела — можно; после этого на личную его не поставить', !(await q(P,`select public.number_attach('55166',$1)`,[sh])).error && /со страниц дела/.test((await q(P,`select public.number_to_me('55166')`)).error || ''));
+  await q(P,`select public.number_detach($1)`,[sh]);
+  ok('личный именной: замена одного именного на другой — обычный номер в запасе не теряется', (await q(P,`select public.number_to_me('55166') v`)).rows?.[0]?.v === '55166' && (await my(P)).personal_free === base && (await nf(V,'55155')) === null);
+  ok('личный именной: сам человек подставить номер в запись не может', (await q(P,`update public.people set num = '55155' where id = $1`,[P])) && (await db.query(`select num from public.people where id=$1`,[P])).rows[0].num === '55166');
+  await db.query(`update public.people_num_free set swapped_at = now() - interval '91 days' where person = $1`,[P]);
+  ok('личный именной: через 90 дней прежний номер уже не ведёт на страницу', (await nf(V, base)) === null);
+  ok('личный именной: сняли — обычный номер вернулся, именной остался у хозяина', (await q(P,`select public.number_off_me() v`)).rows?.[0]?.v === base && (await db.query(`select num from public.people where id=$1`,[P])).rows[0].num === base && (await my(P)).owned.length === 2 && (await my(P)).personal_free === null && (await nf(V, base))?.id === P);
+  ok('личный именной: снимать нечего — понятный отказ', /нет именного номера/.test((await q(P,`select public.number_off_me()`)).error || ''));
+  await code('none');
+}
 // ---------- 00: проверочный запрос ----------
 const chkSql = fs.readFileSync('00-check.txt','utf8');
 const c1 = (await db.query(chkSql)).rows;
-ok('проверка: 52 файлов, все выполнены', c1.length === 52 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
+ok('проверка: 53 файлов, все выполнены', c1.length === 53 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
 await db.exec(`drop function public.terms_mine(); drop function public.wallet_me(); drop function public.wallet_move(uuid,numeric,text,text); drop function public.topup_request(numeric,text); drop function public.topup_cancel(bigint); drop function public.topup_paid(bigint,boolean); drop function public.boost_pay_wallet(uuid); drop function public.wallet_total(); drop table public.topups, public.wallet_tx, public.wallets cascade;`);
 const c2 = (await db.query(chkSql)).rows;
 ok('проверка видит пропуски: 21 не полностью, 20 не выполнен', c2.find(r => r['файл'] === 'файл 21')['итог'].startsWith('⚠️') && c2.find(r => r['файл'] === 'файл 21')['чего не хватает'] === 'terms_mine' && c2.find(r => r['файл'] === 'файл 20')['итог'].startsWith('❌'), JSON.stringify(c2.slice(-2)));

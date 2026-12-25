@@ -39,7 +39,7 @@ try:
     d['owned_numbers']=[{'num':'77888','owner':bid,'mail':'ayna@mail.tm'}]; setdb(d); B.reload(); B.wait_for_timeout(1500)
     B.evaluate("window.APP_BIZ.view(window.APP_BIZ.pages()[0])"); B.wait_for_timeout(800); B.click('#bizViewClose'); B.wait_for_timeout(200)   # первая страница получила бесплатный номер
     openNums()
-    own=B.locator('.mn-own'); ok('именной номер: золотая табличка, «свободен», выключатели по страницам', own.count()==1 and '77 888' in own.inner_text() and 'Свободен' in own.inner_text() and own.locator('.pv-row').count()==2, own.inner_text() if own.count() else B.inner_text('#mnBody'))
+    own=B.locator('.mn-own'); ok('именной номер: золотая табличка, «свободен», выключатели по страницам', own.count()==1 and '77 888' in own.inner_text() and 'Свободен' in own.inner_text() and own.locator('.pv-row').count()==3 and own.locator('.pv-row[data-me]').count()==1, own.inner_text() if own.count() else B.inner_text('#mnBody'))
     ok('страницы дел: у первой рабочий номер, вторая без номера', '391 6284' in B.inner_text('.mn-row[data-shop=shop-1]') and 'Без номера' in B.inner_text('.mn-row[data-shop=shop-2]'))
     B.screenshot(path='/home/claude/wip/mn_list.png')
     own.locator('.pv-row[data-shop=shop-2]').click(); B.wait_for_timeout(400)
@@ -82,6 +82,25 @@ try:
     B.screenshot(path='/home/claude/wip/mn_wait.png')
     B.click('.mn-own .mn-btn'); B.wait_for_timeout(300); B.click('#mnYes'); B.wait_for_timeout(600); B.fill('#mnCode','123456'); B.click('#mnCodeOk'); B.wait_for_timeout(1200)
     ok('после кода номер снова её', D(B)['owned_numbers'][0]['owner']==bid and 'Свободен' in B.inner_text('.mn-own'))
+    # именной номер на личной странице
+    me_row=lambda: B.locator('.mn-own .pv-row[data-me]')
+    base=[x for x in D(B)['people'] if x['id']==bid][0]['num']
+    ok('личная страница: номер свободен — выключатель доступен', me_row().is_enabled() and 'Сделать этот номер своим личным' in me_row().inner_text(), me_row().inner_text())
+    me_row().click(); B.wait_for_timeout(400); tx=B.inner_text('#mnAsk')
+    ok('подтверждение: прежний номер будут находить 90 дней', 'личным номером' in tx and '90 дней' in tx and B.inner_text('#mnYes')=='Согласен', tx)
+    B.click('#mnYes'); B.wait_for_timeout(700)
+    if B.is_visible('#mnCode'): B.fill('#mnCode','123456'); B.click('#mnCodeOk')
+    B.wait_for_timeout(1300); pp=[x for x in D(B)['people'] if x['id']==bid][0]
+    ok('номер встал на личную страницу, обычный ждёт', pp['num']=='77888' and pp.get('freeNum')==base and 'Стоит на вашей личной странице' in B.inner_text('.mn-own') and me_row().get_attribute('aria-checked')=='true', B.inner_text('.mn-own'))
+    ok('пока номер на личной — на страницы дел его не поставить', B.locator('.mn-own .pv-row[data-shop]').first.is_disabled() and 'Сначала снимите номер с личной страницы' in B.inner_text('.mn-own'))
+    B.screenshot(path='/home/claude/wip/mn_me.png')
+    me_row().click(); B.wait_for_timeout(400); ok('снятие: подтверждение и обычный номер в тексте', 'с личной страницы' in B.inner_text('#mnAsk') and base[-4:] in B.inner_text('#mnAsk'), B.inner_text('#mnAsk'))
+    B.click('#mnYes'); B.wait_for_timeout(700)
+    if B.is_visible('#mnCode'): B.fill('#mnCode','123456'); B.click('#mnCodeOk')
+    B.wait_for_timeout(1300); pp=[x for x in D(B)['people'] if x['id']==bid][0]
+    ok('сняли: обычный номер вернулся, именной свободен', pp['num']==base and 'Свободен' in B.inner_text('.mn-own'))
+    B.evaluate("localStorage.setItem('fake.no53','1')"); openNums(); ok('без файла 53 выключателя личной страницы нет, остальное работает', me_row().count()==0 and B.locator('.mn-own').count()==1, (me_row().count(), B.locator('.mn-own .pv-row[data-shop]').count(), B.inner_text('#mnBody')[:300]))
+    B.evaluate("localStorage.removeItem('fake.no53')")
     B.evaluate("window.APP_NAV.back()"); B.wait_for_timeout(200); ok('«назад» закрывает раздел', B.is_hidden('#myNums'))
     B.evaluate("localStorage.setItem('fake.no50','1')"); openNums(); ok('без файла 50 раздел просит выполнить файл', 'файл «50' in B.inner_text('#mnBody'))
     ok('ошибок нет', not errs, errs)

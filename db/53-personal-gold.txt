@@ -1,0 +1,181 @@
+-- СЭМ: именной (красивый) номер на личной странице.
+-- Купленный номер человек ставит либо на свою личную страницу, либо на страницы дел — не туда и туда сразу:
+-- у звонка должен быть один понятный адресат, а правила звонков у человека и у страницы дела разные.
+-- Обычный номер человека на это время уступает место: по нему человека находят ещё 90 дней,
+-- а когда именной номер снимают, обычный возвращается.
+-- Каждое действие требует свежего кода с почты, как и в файле 50.
+-- Выполнять после файла 52. Можно запускать повторно.
+
+create table if not exists public.people_num_free (
+  person uuid primary key references public.people (id) on delete cascade,
+  num text not null,
+  swapped_at timestamptz not null default now()
+);
+create unique index if not exists people_num_free_num on public.people_num_free (num);
+alter table public.people_num_free enable row level security;
+revoke all on public.people_num_free from public, anon, authenticated;
+
+-- Мой обычный номер из 12 цифр (и когда на странице стоит именной): по нему считается «свой город» при наборе 7 цифр.
+create or replace function public.my_base_num() returns text
+language sql stable security definer set search_path = public as $$
+  select coalesce((select f.num from public.people_num_free f where f.person = auth.uid()),
+                  (select p.num from public.people p where p.id = auth.uid()));
+$$;
+revoke all on function public.my_base_num() from public, anon, authenticated;
+
+-- Поставить мой именной номер на мою личную страницу.
+create or replace function public.number_to_me(pnum text) returns text
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); cur text;
+begin
+  if me is null then raise exception 'нужно войти'; end if;
+  if not public.code_fresh() then raise exception 'нужен код с почты'; end if;
+  if not exists (select 1 from public.owned_numbers o where o.num = pnum and o.owner = me) then raise exception 'номер не найден'; end if;
+  select num into cur from public.people where id = me;
+  if not found then raise exception 'сначала заполните свою страницу'; end if;
+  if cur = pnum then return pnum; end if;
+  if exists (select 1 from public.shops s where s.num = pnum) then raise exception 'сначала снимите номер со страниц дела'; end if;
+  if cur is not null and exists (select 1 from public.owned_numbers o where o.num = cur) then
+    -- на странице уже стоит другой мой именной номер: просто меняем, обычный номер остаётся в запасе
+    null;
+  elsif cur is not null then
+    insert into public.people_num_free (person, num, swapped_at) values (me, cur, now())
+      on conflict (person) do update set num = excluded.num, swapped_at = now();
+  end if;
+  perform set_config('app.num_set', '1', true);
+  update public.people set num = pnum where id = me;
+  perform set_config('app.num_set', '', true);
+  return pnum;
+end $$;
+revoke all on function public.number_to_me(text) from public, anon;
+grant execute on function public.number_to_me(text) to authenticated;
+
+-- Снять именной номер с личной страницы: обычный номер возвращается.
+create or replace function public.number_off_me() returns text
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); cur text; back text; c text;
+begin
+  if me is null then raise exception 'нужно войти'; end if;
+  if not public.code_fresh() then raise exception 'нужен код с почты'; end if;
+  select num, city into cur, c from public.people where id = me;
+  if cur is null or not exists (select 1 from public.owned_numbers o where o.num = cur and o.owner = me) then raise exception 'на вашей странице нет именного номера'; end if;
+  select f.num into back from public.people_num_free f where f.person = me;
+  if back is null then back := public.num_next(c); end if;
+  delete from public.people_num_free where person = me;
+  perform set_config('app.num_set', '1', true);
+  update public.people set num = back where id = me;
+  perform set_config('app.num_set', '', true);
+  return back;
+end $$;
+revoke all on function public.number_off_me() from public, anon;
+grant execute on function public.number_off_me() to authenticated;
+
+-- Поставить именной номер на страницу дела (замена функции из файла 50): номер с личной страницы сначала надо снять.
+create or replace function public.number_attach(pnum text, pshop uuid) returns text
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); s public.shops;
+begin
+  if me is null then raise exception 'нужно войти'; end if;
+  if not public.code_fresh() then raise exception 'нужен код с почты'; end if;
+  if not exists (select 1 from public.owned_numbers o where o.num = pnum and o.owner = me) then raise exception 'номер не найден'; end if;
+  if exists (select 1 from public.people p where p.num = pnum) then raise exception 'сначала снимите номер с личной страницы'; end if;
+  select * into s from public.shops where id = pshop and owner = me;
+  if s.id is null then raise exception 'страница не найдена'; end if;
+  if s.num = pnum then return pnum; end if;
+  if s.num is not null and exists (select 1 from public.owned_numbers o where o.num = s.num) then raise exception 'сначала снимите с этой страницы прежний именной номер'; end if;
+  update public.shop_num_free set swapped_at = now() where owner = me and shop = pshop and num = s.num;
+  update public.shops set num = pnum where id = pshop;
+  return pnum;
+end $$;
+revoke all on function public.number_attach(text, uuid) from public, anon;
+grant execute on function public.number_attach(text, uuid) to authenticated;
+
+-- Мои номера (замена функции из файла 50): у именного номера видно, стоит ли он на личной странице,
+-- а у личного — какой обычный номер ждёт в запасе.
+create or replace function public.my_numbers() returns jsonb
+language plpgsql stable security definer set search_path = public, auth as $$
+declare me uuid := auth.uid(); h text := public.my_mail_hash();
+begin
+  if me is null then return '{}'::jsonb; end if;
+  return jsonb_build_object(
+    'fresh', public.code_fresh(),
+    'mail', (select u.email from auth.users u where u.id = me and u.email_confirmed_at is not null),
+    'personal', (select jsonb_build_array(p.num, coalesce(a.kind, 'plain')) from public.people p left join public.app_numbers a on a.num = p.num where p.id = me and p.num is not null),
+    'personal_free', (select f.num from public.people_num_free f where f.person = me),
+    'shops', coalesce((select jsonb_agg(jsonb_build_object('id', s.id, 'name', s.name, 'num', s.num,
+        'kind', case when s.num is null then null when exists (select 1 from public.owned_numbers o where o.num = s.num) then 'gold' else 'biz' end) order by s.created_at)
+      from public.shops s where s.owner = me), '[]'::jsonb),
+    'owned', coalesce((select jsonb_agg(jsonb_build_object('num', o.num, 'waiting', o.owner is null,
+        'me', exists (select 1 from public.people p where p.id = me and p.num = o.num),
+        'shops', coalesce((select jsonb_agg(s.id order by s.created_at) from public.shops s where s.owner = me and s.num = o.num), '[]'::jsonb)) order by o.got_at)
+      from public.owned_numbers o where o.owner = me or (o.owner is null and h is not null and o.mail_hash = h)), '[]'::jsonb));
+end $$;
+revoke all on function public.my_numbers() from public, anon;
+grant execute on function public.my_numbers() to authenticated;
+
+-- Поиск человека по номеру (замена функции из файла 47): находит и по прежнему обычному номеру,
+-- если человек сменил его на именной не больше 90 дней назад.
+create or replace function public.number_find(pnum text) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare d text := regexp_replace(coalesce(pnum, ''), '[^0-9]', '', 'g'); mine text; r jsonb;
+begin
+  if auth.uid() is null then return null; end if;
+  if length(d) = 7 then
+    mine := public.my_base_num();
+    if mine is null or length(mine) <> 12 then return null; end if;
+    d := left(mine, 5) || d;
+  end if;
+  if length(d) not in (5, 6, 8, 9, 12) then return null; end if;
+  select jsonb_build_object('id', p.id, 'handle', p.handle, 'name', p.name, 'city', p.city, 'about', p.about, 'photo', p.photo, 'tags', to_jsonb(p.tags), 'seen_at', p.seen_at, 'num', p.num)
+    into r from public.people p
+    where (p.num = d or exists (select 1 from public.people_num_free f where f.person = p.id and f.num = d and f.swapped_at > now() - interval '90 days'))
+      and not exists (select 1 from public.blocks b where b.blocker = p.id and b.blocked = auth.uid())
+    order by (p.num = d) desc limit 1;
+  return r;
+end $$;
+revoke all on function public.number_find(text) from public, anon;
+grant execute on function public.number_find(text) to authenticated;
+
+-- Поиск страниц дел по номеру (замена функции из файла 50): «свой город» берётся из обычного номера,
+-- даже когда на личной странице стоит именной.
+create or replace function public.shop_number_find(pnum text) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare d text := regexp_replace(coalesce(pnum, ''), '[^0-9]', '', 'g'); mine text;
+begin
+  if auth.uid() is null then return '[]'::jsonb; end if;
+  if length(d) = 7 then
+    mine := public.my_base_num();
+    if mine is null or length(mine) <> 12 then return '[]'::jsonb; end if;
+    d := left(mine, 5) || d;
+  end if;
+  if length(d) not in (5, 6, 8, 9, 12) then return '[]'::jsonb; end if;
+  return coalesce((select jsonb_agg(jsonb_build_object('id', s.id, 'name', s.name, 'kind', s.kind, 'city', s.city, 'num', s.num) order by s.created_at)
+    from public.shops s
+    where (s.num = d or exists (select 1 from public.shop_num_free f where f.shop = s.id and f.num = d and f.swapped_at > now() - interval '90 days'))
+      and not exists (select 1 from public.blocks b where b.blocker = s.owner and b.blocked = auth.uid())), '[]'::jsonb);
+end $$;
+revoke all on function public.shop_number_find(text) from public, anon;
+grant execute on function public.shop_number_find(text) to authenticated;
+
+-- Выдача обычного номера (замена функции из файла 47). Если человек выбрал город, пока на странице стоит именной номер,
+-- заменяется обычный номер, который ждёт в запасе.
+create or replace function public.people_num_give() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op = 'INSERT' then
+    if new.num is not null then return null; end if;
+  elsif new.city is distinct from old.city and public.num_prefix(new.city) <> '10000'
+        and exists (select 1 from public.people_num_free f where f.person = new.id and f.num like '10000%') then
+    update public.people_num_free set num = public.num_next(new.city) where person = new.id;
+    return null;
+  elsif not (new.num like '10000%' and new.city is distinct from old.city and public.num_prefix(new.city) <> '10000') then
+    return null;
+  end if;
+  perform set_config('app.num_set', '1', true);
+  update public.people set num = public.num_next(new.city) where id = new.id;
+  perform set_config('app.num_set', '', true);
+  return null;
+end $$;
+revoke all on function public.people_num_give() from public, anon, authenticated;
+
+notify pgrst, 'reload schema';

@@ -132,6 +132,8 @@
     numberClaim: function (num) { return rpcN('number_claim', { pnum: num }); },
     numberAttach: function (num, shop) { return rpcN('number_attach', { pnum: num, pshop: shop }); },
     numberDetach: function (shop) { return rpcN('number_detach', { pshop: shop }); },
+    numberToMe: function (num) { return rpcN('number_to_me', { pnum: num }); },
+    numberOffMe: function () { return rpcN('number_off_me', {}); },
     /* Номера страниц дел (файл базы 49) */
     shopNumbersOf: function (ids) { return rpcN('shop_numbers_of', { pids: ids || [] }).then(function (r) { return r || {}; }); },
     shopNumbersMine: function () { return rpcN('shop_numbers_mine', {}); },

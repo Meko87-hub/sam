@@ -561,6 +561,20 @@ rows = rows.filter(function (r) { return r.id === u.id; });
           vs.orders.push({ id: uid(), num: vn.num, buyer: vu.id, price: vtt.price, cur: vtt.cur, status: 'wait', until: vun }); put(vd);
           return VOK({ num: vn.num, price: vtt.price, cur: vtt.cur, until: vun });
         }
+        if (name === 'number_to_me' || name === 'number_off_me') {
+          /* fake.no53 = файл 53 ещё не выполнен. Именной номер на личной странице: обычный ждёт в p.freeNum. */
+          if (localStorage.getItem('fake.no53') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + name } }); }
+          var gd = db(), gu = me(), GOK = function (v) { return Promise.resolve({ data: v, error: null }); }, GNO = function (m) { return Promise.resolve({ data: null, error: { code: 'P0001', message: m } }); };
+          gd.owned_numbers = gd.owned_numbers || []; var gp = (gd.people || []).filter(function (p) { return p.id === gu.id; })[0], gown = function (n) { return gd.owned_numbers.filter(function (o) { return o.num === n && o.owner === gu.id; })[0]; };
+          if (Date.now() - Number(localStorage.getItem('fake.otpAt') || 0) >= 600000) { return GNO('нужен код с почты'); }
+          if (name === 'number_to_me') {
+            if (!gown(args.pnum)) { return GNO('номер не найден'); } if (!gp) { return GNO('сначала заполните свою страницу'); }
+            if ((gd.shops || []).some(function (s) { return s.num === args.pnum; })) { return GNO('сначала снимите номер со страниц дела'); }
+            if (gp.num && !gown(gp.num)) { gp.freeNum = gp.num; } gp.num = args.pnum; gp.numk = 'gold'; put(gd); return GOK(args.pnum);
+          }
+          if (!gp || !gp.num || !gown(gp.num)) { return GNO('на вашей странице нет именного номера'); }
+          gp.num = gp.freeNum || '100001234567'; delete gp.freeNum; delete gp.numk; put(gd); return GOK(gp.num);
+        }
         if (['my_numbers', 'number_claim', 'number_attach', 'number_detach'].indexOf(name) >= 0) {
           /* fake.no50 = файл 50 ещё не выполнен. Именные номера: owned_numbers = [{ num, owner, mail }]; код свежий 10 минут после входа по коду. */
           if (localStorage.getItem('fake.no50') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + name } }); }
@@ -569,15 +583,17 @@ rows = rows.filter(function (r) { return r.id === u.id; });
           var wshops = (wd.shops || []).filter(function (s) { return s.owner === wu.id; }), wown = function (n) { return wd.owned_numbers.filter(function (o) { return o.num === n; })[0]; };
           if (name === 'my_numbers') {
             var wp = (wd.people || []).filter(function (p) { return p.id === wu.id; })[0];
-            return WOK({ fresh: wfresh, mail: wmail || null, personal: wp && wp.num ? [wp.num, wp.numk || 'plain'] : null,
+            var w53 = localStorage.getItem('fake.no53') !== '1', wres = { fresh: wfresh, mail: wmail || null, personal: wp && wp.num ? [wp.num, wp.numk || 'plain'] : null,
               shops: wshops.map(function (s) { return { id: s.id, name: s.name, num: s.num || null, kind: s.num ? (wown(s.num) ? 'gold' : 'biz') : null }; }),
-              owned: wd.owned_numbers.filter(function (o) { return o.owner === wu.id || (!o.owner && wmail && o.mail === wmail); }).map(function (o) { return { num: o.num, waiting: !o.owner, shops: wshops.filter(function (s) { return s.num === o.num; }).map(function (s) { return s.id; }) }; }) });
+              owned: wd.owned_numbers.filter(function (o) { return o.owner === wu.id || (!o.owner && wmail && o.mail === wmail); }).map(function (o) { return { num: o.num, waiting: !o.owner, me: !!(wp && wp.num === o.num), shops: wshops.filter(function (s) { return s.num === o.num; }).map(function (s) { return s.id; }) }; }) };
+            if (w53) { wres.personal_free = (wp && wp.freeNum) || null; } return WOK(wres);
           }
           if (!wfresh) { return WNO('нужен код с почты'); }
           if (name === 'number_claim') { var wc = wown(args.pnum); if (!wc || wc.owner || !wmail || wc.mail !== wmail) { return WNO('номер не найден'); } wc.owner = wu.id; put(wd); return WOK(args.pnum); }
           var ws = wshops.filter(function (s) { return s.id === args.pshop; })[0]; if (!ws) { return WNO('страница не найдена'); }
           if (name === 'number_attach') {
             var wo = wown(args.pnum); if (!wo || wo.owner !== wu.id) { return WNO('номер не найден'); }
+            if ((wd.people || []).some(function (p) { return p.num === args.pnum; })) { return WNO('сначала снимите номер с личной страницы'); }
             if (ws.num && wown(ws.num) && ws.num !== args.pnum) { return WNO('сначала снимите с этой страницы прежний именной номер'); }
             if (ws.num && !wown(ws.num)) { ws.freeNum = ws.num; } ws.num = args.pnum; put(wd); return WOK(args.pnum);
           }
