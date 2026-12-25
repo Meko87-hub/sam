@@ -125,7 +125,7 @@
     if (q.t === 'price') {
       var pi = input('Сумма цифрами', typeof st.price === 'number' ? String(st.price) : '', 'numeric', 12); pi.addEventListener('input', function () { var v = pi.value.replace(/[^0-9]/g, ''); if (v !== pi.value) { pi.value = v; } }); A.appendChild(pi);
       A.appendChild(el('p', 'po-lab', 'Валюта'));
-      var cs = el('div', 'po-opts tight'); function curs() { cs.textContent = ''; F.currencies.forEach(function (c) { cs.appendChild(opt(c, st.cur === c, function () { st.cur = c; save('ads.cur', c); curs(); })); }); } curs(); A.appendChild(cs);
+      var cs = el('div', 'po-opts tight'); function curs() { cs.textContent = ''; F.currencies.forEach(function (c) { cs.appendChild(opt(c, st.cur === c, function () { st.cur = c; save('ads.cur', c); try { window.localStorage.setItem('biz.cur', c); } catch (e0) { /* закрыто */ } curs(); })); }); } curs(); A.appendChild(cs);
       A.appendChild(opt('Цена договорная', st.deal, function () { st.deal = true; st.price = null; nextQ(); }, 'other wide'));
       foot(true, true, 'Дальше'); st.unit = q.unit || '';
       st.read = function () { var v = pi.value.replace(/[^0-9]/g, ''); st.deal = false; st.price = v ? +v : null; return true; };
@@ -143,7 +143,7 @@
         note.textContent = '−' + pct + '% · покупатель экономит ' + (was - now) + ' ' + st.cur + (pct > 50 ? '. Скидка больше половины — проверьте, что не уходите в минус.' : (pct >= 5 ? '. Хорошая скидка: заметная, но не в убыток.' : '. Маленькая скидка — её могут не заметить.'));
         if (pct > 50) { note.classList.add('warn'); }
       }
-      if (q.k === 'Было') { A.appendChild(el('p', 'po-lab', 'Валюта')); var cs2 = el('div', 'po-opts tight'); (function curs2() { cs2.textContent = ''; F.currencies.slice(0, 6).forEach(function (c) { cs2.appendChild(opt(c, st.cur === c, function () { st.cur = c; save('ads.cur', c); curs2(); })); }); }()); A.appendChild(cs2); }
+      if (q.k === 'Было') { A.appendChild(el('p', 'po-lab', 'Валюта')); var cs2 = el('div', 'po-opts tight'); (function curs2() { cs2.textContent = ''; F.currencies.slice(0, 6).forEach(function (c) { cs2.appendChild(opt(c, st.cur === c, function () { st.cur = c; save('ads.cur', c); try { window.localStorage.setItem('biz.cur', c); } catch (e0) { /* закрыто */ } curs2(); })); }); }()); A.appendChild(cs2); }
       hint(); foot(false, true, 'Дальше');
       st.read = function () { var v = mi.value.replace(/[^0-9]/g, ''); if (!v || +v <= 0) { info('Напишите сумму цифрами.', true); return false; } if (q.k === 'Стало' && +v >= +String(st.ans['Было'] || '0').replace(/\s/g, '')) { info('Цена по акции должна быть ниже обычной.', true); return false; } answer(q.k, String(+v)); return true; };
       window.setTimeout(function () { mi.focus(); }, 60); return;

@@ -276,7 +276,7 @@
     if (t.length < 2) { $('bizItem').focus(); return false; }
     if (draft.items.length >= 12) { info('Не больше 12 строк: оставьте главное.', true); return false; }
     if (draft.items.some(function (x) { return x.t.toLowerCase() === t.toLowerCase(); })) { info('Такая строка уже есть.', true); return false; }
-    var c = $('bizCur').value || 'TMT'; try { window.localStorage.setItem('biz.cur', c); } catch (e) { /* закрыто */ }
+    var c = $('bizCur').value || 'TMT'; try { window.localStorage.setItem('biz.cur', c); window.localStorage.setItem('ads.cur', JSON.stringify(c)); } catch (e) { /* закрыто */ }
     draft.items.push(p ? (c === 'TMT' ? { t: t, p: p } : { t: t, p: p, c: c }) : { t: t }); $('bizItem').value = ''; $('bizPrice').value = ''; info('');
     drawItems(); $('bzItems').classList.remove('need'); progress(); $('bizItem').focus(); return true;
   }
@@ -574,5 +574,5 @@
   };
   /* свои дела нужны и ленте (акции, погашение купонов), поэтому подгружаем их вскоре после запуска */
   window.setTimeout(function () { if (!loaded) { refresh(); } }, 1200);
-  window.APP_BIZ = { price: price, tab: function (name) { if (name) { vtab = name; } else if (vtab === 'menu' && !(window.APP_MENU && window.APP_MENU.count())) { vtab = 'items'; } showTab(); }, catBack: function () { if (!cat || cat.hidden) { return false; } catBack(); return true; }, hide: function () { $('bizView').hidden = true; if (window.APP_MENU) { window.APP_MENU.hide(); } }, view: function (p) { openView(p); }, start: function () { if (window.APP_ME) { window.APP_ME.hide(); } start(null); }, strip: strip, refresh: refresh, pages: function () { return pages.slice(); }, kinds: function () { return GROUPS; }, kindName: function (id) { return NAME[id] || ''; } };
+  window.APP_BIZ = { price: price, tab: function (name) { if (name) { vtab = name; } else if (vtab === 'menu' && !(window.APP_MENU && window.APP_MENU.count())) { vtab = 'items'; } showTab(); }, catBack: function () { if (!cat || cat.hidden) { return false; } catBack(); return true; }, hide: function () { $('bizView').hidden = true; if (window.APP_MENU) { window.APP_MENU.hide(); } if (window.APP_DINE) { window.APP_DINE.hide(); } }, view: function (p) { openView(p); }, start: function () { if (window.APP_ME) { window.APP_ME.hide(); } start(null); }, strip: strip, refresh: refresh, pages: function () { return pages.slice(); }, kinds: function () { return GROUPS; }, kindName: function (id) { return NAME[id] || ''; } };
 }());

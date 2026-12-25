@@ -7,7 +7,9 @@
   function el(tag, cls, text) { var n = document.createElement(tag); if (cls) { n.className = cls; } if (text !== undefined) { n.textContent = text; } return n; }
   var SRV = window.APP_SERVER, OK = !!(SRV && SRV.shopMenu);
   var page = null, own = false, menu = { cats: [], items: [] }, has = false, ed = null, form = null, sheet = null, cur = null, pic = null, busy = false, lastCat = '';
+  var shownDish = null;
   var HINTS = ['Горячие блюда', 'Супы', 'Салаты', 'Шашлык', 'Выпечка', 'Десерты', 'Напитки', 'Завтраки'];
+  function OR() { return window.APP_DINE || null; }
   function toast(t) { if (window.APP_SAM) { window.APP_SAM.toast(t); } }
   function many(n, a, b, c) { var m = n % 100, k = n % 10; return n + ' ' + (m > 10 && m < 20 ? c : (k === 1 ? a : (k > 1 && k < 5 ? b : c))); }
   function money(d) { return d.price ? String(d.price).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' ' + (!d.cur || d.cur === 'TMT' ? 'ман.' : d.cur) : ''; }
@@ -19,6 +21,7 @@
   function drawView() {
     var box = $('bvMenu'); if (!box) { return; } box.textContent = '';
     var groups = byCat(); if (!groups.length) { return; }
+    var on = OR() ? OR().note() : ''; if (on) { box.appendChild(el('p', 'dn-have', on)); }
     if (groups.length > 1) {
       var nav = el('div', 'mn-nav'); nav.id = 'mnNav';
       groups.forEach(function (g, i) { var c = el('button', 'mn-chip' + (i ? '' : ' on'), g.name); c.type = 'button'; c.addEventListener('click', function () { var h = $('mnCat' + i); if (h) { h.scrollIntoView({ block: 'start', behavior: 'smooth' }); } Array.prototype.forEach.call(nav.children, function (x) { x.classList.toggle('on', x === c); }); }); nav.appendChild(c); });
@@ -28,10 +31,12 @@
       var h = el('h3', 'mn-cat'); h.id = 'mnCat' + i; h.appendChild(el('span', '', g.name)); h.appendChild(el('i', '', String(g.list.length))); box.appendChild(h);
       var grid = el('div', 'mn-grid');
       g.list.forEach(function (d, k) {
-        var b = el('button', 'mn-dish' + (d.off ? ' off' : '') + (d.photo ? ' pic' : '')); b.type = 'button'; b.style.animationDelay = Math.min(k * 0.04, 0.4) + 's';
+        var b = el('div', 'mn-dish' + (d.off ? ' off' : '') + (d.photo ? ' pic' : '')); b.setAttribute('role', 'button'); b.tabIndex = 0; b.setAttribute('data-id', d.id); b.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target === b) { openDish(d); } }); b.style.animationDelay = Math.min(k * 0.04, 0.4) + 's';
         var t = el('span', 'mn-txt'); t.appendChild(el('b', '', d.title)); if (d.body) { t.appendChild(el('span', 'mn-body', d.body)); }
         var m = el('span', 'mn-meta'); if (d.off) { m.appendChild(el('em', '', 'Закончилось')); } else if (money(d)) { m.appendChild(el('strong', '', money(d))); } if (d.portion) { m.appendChild(el('i', '', d.portion)); } t.appendChild(m); b.appendChild(t);
+        var ctl = OR() ? OR().ctl(d) : null; if (ctl) { b.classList.add('can'); }
         if (d.photo) { var ph = el('span', 'mn-pic'), im = el('img'); im.alt = ''; im.loading = 'lazy'; im.decoding = 'async'; im.src = url(d.photo); im.onerror = function () { b.classList.remove('pic'); if (ph.parentNode) { ph.parentNode.removeChild(ph); } }; ph.appendChild(im); b.appendChild(ph); }
+        if (ctl) { b.appendChild(ctl); }
         b.addEventListener('click', function () { openDish(d); }); grid.appendChild(b);
       });
       box.appendChild(grid);
@@ -51,6 +56,7 @@
     var m = el('p', 'mn-meta big'); if (d.off) { m.appendChild(el('em', '', 'Сейчас закончилось')); } else if (money(d)) { m.appendChild(el('strong', '', money(d))); } if (d.portion) { m.appendChild(el('i', '', d.portion)); } if (m.children.length) { t.appendChild(m); }
     if (d.body) { t.appendChild(el('p', 'mn-full', d.body)); }
     t.appendChild(el('p', 'mn-from', (page && page.name ? page.name + ' · ' : '') + d.cat)); c.appendChild(t);
+    var ctl = OR() ? OR().ctl(d, true) : null; if (ctl) { var row = el('div', 'dn-add'); row.appendChild(el('span', '', (ctl.classList.contains('on') ? 'В заказе' : 'Добавить в заказ'))); row.appendChild(ctl); c.appendChild(row); } shownDish = d;
     sheet.hidden = false;
   }
 
@@ -66,11 +72,14 @@
     return SRV.shopMenu(p.id).then(function (d) {
       if (page !== p) { return; } menu = { cats: (d && d.cats) || [], items: (d && d.items) || [] }; sync();
       if (window.APP_BIZ && window.APP_BIZ.tab) { window.APP_BIZ.tab(first && has ? 'menu' : null); }
+      if (OR()) { if (first) { OR().mount(p, own, real, menu.items); } else { OR().items(menu.items); } }
       if (ed && !ed.hidden) { drawEd(); }
     }).catch(function (e) { if (e && e.noFn) { OK = false; var b = $('bvMenuBtn'); if (b) { b.hidden = true; } } });
   }
   /* страницу открыли: гостю — вкладка «Меню», если оно есть; хозяину заведения — строка «Меню» в управлении */
-  function mount(p, isOwn, food, real) {
+  var real = false;
+  function mount(p, isOwn, food, isReal) {
+    real = !!isReal; if (OR()) { OR().mount(null); }
     page = p; own = !!isOwn; menu = { cats: [], items: [] }; has = false; sync();
     var btn = $('bvMenuBtn'); if (btn) { btn.hidden = !(own && real && OK && food); }
     if (real && OK) { load(true).then(function () { if (page === p && btn && own && has) { btn.hidden = false; } }); }
@@ -199,7 +208,7 @@
     var up = pic && pic.blob ? SRV.shopMediaUpload(page.id, pic.blob, 'menu-' + Date.now() + '.jpg', 'image/jpeg') : Promise.resolve(pic && pic.gone ? '' : old);
     up.then(function (path) {
       var d = { id: cur ? cur.id : null, cat: c, title: t, body: $('mfBody').value.trim(), price: parseInt($('mfPrice').value, 10) || 0, cur: $('mfCur').value || 'TMT', portion: $('mfPortion').value.replace(/\s+/g, ' ').trim(), photo: path, off: cur ? cur.off : false };
-      return SRV.shopDishSave(page.id, d).then(function () { if (old && old !== path && SRV.shopFileRemove) { SRV.shopFileRemove(old); } try { window.localStorage.setItem('biz.cur', d.cur); } catch (e) { /* закрыто */ } });
+      return SRV.shopDishSave(page.id, d).then(function () { if (old && old !== path && SRV.shopFileRemove) { SRV.shopFileRemove(old); } try { window.localStorage.setItem('biz.cur', d.cur); window.localStorage.setItem('ads.cur', JSON.stringify(d.cur)); } catch (e) { /* закрыто */ } });
     }).then(function () {
       busy = false; lastCat = c; var was = !!cur; closeForm(); toast(was ? 'Сохранено' : 'Добавлено в меню');
       return load().then(function () { if (again) { openForm(null, c); $('mfTitle').focus(); } });
@@ -209,6 +218,7 @@
   if ($('bvMenuBtn')) { $('bvMenuBtn').addEventListener('click', openEd); }
   window.APP_MENU = {
     mount: mount, count: function () { return menu.items.length; }, edit: openEd,
+    redraw: function () { drawView(); if (sheet && !sheet.hidden && shownDish) { var d = menu.items.filter(function (x) { return x.id === shownDish.id; })[0]; if (d) { openDish(d); } } }, reload: function () { return load(); },
     /* «назад»: сначала окно блюда, потом редактор */
     back: function () { if (sheet && !sheet.hidden) { sheet.hidden = true; return true; } if (form && !form.hidden) { closeForm(); return true; } if (ed && !ed.hidden) { ed.hidden = true; return true; } return false; },
     hide: function () { if (sheet) { sheet.hidden = true; } closeForm(); if (ed) { ed.hidden = true; } }

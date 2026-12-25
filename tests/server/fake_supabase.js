@@ -9,7 +9,7 @@
     /* как база 22: писать может только тот, у кого есть учётная запись и согласие с условиями (проверка включается флагом fake.needreg) */
     function isReg() { var d0 = db(), u0 = me(); if (!u0) { return false; } if (u0.id === 'op') { return true; } var a0 = (d0.accounts || {})[u0.id]; return !!(a0 && (a0.phone || a0.email)) && (d0.terms_log || []).some(function (x) { return x.person === u0.id; }); }
     function regd() { return localStorage.getItem('fake.needreg') !== '1' || isReg(); }
-    var READS = /^(handle_check$|page_extra_mine$|page_extra_of$|birthday_mine$|birthdays_today$|is_registered|terms_accept|terms_mine|account_save|my_|post_boosts$|post_counts$|post_stars_of$|promo_info$|wallet_me$|wallet_total$|room_search$|room_mine$|room_feed$|room_seen$|room_state$|room_info$|room_people$|room_pins_list$|room_bans_list$|msg_pins_list$|shop_media_list$|shop_menu_list$|feed_media$|person_stats$|people_list$|friend_list$|albums_of$|album_list$|person_trust$)/;
+    var READS = /^(handle_check$|page_extra_mine$|page_extra_of$|birthday_mine$|birthdays_today$|is_registered|terms_accept|terms_mine|account_save|my_|post_boosts$|post_counts$|post_stars_of$|promo_info$|wallet_me$|wallet_total$|room_search$|room_mine$|room_feed$|room_seen$|room_state$|room_info$|room_people$|room_pins_list$|room_bans_list$|msg_pins_list$|shop_media_list$|shop_menu_list$|dine_info$|dine_mine$|dine_badge$|feed_media$|person_stats$|people_list$|friend_list$|albums_of$|album_list$|person_trust$)/;
     function Q(t) { this.t = t; this.f = []; this.op = 'select'; }
     Q.prototype.select = function (c) { if (c) { this.cols = c; } return this; };
     Q.prototype.insert = function (o) { this.op = 'insert'; this.p = o; return this; };
@@ -142,6 +142,35 @@ rows = rows.filter(function (r) { return r.id === u.id; });
         if (name === 'feed_media') {
           if (localStorage.getItem('fake.no38') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.feed_media' } }); }
           var fd0 = db(), per = {}; return Promise.resolve({ data: (fd0.shop_media || []).slice().reverse().filter(function (m) { per[m.shop] = (per[m.shop] || 0) + 1; return per[m.shop] <= 3; }).map(function (m) { return { id: m.id, shop: m.shop, path: m.path, thumb: m.thumb, kind: m.kind, w: m.w, h: m.h, created_at: m.created_at || new Date().toISOString() }; }), error: null });
+        }
+        if (/^dine_/.test(name)) {
+          if (localStorage.getItem('fake.no59') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + name } }); }
+          var od = db(), ou = me(), bad59 = function (m) { return Promise.resolve({ data: null, error: { code: 'P0001', message: m } }); }, ok59 = function (v) { put(od); return Promise.resolve({ data: v, error: null }); };
+          od.dine_orders = od.dine_orders || []; od.dine_cfg = od.dine_cfg || {};
+          var LIVE59 = { 'new': 1, accepted: 1, ready: 1 }, shop59 = function (s) { return (od.shops || []).filter(function (x) { return x.id === s; })[0]; };
+          od.dine_orders.forEach(function (o) { if (o.status === 'new' && new Date(o.expires_at).getTime() < Date.now()) { o.status = 'expired'; o.status_at = new Date().toISOString(); } });
+          var json59 = function (o, ownerView) { var r = JSON.parse(JSON.stringify(o)); r.now = new Date().toISOString(); if (ownerView) { var pp = (od.people || []).filter(function (x) { return x.id === o.buyer; })[0] || {}; r.buyer = { id: o.buyer, name: pp.name || 'Гость', handle: pp.handle || '', done: od.dine_orders.filter(function (x) { return x.buyer === o.buyer && x.status === 'done'; }).length, noshow: od.dine_orders.filter(function (x) { return x.buyer === o.buyer && x.status === 'noshow'; }).length }; } else { delete r.buyer; r.shop_name = (shop59(o.shop) || {}).name || ''; } return r; };
+          if (name === 'dine_info') { var s0 = shop59(args.s), mine0 = !!(s0 && s0.owner === ou.id), a0 = od.dine_orders.filter(function (o) { return o.shop === args.s && o.buyer === ou.id && LIVE59[o.status]; }).slice(-1)[0]; return ok59({ accept: !!od.dine_cfg[args.s], mine: mine0, fresh: mine0 ? od.dine_orders.filter(function (o) { return o.shop === args.s && o.status === 'new'; }).length : 0, active: a0 ? json59(a0, false) : null }); }
+          if (name === 'dine_accept') { var s1 = shop59(args.s); if (!s1 || s1.owner !== ou.id) { return bad59('Страница не найдена.'); } if (args.o && !(od.shop_menu || []).some(function (x) { return x.shop === args.s; })) { return bad59('Сначала добавьте блюда в меню.'); } od.dine_cfg[args.s] = !!args.o; return ok59(!!args.o); }
+          if (name === 'dine_send') {
+            var s2 = shop59(args.s); if (!s2) { return bad59('Страница не найдена.'); } if (s2.owner === ou.id) { return bad59('Это ваша страница: заказать у себя нельзя.'); } if (!od.dine_cfg[args.s]) { return bad59('Заведение сейчас не принимает заказы.'); }
+            if (od.dine_orders.some(function (o) { return o.shop === args.s && o.buyer === ou.id && LIVE59[o.status]; })) { return bad59('У вас уже есть заказ в этом заведении. Дождитесь его или отмените.'); }
+            var snap = [], off59 = '';
+            (args.l || []).forEach(function (e) { var m9 = (od.shop_menu || []).filter(function (x) { return x.id === e.id && x.shop === args.s; })[0]; if (m9) { if (m9.off) { off59 = m9.title; } snap.push({ id: m9.id, title: m9.title, price: m9.price, cur: m9.cur, portion: m9.portion, qty: e.qty }); } });
+            if (!snap.length || snap.length !== (args.l || []).length) { return bad59('Меню изменилось. Откройте его заново и соберите заказ ещё раз.'); } if (off59) { return bad59('Блюдо «' + off59 + '» закончилось. Уберите его из заказа.'); }
+            var n9 = { id: od.dine_orders.reduce(function (a2, x) { return Math.max(a2, x.id); }, 0) + 1, shop: args.s, buyer: ou.id, num: od.dine_orders.filter(function (x) { return x.shop === args.s; }).length + 1, created_at: new Date().toISOString(), kind: args.k, want_at: args.w || null, guests: args.k === 'hall' ? args.g : 0, note: String(args.n || '').trim(), lines: snap, status: 'new', status_at: new Date().toISOString(), expires_at: new Date(Date.now() + 600000).toISOString(), why: '' };
+            od.dine_orders.push(n9); return ok59(json59(n9, false));
+          }
+          if (name === 'dine_cancel') { var c9 = od.dine_orders.filter(function (o) { return o.id === args.i && o.buyer === ou.id && o.status === 'new'; })[0]; if (!c9) { return bad59('Заказ уже нельзя отменить здесь: заведение ответило. Позвоните или напишите ему.'); } c9.status = 'cancelled'; c9.status_at = new Date().toISOString(); return ok59(json59(c9, false)); }
+          if (name === 'dine_mine') { return ok59(od.dine_orders.filter(function (o) { return o.buyer === ou.id; }).slice(-30).reverse().map(function (o) { return json59(o, false); })); }
+          if (name === 'dine_list') { var s3 = shop59(args.s); if (!s3 || s3.owner !== ou.id) { return bad59('Страница не найдена.'); } return ok59({ accept: !!od.dine_cfg[args.s], list: od.dine_orders.filter(function (o) { return o.shop === args.s; }).slice().reverse().map(function (o) { return json59(o, true); }) }); }
+          if (name === 'dine_set') {
+            var o9 = od.dine_orders.filter(function (o) { return o.id === args.i && (shop59(o.shop) || {}).owner === ou.id; })[0]; if (!o9) { return bad59('Заказ не найден.'); }
+            var okT = (o9.status === 'new' && /^(accepted|declined)$/.test(args.st)) || (o9.status === 'accepted' && /^(ready|declined)$/.test(args.st)) || (o9.status === 'ready' && /^(done|noshow)$/.test(args.st));
+            if (!okT) { return bad59(o9.status === 'expired' ? 'Время ответа вышло: заказ уже отменён.' : (o9.status === 'cancelled' ? 'Гость уже отменил этот заказ.' : 'Так изменить заказ нельзя. Обновите список.')); }
+            o9.status = args.st; o9.status_at = new Date().toISOString(); o9.why = args.st === 'declined' ? String(args.w || '').trim() : ''; return ok59(json59(o9, true));
+          }
+          if (name === 'dine_badge') { return ok59({ mine: od.dine_orders.filter(function (o) { return o.buyer === ou.id; }).slice(-5).reverse().map(function (o) { return { id: o.id, shop: o.shop, num: o.num, status: o.status, status_at: o.status_at }; }), shops: (od.shops || []).filter(function (s) { return s.owner === ou.id && od.dine_cfg[s.id]; }).map(function (s) { return { shop: s.id, name: s.name, fresh: od.dine_orders.filter(function (o) { return o.shop === s.id && o.status === 'new'; }).length }; }) }); }
         }
         if (/^shop_menu_/.test(name)) {
           if (localStorage.getItem('fake.no58') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + name } }); }

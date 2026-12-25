@@ -1,0 +1,183 @@
+-- СЭМ: заказы по меню страницы дела.
+-- Гость собирает заказ из меню и отправляет: «Заберу сам» или «В зале» (к какому времени, сколько гостей).
+-- Заведение отвечает в течение 10 минут: принять или отклонить. Не ответило — заказ отменяется сам, гость это видит.
+-- Дальше заведение отмечает: готов, выдан (или «гость не пришёл»).
+-- Цены и названия записываются в заказ в момент отправки: если меню потом изменится, заказ останется прежним.
+-- Заказы принимает только та страница, где хозяин сам включил «Принимаем заказы».
+-- Оплата в приложении не проводится.
+-- Выполнять после файла 58. Можно запускать повторно.
+
+create table if not exists public.dine_cfg (
+  shop uuid primary key references public.shops (id) on delete cascade,
+  accept boolean not null default false
+);
+alter table public.dine_cfg enable row level security;
+revoke all on public.dine_cfg from anon, authenticated;
+
+create table if not exists public.dine_orders (
+  id bigint generated always as identity primary key,
+  shop uuid not null references public.shops (id) on delete cascade,
+  buyer uuid not null references auth.users (id) on delete cascade,
+  num integer not null,
+  created_at timestamptz not null default now(),
+  kind text not null check (kind in ('pickup', 'hall')),
+  want_at timestamptz,
+  guests integer not null default 0 check (guests between 0 and 30),
+  note text not null default '' check (char_length(note) <= 200),
+  lines jsonb not null,
+  status text not null default 'new' check (status in ('new', 'accepted', 'ready', 'done', 'declined', 'cancelled', 'expired', 'noshow')),
+  status_at timestamptz not null default now(),
+  expires_at timestamptz not null,
+  why text not null default '' check (char_length(why) <= 100)
+);
+create index if not exists dine_orders_shop on public.dine_orders (shop, id desc);
+create index if not exists dine_orders_buyer on public.dine_orders (buyer, id desc);
+create index if not exists dine_orders_new on public.dine_orders (expires_at) where status = 'new';
+alter table public.dine_orders enable row level security;
+revoke all on public.dine_orders from anon, authenticated;
+
+-- заказ без ответа дольше 10 минут отменяется сам
+create or replace function public.dine_tick() returns void
+language sql security definer set search_path = public as $$
+  update public.dine_orders set status = 'expired', status_at = now() where status = 'new' and expires_at < now();
+$$;
+
+-- заказ глазами гостя и глазами заведения
+create or replace function public.dine_json(o public.dine_orders, owner_view boolean) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('id', o.id, 'num', o.num, 'shop', o.shop, 'created_at', o.created_at, 'kind', o.kind, 'want_at', o.want_at, 'guests', o.guests,
+    'note', o.note, 'lines', o.lines, 'status', o.status, 'status_at', o.status_at, 'expires_at', o.expires_at, 'why', o.why, 'now', now())
+  || case when owner_view then jsonb_build_object('buyer', jsonb_build_object('id', o.buyer,
+        'name', coalesce((select p.name from public.people p where p.id = o.buyer), 'Гость'),
+        'handle', coalesce((select p.handle from public.people p where p.id = o.buyer), ''),
+        'done', (select count(*) from public.dine_orders x where x.buyer = o.buyer and x.status = 'done'),
+        'noshow', (select count(*) from public.dine_orders x where x.buyer = o.buyer and x.status = 'noshow')))
+     else jsonb_build_object('shop_name', coalesce((select s.name from public.shops s where s.id = o.shop), '')) end;
+$$;
+
+-- Страница для гостя: принимает ли заказы, моя ли она, мой текущий заказ здесь
+create or replace function public.dine_info(s uuid) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); mine boolean; act public.dine_orders;
+begin
+  perform public.dine_tick();
+  select (owner = me) into mine from public.shops where id = s;
+  select * into act from public.dine_orders where shop = s and buyer = me and status in ('new', 'accepted', 'ready') order by id desc limit 1;
+  return jsonb_build_object('accept', coalesce((select accept from public.dine_cfg where shop = s), false), 'mine', coalesce(mine, false),
+    'fresh', case when mine then (select count(*) from public.dine_orders where shop = s and status = 'new') else 0 end,
+    'active', case when act.id is null then null else public.dine_json(act, false) end);
+end $$;
+
+-- Хозяин включает и выключает приём заказов
+create or replace function public.dine_accept(s uuid, o boolean) returns boolean
+language plpgsql security definer set search_path = public as $$
+begin
+  if not exists (select 1 from public.shops where id = s and owner = auth.uid()) then raise exception 'Страница не найдена.'; end if;
+  if coalesce(o, false) and not exists (select 1 from public.shop_menu where shop = s) then raise exception 'Сначала добавьте блюда в меню.'; end if;
+  insert into public.dine_cfg (shop, accept) values (s, coalesce(o, false)) on conflict (shop) do update set accept = excluded.accept;
+  return coalesce(o, false);
+end $$;
+
+-- Гость отправляет заказ. l — список [{"id": номер блюда, "qty": сколько}]
+create or replace function public.dine_send(s uuid, k text, w timestamptz, g integer, n text, l jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); own uuid; snap jsonb; cnt integer; bad text; o public.dine_orders; vn text := btrim(coalesce(n, ''));
+begin
+  if me is null then raise exception 'нужен вход'; end if;
+  perform public.dine_tick();
+  select owner into own from public.shops where id = s;
+  if own is null then raise exception 'Страница не найдена.'; end if;
+  if own = me then raise exception 'Это ваша страница: заказать у себя нельзя.'; end if;
+  if not coalesce((select accept from public.dine_cfg where shop = s), false) then raise exception 'Заведение сейчас не принимает заказы.'; end if;
+  if k is null or k not in ('pickup', 'hall') then raise exception 'Выберите: заберу сам или в зале.'; end if;
+  if k = 'hall' and (coalesce(g, 0) < 1 or g > 30) then raise exception 'Укажите, сколько будет гостей: от 1 до 30.'; end if;
+  if w is not null and (w < now() - interval '5 minutes' or w > now() + interval '7 days') then raise exception 'Проверьте время: не раньше, чем сейчас, и не позже, чем через неделю.'; end if;
+  if char_length(vn) > 200 then raise exception 'Комментарий: не больше 200 знаков.'; end if;
+  if l is null or jsonb_typeof(l) <> 'array' or jsonb_array_length(l) < 1 or jsonb_array_length(l) > 40 then raise exception 'Заказ пуст.'; end if;
+  if exists (select 1 from jsonb_array_elements(l) e where coalesce((e->>'qty')::integer, 0) < 1 or (e->>'qty')::integer > 50) then raise exception 'Количество каждого блюда: от 1 до 50.'; end if;
+  if (select count(distinct (e->>'id')::bigint) from jsonb_array_elements(l) e) <> jsonb_array_length(l) then raise exception 'Заказ собран с ошибкой. Откройте меню заново.'; end if;
+  if exists (select 1 from public.dine_orders where shop = s and buyer = me and status in ('new', 'accepted', 'ready')) then raise exception 'У вас уже есть заказ в этом заведении. Дождитесь его или отмените.'; end if;
+  if (select count(*) from public.dine_orders where buyer = me and status in ('new', 'accepted', 'ready')) >= 3 then raise exception 'У вас уже три текущих заказа. Сначала получите их.'; end if;
+  select count(*), jsonb_agg(jsonb_build_object('id', m.id, 'title', m.title, 'price', m.price, 'cur', m.cur, 'portion', m.portion, 'qty', (e->>'qty')::integer) order by m.id), min(m.title) filter (where m.off)
+    into cnt, snap, bad from jsonb_array_elements(l) e join public.shop_menu m on m.id = (e->>'id')::bigint and m.shop = s;
+  if cnt <> jsonb_array_length(l) then raise exception 'Меню изменилось. Откройте его заново и соберите заказ ещё раз.'; end if;
+  if bad is not null then raise exception 'Блюдо «%» закончилось. Уберите его из заказа.', bad; end if;
+  perform pg_advisory_xact_lock(hashtext('dine:' || s::text));
+  insert into public.dine_orders (shop, buyer, num, kind, want_at, guests, note, lines, expires_at)
+    values (s, me, coalesce((select max(num) from public.dine_orders where shop = s), 0) + 1, k, w, case when k = 'hall' then g else 0 end, vn, snap, now() + interval '10 minutes') returning * into o;
+  return public.dine_json(o, false);
+end $$;
+
+-- Гость отменяет заказ, пока заведение не ответило
+create or replace function public.dine_cancel(i bigint) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare o public.dine_orders;
+begin
+  perform public.dine_tick();
+  update public.dine_orders set status = 'cancelled', status_at = now() where id = i and buyer = auth.uid() and status = 'new' returning * into o;
+  if o.id is null then raise exception 'Заказ уже нельзя отменить здесь: заведение ответило. Позвоните или напишите ему.'; end if;
+  return public.dine_json(o, false);
+end $$;
+
+-- Мои заказы: последние 30
+create or replace function public.dine_mine() returns jsonb
+language plpgsql security definer set search_path = public as $$
+begin
+  perform public.dine_tick();
+  return coalesce((select jsonb_agg(public.dine_json(o, false) order by o.id desc) from (select * from public.dine_orders where buyer = auth.uid() order by id desc limit 30) o), '[]'::jsonb);
+end $$;
+
+-- Заказы страницы: все текущие и последние 40 завершённых
+create or replace function public.dine_list(s uuid) returns jsonb
+language plpgsql security definer set search_path = public as $$
+begin
+  if not exists (select 1 from public.shops where id = s and owner = auth.uid()) then raise exception 'Страница не найдена.'; end if;
+  perform public.dine_tick();
+  return jsonb_build_object('accept', coalesce((select accept from public.dine_cfg where shop = s), false),
+    'list', coalesce((select jsonb_agg(public.dine_json(o, true) order by o.id desc) from (
+      (select * from public.dine_orders where shop = s and status in ('new', 'accepted', 'ready') order by id desc limit 100)
+      union all (select * from public.dine_orders where shop = s and status not in ('new', 'accepted', 'ready') order by id desc limit 40)) o), '[]'::jsonb));
+end $$;
+
+-- Заведение ведёт заказ: принять или отклонить; готов; выдан или гость не пришёл
+create or replace function public.dine_set(i bigint, st text, w text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare o public.dine_orders; vw text := left(btrim(coalesce(w, '')), 100);
+begin
+  perform public.dine_tick();
+  select x.* into o from public.dine_orders x join public.shops s on s.id = x.shop where x.id = i and s.owner = auth.uid();
+  if o.id is null then raise exception 'Заказ не найден.'; end if;
+  if not ((o.status = 'new' and st in ('accepted', 'declined')) or (o.status = 'accepted' and st in ('ready', 'declined')) or (o.status = 'ready' and st in ('done', 'noshow'))) then
+    raise exception '%', case o.status when 'expired' then 'Время ответа вышло: заказ уже отменён.' when 'cancelled' then 'Гость уже отменил этот заказ.' else 'Так изменить заказ нельзя. Обновите список.' end;
+  end if;
+  update public.dine_orders set status = st, status_at = now(), why = case when st = 'declined' then vw else '' end where id = i returning * into o;
+  return public.dine_json(o, true);
+end $$;
+
+-- Коротко для значков: мои текущие заказы и новые заказы моих страниц
+create or replace function public.dine_badge() returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid();
+begin
+  perform public.dine_tick();
+  return jsonb_build_object(
+    'mine', coalesce((select jsonb_agg(jsonb_build_object('id', o.id, 'shop', o.shop, 'num', o.num, 'status', o.status, 'status_at', o.status_at) order by o.id desc)
+      from (select * from public.dine_orders where buyer = me order by id desc limit 5) o), '[]'::jsonb),
+    'shops', coalesce((select jsonb_agg(jsonb_build_object('shop', s.id, 'name', s.name, 'fresh', (select count(*) from public.dine_orders o where o.shop = s.id and o.status = 'new')))
+      from public.shops s where s.owner = me and exists (select 1 from public.dine_cfg c where c.shop = s.id and c.accept)), '[]'::jsonb));
+end $$;
+
+revoke all on function public.dine_tick(), public.dine_json(public.dine_orders, boolean), public.dine_info(uuid), public.dine_accept(uuid, boolean), public.dine_send(uuid, text, timestamptz, integer, text, jsonb), public.dine_cancel(bigint), public.dine_mine(), public.dine_list(uuid), public.dine_set(bigint, text, text), public.dine_badge() from public, anon, authenticated;
+grant execute on function public.dine_info(uuid), public.dine_accept(uuid, boolean), public.dine_send(uuid, text, timestamptz, integer, text, jsonb), public.dine_cancel(bigint), public.dine_mine(), public.dine_list(uuid), public.dine_set(bigint, text, text), public.dine_badge() to authenticated;
+
+-- сервер уведомлений читает заказ, чтобы сообщить заведению о новом заказе, а гостю — об ответе
+grant select on public.dine_orders, public.shops to service_role;
+
+do $$
+begin
+  if to_regprocedure('public.need_registered()') is null then return; end if;
+  drop trigger if exists sam_registered on public.dine_orders;
+  create trigger sam_registered before insert on public.dine_orders for each statement execute function public.need_registered();
+end $$;
+
+notify pgrst, 'reload schema';

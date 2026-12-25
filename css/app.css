@@ -3339,3 +3339,84 @@ button.fd-cm-ava { position: relative; overflow: visible; } button.fd-cm-ava img
 .mf-del { min-height: 44px; margin-top: 2px; border: 0; background: transparent; color: #FCA5A5; font: inherit; font-size: 14.5px; } .mf-del[hidden] { display: none; }
 .bzp .bz-tabs.four button { font-size: 12.5px; letter-spacing: -0.01em; }
 .bzp .mn-view .mn-cat { font-size: 20px; font-weight: 800; color: #F8FAFC; }
+
+/* ---------- заказы по меню ---------- */
+.mn-dish { position: relative; cursor: pointer; }
+.mn-dish.can:not(.pic) { padding-right: 64px; }
+.mn-dish > .dn-step { position: absolute; right: 10px; bottom: 10px; }
+.mn-dish.pic > .dn-step { right: 8px; bottom: 8px; }
+.dn-step { display: inline-flex; align-items: center; gap: 2px; padding: 3px; border-radius: 999px; background: rgba(6,10,28,0.88); border: 1px solid rgba(251,191,36,0.45); box-shadow: 0 6px 18px rgba(0,0,0,0.45); }
+.dn-step.on { background: linear-gradient(135deg, #FBBF24, #F97316); border-color: transparent; }
+.dn-step b { min-width: 22px; text-align: center; font-size: 16px; font-weight: 800; color: #1C1002; }
+.dn-b { width: 40px; height: 40px; border-radius: 50%; border: 0; background: transparent; color: #FDE68A; font: inherit; font-size: 26px; line-height: 1; font-weight: 500; display: grid; place-items: center; padding: 0 0 2px; }
+.dn-step.on .dn-b { color: #1C1002; background: rgba(255,255,255,0.28); }
+.dn-step:not(.on) .dn-b.plus { background: linear-gradient(135deg, #FBBF24, #F97316); color: #1C1002; }
+.dn-step.big .dn-b { width: 48px; height: 48px; } .dn-step.big b { min-width: 30px; font-size: 19px; }
+.dn-have { margin: 6px 2px 4px; padding: 10px 14px; border-radius: 14px; background: rgba(56,189,248,0.12); border: 1px solid rgba(56,189,248,0.3); color: #BAE6FD; font-size: 14px; }
+.dn-add { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 16px 20px 0; padding: 10px 10px 10px 18px; border-radius: 20px; border: 1px solid rgba(251,191,36,0.3); background: rgba(251,191,36,0.08); font-size: 16px; font-weight: 700; color: #FDE68A; }
+/* полоса заказа внизу страницы заведения */
+.dn-bar { position: absolute; z-index: 6; left: 14px; right: 14px; margin: 0 auto; bottom: calc(104px + env(safe-area-inset-bottom)); max-width: 520px; min-height: 60px; display: flex; align-items: center; gap: 12px; padding: 8px 16px 8px 10px; border: 0; border-radius: 22px; background: linear-gradient(135deg, #FBBF24, #F97316); color: #1C1002; font: inherit; text-align: left; box-shadow: 0 14px 36px rgba(249,115,22,0.42), 0 2px 0 rgba(255,255,255,0.35) inset; animation: rise 0.3s ease-out both; }
+.dn-bar[hidden] { display: none; }
+.dn-bar:active { filter: brightness(0.94); }
+.dn-n { flex: 0 0 44px; height: 44px; border-radius: 50%; background: #1C1002; color: #FDE68A; font-style: normal; font-size: 18px; font-weight: 800; display: grid; place-items: center; }
+.dn-bar-t { flex: 1; min-width: 0; display: flex; flex-direction: column; } .dn-bar-t b { font-size: 15.5px; } .dn-bar-t span { font-size: 13.5px; font-weight: 600; opacity: 0.85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dn-bar em { font-style: normal; font-size: 15px; font-weight: 800; white-space: nowrap; }
+.dn-bar.act { background: linear-gradient(135deg, #0EA5E9, #6366F1); color: #fff; box-shadow: 0 14px 36px rgba(56,189,248,0.4); }
+.dn-bar.act.st-ready { background: linear-gradient(135deg, #22C55E, #0D9488); box-shadow: 0 14px 36px rgba(34,197,94,0.42); }
+.dn-dot { flex: 0 0 14px; width: 14px; height: 14px; margin: 0 8px 0 10px; border-radius: 50%; background: #fff; animation: dnPulse 1.4s ease-in-out infinite; }
+@keyframes dnPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(255,255,255,0.7); } 50% { box-shadow: 0 0 0 9px rgba(255,255,255,0); } }
+@media (prefers-reduced-motion: reduce) { .dn-dot, .dn-ring { animation: none !important; } }
+.bzp.has-bar .pf-body, .bzp.has-bar #bizViewBody { padding-bottom: 190px; }
+/* окна заказа */
+.dn-sheet .mn-card { padding: 16px 18px max(20px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 8px; }
+.dn-h { flex: 1; min-width: 0; } .dn-h h2 { margin: 0; font-size: 22px; } .dn-h span { display: block; margin-top: 2px; font-size: 14px; color: #94A3B8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dn-lines { display: flex; flex-direction: column; border-radius: 18px; border: 1px solid rgba(148,163,184,0.16); background: rgba(15,23,52,0.6); margin-top: 6px; }
+.dn-line { display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 8px 10px 8px 16px; } .dn-line + .dn-line { border-top: 1px solid rgba(148,163,184,0.12); }
+.dn-lt { flex: 1; min-width: 0; } .dn-lt b { display: block; font-size: 15.5px; overflow-wrap: anywhere; } .dn-lt span { display: block; margin-top: 2px; font-size: 13.5px; color: #94A3B8; }
+.dn-lines.flat .dn-line { min-height: 44px; padding: 6px 16px; } .dn-q { flex: 0 0 auto; min-width: 34px; font-weight: 800; color: #FDE68A; } .dn-line strong { flex: 0 0 auto; font-size: 14.5px; color: #E2E8F0; white-space: nowrap; }
+.dn-total { display: flex; align-items: baseline; justify-content: space-between; padding: 8px 16px 2px; font-size: 15px; color: #94A3B8; } .dn-total strong { font-size: 21px; color: #FDE68A; }
+.dn-seg { display: flex; flex-wrap: wrap; gap: 8px; } .dn-seg.two { display: grid; grid-template-columns: 1fr 1fr; }
+.dn-opt { min-height: 46px; padding: 0 16px; border-radius: 14px; border: 1px solid rgba(148,163,184,0.28); background: rgba(15,23,52,0.6); color: #CBD5E1; font: inherit; font-size: 15px; font-weight: 600; }
+.dn-opt.on { border-color: transparent; background: linear-gradient(135deg, #FBBF24, #F97316); color: #1C1002; font-weight: 800; }
+.dn-guests { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 6px 6px 16px; border-radius: 16px; border: 1px solid rgba(148,163,184,0.16); background: rgba(15,23,52,0.6); font-size: 15px; }
+.dn-sheet input[type="time"], .dn-sheet textarea { width: 100%; min-height: 48px; padding: 0 14px; border-radius: 14px; border: 1px solid rgba(148,163,184,0.28); background: rgba(15,23,52,0.8); color: #F1F5F9; font: inherit; font-size: 16px; color-scheme: dark; }
+.dn-sheet textarea { padding: 12px 14px; line-height: 1.4; resize: none; }
+.dn-hint { margin: 0 2px; font-size: 13.5px; color: #FDE68A; } .dn-fine { margin: 8px 2px 4px; font-size: 13.5px; line-height: 1.4; color: #94A3B8; text-align: center; }
+.dn-sheet .pf-main, .dn-sheet .pf-ghost { width: 100%; margin-top: 4px; color: #fff; font: inherit; font-size: 16px; font-weight: 700; }
+.dn-sheet #dnSend, .dn-sheet #dnAgain { background: linear-gradient(135deg, #FBBF24, #F97316); color: #1C1002; box-shadow: 0 10px 28px rgba(249,115,22,0.35); }
+.dn-link { min-height: 44px; border: 0; background: transparent; color: #93C5FD; font: inherit; font-size: 14.5px; font-weight: 600; }
+.dn-hero { display: flex; align-items: center; gap: 16px; margin: 6px 0 4px; padding: 16px; border-radius: 22px; background: linear-gradient(135deg, rgba(56,189,248,0.2), rgba(99,102,241,0.14)); border: 1px solid rgba(56,189,248,0.3); }
+.dn-hero b { display: block; font-size: 20px; line-height: 1.2; } .dn-hero span { display: block; margin-top: 4px; font-size: 14.5px; line-height: 1.4; color: #CBD5E1; }
+.dn-ring { flex: 0 0 46px; height: 46px; border-radius: 50%; border: 4px solid rgba(255,255,255,0.22); border-top-color: #7DD3FC; animation: dnSpin 1.1s linear infinite; }
+@keyframes dnSpin { to { transform: rotate(360deg); } }
+.st-accepted .dn-ring { border-color: rgba(251,191,36,0.3); border-top-color: #FBBF24; } .st-accepted .dn-hero { background: linear-gradient(135deg, rgba(251,191,36,0.2), rgba(249,115,22,0.1)); border-color: rgba(251,191,36,0.35); }
+.st-ready .dn-ring, .st-done .dn-ring { animation: none; border-color: #22C55E; background: #22C55E; position: relative; } .st-ready .dn-ring::after, .st-done .dn-ring::after { content: ''; position: absolute; left: 13px; top: 6px; width: 9px; height: 18px; border: solid #04140A; border-width: 0 4px 4px 0; transform: rotate(45deg); }
+.st-ready .dn-hero, .st-done .dn-hero { background: linear-gradient(135deg, rgba(34,197,94,0.22), rgba(13,148,136,0.12)); border-color: rgba(34,197,94,0.4); }
+.st-declined .dn-ring, .st-expired .dn-ring, .st-cancelled .dn-ring, .st-noshow .dn-ring { animation: none; border-color: rgba(248,113,113,0.6); } .st-declined .dn-hero, .st-expired .dn-hero, .st-cancelled .dn-hero, .st-noshow .dn-hero { background: rgba(239,68,68,0.1); border-color: rgba(248,113,113,0.3); }
+.dn-track { display: grid; grid-template-columns: repeat(4, 1fr); margin: 8px 0 2px; }
+.dn-tp { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12.5px; color: #64748B; } .dn-tp em { font-style: normal; }
+.dn-tp i { width: 16px; height: 16px; border-radius: 50%; background: #334155; z-index: 1; } .dn-tp::before { content: ''; position: absolute; top: 7px; right: 50%; width: 100%; height: 2px; background: #334155; } .dn-tp:first-child::before { display: none; }
+.dn-tp.was i, .dn-tp.now i { background: #22C55E; } .dn-tp.was::before, .dn-tp.now::before { background: #22C55E; } .dn-tp.was { color: #86EFAC; } .dn-tp.now { color: #fff; font-weight: 700; } .dn-tp.now i { box-shadow: 0 0 0 5px rgba(34,197,94,0.25); }
+.dn-meta { margin: 8px 2px 0; font-size: 15px; font-weight: 600; color: #E2E8F0; } .dn-note { margin: 4px 2px; padding: 10px 14px; border-radius: 14px; background: rgba(148,163,184,0.1); font-size: 14.5px; line-height: 1.4; color: #CBD5E1; overflow-wrap: anywhere; }
+/* мои заказы и заказы заведения */
+.dn-row { width: 100%; display: flex; align-items: center; gap: 10px; min-height: 76px; margin-bottom: 8px; padding: 10px 14px; border-radius: 18px; border: 1px solid rgba(148,163,184,0.16); background: rgba(15,23,52,0.6); color: inherit; font: inherit; text-align: left; }
+.dn-row.live { border-color: rgba(56,189,248,0.5); } .dn-row-t { flex: 1; min-width: 0; } .dn-row-t b { display: block; font-size: 16px; } .dn-row-t span { display: block; margin-top: 2px; font-size: 13.5px; color: #94A3B8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dn-badge { flex: 0 0 auto; max-width: 42%; padding: 6px 10px; border-radius: 10px; background: rgba(148,163,184,0.16); font-style: normal; font-size: 12.5px; font-weight: 700; color: #CBD5E1; text-align: center; }
+.st-new .dn-badge { background: rgba(56,189,248,0.2); color: #BAE6FD; } .st-accepted .dn-badge { background: rgba(251,191,36,0.2); color: #FDE68A; } .st-ready .dn-badge, .st-done .dn-badge { background: rgba(34,197,94,0.2); color: #BBF7D0; } .st-declined .dn-badge, .st-expired .dn-badge, .st-noshow .dn-badge { background: rgba(239,68,68,0.16); color: #FECACA; }
+.dn-accept { min-height: 76px; } .dn-accept .pv-txt { flex: 1; min-width: 0; } .dn-accept .pv-txt b { display: block; font-size: 16.5px; } .dn-accept .pv-txt span { display: block; margin-top: 3px; font-size: 13.5px; line-height: 1.35; color: #94A3B8; }
+.dn-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 14px 0 12px; padding: 5px; border-radius: 18px; border: 1px solid rgba(148,163,184,0.16); background: rgba(6,10,28,0.9); }
+.dn-tab { min-height: 44px; border: 0; border-radius: 14px; background: transparent; color: #94A3B8; font: inherit; font-size: 14.5px; font-weight: 600; } .dn-tab.on { background: rgba(125,211,252,0.2); color: #fff; }
+.dn-tab i { display: inline-block; min-width: 20px; margin-left: 6px; padding: 0 6px; border-radius: 10px; background: rgba(148,163,184,0.3); font-style: normal; font-size: 12.5px; line-height: 20px; color: #fff; } .dn-tab i.hot { background: #EF4444; }
+.dn-card { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; padding: 14px; border-radius: 22px; border: 1px solid rgba(148,163,184,0.18); background: rgba(15,23,52,0.66); }
+.dn-card.st-new { border-color: rgba(251,191,36,0.55); box-shadow: 0 0 0 1px rgba(251,191,36,0.2), 0 12px 30px rgba(0,0,0,0.3); }
+.dn-card-h { display: flex; align-items: center; gap: 10px; } .dn-card-h b { font-size: 20px; } .dn-card-h span { flex: 1; min-width: 0; font-size: 14.5px; font-weight: 600; color: #E2E8F0; }
+.dn-timer { flex: 0 0 auto; padding: 6px 10px; border-radius: 10px; background: rgba(251,191,36,0.18); color: #FDE68A; font-style: normal; font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; } .dn-timer.hot { background: rgba(239,68,68,0.22); color: #FECACA; }
+.dn-when { margin: 0; font-size: 14px; color: #94A3B8; }
+.dn-by { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border-radius: 14px; border: 0; background: rgba(148,163,184,0.1); color: inherit; font: inherit; text-align: left; } .dn-by b { font-size: 15px; } .dn-by span { font-size: 13px; color: #94A3B8; } .dn-by span.warn { color: #FCA5A5; font-weight: 600; }
+.dn-card .dn-lines { margin-top: 0; } .dn-acts { display: grid; grid-template-columns: 1.4fr 1fr; gap: 8px; margin-top: 4px; } .dn-acts > :only-child { grid-column: 1 / -1; }
+.dn-acts .pf-main, .dn-acts .pf-ghost { min-height: 52px; color: #fff; font: inherit; font-size: 15.5px; font-weight: 700; } .dn-acts .dn-yes { background: linear-gradient(135deg, #22C55E, #0D9488); box-shadow: 0 8px 24px rgba(34,197,94,0.3); } .dn-acts .dn-no { color: #FCA5A5; border-color: rgba(248,113,113,0.4); }
+.bz-menubtn.hot { border-color: #EF4444; } .bz-menubtn.hot b { color: #FCA5A5; }
+/* уведомление поверх приложения */
+.dn-alert { position: fixed; z-index: 900; top: calc(10px + env(safe-area-inset-top)); left: 12px; right: 12px; margin: 0 auto; max-width: 520px; min-height: 60px; display: flex; align-items: center; gap: 10px; padding: 8px 16px 8px 6px; border: 0; border-radius: 20px; background: linear-gradient(135deg, #0EA5E9, #6366F1); color: #fff; font: inherit; font-size: 15.5px; font-weight: 700; text-align: left; box-shadow: 0 16px 40px rgba(0,0,0,0.5); animation: rise 0.3s ease-out both; }
+.dn-alert[hidden] { display: none; } .dn-alert span { flex: 1; min-width: 0; } .dn-alert em { font-style: normal; padding: 8px 12px; border-radius: 12px; background: rgba(255,255,255,0.22); font-size: 14px; }
+@media (max-width: 619px) { .bzp.has-side .mn-view { margin-right: 60px; } .bzp.has-side .mn-view .mn-pic { flex-basis: 88px; height: 88px; } }

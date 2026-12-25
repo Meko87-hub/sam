@@ -118,6 +118,22 @@ Deno.serve(async (req) => {
       return reply({ sent: await sendTo([body.person], { type: 'msg', title: room.title, body: 'Заявка одобрена. Добро пожаловать!', tag: 'room-' + room.id, url: SITE + '?r=' + room.id }) });
     }
 
+    // Заказ по меню: заведению — о новом заказе, гостю — об ответе заведения. Писать может только участник заказа.
+    if (body.dine) {
+      const { data: o } = await db.from('dine_orders').select('id, num, shop, buyer, status, status_at').eq('id', body.dine).maybeSingle();
+      if (!o) return reply({ sent: 0 });
+      const { data: shop } = await db.from('shops').select('id, name, owner').eq('id', o.shop).maybeSingle();
+      if (!shop || (me.id !== o.buyer && me.id !== shop.owner)) return reply({ error: 'нет такого заказа' }, 403);
+      if (Date.now() - new Date(o.status_at).getTime() > 120000) return reply({ sent: 0 });
+      if (me.id === o.buyer) {
+        if (o.status !== 'new') return reply({ sent: 0 });
+        return reply({ sent: await sendTo([shop.owner], { type: 'msg', title: 'Новый заказ · ' + shop.name, body: 'Заказ № ' + o.num + '. Ответьте в течение 10 минут.', tag: 'dine-' + o.id, url: SITE }) });
+      }
+      const text: Record<string, string> = { accepted: 'Заказ принят, готовится.', ready: 'Заказ готов.', declined: 'Заведение не может принять заказ.' };
+      if (!text[o.status]) return reply({ sent: 0 });
+      return reply({ sent: await sendTo([o.buyer], { type: 'msg', title: shop.name + ' · заказ № ' + o.num, body: text[o.status], tag: 'dine-' + o.id, url: SITE }) });
+    }
+
     // Канал или группа: новая запись уходит всем участникам, кроме автора и тех, кто выключил звук.
     if (body.room) {
       const { data: room } = await db.from('rooms').select('id, kind, title, closed').eq('id', body.room).maybeSingle();

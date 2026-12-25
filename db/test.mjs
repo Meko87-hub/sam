@@ -1449,10 +1449,53 @@ ok('удаление учётной записи убирает и каналы 
   await q(U,`delete from public.shops where id=$1`,[S]);
   ok('меню: страница удалена — меню удалено', (await db.query(`select count(*)::int n from public.shop_menu where shop=$1`,[S])).rows[0].n === 0);
 }
+// ---------- 59: заказы по меню ----------
+{
+  const m59 = fs.readFileSync('59-dine-orders.txt','utf8').replace(/notify[^;]*;/,'');
+  await db.exec(m59); await db.exec(m59);
+  const U = (await db.query(`select owner from public.shops order by created_at limit 1`)).rows[0].owner;
+  const ppl = (await db.query(`select id from public.people where id <> $1 limit 2`,[U])).rows.map(r => r.id), G = ppl[0], G2 = ppl[1];
+  const S = (await q(U,`insert into public.shops (name, kind, city) values ('Кафе 59','cafe','Ашхабад') returning id`)).rows[0].id;
+  const dish = async (t, p) => (await q(U,`select public.shop_menu_save($1,null,'Еда',$2,'',$3,'TMT','','',false) v`,[S,t,p])).rows[0].v;
+  ok('заказы: без меню приём не включить', /добавьте блюда/.test((await q(U,`select public.dine_accept($1,true)`,[S])).error || ''));
+  const d1 = await dish('Плов', 45), d2 = await dish('Чай', 10), d3 = await dish('Манты', 40);
+  const send = (u, l, k = 'pickup', w = null, g = 0, n = '') => q(u,`select public.dine_send($1,$2,$3,$4,$5,$6::jsonb) v`,[S,k,w,g,n,JSON.stringify(l)]);
+  ok('заказы: пока приём выключен — отказ', /не принимает/.test((await send(G,[{id:d1,qty:1}])).error || '') && (await q(G,`select public.dine_info($1) v`,[S])).rows[0].v.accept === false);
+  ok('заказы: хозяин включил приём; чужой не включит', (await q(U,`select public.dine_accept($1,true) v`,[S])).rows[0].v === true && /не найдена/.test((await q(G,`select public.dine_accept($1,false)`,[S])).error || ''));
+  ok('заказы: проверки — свой, пустой, количество, зал без гостей, время', /ваша страница/.test((await send(U,[{id:d1,qty:1}])).error || '') && /пуст/.test((await send(G,[])).error || '') && /от 1 до 50/.test((await send(G,[{id:d1,qty:0}])).error || '') && /гостей/.test((await send(G,[{id:d1,qty:1}],'hall')).error || '') && /время/.test((await send(G,[{id:d1,qty:1}],'pickup',new Date(Date.now()+9*864e5).toISOString())).error || ''));
+  await q(U,`select public.shop_menu_off($1,true)`,[d3]);
+  ok('заказы: закончившееся блюдо и чужое блюдо не заказать', /Манты.*закончилось/.test((await send(G,[{id:d3,qty:1}])).error || '') && /Меню изменилось/.test((await send(G,[{id:999999,qty:1}])).error || ''));
+  const o1 = await send(G,[{id:d1,qty:2},{id:d2,qty:1}],'hall',new Date(Date.now()+36e5).toISOString(),4,' У окна ');
+  const v1 = o1.rows?.[0]?.v;
+  ok('заказы: отправлен — номер 1, цены записаны, 10 минут на ответ', v1 && v1.num === 1 && v1.status === 'new' && v1.guests === 4 && v1.note === 'У окна' && v1.lines.length === 2 && v1.lines[0].price === 45 && v1.lines[0].qty === 2 && Math.abs(new Date(v1.expires_at) - new Date(v1.created_at) - 600000) < 2000 && v1.shop_name === 'Кафе 59', o1.error || JSON.stringify(v1));
+  ok('заказы: второй заказ в то же заведение не проходит', /уже есть заказ/.test((await send(G,[{id:d2,qty:1}])).error || ''));
+  await q(U,`select public.shop_menu_save($1,$2,'Еда','Плов',' ',99,'TMT','','',false)`,[S,d1]);
+  let L = (await q(U,`select public.dine_list($1) v`,[S])).rows[0].v;
+  ok('заказы: заведение видит заказ, гостя и его историю; цена в заказе прежняя', L.accept === true && L.list.length === 1 && L.list[0].buyer.id === G && typeof L.list[0].buyer.name === 'string' && Number(L.list[0].buyer.done) === 0 && L.list[0].lines[0].price === 45, JSON.stringify(L).slice(0,300));
+  ok('заказы: чужой не видит список и не меняет заказ', /не найдена/.test((await q(G2,`select public.dine_list($1)`,[S])).error || '') && /не найден/.test((await q(G2,`select public.dine_set($1,'accepted','')`,[v1.id])).error || '') && /не найден/.test((await q(G,`select public.dine_set($1,'accepted','')`,[v1.id])).error || ''));
+  ok('заказы: значки — у хозяина 1 новый, у гостя текущий заказ', (await q(U,`select public.dine_badge() v`)).rows[0].v.shops.find(x => x.shop === S).fresh == 1 && (await q(G,`select public.dine_badge() v`)).rows[0].v.mine[0].status === 'new' && (await q(G,`select public.dine_info($1) v`,[S])).rows[0].v.active.id == v1.id && (await q(U,`select public.dine_info($1) v`,[S])).rows[0].v.fresh == 1);
+  ok('заказы: перескочить шаг нельзя', /нельзя/.test((await q(U,`select public.dine_set($1,'done','')`,[v1.id])).error || ''));
+  ok('заказы: принят → отменить гостю уже нельзя → готов → выдан', (await q(U,`select public.dine_set($1,'accepted','') v`,[v1.id])).rows[0].v.status === 'accepted' && /нельзя отменить/.test((await q(G,`select public.dine_cancel($1)`,[v1.id])).error || '') && (await q(U,`select public.dine_set($1,'ready','') v`,[v1.id])).rows[0].v.status === 'ready' && (await q(U,`select public.dine_set($1,'done','') v`,[v1.id])).rows[0].v.status === 'done');
+  const o2 = (await send(G,[{id:d2,qty:3}])).rows[0].v;
+  ok('заказы: номер 2; гость отменил, пока не ответили', o2.num === 2 && (await q(G,`select public.dine_cancel($1) v`,[o2.id])).rows[0].v.status === 'cancelled' && /Гость уже отменил/.test((await q(U,`select public.dine_set($1,'accepted','')`,[o2.id])).error || ''));
+  const o3 = (await send(G,[{id:d2,qty:1}])).rows[0].v;
+  ok('заказы: отклонён с причиной', (await q(U,`select public.dine_set($1,'declined',' Не успеем ') v`,[o3.id])).rows[0].v.why === 'Не успеем' && (await q(G,`select public.dine_mine() v`)).rows[0].v[0].why === 'Не успеем');
+  const o4 = (await send(G,[{id:d2,qty:1}])).rows[0].v;
+  await db.query(`update public.dine_orders set expires_at = now() - interval '1 second' where id = $1`,[o4.id]);
+  ok('заказы: 10 минут без ответа — отменён сам, принять уже нельзя', (await q(G,`select public.dine_mine() v`)).rows[0].v[0].status === 'expired' && /Время ответа вышло/.test((await q(U,`select public.dine_set($1,'accepted','')`,[o4.id])).error || ''));
+  const o5 = (await send(G,[{id:d2,qty:1}])).rows[0].v; await q(U,`select public.dine_set($1,'accepted','')`,[o5.id]); await q(U,`select public.dine_set($1,'ready','')`,[o5.id]);
+  ok('заказы: «не пришёл» попадает в историю гостя', (await q(U,`select public.dine_set($1,'noshow','') v`,[o5.id])).rows[0].v.buyer.noshow == 1 && (await q(U,`select public.dine_list($1) v`,[S])).rows[0].v.list[0].buyer.done == 1);
+  ok('заказы: мои заказы — пять, свежие сверху', (await q(G,`select public.dine_mine() v`)).rows[0].v.length === 5 && (await q(G,`select public.dine_mine() v`)).rows[0].v[4].num === 1);
+  await q(U,`select public.dine_accept($1,false)`,[S]);
+  ok('заказы: приём выключен — новые не проходят', /не принимает/.test((await send(G,[{id:d2,qty:1}])).error || ''));
+  ok('заказы: напрямую в таблицу никто не пишет и не читает', !!(await q(G,`select * from public.dine_orders`)).error && !!(await q(U,`update public.dine_orders set status='done'`)).error);
+  await q(U,`delete from public.shops where id=$1`,[S]);
+  ok('заказы: страница удалена — заказы удалены', (await db.query(`select count(*)::int n from public.dine_orders where shop=$1`,[S])).rows[0].n === 0);
+}
 // ---------- 00: проверочный запрос ----------
 const chkSql = fs.readFileSync('00-check.txt','utf8');
 const c1 = (await db.query(chkSql)).rows;
-ok('проверка: 58 файлов, все выполнены', c1.length === 58 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
+ok('проверка: 59 файлов, все выполнены', c1.length === 59 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
 await db.exec(`drop function public.terms_mine(); drop function public.wallet_me(); drop function public.wallet_move(uuid,numeric,text,text); drop function public.topup_request(numeric,text); drop function public.topup_cancel(bigint); drop function public.topup_paid(bigint,boolean); drop function public.boost_pay_wallet(uuid); drop function public.wallet_total(); drop table public.topups, public.wallet_tx, public.wallets cascade;`);
 const c2 = (await db.query(chkSql)).rows;
 ok('проверка видит пропуски: 21 не полностью, 20 не выполнен', c2.find(r => r['файл'] === 'файл 21')['итог'].startsWith('⚠️') && c2.find(r => r['файл'] === 'файл 21')['чего не хватает'] === 'terms_mine' && c2.find(r => r['файл'] === 'файл 20')['итог'].startsWith('❌'), JSON.stringify(c2.slice(-2)));

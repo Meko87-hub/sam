@@ -618,6 +618,17 @@
     shopMenuCats: function (shop, cats) { return rpcN('shop_menu_cats_set', { s: shop, c: cats }); },
     shopMenuCatRename: function (shop, a, b) { return rpcN('shop_menu_cat_rename', { s: shop, a: a, b: b }); },
     shopFileRemove: function (path) { if (path) { client.storage.from('shops').remove([path]).then(function () {}, function () {}); } },
+    /* заказы по меню (файл 59) */
+    dineInfo: function (shop) { return rpcN('dine_info', { s: shop }); },
+    dineAccept: function (shop, on) { return rpcN('dine_accept', { s: shop, o: !!on }); },
+    dineSend: function (shop, d) { return rpcN('dine_send', { s: shop, k: d.kind, w: d.want || null, g: d.guests || 0, n: d.note || '', l: d.lines }); },
+    dineCancel: function (id) { return rpcN('dine_cancel', { i: id }); },
+    dineMine: function () { return rpcN('dine_mine', {}); },
+    dineList: function (shop) { return rpcN('dine_list', { s: shop }); },
+    dineSet: function (id, st, why) { return rpcN('dine_set', { i: id, st: st, w: why || '' }); },
+    dineBadge: function () { return rpcN('dine_badge', {}); },
+    /* уведомление на телефон: заведению — о новом заказе, гостю — об ответе */
+    dineNotify: function (id) { if (make() && id) { ready().then(function () { return client.functions.invoke('notify', { body: { dine: id } }); }).catch(function () {}); } },
     shopMediaUrl: function (path) { return path ? client.storage.from('shops').getPublicUrl(path).data.publicUrl : ''; },
     roomSet: function (id, d) { return rpcN('room_set', { r: id, re: 'reacts' in d ? d.reacts : null, wa: 'write_all' in d ? d.write_all : null, ma: 'media_all' in d ? d.media_all : null, sg: 'sign' in d ? d.sign : null }); },
     roomPeople: function (id, what, q, skip) { return rpcN('room_people', { r: id, what: what || 'all', q: q || '', skip: skip || 0 }).then(function (d) { return d || []; }); },
