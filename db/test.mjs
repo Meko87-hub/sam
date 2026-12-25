@@ -1492,10 +1492,43 @@ ok('удаление учётной записи убирает и каналы 
   await q(U,`delete from public.shops where id=$1`,[S]);
   ok('заказы: страница удалена — заказы удалены', (await db.query(`select count(*)::int n from public.dine_orders where shop=$1`,[S])).rows[0].n === 0);
 }
+// ---------- 60: бронь столика ----------
+{
+  const m60 = fs.readFileSync('60-dine-table.txt','utf8').replace(/notify[^;]*;/,'');
+  await db.exec(m60); await db.exec(m60);
+  const U = (await db.query(`select owner from public.shops order by created_at limit 1`)).rows[0].owner;
+  const G = (await db.query(`select id from public.people where id <> $1 limit 1`,[U])).rows[0].id;
+  const S = (await q(U,`insert into public.shops (name, kind, city) values ('Ресторан 60','cafe','Ашхабад') returning id`)).rows[0].id;
+  const at = (min) => new Date(Date.now() + min * 60000).toISOString();
+  const book = (u, w, g, n = '') => q(u,`select public.dine_book($1,$2,$3,$4) v`,[S,w,g,n]);
+  ok('бронь: пока выключена — отказ; в сведениях book=false', /не принимает бронь/.test((await book(G, at(120), 2)).error || '') && (await q(G,`select public.dine_info($1) v`,[S])).rows[0].v.book === false);
+  ok('бронь: включается без меню, отдельно от заказов; чужой не включит', (await q(U,`select public.dine_book_accept($1,true) v`,[S])).rows[0].v === true && (await q(G,`select public.dine_info($1) v`,[S])).rows[0].v.accept === false && /не найдена/.test((await q(G,`select public.dine_book_accept($1,false)`,[S])).error || ''));
+  ok('бронь: проверки — своя страница, прошлое, далеко, гости', /ваша страница/.test((await book(U, at(120), 2)).error || '') && /время/.test((await book(G, at(5), 2)).error || '') && /время/.test((await book(G, at(60*24*40), 2)).error || '') && /гостей/.test((await book(G, at(120), 0)).error || ''));
+  const b1 = (await book(G, at(180), 6, ' У окна ')).rows?.[0]?.v;
+  ok('бронь: отправлена — столик, 6 гостей, без блюд, 10 минут на ответ', b1 && b1.kind === 'table' && b1.guests === 6 && b1.lines.length === 0 && b1.status === 'new' && b1.note === 'У окна');
+  ok('бронь: вторая в то же заведение не проходит; видна в сведениях', /уже есть бронь/.test((await book(G, at(300), 2)).error || '') && (await q(G,`select public.dine_info($1) v`,[S])).rows[0].v.booking.id == b1.id && (await q(G,`select public.dine_info($1) v`,[S])).rows[0].v.active === null);
+  ok('бронь: «готов» для столика не бывает', /нельзя/.test((await q(U,`select public.dine_set($1,'ready','')`,[b1.id])).error || ''));
+  ok('бронь: подтверждена; гость может отменить и после подтверждения', (await q(U,`select public.dine_set($1,'accepted','') v`,[b1.id])).rows[0].v.status === 'accepted' && (await q(G,`select public.dine_cancel($1) v`,[b1.id])).rows[0].v.status === 'cancelled' && /Гость уже отменил/.test((await q(U,`select public.dine_set($1,'done','')`,[b1.id])).error || ''));
+  const b2 = (await book(G, at(180), 2)).rows[0].v; await q(U,`select public.dine_set($1,'accepted','')`,[b2.id]);
+  ok('бронь: гости пришли', (await q(U,`select public.dine_set($1,'done','') v`,[b2.id])).rows[0].v.status === 'done');
+  const b3 = (await book(G, at(180), 2)).rows[0].v; await q(U,`select public.dine_set($1,'accepted','')`,[b3.id]);
+  ok('бронь: не пришли — в историю гостя', (await q(U,`select public.dine_set($1,'noshow','') v`,[b3.id])).rows[0].v.buyer.noshow >= 1);
+  const b4 = (await book(G, at(180), 2)).rows[0].v; await q(U,`select public.dine_set($1,'accepted','')`,[b4.id]);
+  await db.query(`update public.dine_orders set want_at = now() - interval '7 hours' where id = $1`,[b4.id]);
+  ok('бронь: прошедшая подтверждённая закрывается сама', (await q(G,`select public.dine_mine() v`)).rows[0].v[0].status === 'done');
+  const b5 = (await book(G, at(180), 3)).rows[0].v;
+  await q(U,`select public.shop_menu_save($1,null,'Еда','Плов','',45,'TMT','','',false)`,[S]); await q(U,`select public.dine_accept($1,true)`,[S]);
+  const d = (await db.query(`select id from public.shop_menu where shop=$1`,[S])).rows[0].id;
+  const o = await q(G,`select public.dine_send($1,'pickup',null,0,'',$2::jsonb) v`,[S,JSON.stringify([{id:Number(d),qty:1}])]);
+  ok('бронь не мешает заказать еду там же', !o.error && o.rows[0].v.kind === 'pickup' && (await q(G,`select public.dine_info($1) v`,[S])).rows[0].v.active.id == o.rows[0].v.id && (await q(G,`select public.dine_info($1) v`,[S])).rows[0].v.booking.id == b5.id, o.error || '');
+  const L = (await q(U,`select public.dine_list($1) v`,[S])).rows[0].v;
+  ok('заведение видит и бронь, и заказ; значок — 2 новых', L.book === true && L.accept === true && L.list.filter(x => x.status === 'new').length === 2 && (await q(U,`select public.dine_badge() v`)).rows[0].v.shops.find(x => x.shop === S).fresh == 2);
+  await q(U,`delete from public.shops where id=$1`,[S]);
+}
 // ---------- 00: проверочный запрос ----------
 const chkSql = fs.readFileSync('00-check.txt','utf8');
 const c1 = (await db.query(chkSql)).rows;
-ok('проверка: 59 файлов, все выполнены', c1.length === 59 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
+ok('проверка: 60 файлов, все выполнены', c1.length === 60 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
 await db.exec(`drop function public.terms_mine(); drop function public.wallet_me(); drop function public.wallet_move(uuid,numeric,text,text); drop function public.topup_request(numeric,text); drop function public.topup_cancel(bigint); drop function public.topup_paid(bigint,boolean); drop function public.boost_pay_wallet(uuid); drop function public.wallet_total(); drop table public.topups, public.wallet_tx, public.wallets cascade;`);
 const c2 = (await db.query(chkSql)).rows;
 ok('проверка видит пропуски: 21 не полностью, 20 не выполнен', c2.find(r => r['файл'] === 'файл 21')['итог'].startsWith('⚠️') && c2.find(r => r['файл'] === 'файл 21')['чего не хватает'] === 'terms_mine' && c2.find(r => r['файл'] === 'файл 20')['итог'].startsWith('❌'), JSON.stringify(c2.slice(-2)));

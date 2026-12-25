@@ -41,9 +41,9 @@ try:
     openA()
     ok('хозяин: строка «Заказы — выключены», в своём меню «+» нет', A.is_visible('#bvDineBtn') and 'выключены' in A.inner_text('#bvDineBtn') and A.locator('#bvMenu .dn-step').count()==0, A.inner_text('#bvManage')[:200])
     A.click('#bvDineBtn'); A.wait_for_timeout(500)
-    ok('страница заказов: приём выключен, честная подсказка', A.is_visible('#dnShop') and 'Заказы выключены' in A.inner_text('#dnAccept') and 'Включите приём' in A.inner_text('#dnShop'))
+    ok('страница заказов: приём выключен, честная подсказка', A.is_visible('#dnShop') and 'Заказы по меню выключены' in A.inner_text('#dnAccept') and 'Включите приём' in A.inner_text('#dnShop'))
     A.click('#dnAccept'); A.wait_for_timeout(600)
-    ok('приём включён', fdb(A)['dine_cfg'][sid] is True and 'Принимаем заказы' in A.inner_text('#dnAccept') and 'Новых заказов нет' in A.inner_text('#dnShop'))
+    ok('приём включён', fdb(A)['dine_cfg'][sid] is True and 'Принимаем заказы' in A.inner_text('#dnAccept') and 'Новых заказов и броней нет' in A.inner_text('#dnShop'))
     # гость
     B=user(390,844,'Айна','aina_guest'); sync(A,B); B.reload(); B.wait_for_timeout(700); B.evaluate(PICS)
     shop=[x for x in fdb(A)['shops'] if x['id']==sid][0]; SH={k:shop.get(k) for k in ('id','name','kind','items','city','area','mode','about','hours','photo','country','places')}

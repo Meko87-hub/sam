@@ -72,14 +72,14 @@
     return SRV.shopMenu(p.id).then(function (d) {
       if (page !== p) { return; } menu = { cats: (d && d.cats) || [], items: (d && d.items) || [] }; sync();
       if (window.APP_BIZ && window.APP_BIZ.tab) { window.APP_BIZ.tab(first && has ? 'menu' : null); }
-      if (OR()) { if (first) { OR().mount(p, own, real, menu.items); } else { OR().items(menu.items); } }
+      if (OR()) { if (first) { OR().mount(p, own, real, menu.items, isFood); } else { OR().items(menu.items); } }
       if (ed && !ed.hidden) { drawEd(); }
     }).catch(function (e) { if (e && e.noFn) { OK = false; var b = $('bvMenuBtn'); if (b) { b.hidden = true; } } });
   }
   /* страницу открыли: гостю — вкладка «Меню», если оно есть; хозяину заведения — строка «Меню» в управлении */
-  var real = false;
+  var real = false, isFood = false;
   function mount(p, isOwn, food, isReal) {
-    real = !!isReal; if (OR()) { OR().mount(null); }
+    real = !!isReal; isFood = !!food; if (OR()) { OR().mount(null); }
     page = p; own = !!isOwn; menu = { cats: [], items: [] }; has = false; sync();
     var btn = $('bvMenuBtn'); if (btn) { btn.hidden = !(own && real && OK && food); }
     if (real && OK) { load(true).then(function () { if (page === p && btn && own && has) { btn.hidden = false; } }); }
