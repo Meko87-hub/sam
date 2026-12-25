@@ -62,7 +62,7 @@ try:
     B.screenshot(path='wip/bv_owner.png')
     B.click('#bvTodo .bz-todo-row'); B.wait_for_timeout(500); ok('«Исправить» открывает анкету', B.is_visible('#biz') and B.inner_text('#bizTitle')=='Изменить страницу')
     B.evaluate("window.APP_NAV.back()"); B.wait_for_timeout(300); B.evaluate("window.APP_BIZ.view(window.APP_BIZ.pages().filter(function(p){return p.id==='shop-v'})[0])"); B.wait_for_timeout(1000)
-    ok('у хозяйки те же вкладки и счётчики', B.inner_text('#bvStItems')=='3' and B.locator('#bvTabs button').count()==3)
+    ok('у хозяйки те же вкладки и счётчики', B.inner_text('#bvStItems')=='3' and B.locator('#bvTabs button:visible').count()==3)
     B.screenshot(path='wip/bv_owner.png', full_page=False)
     T=user(800,1280); sync(A,T); T.reload(); T.wait_for_timeout(1300); T.evaluate("s=>window.APP_BIZ.view(s)",shop); T.wait_for_timeout(1300)
     ok('планшет: страница не ползёт вбок, кнопки на месте', side(T)==0 and T.is_visible('#bvCall')); T.screenshot(path='wip/bv_tab.png')

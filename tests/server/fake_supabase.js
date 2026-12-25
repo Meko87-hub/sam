@@ -9,7 +9,7 @@
     /* как база 22: писать может только тот, у кого есть учётная запись и согласие с условиями (проверка включается флагом fake.needreg) */
     function isReg() { var d0 = db(), u0 = me(); if (!u0) { return false; } if (u0.id === 'op') { return true; } var a0 = (d0.accounts || {})[u0.id]; return !!(a0 && (a0.phone || a0.email)) && (d0.terms_log || []).some(function (x) { return x.person === u0.id; }); }
     function regd() { return localStorage.getItem('fake.needreg') !== '1' || isReg(); }
-    var READS = /^(handle_check$|page_extra_mine$|page_extra_of$|birthday_mine$|birthdays_today$|is_registered|terms_accept|terms_mine|account_save|my_|post_boosts$|post_counts$|post_stars_of$|promo_info$|wallet_me$|wallet_total$|room_search$|room_mine$|room_feed$|room_seen$|room_state$|room_info$|room_people$|room_pins_list$|room_bans_list$|msg_pins_list$|shop_media_list$|feed_media$|person_stats$|people_list$|friend_list$|albums_of$|album_list$|person_trust$)/;
+    var READS = /^(handle_check$|page_extra_mine$|page_extra_of$|birthday_mine$|birthdays_today$|is_registered|terms_accept|terms_mine|account_save|my_|post_boosts$|post_counts$|post_stars_of$|promo_info$|wallet_me$|wallet_total$|room_search$|room_mine$|room_feed$|room_seen$|room_state$|room_info$|room_people$|room_pins_list$|room_bans_list$|msg_pins_list$|shop_media_list$|shop_menu_list$|feed_media$|person_stats$|people_list$|friend_list$|albums_of$|album_list$|person_trust$)/;
     function Q(t) { this.t = t; this.f = []; this.op = 'select'; }
     Q.prototype.select = function (c) { if (c) { this.cols = c; } return this; };
     Q.prototype.insert = function (o) { this.op = 'insert'; this.p = o; return this; };
@@ -142,6 +142,29 @@ rows = rows.filter(function (r) { return r.id === u.id; });
         if (name === 'feed_media') {
           if (localStorage.getItem('fake.no38') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.feed_media' } }); }
           var fd0 = db(), per = {}; return Promise.resolve({ data: (fd0.shop_media || []).slice().reverse().filter(function (m) { per[m.shop] = (per[m.shop] || 0) + 1; return per[m.shop] <= 3; }).map(function (m) { return { id: m.id, shop: m.shop, path: m.path, thumb: m.thumb, kind: m.kind, w: m.w, h: m.h, created_at: m.created_at || new Date().toISOString() }; }), error: null });
+        }
+        if (/^shop_menu_/.test(name)) {
+          if (localStorage.getItem('fake.no58') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + name } }); }
+          var nd = db(), nu = me(), bad58 = function (m) { return Promise.resolve({ data: null, error: { code: 'P0001', message: m } }); }; nd.shop_menu = nd.shop_menu || []; nd.shop_menu_cats = nd.shop_menu_cats || {};
+          var mine58 = function (s) { return (nd.shops || []).some(function (x) { return x.id === s && x.owner === nu.id; }); };
+          var tidy58 = function (s) { var have = []; nd.shop_menu.filter(function (x) { return x.shop === s; }).forEach(function (x) { if (have.indexOf(x.cat) < 0) { have.push(x.cat); } }); var res = (nd.shop_menu_cats[s] || []).filter(function (c, i, a2) { return have.indexOf(c) >= 0 && a2.indexOf(c) === i; }); have.forEach(function (c) { if (res.indexOf(c) < 0) { res.push(c); } }); nd.shop_menu_cats[s] = res; };
+          if (name === 'shop_menu_list') { return Promise.resolve({ data: { cats: nd.shop_menu_cats[args.s] || [], items: nd.shop_menu.filter(function (x) { return x.shop === args.s; }).map(function (x) { return { id: x.id, cat: x.cat, title: x.title, body: x.body, price: x.price, cur: x.cur, portion: x.portion, photo: x.photo, off: x.off }; }) }, error: null }); }
+          if (name === 'shop_menu_save') {
+            if (!mine58(args.s)) { return bad58('Страница не найдена.'); } if (String(args.t || '').trim().length < 2) { return bad58('Название блюда: от 2 до 60 знаков.'); } if (!String(args.c || '').trim()) { return bad58('Укажите раздел меню: до 40 знаков.'); }
+            var row58;
+            if (args.i === null || args.i === undefined) { row58 = { id: nd.shop_menu.reduce(function (a2, x) { return Math.max(a2, x.id); }, 0) + 1, shop: args.s, owner: nu.id, off: !!args.o }; nd.shop_menu.push(row58); }
+            else { row58 = nd.shop_menu.filter(function (x) { return x.id === args.i && x.owner === nu.id; })[0]; if (!row58) { return bad58('Блюдо не найдено.'); } }
+            row58.cat = String(args.c).trim(); row58.title = String(args.t).trim(); row58.body = args.b || ''; row58.price = args.p || 0; row58.cur = args.cu || 'TMT'; row58.portion = args.po || ''; row58.photo = args.ph || ''; tidy58(args.s); put(nd); return Promise.resolve({ data: row58.id, error: null });
+          }
+          if (name === 'shop_menu_off' || name === 'shop_menu_delete') {
+            var d58 = nd.shop_menu.filter(function (x) { return x.id === args.i && x.owner === nu.id; })[0]; if (!d58) { return bad58('Блюдо не найдено.'); }
+            if (name === 'shop_menu_off') { d58.off = !!args.o; put(nd); return Promise.resolve({ data: d58.off, error: null }); }
+            nd.shop_menu = nd.shop_menu.filter(function (x) { return x !== d58; }); tidy58(d58.shop); put(nd); return Promise.resolve({ data: d58.photo, error: null });
+          }
+          if (!mine58(args.s)) { return bad58('Страница не найдена.'); }
+          if (name === 'shop_menu_cats_set') { nd.shop_menu_cats[args.s] = args.c || []; }
+          if (name === 'shop_menu_cat_rename') { nd.shop_menu.forEach(function (x) { if (x.shop === args.s && x.cat === args.a) { x.cat = args.b; } }); nd.shop_menu_cats[args.s] = (nd.shop_menu_cats[args.s] || []).map(function (c) { return c === args.a ? args.b : c; }); }
+          tidy58(args.s); put(nd); return Promise.resolve({ data: nd.shop_menu_cats[args.s], error: null });
         }
         if (/^shop_media_(add|delete|list)$/.test(name)) {
           if (localStorage.getItem('fake.no37') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + name } }); }

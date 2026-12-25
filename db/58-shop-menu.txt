@@ -1,0 +1,141 @@
+-- СЭМ: меню на странице дела (кафе, ресторан, кофейня, пекарня и другие).
+-- Хозяин ведёт меню сам: разделы меню, блюда с фото, ценой, порцией и описанием.
+-- «Закончилось» — блюдо остаётся в меню, но помечено: гость видит честно.
+-- До 300 блюд и 30 разделов на страницу. Меню видят все, кто вошёл.
+-- Фото блюд лежат там же, где фото страницы (хранилище «shops», файл 37).
+-- Выполнять после файла 57. Можно запускать повторно.
+
+create table if not exists public.shop_menu (
+  id bigint generated always as identity primary key,
+  shop uuid not null references public.shops (id) on delete cascade,
+  owner uuid not null references auth.users (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  cat text not null check (char_length(cat) between 1 and 40),
+  title text not null check (char_length(title) between 2 and 60),
+  body text not null default '' check (char_length(body) <= 300),
+  price integer not null default 0 check (price between 0 and 99999999),
+  cur text not null default 'TMT' check (cur ~ '^[A-Z]{3}$'),
+  portion text not null default '' check (char_length(portion) <= 30),
+  photo text not null default '' check (char_length(photo) <= 200),
+  off boolean not null default false
+);
+create index if not exists shop_menu_shop on public.shop_menu (shop, id);
+alter table public.shop_menu enable row level security;
+revoke all on public.shop_menu from anon, authenticated;
+
+-- порядок разделов меню: как расставил хозяин
+create table if not exists public.shop_menu_cats (
+  shop uuid primary key references public.shops (id) on delete cascade,
+  cats text[] not null default '{}'
+);
+alter table public.shop_menu_cats enable row level security;
+revoke all on public.shop_menu_cats from anon, authenticated;
+
+-- привести порядок разделов в согласие с блюдами: пустые разделы убрать, новые поставить в конец
+create or replace function public.shop_menu_tidy(s uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare old text[]; have text[]; res text[] := '{}'; x text;
+begin
+  select cats into old from public.shop_menu_cats where shop = s;
+  select coalesce(array_agg(c order by first), '{}') into have from (select cat c, min(id) first from public.shop_menu where shop = s group by cat) t;
+  foreach x in array coalesce(old, '{}') loop if x = any (have) and not x = any (res) then res := res || x; end if; end loop;
+  foreach x in array have loop if not x = any (res) then res := res || x; end if; end loop;
+  insert into public.shop_menu_cats (shop, cats) values (s, res) on conflict (shop) do update set cats = excluded.cats;
+end $$;
+
+-- Меню страницы: разделы по порядку и все блюда
+create or replace function public.shop_menu_list(s uuid) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object(
+    'cats', coalesce((select to_jsonb(c.cats) from public.shop_menu_cats c where c.shop = s), '[]'::jsonb),
+    'items', coalesce((select jsonb_agg(jsonb_build_object('id', m.id, 'cat', m.cat, 'title', m.title, 'body', m.body, 'price', m.price, 'cur', m.cur, 'portion', m.portion, 'photo', m.photo, 'off', m.off) order by m.id)
+      from public.shop_menu m where m.shop = s), '[]'::jsonb));
+$$;
+
+-- Добавить блюдо (i пусто) или изменить своё
+create or replace function public.shop_menu_save(s uuid, i bigint, c text, t text, b text, p integer, cu text, po text, ph text, o boolean) returns bigint
+language plpgsql security definer set search_path = public as $$
+declare nid bigint; pre text := auth.uid()::text || '/' || s::text || '/';
+  vc text := btrim(regexp_replace(coalesce(c, ''), '\s+', ' ', 'g')); vt text := btrim(regexp_replace(coalesce(t, ''), '\s+', ' ', 'g'));
+  vb text := btrim(coalesce(b, '')); vpo text := btrim(regexp_replace(coalesce(po, ''), '\s+', ' ', 'g')); vph text := coalesce(ph, ''); vcu text := upper(coalesce(nullif(btrim(cu), ''), 'TMT'));
+begin
+  if not exists (select 1 from public.shops where id = s and owner = auth.uid()) then raise exception 'Страница не найдена.'; end if;
+  if char_length(vt) < 2 or char_length(vt) > 60 then raise exception 'Название блюда: от 2 до 60 знаков.'; end if;
+  if char_length(vc) < 1 or char_length(vc) > 40 then raise exception 'Укажите раздел меню: до 40 знаков.'; end if;
+  if char_length(vb) > 300 then raise exception 'Описание: не больше 300 знаков.'; end if;
+  if char_length(vpo) > 30 then raise exception 'Порция: не больше 30 знаков.'; end if;
+  if coalesce(p, 0) < 0 or coalesce(p, 0) > 99999999 then raise exception 'Проверьте цену.'; end if;
+  if vcu !~ '^[A-Z]{3}$' then raise exception 'Проверьте валюту.'; end if;
+  if vph <> '' and left(vph, char_length(pre)) <> pre then raise exception 'Фото лежит не в папке этой страницы.'; end if;
+  if i is null then
+    if (select count(*) from public.shop_menu where shop = s) >= 300 then raise exception 'В меню уже 300 позиций. Удалите лишние.'; end if;
+    if not exists (select 1 from public.shop_menu where shop = s and cat = vc) and (select count(distinct cat) from public.shop_menu where shop = s) >= 30 then raise exception 'В меню уже 30 разделов.'; end if;
+    insert into public.shop_menu (shop, owner, cat, title, body, price, cur, portion, photo, off)
+      values (s, auth.uid(), vc, vt, vb, coalesce(p, 0), vcu, vpo, vph, coalesce(o, false)) returning id into nid;
+  else
+    update public.shop_menu set cat = vc, title = vt, body = vb, price = coalesce(p, 0), cur = vcu, portion = vpo, photo = vph, off = coalesce(o, off)
+      where id = i and shop = s and owner = auth.uid() returning id into nid;
+    if nid is null then raise exception 'Блюдо не найдено.'; end if;
+  end if;
+  perform public.shop_menu_tidy(s);
+  return nid;
+end $$;
+
+-- «Закончилось» и «Снова есть» — одним касанием
+create or replace function public.shop_menu_off(i bigint, o boolean) returns boolean
+language plpgsql security definer set search_path = public as $$
+declare r boolean;
+begin
+  update public.shop_menu set off = coalesce(o, false) where id = i and owner = auth.uid() returning off into r;
+  if r is null then raise exception 'Блюдо не найдено.'; end if;
+  return r;
+end $$;
+
+-- Удалить блюдо; возвращает путь фото, чтобы приложение убрало файл
+create or replace function public.shop_menu_delete(i bigint) returns text
+language plpgsql security definer set search_path = public as $$
+declare x public.shop_menu;
+begin
+  delete from public.shop_menu where id = i and owner = auth.uid() returning * into x;
+  if x.id is null then raise exception 'Блюдо не найдено.'; end if;
+  perform public.shop_menu_tidy(x.shop);
+  return x.photo;
+end $$;
+
+-- Порядок разделов меню
+create or replace function public.shop_menu_cats_set(s uuid, c text[]) returns text[]
+language plpgsql security definer set search_path = public as $$
+declare r text[];
+begin
+  if not exists (select 1 from public.shops where id = s and owner = auth.uid()) then raise exception 'Страница не найдена.'; end if;
+  insert into public.shop_menu_cats (shop, cats) values (s, coalesce(c, '{}')) on conflict (shop) do update set cats = excluded.cats;
+  perform public.shop_menu_tidy(s);
+  select cats into r from public.shop_menu_cats where shop = s;
+  return r;
+end $$;
+
+-- Переименовать раздел меню (если такой уже есть — блюда переходят в него)
+create or replace function public.shop_menu_cat_rename(s uuid, a text, b text) returns text[]
+language plpgsql security definer set search_path = public as $$
+declare vb text := btrim(regexp_replace(coalesce(b, ''), '\s+', ' ', 'g')); r text[];
+begin
+  if not exists (select 1 from public.shops where id = s and owner = auth.uid()) then raise exception 'Страница не найдена.'; end if;
+  if char_length(vb) < 1 or char_length(vb) > 40 then raise exception 'Название раздела: до 40 знаков.'; end if;
+  update public.shop_menu set cat = vb where shop = s and cat = a;
+  update public.shop_menu_cats set cats = array_replace(cats, a, vb) where shop = s;
+  perform public.shop_menu_tidy(s);
+  select cats into r from public.shop_menu_cats where shop = s;
+  return r;
+end $$;
+
+revoke all on function public.shop_menu_tidy(uuid), public.shop_menu_list(uuid), public.shop_menu_save(uuid, bigint, text, text, text, integer, text, text, text, boolean), public.shop_menu_off(bigint, boolean), public.shop_menu_delete(bigint), public.shop_menu_cats_set(uuid, text[]), public.shop_menu_cat_rename(uuid, text, text) from public, anon, authenticated;
+grant execute on function public.shop_menu_list(uuid), public.shop_menu_save(uuid, bigint, text, text, text, integer, text, text, text, boolean), public.shop_menu_off(bigint, boolean), public.shop_menu_delete(bigint), public.shop_menu_cats_set(uuid, text[]), public.shop_menu_cat_rename(uuid, text, text) to authenticated;
+
+do $$
+begin
+  if to_regprocedure('public.need_registered()') is null then return; end if;
+  drop trigger if exists sam_registered on public.shop_menu;
+  create trigger sam_registered before insert or update or delete on public.shop_menu for each statement execute function public.need_registered();
+end $$;
+
+notify pgrst, 'reload schema';

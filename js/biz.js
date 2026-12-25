@@ -424,11 +424,14 @@
   var vtab = 'items', vads = null, vfollow = null;
   function showTab() {
     Array.prototype.slice.call($('bvTabs').children).forEach(function (b) { b.setAttribute('aria-selected', b.getAttribute('data-tab') === vtab ? 'true' : 'false'); });
-    var p = viewing || {}, own = pages.indexOf(p) >= 0, n = { items: (p.items || []).length, media: gal.length, ads: vads ? vads.list.length : 0 }[vtab];
+    var p = viewing || {}, own = pages.indexOf(p) >= 0, n = { menu: window.APP_MENU ? window.APP_MENU.count() : 0, items: (p.items || []).length, media: gal.length, ads: vads ? vads.list.length : 0 }[vtab];
+    $('bvMenu').hidden = vtab !== 'menu' || !n;
     $('bvItems').hidden = vtab !== 'items' || !n; $('bvMedia').hidden = vtab !== 'media' || !n; $('bvAds').hidden = vtab !== 'ads' || !n;
     var e = $('bvEmpty'); e.hidden = !!n;
-    if (!n) { e.textContent = vtab === 'items' ? 'Услуг и товаров пока нет.' : (vtab === 'media' ? (own ? 'Фото и видео пока нет. Добавьте их в «Изменить страницу»: страницы с фото открывают чаще.' : 'Фото и видео пока нет.') : (vads === null && p.id ? 'Загружаю…' : (own ? 'Объявлений от этой страницы пока нет. Подайте объявление в каталоге и выберите эту страницу автором.' : 'Объявлений пока нет.'))); }
+    if (!n) { e.textContent = vtab === 'menu' ? 'Меню пока пустое.' : vtab === 'items' ? 'Услуг и товаров пока нет.' : (vtab === 'media' ? (own ? 'Фото и видео пока нет. Добавьте их в «Изменить страницу»: страницы с фото открывают чаще.' : 'Фото и видео пока нет.') : (vads === null && p.id ? 'Загружаю…' : (own ? 'Объявлений от этой страницы пока нет. Подайте объявление в каталоге и выберите эту страницу автором.' : 'Объявлений пока нет.'))); }
   }
+  /* заведение с едой: вид из группы «Еда и кафе» или место в разделах еды каталога — таким страницам предлагаем вести меню */
+  function food(p) { var g = GROUPS.filter(function (x) { return x.name === 'Еда и кафе'; })[0]; return !!(g && g.kinds.some(function (k) { return k.id === p.kind; })) || (p.places || []).some(function (k) { return /^(food|grocery):/.test(k); }); }
   function showAds(p) {
     if (!p.id || !ONLINE || !SRV.posts) { vads = { list: [] }; return; }
     SRV.posts(null, null, null, p.id).then(function (d) {
@@ -486,6 +489,7 @@
     /* вкладки и счётчики, как на личной странице */
     vtab = 'items'; vads = null; $('bvStItems').textContent = String((p.items || []).length); $('bvStMedia').textContent = '0'; $('bvStAds').textContent = '0'; $('bvAds').textContent = '';
     showMedia(p); showAds(p); showTab();
+    if (window.APP_MENU) { window.APP_MENU.mount(p, own, food(p), !!p.id && !fresh && !p.demo); }
     $('bvOwner').hidden = !own; $('bvSecret').hidden = !own; $('bvPower').hidden = !own; $('bvManage').hidden = !own; $('bvAsOthers').hidden = !own;
     /* хозяину: что обязательно нужно исправить, чтобы страницу находили */
     var todo = $('bvTodo'); todo.textContent = ''; todo.hidden = true;
@@ -570,5 +574,5 @@
   };
   /* свои дела нужны и ленте (акции, погашение купонов), поэтому подгружаем их вскоре после запуска */
   window.setTimeout(function () { if (!loaded) { refresh(); } }, 1200);
-  window.APP_BIZ = { price: price, catBack: function () { if (!cat || cat.hidden) { return false; } catBack(); return true; }, hide: function () { $('bizView').hidden = true; }, view: function (p) { openView(p); }, start: function () { if (window.APP_ME) { window.APP_ME.hide(); } start(null); }, strip: strip, refresh: refresh, pages: function () { return pages.slice(); }, kinds: function () { return GROUPS; }, kindName: function (id) { return NAME[id] || ''; } };
+  window.APP_BIZ = { price: price, tab: function (name) { if (name) { vtab = name; } else if (vtab === 'menu' && !(window.APP_MENU && window.APP_MENU.count())) { vtab = 'items'; } showTab(); }, catBack: function () { if (!cat || cat.hidden) { return false; } catBack(); return true; }, hide: function () { $('bizView').hidden = true; if (window.APP_MENU) { window.APP_MENU.hide(); } }, view: function (p) { openView(p); }, start: function () { if (window.APP_ME) { window.APP_ME.hide(); } start(null); }, strip: strip, refresh: refresh, pages: function () { return pages.slice(); }, kinds: function () { return GROUPS; }, kindName: function (id) { return NAME[id] || ''; } };
 }());

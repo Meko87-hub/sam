@@ -610,6 +610,14 @@
     shopMediaUpload: function (shop, blob, name, mime) {
       return ready().then(function (u) { var path = u.id + '/' + shop + '/' + name; return client.storage.from('shops').upload(path, blob, { contentType: mime, upsert: false, cacheControl: '31536000' }).then(function (r) { if (r.error) { fail(r.error); } return path; }); });
     },
+    /* меню страницы дела (файл 58): разделы и блюда; фото блюд — в том же хранилище, что и фото страницы */
+    shopMenu: function (shop) { return rpcN('shop_menu_list', { s: shop }); },
+    shopDishSave: function (shop, d) { return rpcN('shop_menu_save', { s: shop, i: d.id || null, c: d.cat, t: d.title, b: d.body || '', p: d.price || 0, cu: d.cur || 'TMT', po: d.portion || '', ph: d.photo || '', o: !!d.off }); },
+    shopDishOff: function (id, off) { return rpcN('shop_menu_off', { i: id, o: !!off }); },
+    shopDishDelete: function (id) { return rpcN('shop_menu_delete', { i: id }).then(function (path) { if (path) { client.storage.from('shops').remove([path]).then(function () {}, function () {}); } }); },
+    shopMenuCats: function (shop, cats) { return rpcN('shop_menu_cats_set', { s: shop, c: cats }); },
+    shopMenuCatRename: function (shop, a, b) { return rpcN('shop_menu_cat_rename', { s: shop, a: a, b: b }); },
+    shopFileRemove: function (path) { if (path) { client.storage.from('shops').remove([path]).then(function () {}, function () {}); } },
     shopMediaUrl: function (path) { return path ? client.storage.from('shops').getPublicUrl(path).data.publicUrl : ''; },
     roomSet: function (id, d) { return rpcN('room_set', { r: id, re: 'reacts' in d ? d.reacts : null, wa: 'write_all' in d ? d.write_all : null, ma: 'media_all' in d ? d.media_all : null, sg: 'sign' in d ? d.sign : null }); },
     roomPeople: function (id, what, q, skip) { return rpcN('room_people', { r: id, what: what || 'all', q: q || '', skip: skip || 0 }).then(function (d) { return d || []; }); },

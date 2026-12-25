@@ -932,6 +932,7 @@
     /* Закрывает то, что сейчас сверху. Возвращает false, если закрывать нечего (мы на главном экране). */
     function back() {
       if (window.APP_VIEW && window.APP_VIEW.back()) { return true; }
+      if (window.APP_MENU && window.APP_MENU.back()) { return true; }
       if (window.APP_BIZ && window.APP_BIZ.catBack && window.APP_BIZ.catBack()) { return true; }
       if (window.APP_DIAL && window.APP_DIAL.back()) { return true; }
       if (window.APP_AUTH && window.APP_AUTH.back()) { return true; }

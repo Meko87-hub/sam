@@ -1423,10 +1423,36 @@ ok('удаление учётной записи убирает и каналы 
   ok('место в каталоге: поиск страниц по полке', (await db.query(`select count(*)::int n from public.shops where places @> array['a:2']`)).rows[0].n === 1);
   await q(U,`delete from public.shops where id=$1`,[ins.rows[0].id]);
 }
+// ---------- 58: меню страницы дела ----------
+{
+  const m58 = fs.readFileSync('58-shop-menu.txt','utf8').replace(/notify[^;]*;/,'');
+  await db.exec(m58); await db.exec(m58);
+  const two = (await db.query(`select id, owner from public.shops order by created_at limit 1`)).rows[0], U = two.owner;
+  const other = (await db.query(`select id from auth.users where id <> $1 limit 1`,[U])).rows[0].id;
+  const S = (await q(U,`insert into public.shops (name, kind, city) values ('Кафе 58','cafe','Ашхабад') returning id`)).rows[0].id;
+  const save = (u, i, c, t, p, extra = {}) => q(u,`select public.shop_menu_save($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) v`,[S, i, c, t, extra.b || '', p, extra.cu || 'TMT', extra.po || '', extra.ph || '', extra.o ?? false]);
+  const list = async (u) => (await q(u,`select public.shop_menu_list($1) v`,[S])).rows[0].v;
+  ok('меню: пустое у новой страницы', JSON.stringify(await list(U)) === JSON.stringify({cats:[],items:[]}) || ((await list(U)).items.length === 0 && (await list(U)).cats.length === 0));
+  const a = await save(U, null, ' Горячие  блюда ', 'Плов', 45, { po: '350 г', b: 'С бараниной' }), b2 = await save(U, null, 'Напитки', 'Чай зелёный', 10), c3 = await save(U, null, 'Горячие блюда', 'Манты', 40, { cu: 'usd' });
+  let m = await list(other);
+  ok('меню: три блюда, два раздела по порядку, гость видит', m.items.length === 3 && JSON.stringify(m.cats) === JSON.stringify(['Горячие блюда','Напитки']) && m.items[0].portion === '350 г' && m.items[2].cur === 'USD', JSON.stringify(m) + (a.error || ''));
+  ok('меню: чужой не добавит и не изменит', /не найдена/.test((await save(other, null, 'Х', 'Чужое', 1)).error || '') && /не найден/.test((await q(other,`select public.shop_menu_off($1,true)`,[a.rows[0].v])).error || '') && /не найден/.test((await q(other,`select public.shop_menu_delete($1)`,[a.rows[0].v])).error || ''));
+  ok('меню: проверки ввода', /Название/.test((await save(U, null, 'Х', 'я', 1)).error || '') && /раздел/.test((await save(U, null, '', 'Блюдо', 1)).error || '') && /цену/.test((await save(U, null, 'Х', 'Блюдо', -5)).error || '') && /папке/.test((await save(U, null, 'Х', 'Блюдо', 5, { ph: 'чужой/путь/1.jpg' })).error || ''));
+  ok('меню: «закончилось» и обратно', (await q(U,`select public.shop_menu_off($1,true) v`,[a.rows[0].v])).rows[0].v === true && (await list(other)).items[0].off === true && (await q(U,`select public.shop_menu_off($1,false) v`,[a.rows[0].v])).rows[0].v === false);
+  ok('меню: порядок разделов меняется', JSON.stringify((await q(U,`select public.shop_menu_cats_set($1,$2) v`,[S,['Напитки','Нет такого','Горячие блюда']])).rows[0].v) === JSON.stringify(['Напитки','Горячие блюда']));
+  ok('меню: раздел переименован, порядок сохранён', JSON.stringify((await q(U,`select public.shop_menu_cat_rename($1,'Горячие блюда','Основные') v`,[S])).rows[0].v) === JSON.stringify(['Напитки','Основные']) && (await list(U)).items.filter(x => x.cat === 'Основные').length === 2);
+  const ed = await save(U, c3.rows[0].v, 'Напитки', 'Манты с тыквой', 42, { ph: U + '/' + S + '/menu-1.jpg' });
+  m = await list(U);
+  ok('меню: правка блюда — раздел, название, цена, фото', !ed.error && m.items.find(x => x.id == c3.rows[0].v).title === 'Манты с тыквой' && m.items.find(x => x.id == c3.rows[0].v).cat === 'Напитки' && m.items.find(x => x.id == c3.rows[0].v).price === 42, ed.error || '');
+  ok('меню: удаление возвращает путь фото; пустой раздел исчезает', (await q(U,`select public.shop_menu_delete($1) v`,[c3.rows[0].v])).rows[0].v === U + '/' + S + '/menu-1.jpg' && (await q(U,`select public.shop_menu_delete($1) v`,[a.rows[0].v])).rows[0].v === '' && JSON.stringify((await list(U)).cats) === JSON.stringify(['Напитки']));
+  ok('меню: напрямую в таблицу никто не пишет', !!(await q(U,`insert into public.shop_menu (shop, owner, cat, title) values ($1,$2,'Х','Напрямую')`,[S,U])).error);
+  await q(U,`delete from public.shops where id=$1`,[S]);
+  ok('меню: страница удалена — меню удалено', (await db.query(`select count(*)::int n from public.shop_menu where shop=$1`,[S])).rows[0].n === 0);
+}
 // ---------- 00: проверочный запрос ----------
 const chkSql = fs.readFileSync('00-check.txt','utf8');
 const c1 = (await db.query(chkSql)).rows;
-ok('проверка: 57 файлов, все выполнены', c1.length === 57 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
+ok('проверка: 58 файлов, все выполнены', c1.length === 58 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
 await db.exec(`drop function public.terms_mine(); drop function public.wallet_me(); drop function public.wallet_move(uuid,numeric,text,text); drop function public.topup_request(numeric,text); drop function public.topup_cancel(bigint); drop function public.topup_paid(bigint,boolean); drop function public.boost_pay_wallet(uuid); drop function public.wallet_total(); drop table public.topups, public.wallet_tx, public.wallets cascade;`);
 const c2 = (await db.query(chkSql)).rows;
 ok('проверка видит пропуски: 21 не полностью, 20 не выполнен', c2.find(r => r['файл'] === 'файл 21')['итог'].startsWith('⚠️') && c2.find(r => r['файл'] === 'файл 21')['чего не хватает'] === 'terms_mine' && c2.find(r => r['файл'] === 'файл 20')['итог'].startsWith('❌'), JSON.stringify(c2.slice(-2)));
