@@ -292,3 +292,44 @@ jobs-1-2	папка 7/Gemini_Generated_Image - 2026-12-23T200305.891.jpeg
 jobs-2-2	папка 7/Gemini_Generated_Image - 2026-12-23T200305.891.jpeg
 jobs-1-3	папка 7/Gemini_Generated_Image - 2026-12-23T200334.900.jpeg
 jobs-2-3	папка 7/Gemini_Generated_Image - 2026-12-23T200334.900.jpeg
+jobs-1-4	папка 8/Gemini_Generated_Image.jpeg
+jobs-2-4	папка 8/Gemini_Generated_Image.jpeg
+jobs-1-5	папка 8/Gemini_Generated_Image (1).jpeg
+jobs-2-1	папка 8/Gemini_Generated_Image (2).jpeg
+jobs-2-2	папка 8/Gemini_Generated_Image (3).jpeg
+jobs-2-3	папка 8/Gemini_Generated_Image (4).jpeg
+jobs-2-5	папка 8/Gemini_Generated_Image (5).jpeg
+travel-1-1	папка 8/Gemini_Generated_Image (6).jpeg
+travel-1-2	папка 8/Gemini_Generated_Image (7).jpeg
+travel-1-3	папка 8/Gemini_Generated_Image (8).jpeg
+travel-1-4	папка 8/Gemini_Generated_Image (9).jpeg
+travel-1-0	папка 8/Gemini_Generated_Image (10).jpeg
+travel-2-1	папка 8/Gemini_Generated_Image (11).jpeg
+travel-2-2	папка 8/Gemini_Generated_Image (12).jpeg
+travel-2-3	папка 8/Gemini_Generated_Image (13).jpeg
+travel-2-0	папка 8/Gemini_Generated_Image (14).jpeg
+biz-1-1	папка 8/Gemini_Generated_Image (16).jpeg
+biz-1-2	папка 8/Gemini_Generated_Image (17).jpeg
+biz-1-3	папка 8/Gemini_Generated_Image (18).jpeg
+biz-1-4	папка 8/Gemini_Generated_Image (19).jpeg
+biz-1-5	папка 8/Gemini_Generated_Image (20).jpeg
+biz-2-1	папка 8/Gemini_Generated_Image (21).jpeg
+biz-2-2	папка 8/Gemini_Generated_Image (22).jpeg
+biz-2-3	папка 8/Gemini_Generated_Image (23).jpeg
+biz-2-4	папка 8/Gemini_Generated_Image (24).jpeg
+biz-2-5	папка 8/Gemini_Generated_Image (25).jpeg
+pets-1-1	папка 8/Gemini_Generated_Image (26).jpeg
+pets-1-2	папка 8/Gemini_Generated_Image (27).jpeg
+pets-1-3	папка 8/Gemini_Generated_Image (28).jpeg
+pets-1-4	папка 8/Gemini_Generated_Image (29).jpeg
+pets-1-5	папка 8/Gemini_Generated_Image (30).jpeg
+neighbors-1-1	папка 8/Gemini_Generated_Image (31).jpeg
+neighbors-1-2	папка 8/Gemini_Generated_Image (32).jpeg
+neighbors-1-3	папка 8/Gemini_Generated_Image (33).jpeg
+neighbors-1-4	папка 8/Gemini_Generated_Image (34).jpeg
+neighbors-1-5	папка 8/Gemini_Generated_Image (35).jpeg
+neighbors-2-1	папка 8/Gemini_Generated_Image (36).jpeg
+neighbors-2-2	папка 8/Gemini_Generated_Image (37).jpeg
+neighbors-2-3	папка 8/Gemini_Generated_Image (38).jpeg
+neighbors-2-4	папка 8/Gemini_Generated_Image (39).jpeg
+neighbors-2-5	папка 8/Gemini_Generated_Image (40).jpeg

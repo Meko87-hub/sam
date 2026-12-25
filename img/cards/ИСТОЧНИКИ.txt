@@ -1,0 +1,57 @@
+001	открытки/001.jpeg
+002	открытки/002.jpeg
+003	открытки/003.jpeg
+004	открытки/004.jpeg
+005	открытки/005.jpeg
+006	открытки/006.jpeg
+007	открытки/007.jpeg
+008	открытки/008.jpeg
+009	открытки/009.jpeg
+010	открытки/010.jpeg
+011	открытки/011.jpeg
+012	открытки/012.jpeg
+013	открытки 2/Gemini_Generated_Image.jpeg
+014	открытки 2/Gemini_Generated_Image (1).jpeg
+015	открытки 2/Gemini_Generated_Image (2).jpeg
+016	открытки 2/Gemini_Generated_Image (3).jpeg
+017	открытки 2/Gemini_Generated_Image (4).jpeg
+018	открытки 2/Gemini_Generated_Image (5).jpeg
+019	открытки 2/Gemini_Generated_Image (6).jpeg
+020	открытки 2/Gemini_Generated_Image (7).jpeg
+021	открытки 2/Gemini_Generated_Image (8).jpeg
+022	открытки 2/Gemini_Generated_Image (9).jpeg
+023	открытки 2/Gemini_Generated_Image (10).jpeg
+024	открытки 2/Gemini_Generated_Image (11).jpeg
+025	открытки 2/Gemini_Generated_Image (12).jpeg
+026	открытки 2/Gemini_Generated_Image (13).jpeg
+027	открытки 2/Gemini_Generated_Image (14).jpeg
+028	открытки 2/Gemini_Generated_Image (15).jpeg
+029	открытки 2/Gemini_Generated_Image (16).jpeg
+030	открытки 2/Gemini_Generated_Image (17).jpeg
+031	открытки 2/Gemini_Generated_Image (18).jpeg
+032	открытки 2/Gemini_Generated_Image (20).jpeg
+033	открытки 2/Gemini_Generated_Image (19).jpeg
+034	открытки 2/Gemini_Generated_Image (21).jpeg
+035	открытки 2/Gemini_Generated_Image (22).jpeg
+036	открытки 2/Gemini_Generated_Image (23).jpeg
+037	открытки 2/Gemini_Generated_Image (24).jpeg
+038	открытки 2/Gemini_Generated_Image (25).jpeg
+039	открытки 2/Gemini_Generated_Image (26).jpeg
+040	открытки 2/Gemini_Generated_Image (27).jpeg
+041	открытки 2/Gemini_Generated_Image (28).jpeg
+042	открытки 2/Gemini_Generated_Image (29).jpeg
+043	открытки 2/Gemini_Generated_Image (30).jpeg
+044	открытки 2/Gemini_Generated_Image (31).jpeg
+045	открытки 2/Gemini_Generated_Image (32).jpeg
+046	открытки 2/Gemini_Generated_Image (33).jpeg
+047	открытки 2/Gemini_Generated_Image (34).jpeg
+048	открытки 2/Gemini_Generated_Image (35).jpeg
+049	открытки 2/Gemini_Generated_Image (36).jpeg
+050	открытки 2/Gemini_Generated_Image (37).jpeg
+051	открытки 2/Gemini_Generated_Image (38).jpeg
+052	открытки 2/Gemini_Generated_Image (39).jpeg
+053	открытки 2/Gemini_Generated_Image (40).jpeg
+054	открытки 2/Gemini_Generated_Image (41).jpeg
+055	открытки 2/Gemini_Generated_Image (42).jpeg
+056	открытки 2/Gemini_Generated_Image (43).jpeg
+057	открытки 2/Gemini_Generated_Image (44).jpeg

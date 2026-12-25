@@ -253,7 +253,17 @@
   ];
   function rolesOf(o) { var x = occ(o); return x && x.roles ? ROLES.filter(function (r) { return x.roles.indexOf(r.id) >= 0; }) : ROLES; }
   function occ(id) { return OCC.filter(function (o) { return o.id === id; })[0] || null; }
-  function art(o, i) { var list = ART[o] || []; return list[i] || list[0] || null; }
+  /* Картинка-открытка: у каждого праздника и адресата своя. В сообщении её номер рисунка — 20 + место адресата в списке,
+     так что старая версия приложения, получив такую открытку, просто покажет первый рисунок праздника. */
+  var PHOTO = 20;
+  function photoNo(o, role) { var p = (window.APP_CARDPICS || {})[o]; return p && p[role] ? p[role] : 0; }
+  function photoIdx(o, role) { var k = -1; ROLES.forEach(function (r, j) { if (r.id === role) { k = j; } }); return k >= 0 && photoNo(o, role) ? PHOTO + k : -1; }
+  function photoArt(o, i) {
+    var r = ROLES[i - PHOTO], n = r ? photoNo(o, r.id) : 0; if (!n) { return null; }
+    var src = 'img/cards/' + ('00' + n).slice(-3) + '.webp';
+    return { name: 'Картинка', photo: true, draw: function () { return '<img class="cd-photo" src="' + src + '" alt="" decoding="async">'; } };
+  }
+  function art(o, i) { var list = ART[o] || []; return (i >= PHOTO && photoArt(o, i)) || list[i] || list[0] || null; }
 
   /* ---------- сообщение ---------- */
   var TAIL = /\n‹card:([a-z0-9]{2,10})\.(\d{1,2})(\.a)?›\s*$/;
@@ -330,9 +340,12 @@
   function drawPrev() { var p = document.getElementById('cdPrev'); p.textContent = ''; p.appendChild(node({ occ: occ(st.occ), art: art(st.occ, st.art), text: (st.text || '').trim(), from: st.ava ? self() : null })); }
   function draw() {
     var oc = document.getElementById('cdOcc'), rl = document.getElementById('cdRole'), ar = document.getElementById('cdArts');
-    oc.textContent = ''; OCC.forEach(function (o) { oc.appendChild(chip(o.mark + ' ' + o.name, o.id === st.occ, function () { if (st.occ === o.id) { return; } st.occ = o.id; st.art = 0; st.k = 0; if (!rolesOf(o.id).some(function (r) { return r.id === st.role; })) { st.role = 'any'; st.edited = false; } if (!st.edited) { fillText(); } draw(); })); });
-    rl.textContent = ''; rolesOf(st.occ).forEach(function (r) { rl.appendChild(chip(r.name, r.id === st.role, function () { st.role = r.id; st.k = 0; st.edited = false; fillText(); draw(); })); });
-    ar.textContent = ''; (ART[st.occ] || []).forEach(function (a, i) {
+    oc.textContent = ''; OCC.forEach(function (o) { oc.appendChild(chip(o.mark + ' ' + o.name, o.id === st.occ, function () { if (st.occ === o.id) { return; } st.occ = o.id; st.k = 0; if (!rolesOf(o.id).some(function (r) { return r.id === st.role; })) { st.role = 'any'; st.edited = false; } st.art = bestArt(); if (!st.edited) { fillText(); } draw(); })); });
+    rl.textContent = ''; rolesOf(st.occ).forEach(function (r) { rl.appendChild(chip(r.name, r.id === st.role, function () { var was = st.art; st.role = r.id; st.k = 0; st.edited = false; st.art = was >= PHOTO || photoIdx(st.occ, r.id) >= 0 ? bestArt() : was; fillText(); draw(); })); });
+    ar.textContent = '';
+    var pi = photoIdx(st.occ, st.role);
+    if (pi >= 0) { var pb = el('button', 'cdp-art photo' + (st.art === pi ? ' on' : '')); pb.type = 'button'; pb.id = 'cdPhoto'; pb.setAttribute('aria-label', 'Картинка для этого адресата'); pb.innerHTML = photoArt(st.occ, pi).draw(); pb.addEventListener('click', function () { st.art = pi; draw(); }); ar.appendChild(pb); }
+    (ART[st.occ] || []).forEach(function (a, i) {
       var b = el('button', 'cdp-art' + (i === st.art ? ' on' : '') + (a.soon ? ' soon' : '')); b.type = 'button'; b.setAttribute('aria-label', a.name + (a.soon ? ', появится позже' : '')); uid += 1; b.innerHTML = a.draw(uid);
       if (a.soon) { b.appendChild(el('span', 'cdp-soon', 'Скоро')); b.addEventListener('click', function () { if (window.APP_SAM && window.APP_SAM.toast) { window.APP_SAM.toast('Этот рисунок появится позже.'); } }); }
       else { b.addEventListener('click', function () { st.art = i; draw(); }); }
@@ -340,11 +353,14 @@
     });
     drawPrev(); check();
   }
+  /* по умолчанию — картинка для этого адресата, если она уже есть */
+  function bestArt() { var p = photoIdx(st.occ, st.role); return p >= 0 ? p : 0; }
   function keepAva() { try { return window.localStorage.getItem('card.ava') !== '0'; } catch (e) { return true; } }
   /* person — кому, born — у него сегодня день рождения, send(text) — отправить сообщение в открытый чат */
   function open(person, born, send) {
     build(); onSend = send;
     st = { occ: born ? 'bday' : season(), role: 'any', art: 0, k: 0, name: (person && person.name) || '', edited: false, text: '', ava: keepAva() };
+    st.art = bestArt();
     document.getElementById('cdAva').checked = st.ava;
     document.getElementById('cdFor').textContent = st.name ? 'для ' + st.name : '';
     fillText(); draw(); page.hidden = false; page.querySelector('.cdp-body').scrollTop = 0;

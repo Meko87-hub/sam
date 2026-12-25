@@ -3135,3 +3135,7 @@ button.fd-cm-ava:active, .fd-cm-go:active { opacity: 0.6; }
 button.fd-cm-ava::after { content: ''; position: absolute; inset: -6px; }
 button.fd-cm-ava { position: relative; overflow: visible; } button.fd-cm-ava img { border-radius: 50%; }
 .fd-cm-go { cursor: pointer; }
+
+/* открытки-картинки */
+.cd-art img.cd-photo, .cdp-art img.cd-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+
