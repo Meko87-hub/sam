@@ -116,7 +116,7 @@
         card.appendChild(w); card.appendChild(c); return;
       }
       card.appendChild(el('h3', 'bzn-h', 'Номер для этой страницы')); card.appendChild(el('b', 'nsh-cp', money(d.price, d.cur)));
-      var ul = el('ul', 'nsh-why'); ['Обычный номер вашего города — 12 цифр, как у первой страницы.', 'Платёж один раз. Номер остаётся у страницы, пока вы её не удалите.', 'Оплата напрямую продавцу. Приложение денег не принимает.'].forEach(function (x) { ul.appendChild(el('li', '', x)); }); card.appendChild(ul);
+      var ul = el('ul', 'nsh-why'); ['Обычный номер вашего города — 12 цифр, как у страницы с бесплатным номером.', 'Платёж один раз. Номер остаётся у страницы, пока вы её не удалите.', 'Оплата напрямую продавцу. Приложение денег не принимает.'].forEach(function (x) { ul.appendChild(el('li', '', x)); }); card.appendChild(ul);
       var y = el('button', 'cl-no-main'); y.type = 'button'; y.id = 'bznWant'; var note = el('p', 'nsh-note'); note.id = 'bznNote';
       if (o) { y.textContent = 'У вас уже есть заявка'; y.disabled = true; note.textContent = o.kind === 'biz' ? 'Сначала завершите заявку для страницы «' + (o.shop_name || '') + '» или откажитесь от неё.' : 'Сначала оплатите красивый номер ' + fmt(o.num) + ' или откажитесь от него в витрине.'; }
       else if (!d.sale) { y.textContent = 'Скоро'; y.disabled = true; note.textContent = 'Продажа ещё не открыта. Звонить и писать вам по этой странице можно и без номера.'; }

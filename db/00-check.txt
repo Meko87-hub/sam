@@ -384,6 +384,8 @@ with want(f, kind, name, tbl) as (values
 ('54','F','num_orders_open',''),
 ('54','F','num_order_paid',''),
 ('54','F','num_biz_price',''),
+('54','F','shops_num_give',''),
+('54','F','shops_num_back',''),
 ('54','C','kind','num_orders'),
 ('54','C','shop','num_orders'),
 ('54','C','biz_price','num_shop_cfg'),

@@ -619,6 +619,8 @@ rows = rows.filter(function (r) { return r.id === u.id; });
           var zd = db(), zu = me(), ZOK = function (v) { return Promise.resolve({ data: v, error: null }); }, zch = false, ZP = ['3916284', '6274051', '8140592', '2759310'];
           zd.shop_num_free = zd.shop_num_free || {};
           (zd.shops || []).forEach(function (s) { if (!s.num && !zd.shop_num_free[s.owner]) { var zo = (zd.people || []).filter(function (p) { return p.id === s.owner; })[0], zpre = zo && zo.num && zo.num.length === 12 ? zo.num.slice(0, 5) : '10111'; s.num = zpre + ZP[Object.keys(zd.shop_num_free).length % ZP.length]; zd.shop_num_free[s.owner] = s.num; zch = true; } });
+          /* бесплатный номер закреплён за человеком: страницу с ним удалили — он переходит к самой старой странице без номера */
+          Object.keys(zd.shop_num_free).forEach(function (o) { var fn = zd.shop_num_free[o], mine = (zd.shops || []).filter(function (s) { return s.owner === o; }); if (mine.length && !mine.some(function (s) { return s.num === fn || s.hadFree; })) { var nx = mine.filter(function (s) { return !s.num; }).sort(function (a, b) { return a.created_at < b.created_at ? -1 : 1; })[0]; if (nx) { nx.num = fn; zch = true; } } });
           if (zch) { put(zd); }
           if (name === 'shop_numbers_of') { var zo2 = {}; (zd.shops || []).forEach(function (s) { if (s.num && (args.pids || []).indexOf(s.id) >= 0) { zo2[s.id] = [s.num, s.num.length === 12 ? 'biz' : 'gold']; } }); return ZOK(zo2); }
           if (name === 'shop_numbers_mine') { return ZOK({ free_used: !!zd.shop_num_free[zu.id], shops: (zd.shops || []).filter(function (s) { return s.owner === zu.id; }).map(function (s) { return { id: s.id, num: s.num || null }; }) }); }

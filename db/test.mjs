@@ -1333,7 +1333,30 @@ ok('удаление учётной записи убирает и каналы 
   await q(H,`delete from public.shops where id = $1`,[s3]);
   ok('номер для страницы: страницу удалили до оплаты — оператору понятный отказ, заявку можно отменить', /страница удалена/.test((await q(O,`select public.num_order_paid($1,true)`,[id3])).error || '') && (await q(O,`select public.num_order_paid($1,false) v`,[id3])).rows[0].v === 'cancel');
   await q(H,`delete from public.shops where id = $1`,[s2]);
-  ok('номер для страницы: удалили страницу — номер сгорел и никому не выдаётся', (await q(O,`select public.shop_number_find($1) v`,[n2])).rows[0].v.length === 0 && (await db.query(`select count(*)::int n from public.app_numbers where num=$1`,[n2])).rows[0].n === 1);
+  ok('номер для страницы: удалили страницу с платным номером — он сгорел и никому не выдаётся', (await q(O,`select public.shop_number_find($1) v`,[n2])).rows[0].v.length === 0 && (await db.query(`select count(*)::int n from public.app_numbers where num=$1`,[n2])).rows[0].n === 1);
+  // бесплатный номер закреплён за человеком
+  const free1 = await numOf(s1);
+  await q(H,`delete from public.shops where id = $1`,[s1]);
+  const s4 = (await q(H,`insert into public.shops (name, kind, city) values ('Новое дело','shop','Ашхабад') returning id`)).rows[0].id;
+  ok('бесплатный номер: удалил единственную страницу и открыл новую — номер тот же', (await numOf(s4)) === free1);
+  const s5 = (await q(H,`insert into public.shops (name, kind, city) values ('Ещё одно дело','shop','Ашхабад') returning id`)).rows[0].id;
+  const s6 = (await q(H,`insert into public.shops (name, kind, city) values ('И ещё одно','shop','Ашхабад') returning id`)).rows[0].id;
+  ok('бесплатный номер: вторая и третья страницы — без номера', (await numOf(s5)) === null && (await numOf(s6)) === null);
+  await q(H,`delete from public.shops where id = $1`,[s4]);
+  ok('бесплатный номер: удалил страницу с ним — номер сразу перешёл к самой старой из оставшихся', (await numOf(s5)) === free1 && (await numOf(s6)) === null && (await q(O,`select public.shop_number_find($1) v`,[free1])).rows[0].v.map(x => x.id).join() === s5);
+  await q(H,`delete from public.shops where id = $1`,[s6]);
+  ok('бесплатный номер: удаление страницы без номера ничего не меняет', (await numOf(s5)) === free1);
+  await db.exec(m54);
+  ok('бесплатный номер: повторный запуск файла ничего не ломает', (await numOf(s5)) === free1 && (await db.query(`select count(*)::int n from public.shops where num = $1`,[free1])).rows[0].n === 1);
+  const G = await mk('gold54@x','gold54','С именным'); await db.query(`update auth.users set email_confirmed_at = now() where id = $1`,[G]);
+  const g1 = (await q(G,`insert into public.shops (name, kind, city) values ('Дело с именным','shop','Ашхабад') returning id`)).rows[0].id; const gfree = await numOf(g1);
+  await db.query(`select public.number_grant('54545','gold54@x')`); await db.query(`select set_config('request.jwt.claims', $1, false)`,[JSON.stringify({ amr: [{ method: 'otp', timestamp: Math.floor(Date.now()/1000) - 5 }] })]);
+  await q(G,`select public.number_attach('54545',$1)`,[g1]);
+  const g2 = (await q(G,`insert into public.shops (name, kind, city) values ('Второе у именного','shop','Ашхабад') returning id`)).rows[0].id;
+  ok('бесплатный номер: пока первая страница жива (на ней именной), вторая бесплатный не получает', (await numOf(g1)) === '54545' && (await numOf(g2)) === null);
+  await q(G,`delete from public.shops where id = $1`,[g1]);
+  ok('бесплатный номер: удалил страницу с именным — бесплатный перешёл ко второй, именной остался у хозяина', (await numOf(g2)) === gfree && (await q(G,`select public.my_numbers() v`)).rows[0].v.owned.some(o => o.num === '54545' && o.shops.length === 0));
+  await db.query(`select set_config('request.jwt.claims', '', false)`);
 }
 // ---------- 00: проверочный запрос ----------
 const chkSql = fs.readFileSync('00-check.txt','utf8');

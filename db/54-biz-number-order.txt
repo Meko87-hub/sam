@@ -1,5 +1,5 @@
 -- СЭМ: номер города для второй и третьей страницы дела — по заявке.
--- Первая страница дела получает номер бесплатно (файл 49). Остальным страницам хозяин может подключить
+-- Одна страница дела у человека всегда с бесплатным номером (файл 49 и конец этого файла). Остальным страницам хозяин может подключить
 -- обычный номер своего города: один платёж, номер живёт, пока жива страница. Удалили страницу — номер сгорает.
 -- Порядок тот же, что у витрины (файл 52): заявка на 24 часа, оплата вне приложения, оператор нажимает
 -- «Оплачено» — и страница получает номер. Продажа открывается и закрывается вместе с витриной.
@@ -145,5 +145,66 @@ begin
 end $$;
 revoke all on function public.num_biz_price(numeric) from public, anon;
 grant execute on function public.num_biz_price(numeric) to authenticated;
+
+-- Бесплатный номер страницы дела закреплён за человеком, а не за одной страницей.
+-- У человека всегда одна страница дела с бесплатным номером. Удалил её — номер уходит в запас
+-- и возвращается: сразу к самой старой из оставшихся страниц без номера, а если страниц нет —
+-- к следующей новой. Номер тот же самый. Вторая и следующие страницы — платно, по заявке.
+create or replace function public.shops_num_give() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare n text; f public.shop_num_free;
+begin
+  if tg_op = 'INSERT' then
+    if new.num is not null then return null; end if;
+    select * into f from public.shop_num_free where owner = new.owner;
+    if f.owner is null then
+      n := public.num_next_biz(new.city);
+      insert into public.shop_num_free (owner, shop, num) values (new.owner, new.id, n);
+      update public.shops set num = n where id = new.id;
+    elsif not exists (select 1 from public.shops s where s.owner = new.owner and s.id <> new.id and (s.id = f.shop or s.num = f.num)) then
+      update public.shop_num_free set shop = new.id where owner = new.owner;
+      update public.shops set num = f.num where id = new.id;
+    end if;
+  elsif new.num like '10000%' and new.city is distinct from old.city and public.num_prefix(new.city) <> '10000'
+        and exists (select 1 from public.shop_num_free f2 where f2.owner = new.owner and f2.num = new.num and not f2.moved) then
+    n := public.num_next_biz(new.city);
+    update public.shop_num_free set num = n, moved = true where owner = new.owner;
+    update public.shops set num = n where id = new.id;
+  end if;
+  return null;
+end $$;
+revoke all on function public.shops_num_give() from public, anon, authenticated;
+
+create or replace function public.shops_num_back() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare f public.shop_num_free; nxt uuid;
+begin
+  select * into f from public.shop_num_free where owner = old.owner and shop = old.id;
+  if f.owner is null then return null; end if;
+  select s.id into nxt from public.shops s where s.owner = old.owner and s.id <> old.id and s.num is null order by s.created_at, s.id limit 1;
+  if nxt is not null then
+    update public.shop_num_free set shop = nxt where owner = old.owner;
+    update public.shops set num = f.num where id = nxt;
+  end if;
+  return null;
+end $$;
+revoke all on function public.shops_num_back() from public, anon, authenticated;
+drop trigger if exists shops_num_back on public.shops;
+create trigger shops_num_back after delete on public.shops
+  for each row execute function public.shops_num_back();
+
+-- Тем, кто уже удалил страницу с бесплатным номером: номер возвращается самой старой странице без номера.
+do $$
+declare r record; nxt uuid;
+begin
+  for r in select f.owner, f.num from public.shop_num_free f
+           where not exists (select 1 from public.shops s where s.owner = f.owner and (s.id = f.shop or s.num = f.num)) loop
+    select s.id into nxt from public.shops s where s.owner = r.owner and s.num is null order by s.created_at, s.id limit 1;
+    if nxt is not null then
+      update public.shop_num_free set shop = nxt where owner = r.owner;
+      update public.shops set num = r.num where id = nxt;
+    end if;
+  end loop;
+end $$;
 
 notify pgrst, 'reload schema';
