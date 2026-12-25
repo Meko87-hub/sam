@@ -5,6 +5,7 @@
   function $(id) { return document.getElementById(id); }
   function el(tag, cls, text) { var n = document.createElement(tag); if (cls) { n.className = cls; } if (text !== undefined) { n.textContent = text; } return n; }
   var SRV = window.APP_SERVER, CAT = window.APP_CATALOG;
+  var W = window.APP_WORLD || null;
   var ONLINE = !!(SRV && SRV.available && SRV.available()) && !/[?&]demo(?:[=&]|$)/.test(window.location.search);
   var MAX = 3, PHOTO_MAX = 60000, KEY = 'biz.pages';
   /* Виды деятельности: услуги берём из справочника, по которому СЭМ разбирает запросы, и добавляем заведения и товары. */
@@ -75,8 +76,12 @@
   function start(page) {
     cur = page; step = 0; group = null; info(''); choosing = !page; media = []; queue.forEach(function (x) { URL.revokeObjectURL(x.url); }); queue = []; gone = []; unmark();
     if (page && page.id) { var pid = page.id; SRV.shopMediaList(pid).then(function (l) { if (cur && cur.id === pid) { media = l; drawMedia(); } }, function () { /* до файла 37 блок просто пуст */ }); }
-    draft = page ? JSON.parse(JSON.stringify(page)) : { name: '', kind: '', items: [], city: '', area: '', street: '', mark: '', lat: null, lng: null, mode: 'place', about: '', hours: '', photo: '' };
+    draft = page ? JSON.parse(JSON.stringify(page)) : { name: '', kind: '', items: [], country: '', city: '', area: '', street: '', mark: '', lat: null, lng: null, mode: 'place', about: '', hours: '', photo: '' };
     if (!page) { try { draft.city = (JSON.parse(window.localStorage.getItem('me.profile') || '{}') || {}).city || ''; } catch (e) { draft.city = ''; } }
+    /* страна: из страницы, иначе по городу (город новой страницы берётся из личной) */
+    draft.country = W ? W.country(draft.country || '') : (draft.country || '');
+    if (!draft.country && W) { draft.country = W.countryOfCity(draft.city) || ''; }
+    $('bizCountry').value = draft.country; prevCountry = draft.country; fillCur();
     $('bizFind').value = ''; $('bizItem').value = ''; $('bizPrice').value = '';
     $('bizStreet').value = draft.street || ''; $('bizMark').value = draft.mark || ''; geoDraw('');
     $('bizCity').value = draft.city; $('bizArea').value = draft.area; $('bizName').value = draft.name; $('bizAbout').value = draft.about; $('bizHours').value = draft.hours;
@@ -91,7 +96,8 @@
     if (draft.name.trim().length < 2) { l.push(['bzName', 'Напишите название: по нему вас запомнят.', 'bizName']); }
     if (!draft.kind) { l.push(['bzKind', 'Выберите, чем вы занимаетесь.', 'bizFind']); }
     if (!draft.items.length) { l.push(['bzItems', 'Добавьте хотя бы одну услугу или товар.', 'bizItem']); }
-    if (draft.city.trim().length < 2) { l.push(['bzWhere', 'Укажите город.', 'bizCity']); }
+    if (!draft.country) { l.push(['bzWhere', 'Выберите страну из списка.', 'bizCountry']); }
+    else if (draft.city.trim().length < 2) { l.push(['bzWhere', 'Укажите город.', 'bizCity']); }
     return l;
   }
   function valid() { return !lacks().length; }
@@ -174,18 +180,28 @@
     var box = $('bizItems'); box.textContent = '';
     draft.items.forEach(function (it, i) {
       var row = el('div', 'bz-item'); row.appendChild(el('span', 'bz-item-t', it.t));
-      if (it.p) { row.appendChild(el('span', 'bz-item-p', 'от ' + it.p)); }
+      if (it.p) { row.appendChild(el('span', 'bz-item-p', price(it))); }
       var x = el('button', 'bz-item-x', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Убрать: ' + it.t);
       x.addEventListener('click', function () { draft.items.splice(i, 1); drawItems(); progress(); }); row.appendChild(x); box.appendChild(row);
     });
     $('bizAdd').disabled = draft.items.length >= 12;
+  }
+  /* ---------- валюта цены ---------- */
+  function curName(c) { return !c || c === 'TMT' ? 'ман.' : c; }
+  function price(it) { return 'от ' + String(it.p).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' ' + curName(it.c); }
+  function fillCur() {
+    var s = $('bizCur'), list = (window.APP_FORMS && window.APP_FORMS.currencies) || ['TMT', 'USD', 'EUR', 'RUB'], keep = '';
+    try { keep = window.localStorage.getItem('biz.cur') || ''; } catch (e) { keep = ''; }
+    var last = (draft.items || []).filter(function (x) { return x.p; }).slice(-1)[0], want = (last && (last.c || 'TMT')) || keep || 'TMT';
+    s.textContent = ''; list.forEach(function (c) { var o = document.createElement('option'); o.value = c; o.textContent = c; s.appendChild(o); }); s.value = list.indexOf(want) >= 0 ? want : list[0];
   }
   function addItem() {
     var t = $('bizItem').value.replace(/\s+/g, ' ').trim(), p = $('bizPrice').value.replace(/[^0-9]/g, '').slice(0, 7);
     if (t.length < 2) { $('bizItem').focus(); return false; }
     if (draft.items.length >= 12) { info('Не больше 12 строк: оставьте главное.', true); return false; }
     if (draft.items.some(function (x) { return x.t.toLowerCase() === t.toLowerCase(); })) { info('Такая строка уже есть.', true); return false; }
-    draft.items.push(p ? { t: t, p: p } : { t: t }); $('bizItem').value = ''; $('bizPrice').value = ''; info('');
+    var c = $('bizCur').value || 'TMT'; try { window.localStorage.setItem('biz.cur', c); } catch (e) { /* закрыто */ }
+    draft.items.push(p ? (c === 'TMT' ? { t: t, p: p } : { t: t, p: p, c: c }) : { t: t }); $('bizItem').value = ''; $('bizPrice').value = ''; info('');
     drawItems(); $('bzItems').classList.remove('need'); progress(); $('bizItem').focus(); return true;
   }
   function drawPic() {
@@ -206,7 +222,7 @@
   function publish() {
     if (busy) { return; }
     busy = true; $('bizNext').disabled = true; $('bizNext').textContent = 'Сохраняю…'; info('');
-    var d = { name: draft.name.trim(), kind: draft.kind, items: draft.items, city: draft.city.trim(), area: draft.area.trim(), street: (draft.street || '').trim(), mark: (draft.mark || '').trim(), lat: draft.lat, lng: draft.lng, mode: draft.mode, about: draft.about.trim(), hours: draft.hours.trim(), photo: draft.photo };
+    var d = { name: draft.name.trim(), kind: draft.kind, items: draft.items, country: draft.country || '', city: draft.city.trim(), area: draft.area.trim(), street: (draft.street || '').trim(), mark: (draft.mark || '').trim(), lat: draft.lat, lng: draft.lng, mode: draft.mode, about: draft.about.trim(), hours: draft.hours.trim(), photo: draft.photo };
     SRV.saveShop(cur ? cur.id : null, d).then(function (id) {
       d.id = id; d.created_at = cur ? cur.created_at : new Date().toISOString();
       if (cur) { pages[pages.indexOf(cur)] = d; } else { pages.push(d); }
@@ -244,7 +260,42 @@
   $('bizItem').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); addItem(); } });
   $('bizPrice').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); addItem(); } });
   $('bizPrice').addEventListener('input', function () { var v = this.value.replace(/[^0-9]/g, '').slice(0, 7); if (v !== this.value) { this.value = v; } });
-  $('bizCity').addEventListener('input', function () { draft.city = this.value; $('bzWhere').classList.remove('need'); progress(); });
+  /* ---------- страна и город: подсказки на русском и английском ---------- */
+  function acList(input, box, items, pick) {
+    box.textContent = ''; box.hidden = !items.length; input.setAttribute('aria-expanded', items.length ? 'true' : 'false');
+    items.forEach(function (it) {
+      var b = el('button', 'bz-ac-row'); b.type = 'button'; b.setAttribute('role', 'option'); b.appendChild(el('b', '', it.ru)); if (it.en) { b.appendChild(el('span', '', it.en)); }
+      /* mousedown и touchstart — раньше, чем поле потеряет фокус и список закроется */
+      var go = function (e) { e.preventDefault(); pick(it); box.hidden = true; input.setAttribute('aria-expanded', 'false'); };
+      b.addEventListener('mousedown', go); b.addEventListener('touchstart', go, { passive: false }); b.addEventListener('click', go);
+      box.appendChild(b);
+    });
+  }
+  var prevCountry = '';
+  function setCountry(name) {
+    var was = prevCountry; prevCountry = name; draft.country = name; $('bizCountry').value = name; $('bizCountry').classList.remove('bad');
+    if (was && was !== name && W && !W.city(name, draft.city)) { draft.city = ''; $('bizCity').value = ''; }   // сменили страну — прежний город к ней не относится
+    $('bzWhere').classList.remove('need'); info(''); progress();
+  }
+  $('bizCountry').addEventListener('input', function () { prevCountry = draft.country || prevCountry; draft.country = ''; this.classList.remove('bad'); acList(this, $('bizCountryList'), W ? W.countries(this.value, 6) : [], function (it) { setCountry(it.ru); $('bizCity').focus(); }); progress(); });
+  $('bizCountry').addEventListener('focus', function () { if (!draft.country) { acList(this, $('bizCountryList'), W ? W.countries(this.value, 6) : [], function (it) { setCountry(it.ru); $('bizCity').focus(); }); } });
+  $('bizCountry').addEventListener('blur', function () {
+    var inp = this; window.setTimeout(function () {
+      $('bizCountryList').hidden = true; inp.setAttribute('aria-expanded', 'false'); if (draft.country) { return; }
+      var v = inp.value.trim(), exact = W ? W.country(v) : v, one = W && v.length >= 3 ? W.countries(v, 2) : [];
+      if (exact) { setCountry(exact); } else if (one.length === 1) { setCountry(one[0].ru); } else if (v) { inp.classList.add('bad'); info('Такой страны в списке нет. Начните печатать и выберите из подсказки.', true); }
+    }, 180);
+  });
+  function citySug() { var inp = $('bizCity'); acList(inp, $('bizCityList'), W && draft.country ? W.cities(draft.country, inp.value, 6).filter(function (c) { return c.ru !== inp.value; }) : [], function (it) { draft.city = it.ru; inp.value = it.ru; $('bzWhere').classList.remove('need'); progress(); }); }
+  $('bizCity').addEventListener('input', function () { draft.city = this.value; $('bzWhere').classList.remove('need'); citySug(); progress(); });
+  $('bizCity').addEventListener('focus', function () { if (!draft.country) { info('Сначала выберите страну.', true); $('bizCountry').focus(); return; } citySug(); });
+  $('bizCity').addEventListener('blur', function () {
+    var inp = this; window.setTimeout(function () {
+      $('bizCityList').hidden = true; inp.setAttribute('aria-expanded', 'false');
+      var v = inp.value.trim(); if (!v || !W) { return; }
+      var known = W.city(draft.country, v), fixed = known || W.tidy(v); inp.value = fixed; draft.city = fixed; progress();   // «ashgabat» → «Ашхабад»; своего города нет в списке — оставляем как написано, аккуратно
+    }, 180);
+  });
   /* подсказки района: человек набирает пару букв и выбирает готовое название, а не пишет как придётся */
   function sug() {
     var box = $('bizSug'), q = $('bizArea').value.trim(), list = window.APP_PLACES && q ? window.APP_PLACES.suggest(q, 6).filter(function (n) { return n !== q; }) : [];
@@ -317,13 +368,13 @@
     viewing = p; var own = pages.indexOf(p) >= 0, pic = $('bvPic');
     pic.textContent = ''; if (p.photo) { var im = el('img'); im.src = p.photo; im.alt = ''; pic.appendChild(im); } else { pic.textContent = (p.name || 'Д').charAt(0).toUpperCase(); }
     $('bvName').textContent = p.name; if (window.APP_RATING) { window.APP_RATING.place($('bvName').parentNode, 'bv', 'shop', p && p.id && !fresh ? p.id : '', $('bvName')); } $('bvKind').textContent = NAME[p.kind] || 'Своё дело';
-    $('bvWhere').textContent = [p.city, p.area, MODE[p.mode]].filter(Boolean).join(' · ');
+    $('bvWhere').textContent = [[p.country, p.city].filter(Boolean).join(', '), p.area, MODE[p.mode]].filter(Boolean).join(' · ');
     var ad = [p.street, p.mark].filter(Boolean).join(' · '), far = window.APP_GEO && typeof p.lat === 'number' ? window.APP_GEO.far(p) : '';
     $('bvAddr').textContent = [ad, far].filter(Boolean).join(' · '); $('bvAddr').hidden = !ad && !far;
     $('bvAbout').textContent = p.about; $('bvAbout').hidden = !p.about;
     $('bvHours').textContent = p.hours ? 'Часы работы: ' + p.hours : ''; $('bvHours').hidden = !p.hours;
     var box = $('bvItems'); box.textContent = '';
-    (p.items || []).forEach(function (it, i) { var r = el('div', 'bz-line'); r.style.animationDelay = (i * 0.05) + 's'; r.appendChild(el('span', '', it.t)); if (it.p) { r.appendChild(el('strong', '', 'от ' + it.p + ' ман.')); } box.appendChild(r); });
+    (p.items || []).forEach(function (it, i) { var r = el('div', 'bz-line'); r.style.animationDelay = (i * 0.05) + 's'; r.appendChild(el('span', '', it.t)); if (it.p) { r.appendChild(el('strong', '', price(it))); } box.appendChild(r); });
     showMedia(p);
     $('bvOwner').hidden = !own; $('bvSecret').hidden = !own; $('bvPower').hidden = !own;
     /* гость: позвонить и написать; хозяин: кто может звонить по странице */
@@ -378,5 +429,5 @@
   };
   /* свои дела нужны и ленте (акции, погашение купонов), поэтому подгружаем их вскоре после запуска */
   window.setTimeout(function () { if (!loaded) { refresh(); } }, 1200);
-  window.APP_BIZ = { hide: function () { $('bizView').hidden = true; }, view: function (p) { openView(p); }, start: function () { if (window.APP_ME) { window.APP_ME.hide(); } start(null); }, strip: strip, refresh: refresh, pages: function () { return pages.slice(); }, kinds: function () { return GROUPS; }, kindName: function (id) { return NAME[id] || ''; } };
+  window.APP_BIZ = { price: price, hide: function () { $('bizView').hidden = true; }, view: function (p) { openView(p); }, start: function () { if (window.APP_ME) { window.APP_ME.hide(); } start(null); }, strip: strip, refresh: refresh, pages: function () { return pages.slice(); }, kinds: function () { return GROUPS; }, kindName: function (id) { return NAME[id] || ''; } };
 }());

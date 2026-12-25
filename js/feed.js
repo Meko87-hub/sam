@@ -157,7 +157,7 @@
     if (o.body) { t.appendChild(el('p', 'fd-body', o.body)); }
     if (o.price) { t.appendChild(el('div', 'fd-price', o.price)); }
     if (o.facts && o.facts.length) { var fl = el('div', 'fd-facts'); o.facts.forEach(function (x) { var r = el('span', 'fd-fact'); r.appendChild(el('i', '', x[0])); r.appendChild(document.createTextNode(' ' + x[1])); fl.appendChild(r); }); t.appendChild(fl); }
-    if (o.lines && o.lines.length) { var ul = el('div', 'fd-lines'); o.lines.forEach(function (x) { var r = el('div', 'fd-line'); r.appendChild(el('span', '', x.t)); if (x.p) { r.appendChild(el('strong', '', 'от ' + x.p + ' ман.')); } ul.appendChild(r); }); t.appendChild(ul); }
+    if (o.lines && o.lines.length) { var ul = el('div', 'fd-lines'); o.lines.forEach(function (x) { var r = el('div', 'fd-line'); r.appendChild(el('span', '', x.t)); if (x.p) { r.appendChild(el('strong', '', window.APP_BIZ && window.APP_BIZ.price ? window.APP_BIZ.price(x) : 'от ' + x.p + ' ман.')); } ul.appendChild(r); }); t.appendChild(ul); }
     if (o.buttons && o.buttons.length) { var bs = el('div', 'fd-btns'); o.buttons.forEach(function (b) { bs.appendChild(b); }); t.appendChild(bs); }
     c.appendChild(t);
     return c;

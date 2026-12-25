@@ -1,0 +1,19 @@
+-- СЭМ: страна у страницы дела.
+-- Страна и город обязательны при создании страницы: по ним позже работает фильтр «страна → город».
+-- Название страны хранится по-русски и выбирается в анкете только из списка.
+-- У уже созданных страниц страна берётся из регистрации хозяина.
+-- Выполнять после файла 55. Можно запускать повторно.
+
+alter table public.shops add column if not exists country text not null default '';
+alter table public.shops drop constraint if exists shops_country_len;
+alter table public.shops add constraint shops_country_len check (char_length(country) <= 60);
+grant select (country) on public.shops to authenticated;
+grant insert (country) on public.shops to authenticated;
+grant update (country) on public.shops to authenticated;
+
+update public.shops s set country = a.country from public.accounts a
+  where a.id = s.owner and s.country = '' and a.country <> '';
+
+create index if not exists shops_country_city_idx on public.shops (country, city);
+
+notify pgrst, 'reload schema';

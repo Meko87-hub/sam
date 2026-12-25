@@ -1399,10 +1399,22 @@ ok('удаление учётной записи убирает и каналы 
   const sh = (await q(M,`insert into public.shops (name, kind, city) values ('Дело 55','shop','Ашхабад') returning id`)).rows[0].id; await q(M,`select public.call_quiet_set($1,$2,'UTC')`,[inFrom, inTo]);
   ok('тихие часы: на страницу дела не влияют', (await q(X,`select public.call_open(null,$1) v`,[sh])).rows[0].v.ok === true);
 }
+// ---------- 56: страна у страницы дела ----------
+{
+  const before = (await db.query(`select s.id, a.country from public.shops s join public.accounts a on a.id = s.owner where a.country <> '' limit 1`)).rows[0];
+  const m56 = fs.readFileSync('56-shop-country.txt','utf8').replace(/notify[^;]*;/,'');
+  await db.exec(m56); await db.exec(m56);
+  ok('страна страницы: у старых страниц взята из регистрации хозяина', before && (await db.query(`select country from public.shops where id=$1`,[before.id])).rows[0].country === before.country, JSON.stringify(before));
+  const U = (await db.query(`select owner from public.shops where id=$1`,[before.id])).rows[0].owner;
+  const ins = await q(U,`insert into public.shops (name, kind, city, country) values ('Дело в Казахстане','shop','Алматы','Казахстан') returning id, country`);
+  ok('страна страницы: хозяин сохраняет страну и видит её', ins.rows?.[0]?.country === 'Казахстан' && (await q(U,`select country from public.shops where id=$1`,[ins.rows[0].id])).rows[0].country === 'Казахстан', ins.error || '');
+  ok('страна страницы: меняется при правке, слишком длинная не проходит', (await q(U,`update public.shops set country='Узбекистан' where id=$1 returning country`,[ins.rows[0].id])).rows?.[0]?.country === 'Узбекистан' && !!(await q(U,`update public.shops set country=$2 where id=$1`,[ins.rows[0].id,'я'.repeat(61)])).error);
+  await q(U,`delete from public.shops where id=$1`,[ins.rows[0].id]);
+}
 // ---------- 00: проверочный запрос ----------
 const chkSql = fs.readFileSync('00-check.txt','utf8');
 const c1 = (await db.query(chkSql)).rows;
-ok('проверка: 55 файлов, все выполнены', c1.length === 55 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
+ok('проверка: 56 файлов, все выполнены', c1.length === 56 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
 await db.exec(`drop function public.terms_mine(); drop function public.wallet_me(); drop function public.wallet_move(uuid,numeric,text,text); drop function public.topup_request(numeric,text); drop function public.topup_cancel(bigint); drop function public.topup_paid(bigint,boolean); drop function public.boost_pay_wallet(uuid); drop function public.wallet_total(); drop table public.topups, public.wallet_tx, public.wallets cascade;`);
 const c2 = (await db.query(chkSql)).rows;
 ok('проверка видит пропуски: 21 не полностью, 20 не выполнен', c2.find(r => r['файл'] === 'файл 21')['итог'].startsWith('⚠️') && c2.find(r => r['файл'] === 'файл 21')['чего не хватает'] === 'terms_mine' && c2.find(r => r['файл'] === 'файл 20')['итог'].startsWith('❌'), JSON.stringify(c2.slice(-2)));

@@ -248,7 +248,7 @@
     var t = el('span', 'cm-shop-t'); t.appendChild(el('strong', '', p.name));
     t.appendChild(el('span', '', [window.APP_BIZ ? window.APP_BIZ.kindName(p.kind) : '', p.city, p.area].filter(Boolean).join(' · ')));
     var far = window.APP_GEO ? window.APP_GEO.far(p) : ''; if (far) { t.appendChild(el('span', 'cm-far', far)); }
-    var it = (p.items || []).slice(0, 2).map(function (x) { return x.t + (x.p ? ' от ' + x.p : ''); }).join(' · '); if (it) { t.appendChild(el('span', 'cm-shop-i', it)); }
+    var it = (p.items || []).slice(0, 2).map(function (x) { return x.t + (x.p ? ' ' + (window.APP_BIZ && window.APP_BIZ.price ? window.APP_BIZ.price(x) : 'от ' + x.p) : ''); }).join(' · '); if (it) { t.appendChild(el('span', 'cm-shop-i', it)); }
     b.appendChild(t);
     b.addEventListener('click', function () { away = true; $('comm').hidden = true; window.APP_BIZ.view(p); });
     return b;

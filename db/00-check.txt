@@ -400,6 +400,7 @@ with want(f, kind, name, tbl) as (values
 ('55','C','quiet_from','call_rules'),
 ('55','C','quiet_to','call_rules'),
 ('55','C','quiet_tz','call_rules'),
+('56','C','country','shops'),
 ('17','Q','messages_read (новая версия)','messages'),
 ('18','K','виды сообщений (файл, место, контакт, звонок)','messages'),
 ('22','G','сторож на сообщениях','messages'),
