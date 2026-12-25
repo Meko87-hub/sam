@@ -26,7 +26,7 @@
   function open() {
     orb.classList.add('open'); sphere.setAttribute('aria-expanded', 'true'); sphere.setAttribute('aria-label', 'Сказать СЭМу');
     /* Разделы встают дугой над сферой, от каждого к сфере идёт тонкий луч. Радиус подстраивается под ширину экрана. */
-    var R = Math.max(118, Math.min(168, window.innerWidth / 2 - 46)), n = planets.length, NS = 'http://www.w3.org/2000/svg', svg = $('orbLines'); svg.textContent = '';
+    var R = Math.max(124, Math.min(178, window.innerWidth / 2 - 42)), n = planets.length, NS = 'http://www.w3.org/2000/svg', svg = $('orbLines'); svg.textContent = '';
     var arc = document.createElementNS(NS, 'path'); arc.setAttribute('d', 'M' + (-R) + ' 0A' + R + ' ' + R + ' 0 0 1 ' + R + ' 0'); arc.setAttribute('class', 'orb-arc'); svg.appendChild(arc);
     planets.forEach(function (p, i) {
       var a = Math.PI - Math.PI * i / (n - 1), cx = Math.cos(a), cy = -Math.sin(a), x = Math.round(cx * R), y = Math.round(cy * R);
@@ -35,11 +35,11 @@
       l.style.strokeDasharray = len; l.style.strokeDashoffset = len; l.style.transitionDelay = (0.1 + i * 0.04) + 's'; svg.appendChild(l);
     });
     svg.getBoundingClientRect(); Array.prototype.forEach.call(svg.querySelectorAll('line'), function (l) { l.style.strokeDashoffset = 0; });
-    say('Ещё раз на сферу — сказать СЭМу');
+    document.documentElement.classList.add('orb-open');   // строка «СЭМ слушает» поднимается над разделами
   }
   function close() {
     orb.classList.remove('open'); sphere.setAttribute('aria-expanded', 'false'); sphere.setAttribute('aria-label', 'СЭМ: открыть разделы');
-    planets.forEach(function (p) { p.style.transitionDelay = '0s'; p.style.transform = ''; }); say('');
+    planets.forEach(function (p) { p.style.transitionDelay = '0s'; p.style.transform = ''; }); say(''); document.documentElement.classList.remove('orb-open');
   }
   sphere.addEventListener('click', function () {
     if (!isOpen()) { open(); return; }
@@ -59,6 +59,7 @@
     if (where === 'comm') { if (window.APP_ROOMS) { window.APP_ROOMS.open(); } else { $('groups').hidden = false; } return; }
     if (where === 'find') { window.APP_COMM.open({ find: true }); cur = 'new'; window.setTimeout(function () { $('cmFind').focus(); }, 80); return; }
     if (where === 'chats') { $('dockPeople').click(); return; }
+    if (where === 'calls') { cur = 'feed'; if (window.APP_DIAL) { window.APP_DIAL.open('', 'last'); } return; }
     if (where === 'me') { $('meBtn').click(); }
   }
   planets.forEach(function (p) { p.addEventListener('click', function () { go(p.getAttribute('data-go')); }); });

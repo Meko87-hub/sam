@@ -2954,12 +2954,16 @@ html[data-hand="left"] .pf-rail.main.side { right: auto; left: 8px; }
 .dl-head { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; padding: calc(10px + env(safe-area-inset-top)) 12px 8px; }
 .dl-back, .dl-gap { flex: 0 0 46px; }
 .dl-back { height: 46px; border: 1px solid rgba(148,163,184,0.25); border-radius: 15px; background: rgba(8,14,38,0.6); color: #fff; display: flex; align-items: center; justify-content: center; }
-.dl-tabs { flex: 1 1 auto; display: flex; gap: 4px; max-width: 320px; margin: 0 auto; padding: 4px; border-radius: 16px; background: rgba(8,14,38,0.7); border: 1px solid rgba(148,163,184,0.18); }
-.dl-tab { flex: 1 1 0; min-height: 40px; display: flex; align-items: center; justify-content: center; gap: 7px; border: 0; border-radius: 12px; background: transparent; color: #94A3B8; font-size: 15px; font-weight: 600; }
-.dl-tab svg { width: 18px; height: 18px; }
+.dl-ttl { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 1px; }
+.dl-ttl b { font-size: 19px; font-weight: 700; letter-spacing: 0.01em; } .dl-ttl span { font-size: 12.5px; color: #94A3B8; }
+.dl-tabs { position: absolute; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 4; transform: translateX(-50%); display: flex; gap: 4px; width: min(calc(100% - 28px), 380px); padding: 5px; border-radius: 26px; background: rgba(14,20,50,0.82); border: 1px solid rgba(148,163,184,0.24); backdrop-filter: blur(16px) saturate(1.4); -webkit-backdrop-filter: blur(16px) saturate(1.4); box-shadow: 0 14px 40px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.12); }
+.dl-tab { position: relative; flex: 1 1 0; min-height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border: 0; border-radius: 21px; background: transparent; color: #94A3B8; font-size: 12.5px; font-weight: 600; -webkit-tap-highlight-color: transparent; }
+.dl-tab svg { width: 22px; height: 22px; }
+.dl-dot { position: absolute; top: 5px; left: calc(50% + 8px); min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #EF4444; color: #fff; font-style: normal; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; box-shadow: 0 0 0 2px rgba(14,20,50,0.9); }
+.dl-dot[hidden] { display: none; }
 .dl-tab.on { background: linear-gradient(135deg, rgba(56,189,248,0.3), rgba(99,102,241,0.34)); color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,0.25); }
-.dl-pad { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; align-items: center; padding: 0 20px calc(14px + env(safe-area-inset-bottom)); }
-.dl-pad[hidden], .dl-log[hidden] { display: none; }
+.dl-pad { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; align-items: center; padding: 0 20px calc(92px + env(safe-area-inset-bottom)); }
+.dl-pad[hidden], .dl-log[hidden], .dl-book[hidden] { display: none; }
 .dl-screen { flex: 1 1 auto; min-height: 118px; width: 100%; max-width: 420px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
 .dl-num { min-height: 50px; display: flex; align-items: baseline; justify-content: center; flex-wrap: nowrap; gap: 0; white-space: pre; font-variant-numeric: tabular-nums; }
 .dl-num b { font-size: 40px; font-weight: 700; letter-spacing: 0.04em; color: #fff; text-shadow: 0 0 26px rgba(125,211,252,0.45); }
@@ -3098,3 +3102,29 @@ html[data-hand="left"] .pf-rail.main.side { right: auto; left: 8px; }
 .nsh-hl { display: block; margin-bottom: 10px; text-align: center; font-size: 13px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #86EFAC; }
 .nsh-hold p { margin: 12px 2px; font-size: 14.5px; line-height: 1.45; color: #CBD5E1; text-align: center; }
 .nsh-hrow { display: flex; flex-direction: column; gap: 2px; }
+
+/* орбита открыта: строка «СЭМ слушает» стоит над разделами, там, где раньше была подсказка */
+html.orb-open .wake-line { bottom: 292px; z-index: 31; background: transparent; font-size: 14px; }
+@media (min-width: 700px) { html.orb-open .wake-line { bottom: 304px; } }
+
+/* ---------- «Мои звонки»: контакты ---------- */
+.dl-note { margin-top: 8px; }
+@media (max-height: 780px) { .dl-note { display: none; } .dl-screen { min-height: 88px; } }
+.dl-book { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; width: 100%; max-width: 620px; margin: 0 auto; }
+.dl-find { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; min-height: 48px; margin: 2px 14px 8px; padding: 0 14px; border-radius: 16px; border: 1px solid rgba(148,163,184,0.25); background: rgba(10,16,42,0.75); color: #94A3B8; }
+.dl-find svg { width: 20px; height: 20px; flex: 0 0 auto; }
+.dl-find input { flex: 1 1 auto; min-width: 0; border: 0; background: transparent; color: #fff; font: inherit; font-size: 16px; outline: none; }
+.dl-find input::placeholder { color: #64748B; }
+.dl-find:focus-within { border-color: rgba(125,211,252,0.6); box-shadow: 0 0 0 3px rgba(125,211,252,0.12); }
+.dl-blist { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 2px 14px calc(110px + env(safe-area-inset-bottom)); }
+.dl-me { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 76px; padding: 10px 14px; border-radius: 22px; border: 1px solid rgba(125,211,252,0.35); color: #fff; text-align: left; background: radial-gradient(120% 160% at 0% 0%, rgba(56,189,248,0.22), rgba(56,189,248,0) 62%), rgba(10,16,42,0.78); box-shadow: inset 0 1px 0 rgba(255,255,255,0.1); }
+.dl-me .dl-rs { color: #BAE6FD; font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
+.dl-h { display: flex; align-items: center; gap: 7px; margin: 16px 6px 6px; font-size: 13px; font-weight: 700; letter-spacing: 0.08em; color: #7DD3FC; }
+.dl-h.fav { color: #FBBF24; } .dl-h svg { width: 15px; height: 15px; }
+.dl-card { padding: 0 10px; border-radius: 20px; border: 1px solid rgba(148,163,184,0.14); background: rgba(10,16,42,0.66); }
+.dl-card .dl-row:last-child { border-bottom: 0; }
+.dl-crow .dl-rmain { min-height: 60px; } .dl-crow .dl-rs { font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
+.dl-star { display: inline-flex; margin-left: 6px; vertical-align: -2px; color: #FBBF24; } .dl-star svg { width: 14px; height: 14px; }
+.dl-empty.small { margin: 18px 10px 4px; font-size: 14px; }
+.dl-others .dl-hint { margin: 8px 6px 0; text-align: left; font-size: 13px; }
+.dl-log { padding-bottom: calc(110px + env(safe-area-inset-bottom)); }
