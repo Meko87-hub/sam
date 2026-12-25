@@ -60,6 +60,19 @@ try:
     sp=A.evaluate("Math.round(document.getElementById('orbSphere').getBoundingClientRect().top)"); bt=A.evaluate("(()=>{const b=document.getElementById('cmBody');b.scrollTop=1e6;return Math.round(document.getElementById('cmList').lastElementChild.getBoundingClientRect().bottom)})()")
     ok('кнопки не под сферой', bt<=sp, f'{bt} {sp}')
     T=user(800,1280); ok('планшет: плитки в несколько столбцов, вбок не ползёт', side(T)==0 and T.evaluate("new Set([...document.querySelectorAll('.cm-tile')].map(t=>Math.round(t.getBoundingClientRect().left))).size")>=3); T.screenshot(path='shots/c_tab.png')
+    # место в каталоге, выбранное хозяином
+    A.evaluate("""()=>{var d=JSON.parse(localStorage.getItem('fake.db'));d.shops.push({id:'s9',owner:'o9',created_at:'2026-12-25T01:00:00.000Z',name:'Шиномонтаж у Азата',kind:'cafe',items:[{t:'Замена шин',p:'50',c:'USD'}],city:'Ашхабад',area:'',mode:'place',about:'',hours:'',photo:'',places:['auto:Автосервис › Шиномонтаж']});localStorage.setItem('fake.db',JSON.stringify(d))}""")
+    A.reload(); A.wait_for_timeout(900); A.click('#orbSphere',force=True); A.wait_for_timeout(500); A.click('.orb-pl[data-go=new]',force=True); A.wait_for_timeout(900); A.click('#cmTabs button[data-tab=cat]'); A.wait_for_timeout(300)
+    A.locator('.cm-tile', has_text='Еда и рестораны').click(); A.wait_for_timeout(300); A.locator('.cm-mini', has_text='Кафе и рестораны').first.click(); A.wait_for_timeout(400)
+    ok('страница с выбранным местом не стоит на полках по виду деятельности', 'Шиномонтаж у Азата' not in A.inner_text('#cmBody'))
+    A.evaluate("window.APP_NAV.back(); window.APP_NAV.back()"); A.wait_for_timeout(300)
+    A.locator('.cm-tile', has_text='Авто и транспорт').click(); A.wait_for_timeout(300); A.locator('.cm-mini', has_text='Автосервис').first.click(); A.wait_for_timeout(400)
+    ok('она стоит в выбранном сообществе', 'Шиномонтаж у Азата' in A.inner_text('#cmBody'))
+    A.locator('.cm-subs .cm-mini', has_text='Шиномонтаж').first.click(); A.wait_for_timeout(400)
+    ok('и на выбранной полке; цена показана с валютой', 'Шиномонтаж у Азата' in A.inner_text('#cmBody') and '50 USD' in A.inner_text('#cmBody'), A.inner_text('#cmBody')[:300])
+    A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(300); other=[x for x in A.locator('.cm-subs .cm-mini strong').all_inner_texts() if x!='Шиномонтаж'][0]
+    A.locator('.cm-subs .cm-mini', has_text=other).first.click(); A.wait_for_timeout(400)
+    ok('на соседней полке того же сообщества её нет', 'Шиномонтаж у Азата' not in A.inner_text('#cmBody'), other)
     ok('ошибок в консоли нет', not errs, str(errs[:3]))
 finally:
     srv.terminate()

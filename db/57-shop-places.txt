@@ -1,0 +1,16 @@
+-- СЭМ: место страницы дела в каталоге.
+-- Хозяин сам выбирает, на каких полках каталога показывать страницу: до трёх подразделов.
+-- Место записывается так: «раздел:Сообщество › Подраздел», например «auto:Автосервис › Шиномонтаж».
+-- Пока мест нет, страница показывается на полках по виду деятельности, как раньше.
+-- Выполнять после файла 56. Можно запускать повторно.
+
+alter table public.shops add column if not exists places text[] not null default '{}';
+alter table public.shops drop constraint if exists shops_places_ok;
+alter table public.shops add constraint shops_places_ok check (
+  coalesce(array_length(places, 1), 0) <= 3 and char_length(array_to_string(places, '|')) <= 400);
+grant select (places) on public.shops to authenticated;
+grant insert (places) on public.shops to authenticated;
+grant update (places) on public.shops to authenticated;
+create index if not exists shops_places_idx on public.shops using gin (places);
+
+notify pgrst, 'reload schema';

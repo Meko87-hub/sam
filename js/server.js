@@ -51,14 +51,15 @@
   function one(q) { return rows(q).then(function (list) { return list[0] || null; }); }
 
   /* Страницы для работы читаем с адресом. Если база ещё без адреса, читаем по-старому: приложение работает в обоих случаях. */
-  var SHOP = 'id, created_at, name, kind, items, city, area, mode, about, hours, photo', ADDR = ', street, mark, lat, lng', CTRY = ', country', addrOk = true, ctryOk = true, adsOk = true, videoOk = true, picsOk = true;
+  var SHOP = 'id, created_at, name, kind, items, city, area, mode, about, hours, photo', ADDR = ', street, mark, lat, lng', CTRY = ', country', PLC = ', places', addrOk = true, ctryOk = true, plcOk = true, adsOk = true, videoOk = true, picsOk = true;
   function noCol(e) { return /PGRST204|42703|column|schema cache/i.test(String((e && e.code) || '') + ' ' + String((e && e.message) || '')); }
   function shopSel() {
-    var make = function (cols) { return client.from('shops').select(cols); }, cols = function () { return SHOP + (addrOk ? ADDR : '') + (ctryOk ? CTRY : ''); }, steps = [];
+    var make = function (cols) { return client.from('shops').select(cols); }, cols = function () { return SHOP + (addrOk ? ADDR : '') + (ctryOk ? CTRY : '') + (plcOk ? PLC : ''); }, steps = [];
     var api = { then: function (ok, bad) {
       var run = function (b) { steps.forEach(function (st) { b = b[st[0]].apply(b, st[1]); }); return b; };
       /* база ещё без страны (файл 56) или без адреса (файл 10): читаем без этих столбцов */
-      return run(make(cols())).then(function (r) { if (r.error && ctryOk && noCol(r.error)) { ctryOk = false; return run(make(cols())); } return r; })
+      return run(make(cols())).then(function (r) { if (r.error && plcOk && noCol(r.error)) { plcOk = false; return run(make(cols())); } return r; })
+        .then(function (r) { if (r.error && ctryOk && noCol(r.error)) { ctryOk = false; return run(make(cols())); } return r; })
         .then(function (r) { if (r.error && addrOk && noCol(r.error)) { addrOk = false; return run(make(cols())); } return r; }).then(ok, bad);
     } };
     ['in', 'order', 'limit', 'eq'].forEach(function (m) { api[m] = function () { steps.push([m, arguments]); return api; }; });
@@ -657,13 +658,14 @@
       var full = { street: d.street || '', mark: d.mark || '', lat: typeof d.lat === 'number' ? d.lat : null, lng: typeof d.lng === 'number' ? d.lng : null }, k;
       function send(r) { return one(id ? client.from('shops').update(r).eq('id', id).select('id') : client.from('shops').insert(r).select('id')); }
       return ready().then(function () {
-        var build = function () { var all = {}; for (k in row) { all[k] = row[k]; } if (addrOk) { for (k in full) { all[k] = full[k]; } } if (ctryOk) { all.country = d.country || ''; } return all; };
+        var build = function () { var all = {}; for (k in row) { all[k] = row[k]; } if (addrOk) { for (k in full) { all[k] = full[k]; } } if (ctryOk) { all.country = d.country || ''; } if (plcOk) { all.places = (d.places || []).slice(0, 3); } return all; };
         /* база ещё без страны или без адреса: страница сохраняется без них, а не теряется целиком */
-        return send(build()).catch(function (e) { if (!noCol(e) || !ctryOk) { throw e; } ctryOk = false; return send(build()); })
+        return send(build()).catch(function (e) { if (!noCol(e) || !plcOk) { throw e; } plcOk = false; return send(build()); })
+          .catch(function (e) { if (!noCol(e) || !ctryOk) { throw e; } ctryOk = false; return send(build()); })
           .catch(function (e) { if (!noCol(e) || !addrOk) { throw e; } addrOk = false; return send(build()); });
       }).then(function (r) { if (!r) { throw new Error('страница не сохранилась'); } return r.id; });
     },
-    hasAddress: function () { return addrOk; }, hasCountry: function () { return ctryOk; },
+    hasAddress: function () { return addrOk; }, hasCountry: function () { return ctryOk; }, hasPlaces: function () { return plcOk; },
     removeShop: function (id) { return ready().then(function () { return rows(client.from('shops').delete().eq('id', id).select('id')); }).then(function (r) { if (!r.length) { throw new Error('страница не удалена'); } }); },
     /* Звёзды переписки: номера отмеченных сообщений. Если база ещё без звёзд, возвращает null, и чат работает как раньше. */
     stars: function (chatId) {

@@ -120,7 +120,15 @@
 
   var shops = [], at = 0, lvl = 0, grp = null, com = null, sb = null, away = false;
   var fromTiles = false, tab = '', picked = false, tg = '', via = false, all = { at: 0, list: [], data: {} }, WEEK = 7 * 86400000, HOT = 3;
-  function count(kinds) { return kinds.length ? shops.filter(function (s) { return kinds.indexOf(s.kind) >= 0; }).length : 0; }
+  /* Где страница дела стоит в каталоге. Хозяин выбрал места сам (до трёх) — она только там: «раздел:Сообщество › Подраздел».
+     Мест нет (старая страница) — на полках по виду деятельности, как раньше. */
+  function placeKey(c, u) { return c.g.id + ':' + c.n + (u ? ' › ' + u.n : ''); }
+  function onShelf(s, g, c, u) {
+    var pl = s.places || [];
+    if (pl.length) { var k = u ? placeKey(c, u) : (c ? placeKey(c) : g.id + ':'); return pl.some(function (x) { return u ? x === k : (c ? (x === k || String(x).indexOf(k + ' › ') === 0) : String(x).indexOf(k) === 0); }); }
+    var kinds = u ? u.kinds : (c ? c.kinds : gKinds(g)); return kinds.indexOf(s.kind) >= 0;
+  }
+  function count(g, c, u) { return shops.filter(function (s) { return onShelf(s, g, c, u); }).length; }
   function gKinds(g) { var k = []; g.s.forEach(function (c) { c.kinds.forEach(function (x) { if (k.indexOf(x) < 0) { k.push(x); } }); }); return k; }
   function pages(n) { var m = n % 100, k = n % 10; return n + ' ' + (m > 10 && m < 20 ? 'страниц' : (k === 1 ? 'страница' : (k > 1 && k < 5 ? 'страницы' : 'страниц'))); }
   /* Два входа в один каталог. «Объявления» — здесь подают и добавляют своё дело. «Поиск» — только ищут и смотрят: кнопок подачи нет нигде. */
@@ -151,7 +159,7 @@
       im.onerror = function () { b.classList.remove('pic'); if (ph.parentNode) { ph.parentNode.removeChild(ph); } live = live.filter(function (x) { return x.b !== b; }); };
       ph.appendChild(im); b.insertBefore(ph, b.firstChild); b.classList.add('pic'); live.push({ g: g, b: b, ph: ph });
     }
-    var n = count(gKinds(g)); b.appendChild(el('span', 'cm-n', n ? pages(n) : g.s.length + ' ' + (g.s.length === 1 ? 'сообщество' : (g.s.length < 5 ? 'сообщества' : 'сообществ'))));
+    var n = count(g); b.appendChild(el('span', 'cm-n', n ? pages(n) : g.s.length + ' ' + (g.s.length === 1 ? 'сообщество' : (g.s.length < 5 ? 'сообщества' : 'сообществ'))));
     b.addEventListener('click', function () { grp = g; lvl = 1; draw(); });
     return b;
   }
@@ -175,7 +183,7 @@
   }
   function comRow(c, withGroup) {
     var b = el('button', 'cm-row'); b.type = 'button'; b.style.setProperty('--c', c.g.c);
-    var top = el('span', 'cm-row-t'); top.appendChild(el('strong', '', c.n)); var n = count(c.kinds); if (n) { top.appendChild(el('i', '', String(n))); } b.appendChild(top);
+    var top = el('span', 'cm-row-t'); top.appendChild(el('strong', '', c.n)); var n = count(c.g, c); if (n) { top.appendChild(el('i', '', String(n))); } b.appendChild(top);
     b.appendChild(el('span', 'cm-row-s', (withGroup ? c.g.n + ' · ' : '') + c.u.slice(0, 4).map(function (x) { return x.n; }).join(', ') + (c.u.length > 4 ? ' и ещё ' + (c.u.length - 4) : '')));
     b.addEventListener('click', function () { grp = c.g; com = c; sb = null; lvl = 2; via = false; draw(); });
     return b;
@@ -187,7 +195,7 @@
     var now = Date.now(), list = allAds(), out = [];
     G.forEach(function (g) { g.s.forEach(function (c) {
       var pre = c.n + ' › ', mine = list.filter(function (p) { return p.topic === g.id && String(p.sub).indexOf(pre) === 0; });
-      var week = mine.filter(function (p) { return now - new Date(p.created_at).getTime() < WEEK; }).length, sh = count(c.kinds);
+      var week = mine.filter(function (p) { return now - new Date(p.created_at).getTime() < WEEK; }).length, sh = count(g, c);
       if (mine.length || sh) { out.push({ c: c, ads: mine.length, week: week, shops: sh, last: mine.length ? new Date(mine[0].created_at).getTime() : 0 }); }
     }); });
     return out.sort(function (a, b) { return (b.week - a.week) || (b.last - a.last) || (b.ads - a.ads) || (b.shops - a.shops); });
@@ -281,7 +289,7 @@
       head(grp.n, 'Выберите сообщество', true); list.className = 'cm-grid';
       grp.s.forEach(function (c, i) {
         var p = subPics(c), cover = p.have.indexOf(0) >= 0, k = cover ? 0 : (p.have.length ? p.have[Math.floor(Math.random() * p.have.length)] : 0);   /* у сообщества своя общая картинка (номер 0), иначе случайная из его полок */
-        list.appendChild(miniTile(c.n, note(count(c.kinds), adsOn(c), c.u.length + ' ' + (c.u.length === 1 ? 'полка' : (c.u.length < 5 ? 'полки' : 'полок'))), grp, (k || cover) ? subSrc(c, k) : '', i, function () { com = c; sb = null; lvl = 2; via = false; draw(); }));
+        list.appendChild(miniTile(c.n, note(count(grp, c), adsOn(c), c.u.length + ' ' + (c.u.length === 1 ? 'полка' : (c.u.length < 5 ? 'полки' : 'полок'))), grp, (k || cover) ? subSrc(c, k) : '', i, function () { com = c; sb = null; lvl = 2; via = false; draw(); }));
       });
       loadAds(grp.id);
       return;
@@ -291,11 +299,11 @@
     /* Внутри сообщества сначала его полки плитками; полка открывается касанием, «назад» возвращает к плиткам. */
     if (!sb && com.u.length) {
       var grid = el('div', 'cm-grid cm-subs');
-      com.u.forEach(function (u, i) { grid.appendChild(miniTile(u.n, note(count(u.kinds), adsOn(com, u), ''), grp, subSrc(com, i + 1), i, function () { sb = u; fromTiles = true; draw(); $('cmBody').scrollTop = 0; })); });
+      com.u.forEach(function (u, i) { grid.appendChild(miniTile(u.n, note(count(grp, com, u), adsOn(com, u), ''), grp, subSrc(com, i + 1), i, function () { sb = u; fromTiles = true; draw(); $('cmBody').scrollTop = 0; })); });
       list.appendChild(grid);
       list.appendChild(el('h3', 'cm-sec', 'Всё в сообществе «' + com.n + '»'));
     }
-    var kinds = sb ? sb.kinds : com.kinds, found = kinds.length ? shops.filter(function (s) { return kinds.indexOf(s.kind) >= 0; }) : [];
+    var kinds = sb ? sb.kinds : com.kinds, found = shops.filter(function (s) { return onShelf(s, grp, com, sb); });
     list.className = 'cm-rows';
     /* Подать объявление и добавить своё дело можно только в последнем подразделе: так каждое объявление встаёт на свою полку.
        Кнопки стоят сверху, над списком. В сообществе с полками кнопок нет — сначала выбирают полку. */
@@ -357,7 +365,9 @@
     back: back,
     /* страница дела, открытая с полки, при закрытии возвращает на ту же полку */
     claim: function () { if (!away) { return false; } away = false; at = 0; $('comm').hidden = false; refresh(); draw(); return true; },
-    groups: function () { return G; },
+    groups: function () { return G; }, placeKey: placeKey,
+    /* страницу сохранили — каталог читает список дел заново, чтобы она сразу встала на выбранные полки */
+    fresh: function () { at = 0; },
     /* режим каталога: true — «Поиск» (только смотреть), false — «Объявления» */
     mode: function (find) { seek = !!find; },
     seeking: function () { return seek; },
