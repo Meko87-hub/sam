@@ -1292,10 +1292,53 @@ ok('удаление учётной записи убирает и каналы 
   ok('личный именной: снимать нечего — понятный отказ', /нет именного номера/.test((await q(P,`select public.number_off_me()`)).error || ''));
   await code('none');
 }
+// ---------- 54: номер города для второй страницы дела — по заявке ----------
+{
+  const m54 = fs.readFileSync('54-biz-number-order.txt','utf8').replace(/notify[^;]*;/,'');
+  await db.exec(m54); await db.exec(m54);
+  const mk = async (mail, handle, name) => { const id = (await db.query(`insert into auth.users (email) values ($1) returning id`,[mail])).rows[0].id;
+    await q(id,`select * from public.account_save('Туркменистан','','Ашхабад',$1,'')`,['+9936' + String(Math.floor(Math.random()*1e7)).padStart(7,'0')]);
+    await q(id,`select public.terms_accept('2026-12-18','test')`); await q(id,`insert into public.people (handle,name,city) values ($1,$2,'Ашхабад')`,[handle,name]); return id; };
+  const H = await mk('host54@x','host54','Хозяин двух дел'); await db.query(`update auth.users set email_confirmed_at = now() where id = $1`,[H]);
+  const O = await mk('oper54@x','oper54','Оператор'); await db.query(`insert into public.profiles (id, role) values ($1,'operator') on conflict (id) do update set role='operator'`,[O]);
+  const s1 = (await q(H,`insert into public.shops (name, kind, city) values ('Первое дело','shop','Ашхабад') returning id`)).rows[0].id;
+  const s2 = (await q(H,`insert into public.shops (name, kind, city) values ('Второе дело','shop','Ашхабад') returning id`)).rows[0].id;
+  const numOf = async s => (await db.query(`select num from public.shops where id=$1`,[s])).rows[0].num;
+  const offer = async (u, s) => (await q(u,`select public.shop_num_offer($1) v`,[s])).rows[0].v;
+  ok('номер для страницы: первая страница с бесплатным номером, вторая — без', !!(await numOf(s1)) && (await numOf(s2)) === null);
+  await q(O,`select public.num_shop_sale(false)`);
+  let f = await offer(H, s2);
+  ok('номер для страницы: продажа закрыта — видна цена, заявку не оформить', f.sale === false && Number(f.price) === 80 && f.cur === 'TMT' && f.mine === true && f.has === false && f.order === null && /не открыта/.test((await q(H,`select public.shop_num_want($1)`,[s2])).error || ''), JSON.stringify(f));
+  ok('номер для страницы: цену меняет только оператор', !!(await q(H,`select public.num_biz_price(1)`)).error && Number((await q(O,`select public.num_biz_price(95) v`)).rows[0].v) === 95);
+  await q(O,`select public.num_shop_sale(true)`);
+  ok('номер для страницы: чужой странице и странице с номером — отказ', /не найдена/.test((await q(O,`select public.shop_num_want($1)`,[s2])).error || '') && /уже есть номер/.test((await q(H,`select public.shop_num_want($1)`,[s1])).error || ''));
+  const w = (await q(H,`select public.shop_num_want($1) v`,[s2])).rows?.[0]?.v;
+  ok('номер для страницы: заявка на 24 часа по текущей цене', w && Number(w.price) === 95 && (new Date(w.until) - Date.now()) > 23.9*3600e3, JSON.stringify(w));
+  f = await offer(H, s2);
+  ok('номер для страницы: заявка видна хозяину, продавец указан', f.order && f.order.here === true && f.order.kind === 'biz' && f.order.shop_name === 'Второе дело' && f.contact && f.contact.id === O, JSON.stringify(f));
+  ok('номер для страницы: вторая заявка и бронь в витрине, пока ждёт первая, — отказ', /уже есть бронь/.test((await q(H,`select public.shop_num_want($1)`,[s2])).error || '') && /уже есть бронь/.test((await q(H,`select public.num_shop_want($1)`,[(await db.query(`select num from public.num_shop where status='free' limit 1`)).rows[0].num])).error || ''));
+  const L = (await q(H,`select public.num_shop_list('','',0) v`)).rows[0].v;
+  ok('номер для страницы: в витрине эта заявка не показывается как бронь красивого номера', L.hold === null && L.other === true);
+  let op = (await q(O,`select public.num_orders_open() v`)).rows[0].v; const od = op.orders.find(x => x.kind === 'biz' && x.shop_name === 'Второе дело');
+  ok('номер для страницы: оператор видит заявку со страницей, почтой и ценой', od && Number(od.price) === 95 && od.mail === 'host54@x' && Number(op.biz_price) === 95, JSON.stringify(od));
+  ok('номер для страницы: отказался сам — заявки нет, номера нет', (await q(H,`select public.num_shop_cancel() v`)).rows[0].v === true && (await offer(H, s2)).order === null && (await numOf(s2)) === null);
+  await q(H,`select public.shop_num_want($1)`,[s2]);
+  op = (await q(O,`select public.num_orders_open() v`)).rows[0].v; const id2 = op.orders.find(x => x.kind === 'biz' && x.shop_name === 'Второе дело').id;
+  ok('номер для страницы: «Оплачено» нажимает только оператор', !!(await q(H,`select public.num_order_paid($1,true)`,[id2])).error);
+  ok('номер для страницы: оплачено — страница получила обычный номер своего города', (await q(O,`select public.num_order_paid($1,true) v`,[id2])).rows?.[0]?.v === 'paid' && /^10111\d{7}$/.test(await numOf(s2)) && (await numOf(s2)) !== (await numOf(s1)));
+  const n2 = await numOf(s2);
+  ok('номер для страницы: номер записан как номер страницы дела и находится поиском', (await db.query(`select kind from public.app_numbers where num=$1`,[n2])).rows[0].kind === 'biz' && (await q(O,`select public.shop_number_find($1) v`,[n2])).rows[0].v.some(x => x.id === s2) && (await offer(H, s2)).has === true);
+  const s3 = (await q(H,`insert into public.shops (name, kind, city) values ('Третье дело','shop','Ашхабад') returning id`)).rows[0].id;
+  await q(H,`select public.shop_num_want($1)`,[s3]); const id3 = (await q(O,`select public.num_orders_open() v`)).rows[0].v.orders.find(x => x.shop_name === 'Третье дело').id;
+  await q(H,`delete from public.shops where id = $1`,[s3]);
+  ok('номер для страницы: страницу удалили до оплаты — оператору понятный отказ, заявку можно отменить', /страница удалена/.test((await q(O,`select public.num_order_paid($1,true)`,[id3])).error || '') && (await q(O,`select public.num_order_paid($1,false) v`,[id3])).rows[0].v === 'cancel');
+  await q(H,`delete from public.shops where id = $1`,[s2]);
+  ok('номер для страницы: удалили страницу — номер сгорел и никому не выдаётся', (await q(O,`select public.shop_number_find($1) v`,[n2])).rows[0].v.length === 0 && (await db.query(`select count(*)::int n from public.app_numbers where num=$1`,[n2])).rows[0].n === 1);
+}
 // ---------- 00: проверочный запрос ----------
 const chkSql = fs.readFileSync('00-check.txt','utf8');
 const c1 = (await db.query(chkSql)).rows;
-ok('проверка: 53 файлов, все выполнены', c1.length === 53 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
+ok('проверка: 54 файлов, все выполнены', c1.length === 54 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
 await db.exec(`drop function public.terms_mine(); drop function public.wallet_me(); drop function public.wallet_move(uuid,numeric,text,text); drop function public.topup_request(numeric,text); drop function public.topup_cancel(bigint); drop function public.topup_paid(bigint,boolean); drop function public.boost_pay_wallet(uuid); drop function public.wallet_total(); drop table public.topups, public.wallet_tx, public.wallets cascade;`);
 const c2 = (await db.query(chkSql)).rows;
 ok('проверка видит пропуски: 21 не полностью, 20 не выполнен', c2.find(r => r['файл'] === 'файл 21')['итог'].startsWith('⚠️') && c2.find(r => r['файл'] === 'файл 21')['чего не хватает'] === 'terms_mine' && c2.find(r => r['файл'] === 'файл 20')['итог'].startsWith('❌'), JSON.stringify(c2.slice(-2)));

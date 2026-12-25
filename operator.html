@@ -210,19 +210,28 @@
       if (!orders.length) { box.appendChild(el('p', 'card', 'Заявок нет.')); }
       orders.forEach(function (o) {
         var c = el('div', 'card new');
-        c.appendChild(el('div', '', 'Номер ' + o.num + ' · ' + (+o.price) + ' ' + o.cur + ' · бронь до ' + when(o.until)));
+        var biz = o.kind === 'biz';
+        c.appendChild(el('div', '', (biz ? 'Номер города для страницы «' + (o.shop_name || 'страница удалена') + '»' + (o.shop_city ? ' (' + o.shop_city + ')' : '') : 'Красивый номер ' + o.num) + ' · ' + (+o.price) + ' ' + o.cur + ' · заявка до ' + when(o.until)));
         c.appendChild(el('small', '', 'Покупатель: ' + (o.name || 'без имени') + (o.handle ? ' (@' + o.handle + ')' : '') + (o.mail ? ' · ' + o.mail : '') + ' · заявка от ' + when(o.created_at)));
         var row = el('div', 'bar');
         [['Оплачено, выдать номер', true], ['Отменить заявку', false]].forEach(function (x) {
           var b = el('button', x[1] ? 'small' : 'ghost small', x[0]); b.type = 'button';
           b.addEventListener('click', function () {
             if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = x[1] ? 'Деньги точно получены?' : 'Точно отменить?'; return; }
-            b.disabled = true; db.rpc('num_order_paid', { pid: o.id, pok: x[1] }).then(function (rr) { check(rr); msg(x[1] ? 'Номер ' + o.num + ' записан за покупателем.' : 'Заявка отменена, номер вернулся в витрину.', true); loadNums(); }).catch(function (e) { msg('Не получилось: ' + e.message); b.disabled = false; });
+            b.disabled = true; db.rpc('num_order_paid', { pid: o.id, pok: x[1] }).then(function (rr) { check(rr); msg(x[1] ? (biz ? 'Страница получила номер своего города.' : 'Номер ' + o.num + ' записан за покупателем.') : (biz ? 'Заявка отменена.' : 'Заявка отменена, номер вернулся в витрину.'), true); loadNums(); }).catch(function (e) { msg('Не получилось: ' + e.message); b.disabled = false; });
           });
           row.appendChild(b);
         });
         c.appendChild(row); box.appendChild(c);
       });
+      if (d.biz_price != null) {
+        box.appendChild(el('h2', '', 'Номер города для второй и третьей страницы дела'));
+        var bc = el('div', 'card'), br = el('div', 'bar'); bc.appendChild(el('div', '', 'Обычный номер из 12 цифр. Платёж один раз, номер живёт, пока жива страница.'));
+        var bi = document.createElement('input'); bi.type = 'number'; bi.min = '0'; bi.step = '1'; bi.value = String(+d.biz_price); bi.style.width = '130px'; bi.setAttribute('aria-label', 'Цена номера для страницы дела');
+        var bb = el('button', 'ghost small', 'Сохранить цену'); bb.type = 'button';
+        bb.addEventListener('click', function () { var v = Number(bi.value); if (!(v >= 0)) { msg('Цена — число не меньше нуля.'); return; } bb.disabled = true; db.rpc('num_biz_price', { pprice: v }).then(function (rr) { check(rr); msg('Цена номера для страницы дела: ' + v + ' ' + (d.biz_cur || 'TMT') + '. Уже оформленные заявки остаются по старой цене.', true); loadNums(); }).catch(function (e) { msg('Не получилось: ' + e.message); bb.disabled = false; }); });
+        br.appendChild(bi); br.appendChild(el('span', '', d.biz_cur || 'TMT')); br.appendChild(bb); bc.appendChild(br); box.appendChild(bc);
+      } else { box.appendChild(el('p', 'card', 'Чтобы принимать заявки на номер для второй и третьей страницы дела, выполните в базе файл «54».')); }
       box.appendChild(el('h2', '', 'Цены по группам'));
       (d.tiers || []).forEach(function (t) {
         var c = el('div', 'card'), row = el('div', 'bar');

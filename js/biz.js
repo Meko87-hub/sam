@@ -355,6 +355,7 @@
   var shopOf = function (p) { return { id: p.id, name: p.name, photo: /^https?:/.test(p.photo || '') ? p.photo : '' }; };
   $('bvCall').addEventListener('click', function () { if (!viewing || !window.APP_CALL) { return; } var no = $('bvCall')._no; if (no) { window.APP_CALL.refuse('shop_hours', null, shopOf(viewing), false, no.hours); return; } window.APP_CALL.to({ shop: shopOf(viewing) }, false); });
   $('bvWrite').addEventListener('click', function () { if (viewing && window.APP_CALL) { window.APP_CALL.write(null, shopOf(viewing)); } });
+  $('bvGetNum').addEventListener('click', function () { var p = viewing; if (p && window.APP_NUMSHOP && window.APP_NUMSHOP.forShop) { window.APP_NUMSHOP.forShop({ id: p.id, name: p.name }, function () { if (viewing === p && window.APP_BIZ && window.APP_BIZ.view) { window.APP_BIZ.view(p); } }); } });
   $('bvMyNums').addEventListener('click', function () { if (window.APP_NUM && window.APP_NUM.mine) { window.APP_NUM.mine(); } });
   $('bvCalls').addEventListener('click', function () { if (window.APP_CALL) { window.APP_CALL.rules(); } });
   /* удаление в два касания: первое спрашивает, второе удаляет */

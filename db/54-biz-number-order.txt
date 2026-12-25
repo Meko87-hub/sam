@@ -1,0 +1,149 @@
+-- СЭМ: номер города для второй и третьей страницы дела — по заявке.
+-- Первая страница дела получает номер бесплатно (файл 49). Остальным страницам хозяин может подключить
+-- обычный номер своего города: один платёж, номер живёт, пока жива страница. Удалили страницу — номер сгорает.
+-- Порядок тот же, что у витрины (файл 52): заявка на 24 часа, оплата вне приложения, оператор нажимает
+-- «Оплачено» — и страница получает номер. Продажа открывается и закрывается вместе с витриной.
+-- Выполнять после файла 53. Можно запускать повторно.
+
+alter table public.num_orders add column if not exists kind text not null default 'gold';
+alter table public.num_orders drop constraint if exists num_orders_kind_check;
+alter table public.num_orders add constraint num_orders_kind_check check (kind in ('gold', 'biz'));
+alter table public.num_orders add column if not exists shop uuid;
+
+alter table public.num_shop_cfg add column if not exists biz_price numeric(10,2) not null default 80;
+alter table public.num_shop_cfg add column if not exists biz_cur text not null default 'TMT';
+
+-- Что показать хозяину страницы: открыта ли продажа, цена, кому писать, есть ли уже заявка.
+create or replace function public.shop_num_offer(pshop uuid) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); cfg public.num_shop_cfg; s public.shops; o public.num_orders;
+begin
+  if me is null then return '{}'::jsonb; end if;
+  perform public.num_shop_sweep();
+  select * into cfg from public.num_shop_cfg where id;
+  select * into s from public.shops where id = pshop and owner = me;
+  select * into o from public.num_orders where buyer = me and status = 'wait' order by created_at desc limit 1;
+  return jsonb_build_object(
+    'sale', cfg.sale, 'price', cfg.biz_price, 'cur', cfg.biz_cur,
+    'contact', case when cfg.sale and cfg.contact is not null then public.call_man(cfg.contact) else null end,
+    'mine', s.id is not null, 'has', s.num is not null,
+    'order', case when o.id is null then null else jsonb_build_object('kind', o.kind, 'num', o.num, 'shop', o.shop, 'here', o.kind = 'biz' and o.shop = pshop,
+        'shop_name', (select x.name from public.shops x where x.id = o.shop), 'price', o.price, 'cur', o.cur, 'until', o.until) end);
+end $$;
+revoke all on function public.shop_num_offer(uuid) from public, anon;
+grant execute on function public.shop_num_offer(uuid) to authenticated;
+
+-- «Подключить номер»: заявка оператору на 24 часа. Одна заявка на человека.
+create or replace function public.shop_num_want(pshop uuid) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); cfg public.num_shop_cfg; s public.shops; u timestamptz := now() + interval '24 hours';
+begin
+  if me is null then raise exception 'нужно войти'; end if;
+  perform public.num_shop_sweep();
+  select * into cfg from public.num_shop_cfg where id;
+  if not cfg.sale then raise exception 'продажа ещё не открыта'; end if;
+  select * into s from public.shops where id = pshop and owner = me;
+  if s.id is null then raise exception 'страница не найдена'; end if;
+  if s.num is not null then raise exception 'у страницы уже есть номер'; end if;
+  if exists (select 1 from public.num_orders where buyer = me and status = 'wait') then raise exception 'у вас уже есть бронь'; end if;
+  if (select count(*) from public.num_orders where buyer = me and created_at > now() - interval '24 hours') >= 5 then raise exception 'слишком много заявок за сутки'; end if;
+  insert into public.num_orders (num, buyer, price, cur, until, kind, shop) values ('', me, cfg.biz_price, cfg.biz_cur, u, 'biz', pshop);
+  return jsonb_build_object('shop', pshop, 'price', cfg.biz_price, 'cur', cfg.biz_cur, 'until', u);
+end $$;
+revoke all on function public.shop_num_want(uuid) from public, anon;
+grant execute on function public.shop_num_want(uuid) to authenticated;
+
+-- Витрина (замена функции из файла 52): в «моей брони» — только красивый номер;
+-- если ждёт заявка на номер для страницы дела, витрина знает, что новая бронь пока невозможна.
+create or replace function public.num_shop_list(pq text, ptier text, poff int) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); q text := regexp_replace(coalesce(pq, ''), '[^0-9]', '', 'g'); cfg public.num_shop_cfg; res jsonb;
+begin
+  if me is null then return '{}'::jsonb; end if;
+  perform public.num_shop_sweep();
+  select * into cfg from public.num_shop_cfg where id;
+  select jsonb_build_object(
+    'sale', cfg.sale, 'contact', case when cfg.sale and cfg.contact is not null then public.call_man(cfg.contact) else null end,
+    'tiers', (select jsonb_agg(jsonb_build_object('id', t.id, 'title', t.title, 'price', t.price, 'cur', t.cur,
+        'left', (select count(*) from public.num_shop s where s.tier = t.id and s.status = 'free')) order by t.pos) from public.num_tiers t),
+    'total', (select count(*) from public.num_shop s where s.status = 'free' and (coalesce(ptier, '') = '' or s.tier = ptier) and (q = '' or s.num like '%' || q || '%')),
+    'items', coalesce((select jsonb_agg(jsonb_build_object('num', x.num, 'tier', x.tier, 'price', x.price, 'cur', x.cur) order by x.hit desc, x.pos, length(x.num), x.num)
+      from (select s.num, s.tier, t.price, t.cur, t.pos, (s.num = q) as hit from public.num_shop s join public.num_tiers t on t.id = s.tier
+            where s.status = 'free' and (coalesce(ptier, '') = '' or s.tier = ptier) and (q = '' or s.num like '%' || q || '%')
+            order by (s.num = q) desc, t.pos, length(s.num), s.num limit 60 offset greatest(coalesce(poff, 0), 0)) x), '[]'::jsonb),
+    'hold', (select jsonb_build_object('num', o.num, 'price', o.price, 'cur', o.cur, 'until', o.until) from public.num_orders o where o.buyer = me and o.status = 'wait' and o.kind = 'gold' order by o.created_at desc limit 1),
+    'other', exists (select 1 from public.num_orders o where o.buyer = me and o.status = 'wait' and o.kind = 'biz'),
+    'mail', public.my_mail_hash() is not null
+  ) into res;
+  return res;
+end $$;
+revoke all on function public.num_shop_list(text, text, int) from public, anon;
+grant execute on function public.num_shop_list(text, text, int) to authenticated;
+
+-- Оператору (замена функции из файла 52): в заявках видно, красивый это номер или номер для страницы дела, и цена номера для страницы.
+create or replace function public.num_orders_open() returns jsonb
+language plpgsql security definer set search_path = public, auth as $$
+begin
+  if not public.is_operator() then raise exception 'только оператор'; end if;
+  perform public.num_shop_sweep();
+  return jsonb_build_object(
+    'sale', (select sale from public.num_shop_cfg where id),
+    'biz_price', (select biz_price from public.num_shop_cfg where id), 'biz_cur', (select biz_cur from public.num_shop_cfg where id),
+    'tiers', (select jsonb_agg(jsonb_build_object('id', t.id, 'title', t.title, 'price', t.price, 'cur', t.cur,
+        'left', (select count(*) from public.num_shop s where s.tier = t.id and s.status = 'free'),
+        'sold', (select count(*) from public.num_shop s where s.tier = t.id and s.status = 'sold')) order by t.pos) from public.num_tiers t),
+    'orders', coalesce((select jsonb_agg(jsonb_build_object('id', o.id, 'kind', o.kind, 'num', o.num, 'price', o.price, 'cur', o.cur, 'created_at', o.created_at, 'until', o.until,
+        'shop_name', (select x.name from public.shops x where x.id = o.shop), 'shop_city', (select x.city from public.shops x where x.id = o.shop),
+        'name', p.name, 'handle', p.handle, 'mail', u.email) order by o.created_at)
+      from public.num_orders o left join public.people p on p.id = o.buyer left join auth.users u on u.id = o.buyer where o.status = 'wait'), '[]'::jsonb));
+end $$;
+revoke all on function public.num_orders_open() from public, anon;
+grant execute on function public.num_orders_open() to authenticated;
+
+-- Деньги получены (замена функции из файла 52). Красивый номер записывается за покупателем,
+-- а по заявке на номер для страницы дела страница получает обычный номер своего города.
+create or replace function public.num_order_paid(pid uuid, pok boolean) returns text
+language plpgsql security definer set search_path = public, auth as $$
+declare o public.num_orders; h text; s public.shops; n text;
+begin
+  if not public.is_operator() then raise exception 'только оператор'; end if;
+  select * into o from public.num_orders where id = pid and status = 'wait' for update;
+  if o.id is null then raise exception 'заявка не найдена или уже закрыта'; end if;
+  if not coalesce(pok, false) then
+    update public.num_orders set status = 'cancel', closed_at = now() where id = pid;
+    if o.kind = 'gold' then update public.num_shop set status = 'free', holder = null, held_until = null where num = o.num and status = 'held'; end if;
+    return 'cancel';
+  end if;
+  if o.kind = 'biz' then
+    select * into s from public.shops where id = o.shop and owner = o.buyer;
+    if s.id is null then raise exception 'страница удалена — отмените заявку'; end if;
+    if s.num is not null then raise exception 'у страницы уже есть номер — отмените заявку'; end if;
+    n := public.num_next_biz(s.city);
+    update public.shops set num = n where id = s.id;
+    update public.num_orders set status = 'paid', closed_at = now(), num = n where id = pid;
+    return 'paid';
+  end if;
+  select public.mail_hash(u.email) into h from auth.users u where u.id = o.buyer and coalesce(u.email, '') <> '' and u.email_confirmed_at is not null;
+  if h is null then raise exception 'у покупателя нет подтверждённой почты'; end if;
+  insert into public.app_numbers (num, kind) values (o.num, 'gold') on conflict (num) do nothing;
+  insert into public.owned_numbers (num, owner, mail_hash) values (o.num, o.buyer, h);
+  update public.num_shop set status = 'sold', holder = o.buyer, held_until = null where num = o.num;
+  update public.num_orders set status = 'paid', closed_at = now() where id = pid;
+  return 'paid';
+end $$;
+revoke all on function public.num_order_paid(uuid, boolean) from public, anon;
+grant execute on function public.num_order_paid(uuid, boolean) to authenticated;
+
+-- Цена номера для страницы дела. Уже оформленные заявки остаются по старой цене.
+create or replace function public.num_biz_price(pprice numeric) returns numeric
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_operator() then raise exception 'только оператор'; end if;
+  if pprice is null or pprice < 0 or pprice > 100000 then raise exception 'цена должна быть от 0 до 100000'; end if;
+  update public.num_shop_cfg set biz_price = round(pprice, 2) where id;
+  return round(pprice, 2);
+end $$;
+revoke all on function public.num_biz_price(numeric) from public, anon;
+grant execute on function public.num_biz_price(numeric) to authenticated;
+
+notify pgrst, 'reload schema';

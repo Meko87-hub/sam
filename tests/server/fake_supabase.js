@@ -531,7 +531,8 @@ rows = rows.filter(function (r) { return r.id === u.id; });
           var kq = kshop(args.pshop); if (!kq) { return KNO('страница не найдена'); } if (kq.owner === ku.id) { return KNO('это ваша страница'); }
           return KOK({ chat: kchat(kq.owner), person: kman(kq.owner) });
         }
-        if (['num_shop_list', 'num_shop_want', 'num_shop_cancel'].indexOf(name) >= 0) {
+        if (['shop_num_offer', 'shop_num_want'].indexOf(name) >= 0 && localStorage.getItem('fake.no54') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + name } }); }
+        if (['num_shop_list', 'num_shop_want', 'num_shop_cancel', 'shop_num_offer', 'shop_num_want'].indexOf(name) >= 0) {
           /* fake.no52 = файл 52 ещё не выполнен. Витрина: num_shop = { sale, contact, tiers, items: [{ num, tier, status, holder, until }] } */
           if (localStorage.getItem('fake.no52') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + name } }); }
           var vd = db(), vu = me(), VOK = function (v) { return Promise.resolve({ data: v, error: null }); }, VNO = function (m) { return Promise.resolve({ data: null, error: { code: 'P0001', message: m } }); };
@@ -546,15 +547,27 @@ rows = rows.filter(function (r) { return r.id === u.id; });
           vs.items.forEach(function (i) { if (i.status === 'held' && new Date(i.until) < new Date()) { i.status = 'free'; i.holder = null; i.until = null; } });
           vs.orders.forEach(function (o) { if (o.status === 'wait' && new Date(o.until) < new Date()) { o.status = 'expired'; } });
           var vhold = vs.orders.filter(function (o) { return o.buyer === vu.id && o.status === 'wait'; })[0] || null, vmail = !!(vu && vu.email);
+          /* номер города для страницы дела (файл 54): заявка kind 'biz' в тех же orders, цена vs.biz_price */
+          if (vs.biz_price == null) { vs.biz_price = 80; }
+          if (name === 'shop_num_offer' || name === 'shop_num_want') {
+            var zs = (vd.shops || []).filter(function (s) { return s.id === args.pshop && s.owner === vu.id; })[0] || null, zn = function (id) { var x = (vd.shops || []).filter(function (s) { return s.id === id; })[0]; return x ? x.name : null; };
+            if (name === 'shop_num_offer') {
+              return VOK({ sale: vs.sale, price: vs.biz_price, cur: 'TMT', contact: vs.sale && vs.contact ? (vd.people || []).filter(function (p) { return p.id === vs.contact; })[0] || null : null, mine: !!zs, has: !!(zs && zs.num),
+                order: vhold ? { kind: vhold.kind || 'gold', num: vhold.num, shop: vhold.shop || null, here: vhold.kind === 'biz' && vhold.shop === args.pshop, shop_name: zn(vhold.shop), price: vhold.price, cur: vhold.cur, until: vhold.until } : null });
+            }
+            if (!vs.sale) { return VNO('продажа ещё не открыта'); } if (!zs) { return VNO('страница не найдена'); } if (zs.num) { return VNO('у страницы уже есть номер'); } if (vhold) { return VNO('у вас уже есть бронь'); }
+            var zu = new Date(Date.now() + 86400000).toISOString(); vs.orders.push({ id: uid(), kind: 'biz', shop: zs.id, num: '', buyer: vu.id, price: vs.biz_price, cur: 'TMT', status: 'wait', until: zu }); put(vd);
+            return VOK({ shop: zs.id, price: vs.biz_price, cur: 'TMT', until: zu });
+          }
           if (name === 'num_shop_list') {
             var vq = String(args.pq || '').replace(/\D/g, ''), vf = vs.items.filter(function (i) { return i.status === 'free' && (!args.ptier || i.tier === args.ptier) && (!vq || i.num.indexOf(vq) >= 0); })
               .sort(function (a, b) { return ((b.num === vq) - (a.num === vq)) || (vpos(a.tier) - vpos(b.tier)) || (a.num.length - b.num.length) || (a.num < b.num ? -1 : 1); });
             return VOK({ sale: vs.sale, contact: vs.sale && vs.contact ? (vd.people || []).filter(function (p) { return p.id === vs.contact; })[0] || null : null,
               tiers: vs.tiers.map(function (t) { return { id: t.id, title: t.title, price: t.price, cur: t.cur, left: vs.items.filter(function (i) { return i.tier === t.id && i.status === 'free'; }).length }; }),
               total: vf.length, items: vf.slice(args.poff || 0, (args.poff || 0) + 60).map(function (i) { var t = vtier(i.tier); return { num: i.num, tier: i.tier, price: t.price, cur: t.cur }; }),
-              hold: vhold ? { num: vhold.num, price: vhold.price, cur: vhold.cur, until: vhold.until } : null, mail: vmail });
+              hold: vhold && vhold.kind !== 'biz' ? { num: vhold.num, price: vhold.price, cur: vhold.cur, until: vhold.until } : null, other: !!(vhold && vhold.kind === 'biz'), mail: vmail });
           }
-          if (name === 'num_shop_cancel') { if (!vhold) { return VOK(false); } vhold.status = 'cancel'; var vc = vs.items.filter(function (i) { return i.num === vhold.num; })[0]; vc.status = 'free'; vc.holder = null; vc.until = null; put(vd); return VOK(true); }
+          if (name === 'num_shop_cancel') { if (!vhold) { return VOK(false); } vhold.status = 'cancel'; var vc = vs.items.filter(function (i) { return i.num === vhold.num; })[0]; if (vc) { vc.status = 'free'; vc.holder = null; vc.until = null; } put(vd); return VOK(true); }
           if (!vs.sale) { return VNO('продажа ещё не открыта'); } if (!vmail) { return VNO('сначала подтвердите почту'); } if (vhold) { return VNO('у вас уже есть бронь'); }
           var vn = vs.items.filter(function (i) { return i.num === args.pnum; })[0]; if (!vn || vn.status !== 'free') { return VNO('номер уже занят'); }
           var vun = new Date(Date.now() + 86400000).toISOString(), vtt = vtier(vn.tier); vn.status = 'held'; vn.holder = vu.id; vn.until = vun;

@@ -114,7 +114,9 @@
         shops.forEach(function (s) {
           var r = el('div', 'mn-row'); r.setAttribute('data-shop', s.id); var t = el('span', 'mn-txt'); t.appendChild(el('b', '', s.name));
           t.appendChild(el('span', 'mn-sub', s.num ? (s.kind === 'gold' ? 'Именной номер' : 'Рабочий номер страницы') : 'Без номера: звонить и писать вам можно и так'));
-          r.appendChild(t); if (s.num) { r.appendChild(show([s.num, s.kind], true)); } sc.appendChild(r);
+          r.appendChild(t); if (s.num) { r.appendChild(show([s.num, s.kind], true)); }
+          else if (window.APP_NUMSHOP && window.APP_NUMSHOP.forShop) { var gb = el('button', 'mn-get', 'Подключить'); gb.type = 'button'; gb.setAttribute('aria-label', 'Подключить номер странице ' + s.name); gb.addEventListener('click', function () { window.APP_NUMSHOP.forShop({ id: s.id, name: s.name }, load); }); r.appendChild(gb); }
+          sc.appendChild(r);
         });
         b.appendChild(sc);
       }
