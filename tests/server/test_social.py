@@ -38,6 +38,8 @@ try:
     A.evaluate("s=>window.APP_BIZ.view(s)",shop); A.wait_for_timeout(1300)
     ok('гость видит: 1 подписчик, рейтинг ★ 4,5 от двух оценок, счётчик фото', A.inner_text('#bvStFol')=='1' and A.inner_text('#bvStFolL')=='Подписчик' and A.inner_text('#bvStRate')=='★ 4,5' and A.inner_text('#bvStRateL')=='2 оценки' and A.inner_text('#bvStMedia')=='0', A.inner_text('#bvStats'))
     ok('на вкладках остались счётчики услуг и объявлений', A.get_attribute('#bvTabs [data-tab=items]','data-n')=='3' and A.get_attribute('#bvTabs [data-tab=ads]','data-n')=='1')
+    bx=A.evaluate("(function(){var a=document.querySelector('#bizView .pf-ava').getBoundingClientRect(), g=document.getElementById('bvGlobe').getBoundingClientRect(); var e=document.elementFromPoint(g.left+g.width*0.5, g.top+g.height*0.12); return [Math.round(a.width), Math.round(g.width), !!(e&&e.closest('#bvGlobe'))];})()")
+    ok('на телефоне фото страницы крупное (136), земной шар виден и не обрезан', bx[0]==136 and bx[1]>=300 and bx[2], str(bx))
     A.click('#bvFollow'); A.wait_for_timeout(500)
     ok('подписался — счётчик сразу 2 подписчика', A.inner_text('#bvStFol')=='2' and A.inner_text('#bvStFolL')=='Подписчика' and 'подписаны' in A.inner_text('#bvFollow'))
     A.click('#bvFolBtn'); A.wait_for_timeout(300)
