@@ -3707,3 +3707,6 @@ button.fd-cm-ava { position: relative; overflow: visible; } button.fd-cm-ava img
 .dn-note.dn-cx { border-left: 3px solid #FB7185; padding-left: 10px; color: #FECACA; }
 .dn-blk { margin-left: 8px; padding: 2px 8px; border-radius: 8px; font-style: normal; font-size: 11.5px; font-weight: 700; background: rgba(239,68,68,0.18); color: #FCA5A5; }
 .dn-blkbtn { align-self: flex-start; min-height: 40px; padding: 0; text-align: left; }
+
+/* приложение не увеличивается щипком и двойным касанием; прокрутка работает как раньше */
+html, body { touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }

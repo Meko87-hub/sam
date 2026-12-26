@@ -1119,3 +1119,14 @@
   window.addEventListener('pagehide', function () { stopListening(); stopSpeaking(); });
   drawSound();
 })();
+
+/* Приложение не увеличивается щипком и двойным касанием — как обычная программа на телефоне.
+   Увеличение остаётся только в просмотре фото (js/viewer.js): там свои жесты. */
+(function () {
+  'use strict';
+  function inViewer(e) { return !!(e.target && e.target.closest && e.target.closest('.fv')); }
+  document.addEventListener('gesturestart', function (e) { if (!inViewer(e)) { e.preventDefault(); } }, { passive: false });
+  document.addEventListener('gesturechange', function (e) { if (!inViewer(e)) { e.preventDefault(); } }, { passive: false });
+  document.addEventListener('touchmove', function (e) { if (e.touches && e.touches.length > 1 && !inViewer(e)) { e.preventDefault(); } }, { passive: false });
+  document.addEventListener('wheel', function (e) { if (e.ctrlKey) { e.preventDefault(); } }, { passive: false });
+}());
