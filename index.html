@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-title" content="СЭМ">
 <script>try{if(localStorage.getItem('lock.on')&&localStorage.getItem('lock.id')){document.documentElement.classList.add('locked');}}catch(e){}</script>
 <script>try{(function(){var L=localStorage,t=L.getItem('auth.test');if(navigator.webdriver&&!t){return;}if(/[?&]demo(?:[=&]|$)/.test(location.search)){return;}var s=JSON.parse(L.getItem('sam.session')||'null'),u=s&&(s.user||(s.currentSession&&s.currentSession.user)||(s.id?s:null));var f=L.getItem('auth.force');if((f&&f!=='null'&&f!=='false')||!u||u.is_anonymous||!(u.email||u.phone)){document.documentElement.classList.add('au-wait');setTimeout(function(){document.documentElement.classList.remove('au-wait');},9000);}})();}catch(e){}</script>
-<link rel="stylesheet" href="css/app.css?v=12260936">
+<link rel="stylesheet" href="css/app.css?v=12260948">
 </head>
 <body>
 <div class="app" id="app">
@@ -70,7 +70,7 @@
   <!-- Лента «Рядом»: главный экран приложения -->
   <section class="feed" id="feed" aria-label="Лента">
     <div class="fd-top">
-      <small class="ver" id="ver">версия 26.12 09:36</small>
+      <small class="ver" id="ver">версия 26.12 09:48</small>
       <button type="button" class="fd-new" id="fdNew" aria-label="Новая публикация" hidden><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
       <div class="fd-tabs2" id="fdTabs" role="tablist" aria-label="Лента">
         <button type="button" role="tab" data-tab="friends">Друзья</button>
@@ -474,7 +474,7 @@
 
   <!-- Бизнес-страница -->
   <section class="page pf bzp" id="bizView" hidden aria-label="Бизнес-страница">
-    <div class="al-view" id="bvZoom" hidden><div class="al-vtop"><span id="bvZoomN"></span><button type="button" class="rm-sh-x" id="bvZoomX" aria-label="Закрыть">×</button></div><div class="al-stage" id="bvStage"></div><button type="button" class="al-nav prev" id="bvPrev" aria-label="Предыдущее">‹</button><button type="button" class="al-nav next" id="bvNext" aria-label="Следующее">›</button></div>
+    <div class="al-view" id="bvZoom" hidden><div class="al-vtop"><span id="bvZoomN"></span><button type="button" class="bz-zdel" id="bvZoomDel" hidden>Удалить</button><button type="button" class="rm-sh-x" id="bvZoomX" aria-label="Закрыть">×</button></div><div class="al-stage" id="bvStage"></div><button type="button" class="al-nav prev" id="bvPrev" aria-label="Предыдущее">‹</button><button type="button" class="al-nav next" id="bvNext" aria-label="Следующее">›</button></div>
     <!-- та же Земля с орбиты, что на личной странице: страница дела — часть того же мира -->
     <div class="pf-space" id="bvSpace" aria-hidden="true">
       <div class="pf-earth">
@@ -510,9 +510,9 @@
         <p class="bz-addr-v" id="bvAddr" hidden></p>
         <p class="bz-callh" id="bvCallHours" hidden></p>
         <div class="pf-stats bz-stats" id="bvStats">
-          <button type="button" data-tab="items"><b id="bvStItems">0</b><span>Услуги</span></button>
+          <button type="button" id="bvFolBtn"><b id="bvStFol">0</b><span id="bvStFolL">Подписчики</span></button>
+          <button type="button" id="bvRateBtn" class="bz-rate"><b id="bvStRate">★ —</b><span id="bvStRateL">Оценок пока нет</span></button>
           <button type="button" data-tab="media"><b id="bvStMedia">0</b><span>Фото и видео</span></button>
-          <button type="button" data-tab="ads"><b id="bvStAds">0</b><span>Объявления</span></button>
         </div>
         <div class="pf-actions" id="bvMain" hidden>
           <button type="button" class="pf-main" id="bvFollow">Подписаться</button>
@@ -541,6 +541,8 @@
         <button type="button" role="tab" data-tab="media" aria-selected="false">Фото и видео</button>
         <button type="button" role="tab" data-tab="ads" aria-selected="false">Объявления</button>
       </div>
+      <b id="bvStItems" hidden>0</b><b id="bvStAds" hidden>0</b>
+      <input type="file" id="bvAlbFile" accept="image/*,video/*" multiple hidden>
       <div class="mn-view" id="bvMenu" hidden></div>
       <div class="bz-list" id="bvItems"></div>
       <div class="bz-gal" id="bvMedia" hidden></div>
@@ -945,57 +947,57 @@
 
   <div class="toast" id="toast" role="status" hidden></div>
 </div>
-<script src="js/faq.js?v=12260936"></script>
-<script src="js/matcher.js?v=12260936"></script>
-<script src="js/region.js?v=12260936"></script>
-<script src="js/places.js?v=12260936"></script>
-<script src="js/catalog.js?v=12260936"></script>
-<script src="js/vendor/supabase.js?v=12260936"></script>
-<script src="js/config.js?v=12260936"></script>
-<script src="js/server.js?v=12260936"></script>
-<script src="js/app.js?v=12260936"></script>
-<script src="js/deals.js?v=12260936"></script>
-<script src="js/me.js?v=12260936"></script>
-<script src="js/geo.js?v=12260936"></script>
-<script src="js/world.js?v=12260936"></script>
-<script src="js/biz.js?v=12260936"></script>
-<script src="js/forms.js?v=12260936"></script>
-<script src="js/shelves.js?v=12260936"></script>
-<script src="js/subpics.js?v=12260936"></script>
-<script src="js/comm.js?v=12260936"></script>
-<script src="js/stars.js?v=12260936"></script>
-<script src="js/globe.js?v=12260936"></script>
-<script src="js/trust.js?v=12260936"></script>
-<script src="js/roomfind.js?v=12260936"></script>
-<script src="js/rooms.js?v=12260936"></script>
-<script src="js/social.js?v=12260936"></script>
-<script src="js/people.js?v=12260936"></script>
-<script src="js/intro.js?v=12260936"></script>
-<script src="js/viewer.js?v=12260936"></script>
-<script src="js/feed.js?v=12260936"></script>
-<script src="js/tell.js?v=12260936"></script>
-<script src="js/find.js?v=12260936"></script>
-<script src="js/ads.js?v=12260936"></script>
-<script src="js/chat.js?v=12260936"></script>
-<script src="js/auth.js?v=12260936"></script>
-<script src="js/call.js?v=12260936"></script>
-<script src="js/push.js?v=12260936"></script>
-<script src="js/pushtest.js?v=12260936"></script>
-<script src="js/lock.js?v=12260936"></script>
-<script src="js/bday.js?v=12260936"></script>
-<script src="js/cardtexts.js?v=12260936"></script>
-<script src="js/numbers.js?v=12260936"></script>
-<script src="js/dial.js?v=12260936"></script>
-<script src="js/numshop.js?v=12260936"></script>
-<script src="js/venue.js?v=12260936"></script>
-<script src="js/dine.js?v=12260936"></script>
-<script src="js/menu.js?v=12260936"></script>
-<script src="js/cart.js?v=12260936"></script>
-<script src="js/orders.js?v=12260936"></script>
-<script src="js/cardfx.js?v=12260936"></script>
-<script src="js/cardpics.js?v=12260936"></script>
-<script src="js/cards.js?v=12260936"></script>
-<script src="js/settings.js?v=12260936"></script>
-<script src="js/home.js?v=12260936"></script>
+<script src="js/faq.js?v=12260948"></script>
+<script src="js/matcher.js?v=12260948"></script>
+<script src="js/region.js?v=12260948"></script>
+<script src="js/places.js?v=12260948"></script>
+<script src="js/catalog.js?v=12260948"></script>
+<script src="js/vendor/supabase.js?v=12260948"></script>
+<script src="js/config.js?v=12260948"></script>
+<script src="js/server.js?v=12260948"></script>
+<script src="js/app.js?v=12260948"></script>
+<script src="js/deals.js?v=12260948"></script>
+<script src="js/me.js?v=12260948"></script>
+<script src="js/geo.js?v=12260948"></script>
+<script src="js/world.js?v=12260948"></script>
+<script src="js/biz.js?v=12260948"></script>
+<script src="js/forms.js?v=12260948"></script>
+<script src="js/shelves.js?v=12260948"></script>
+<script src="js/subpics.js?v=12260948"></script>
+<script src="js/comm.js?v=12260948"></script>
+<script src="js/stars.js?v=12260948"></script>
+<script src="js/globe.js?v=12260948"></script>
+<script src="js/trust.js?v=12260948"></script>
+<script src="js/roomfind.js?v=12260948"></script>
+<script src="js/rooms.js?v=12260948"></script>
+<script src="js/social.js?v=12260948"></script>
+<script src="js/people.js?v=12260948"></script>
+<script src="js/intro.js?v=12260948"></script>
+<script src="js/viewer.js?v=12260948"></script>
+<script src="js/feed.js?v=12260948"></script>
+<script src="js/tell.js?v=12260948"></script>
+<script src="js/find.js?v=12260948"></script>
+<script src="js/ads.js?v=12260948"></script>
+<script src="js/chat.js?v=12260948"></script>
+<script src="js/auth.js?v=12260948"></script>
+<script src="js/call.js?v=12260948"></script>
+<script src="js/push.js?v=12260948"></script>
+<script src="js/pushtest.js?v=12260948"></script>
+<script src="js/lock.js?v=12260948"></script>
+<script src="js/bday.js?v=12260948"></script>
+<script src="js/cardtexts.js?v=12260948"></script>
+<script src="js/numbers.js?v=12260948"></script>
+<script src="js/dial.js?v=12260948"></script>
+<script src="js/numshop.js?v=12260948"></script>
+<script src="js/venue.js?v=12260948"></script>
+<script src="js/dine.js?v=12260948"></script>
+<script src="js/menu.js?v=12260948"></script>
+<script src="js/cart.js?v=12260948"></script>
+<script src="js/orders.js?v=12260948"></script>
+<script src="js/cardfx.js?v=12260948"></script>
+<script src="js/cardpics.js?v=12260948"></script>
+<script src="js/cards.js?v=12260948"></script>
+<script src="js/settings.js?v=12260948"></script>
+<script src="js/home.js?v=12260948"></script>
 </body>
 </html>

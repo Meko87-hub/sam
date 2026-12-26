@@ -1,0 +1,68 @@
+-- СЭМ, файл 67: подписчики и рейтинг страницы дела.
+-- Что добавляет: число подписчиков и рейтинг видны всем; список подписчиков видит только хозяин страницы;
+-- отзывы — только от тех, кто на самом деле сделал заказ, бронь или запись (оценки из файлов 46 и 61).
+-- Выполнять после файла 66. Можно выполнять повторно.
+
+-- оценки страницы: от каждого клиента считается только его последняя оценка
+create or replace function public.shop_rates(s uuid)
+returns table (buyer uuid, stars int, note text, at timestamptz)
+language sql stable security definer set search_path = public as $$
+  select distinct on (x.buyer) x.buyer, x.stars, x.note, x.at from (
+    select o.buyer, o.stars::int as stars, coalesce(o.rate_note, '') as note, o.rated_at as at from public.orders o where o.shop = s and o.stars is not null
+    union all
+    select d.buyer, d.stars::int, coalesce(d.rate_note, ''), d.rated_at from public.dine_orders d where d.shop = s and d.stars is not null
+  ) x order by x.buyer, x.at desc nulls last;
+$$;
+
+-- сводка для страницы: подписчики, подписан ли я, средняя оценка, сколько оценок и сколько каких
+create or replace function public.shop_social(s uuid) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare me uuid := auth.uid(); r jsonb;
+begin
+  if me is null then raise exception 'нужен вход'; end if;
+  if not exists (select 1 from public.shops where id = s) then raise exception 'Страница не найдена.'; end if;
+  select jsonb_build_object(
+    'followers', (select count(*) from public.follows f where f.shop = s),
+    'i_follow', exists (select 1 from public.follows f where f.shop = s and f.who = me),
+    'avg', (select round(avg(stars)::numeric, 1) from public.shop_rates(s)),
+    'n', (select count(*) from public.shop_rates(s)),
+    'dist', (select jsonb_agg(coalesce(c, 0) order by k) from generate_series(1, 5) k left join (select stars, count(*) c from public.shop_rates(s) group by stars) z on z.stars = k)
+  ) into r;
+  return r;
+end $$;
+
+-- список подписчиков: только хозяину страницы (клиентская база — его, чужим её не показываем)
+create or replace function public.shop_followers(s uuid, q text default '', off integer default 0)
+returns table (id uuid, name text, handle text, city text, photo text, since timestamptz)
+language plpgsql stable security definer set search_path = public as $$
+#variable_conflict use_column
+declare me uuid := auth.uid(); t text := lower(btrim(coalesce(q, '')));
+begin
+  if me is null then raise exception 'нужен вход'; end if;
+  if not exists (select 1 from public.shops sh where sh.id = s and sh.owner = me) then raise exception 'Список подписчиков видит только хозяин страницы.'; end if;
+  return query
+  select pe.id, coalesce(pe.name, 'Без имени'), coalesce(pe.handle, ''), coalesce(pe.city, ''), coalesce(pe.photo, ''), f.created_at
+  from public.follows f join public.people pe on pe.id = f.who
+  where f.shop = s and (t = '' or lower(coalesce(pe.name, '')) like '%' || t || '%' or lower(coalesce(pe.handle, '')) like '%' || replace(t, '@', '') || '%')
+  order by f.created_at desc limit 30 offset greatest(coalesce(off, 0), 0);
+end $$;
+
+-- отзывы: звёзды, слова клиента, дата и имя; новые сверху
+create or replace function public.shop_reviews(s uuid, off integer default 0) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare me uuid := auth.uid(); r jsonb;
+begin
+  if me is null then raise exception 'нужен вход'; end if;
+  select coalesce(jsonb_agg(jsonb_build_object('stars', y.stars, 'note', y.note, 'at', y.at, 'name', y.name, 'photo', y.photo, 'mine', y.buyer = me) order by y.at desc nulls last), '[]'::jsonb) into r
+  from (select x.buyer, x.stars, x.note, x.at, coalesce(pe.name, 'Клиент') as name, coalesce(pe.photo, '') as photo
+        from public.shop_rates(s) x left join public.people pe on pe.id = x.buyer
+        order by x.at desc nulls last limit 30 offset greatest(coalesce(off, 0), 0)) y;
+  return r;
+end $$;
+
+revoke all on function public.shop_rates(uuid), public.shop_social(uuid), public.shop_followers(uuid, text, integer), public.shop_reviews(uuid, integer) from public, anon, authenticated;
+grant execute on function public.shop_social(uuid), public.shop_followers(uuid, text, integer), public.shop_reviews(uuid, integer) to authenticated;
+
+notify pgrst, 'reload schema';
+
+select 'Файл 67 выполнен: подписчики и рейтинг страницы дела' as итог;

@@ -603,6 +603,10 @@
         var map = {}; (r.data || []).forEach(function (x, i) { if (x && x.signedUrl) { map[x.path || paths[i]] = x.signedUrl; } }); return map;
       });
     },
+    /* подписчики и рейтинг страницы дела (файл 67) */
+    shopSocial: function (shop) { return rpcN('shop_social', { s: shop }); },
+    shopFollowers: function (shop, q, off) { return rpcN('shop_followers', { s: shop, q: q || '', off: off || 0 }).then(function (d) { return d || []; }); },
+    shopReviews: function (shop, off) { return rpcN('shop_reviews', { s: shop, off: off || 0 }).then(function (d) { return d || []; }); },
     /* фото и видео страницы дела (файл 37): открытое хранилище, папка «человек/страница» */
     shopMediaList: function (shop) { return rpcN('shop_media_list', { s: shop }).then(function (d) { return d || []; }); },
     shopMediaAdd: function (shop, path, thumb, kind, w, h) { return rpcN('shop_media_add', { s: shop, p: path, th: thumb || '', k: kind, ww: w || 0, hh: h || 0 }); },

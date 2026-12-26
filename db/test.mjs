@@ -1546,6 +1546,18 @@ ok('удаление учётной записи убирает и каналы 
   const b3 = await visit(G2); await q(U,`select public.dine_set($1,'done','')`,[b3]); await q(G2,`select public.dine_rate($1,5,'')`,[b3]);
   const rt = (await q(G,`select public.ratings_for('{}',$1) v`,[[S]])).rows[0].v.shops[S];
   ok('рейтинг: от гостя считается последняя оценка — (2 + 5) / 2 = 3.5 от двух гостей', Number(rt[0]) === 3.5 && Number(rt[1]) === 2, JSON.stringify(rt));
+  if (fs.existsSync('67-shop-social.txt')) {
+    await db.exec(fs.readFileSync('67-shop-social.txt','utf8'));
+    await q(G,`select public.follow('shop',$1,true)`,[S]); await q(G2,`select public.follow('shop',$1,true)`,[S]);
+    const so = (await q(G,`select public.shop_social($1) v`,[S])).rows[0].v;
+    ok('страница: подписчиков двое, я подписан, рейтинг 3.5 от двух, раскладка по звёздам', Number(so.followers) === 2 && so.i_follow === true && Number(so.avg) === 3.5 && Number(so.n) === 2 && JSON.stringify(so.dist.map(Number)) === '[0,1,0,0,1]', JSON.stringify(so));
+    const fl = await q(U,`select * from public.shop_followers($1)`,[S]);
+    ok('подписчики: хозяин видит список; чужой — нет; поиск по имени работает', !fl.error && fl.rows.length === 2 && /только хозяин/.test((await q(G,`select * from public.shop_followers($1)`,[S])).error || '') && (await q(U,`select * from public.shop_followers($1,'яяяяяя')`,[S])).rows.length === 0, fl.error || '');
+    const rv = (await q(G,`select public.shop_reviews($1) v`,[S])).rows[0].v;
+    ok('отзывы: по одному от клиента (последний), с именем; свой помечен', rv.length === 2 && rv.every(x => x.name && [2,5].includes(x.stars)) && rv.filter(x => x.mine).length === 1 && rv.find(x => x.mine).stars === 2, JSON.stringify(rv));
+    await q(G2,`select public.follow('shop',$1,false)`,[S]);
+    ok('отписка уменьшает счёт', Number((await q(G2,`select public.shop_social($1) v`,[S])).rows[0].v.followers) === 1 && (await q(G2,`select public.shop_social($1) v`,[S])).rows[0].v.i_follow === false);
+  }
   ok('зоны: хозяин задал — лишние пробелы и повторы убраны; чужой не задаст', JSON.stringify((await q(U,`select public.dine_zones_set($1,$2) v`,[S,[' Общий  зал ','Для курящих','для курящих','','Терраса']])).rows[0].v) === JSON.stringify(['Общий зал','Для курящих','Терраса']) && /не найдена/.test((await q(G,`select public.dine_zones_set($1,$2)`,[S,['Х']])).error || '') && /Не больше 8/.test((await q(U,`select public.dine_zones_set($1,$2)`,[S,['1','2','3','4','5','6','7','8','9']])).error || ''));
   ok('зоны: гость видит их в сведениях о странице', JSON.stringify((await q(G2,`select public.dine_info($1) v`,[S])).rows[0].v.zones) === JSON.stringify(['Общий зал','Для курящих','Терраса']));
   const zb = await q(G2,`select public.dine_book($1,$2,2,'',$3) v`,[S,new Date(Date.now()+5*36e5).toISOString(),'Для курящих']);
@@ -1694,7 +1706,7 @@ ok('удаление учётной записи убирает и каналы 
 // ---------- 00: проверочный запрос ----------
 const chkSql = fs.readFileSync('00-check.txt','utf8');
 const c1 = (await db.query(chkSql)).rows;
-ok('проверка: 66 файлов, все выполнены', c1.length === 66 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
+ok('проверка: 67 файлов, все выполнены', c1.length === 67 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
 await db.exec(`drop function public.terms_mine(); drop function public.wallet_me(); drop function public.wallet_move(uuid,numeric,text,text); drop function public.topup_request(numeric,text); drop function public.topup_cancel(bigint); drop function public.topup_paid(bigint,boolean); drop function public.boost_pay_wallet(uuid); drop function public.wallet_total(); drop table public.topups, public.wallet_tx, public.wallets cascade;`);
 const c2 = (await db.query(chkSql)).rows;
 ok('проверка видит пропуски: 21 не полностью, 20 не выполнен', c2.find(r => r['файл'] === 'файл 21')['итог'].startsWith('⚠️') && c2.find(r => r['файл'] === 'файл 21')['чего не хватает'] === 'terms_mine' && c2.find(r => r['файл'] === 'файл 20')['итог'].startsWith('❌'), JSON.stringify(c2.slice(-2)));
