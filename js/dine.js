@@ -309,7 +309,7 @@
     if ((E || V) && o.status === 'accepted' && page && page.id === o.shop && window.APP_CALL && window.APP_CALL.write) { var wr = el('button', 'pf-main', V ? 'Написать мастеру' : 'Написать заведению'); wr.type = 'button'; wr.id = 'dnWrite'; wr.addEventListener('click', function () { statS.hidden = true; var bw = document.getElementById('bvWrite'); if (bw) { bw.click(); } }); c.appendChild(wr); }
     if (LIVE[o.status] && o.status !== 'new' && window.APP_CALL && window.APP_CALL.able && window.APP_CALL.able()) { var cl = el('button', 'pf-ghost', isV(o) ? 'Позвонить мастеру' : 'Позвонить в заведение'); cl.type = 'button'; cl.id = 'dnCall'; cl.addEventListener('click', function () { statS.hidden = true; window.APP_CALL.to({ shop: { id: o.shop, name: o.shop_name || (page && page.name) || '', photo: '' } }, false); }); c.appendChild(cl); }
     if (!T && !LIVE[o.status] && page && page.id === o.shop && !own) { var ag = el('button', 'pf-main', 'Повторить заказ'); ag.type = 'button'; ag.id = 'dnAgain'; ag.addEventListener('click', function () { cart = {}; o.lines.forEach(function (l) { cart[l.id] = l.qty; }); prune(); saveCart(); statS.hidden = true; drawBar(); if (window.APP_MENU.redraw) { window.APP_MENU.redraw(); } if (count()) { openCart(); } else { toast('Этих блюд сейчас нет в меню'); } }); c.appendChild(ag); }
-    var all = el('button', 'dn-link', 'Все мои заказы и брони'); all.type = 'button'; all.id = 'dnAll'; all.addEventListener('click', function () { statS.hidden = true; openMine(); }); c.appendChild(all);
+    var all = el('button', 'dn-link', 'Все мои заказы'); all.type = 'button'; all.id = 'dnAll'; all.addEventListener('click', function () { statS.hidden = true; openMine(); }); c.appendChild(all);
     tickStatus();
   }
   /* оценка заведения: только после выданного заказа или состоявшейся брони */
@@ -335,7 +335,7 @@
     else if (page && info && o.shop === page.id && isE(o)) { info.event = (o.status === 'new' || o.status === 'accepted') ? o : null; drawEvent(); }
     else if (page && info && o.shop === page.id && isT(o)) { info.booking = (o.status === 'new' || o.status === 'accepted') ? o : null; drawBook(); }
     else if (page && info && o.shop === page.id) { info.active = LIVE[o.status] ? o : null; drawBar(); if (window.APP_MENU && window.APP_MENU.redraw) { window.APP_MENU.redraw(); } }
-    if (seen) { seen[o.id] = o.status; } if (mineP && !mineP.hidden) { loadMine(); }
+    if (seen) { seen[o.id] = o.status; } loadMine();
   }
   function refresh() {
     if (!OK) { return; }
@@ -346,22 +346,35 @@
   function watch() {
     /* секундный счётчик работает только пока открыто окно заказа или страница заказов */
     if (!tickT) { tickT = window.setInterval(function () { var a = statS && !statS.hidden, b = shopP && !shopP.hidden; if (a) { tickStatus(); } if (b) { tickShop(); } if (!a && !b) { window.clearInterval(tickT); tickT = null; } }, 1000); }
-    if (!pollT) { pollT = window.setInterval(function () { if (document.hidden) { return; } var need = (statS && !statS.hidden) || (shopP && !shopP.hidden) || (mineP && !mineP.hidden) || (page && !own && info && (info.active || (info.booking && info.booking.status === 'new') || (info.event && info.event.status === 'new'))); if (!need) { window.clearInterval(pollT); pollT = null; return; } refresh(); }, 8000); }
+    if (!pollT) { pollT = window.setInterval(function () { if (document.hidden) { return; } var need = (statS && !statS.hidden) || (shopP && !shopP.hidden) || (window.APP_ORDERS && window.APP_ORDERS.shown && window.APP_ORDERS.shown()) || (page && !own && info && (info.active || (info.booking && info.booking.status === 'new') || (info.event && info.event.status === 'new'))); if (!need) { window.clearInterval(pollT); pollT = null; return; } refresh(); }, 8000); }
   }
 
   /* ---------- мои заказы ---------- */
   function fullPage(id, title) { var s = el('section', 'ppl pv dn-page'); s.id = id; s.hidden = true; var h = el('header', 'ppl-head'), b = el('button', 'ppl-back', '‹'); b.type = 'button'; b.setAttribute('aria-label', 'Назад'); b.addEventListener('click', function () { s.hidden = true; }); var t = el('b', 'ppl-title', title); h.appendChild(b); h.appendChild(t); h.appendChild(el('span', 'ppl-gap')); s.appendChild(h); var body = el('div', 'ppl-body'); s.appendChild(body); document.body.appendChild(s); s._title = t; s._body = body; return s; }
-  function openMine() { if (!OK) { toast('Заказы появятся после обновления.'); return; } if (!mineP) { mineP = fullPage('dnMine', 'Заказы и брони'); } mineP._body.textContent = ''; mineP._body.appendChild(el('p', 'ppl-wait', 'Загружаю…')); mineP.hidden = false; loadMine(); watch(); }
-  function loadMine() {
-    SRV.dineMine().then(function (list) {
-      var b = mineP._body; b.textContent = ''; list = list || [];
-      if (!list.length) { var e = el('div', 'ppl-empty'); e.appendChild(el('i', '', '🍽')); e.appendChild(document.createTextNode('Заказов и броней пока нет. Откройте кафе или ресторан в каталоге: соберите заказ по меню или забронируйте столик.')); b.appendChild(e); return; }
-      list.forEach(function (o) {
-        clock(o); var r = el('button', 'dn-row st-' + o.status + (LIVE[o.status] ? ' live' : '')); r.type = 'button';
-        var t = el('span', 'dn-row-t'); t.appendChild(el('b', '', o.shop_name || 'Заведение')); t.appendChild(el('span', '', isV(o) ? ((o.ev && o.ev.title) || 'Запись') + ' · ' + whenText(o) : isE(o) ? evName(o) + ' · ' + whenText(o) + ' · ' + many(o.guests, 'гость', 'гостя', 'гостей') : isT(o) ? 'Столик · ' + whenText(o) + ' · ' + many(o.guests, 'гость', 'гостя', 'гостей') + (o.zone ? ' · ' + o.zone : '') : '№ ' + o.num + ' · ' + o.lines.map(function (l) { return l.title; }).slice(0, 3).join(', ') + (o.lines.length > 3 ? '…' : ''))); t.appendChild(el('span', 'dn-row-w', dayWord(o.created_at) + hm(o.created_at) + (total(o.lines) ? ' · ' + total(o.lines) : ''))); r.appendChild(t);
-        r.appendChild(el('em', 'dn-badge', stat(o))); r.addEventListener('click', function () { openStatus(o); }); b.appendChild(r);
-      });
-    }, function (e) { mineP._body.textContent = ''; mineP._body.appendChild(el('p', 'ppl-wait', e && e.noFn ? 'Заказы появятся после обновления.' : err(e))); });
+  /* «Мои заказы» — один общий раздел в orders.js; отсюда в него идут строки еды, броней, заявок и записей */
+  function openMine() { if (window.APP_ORDERS && window.APP_ORDERS.open) { window.APP_ORDERS.open('buy'); return; } toast('Заказы появятся после обновления.'); }
+  function loadMine() { if (window.APP_ORDERS && window.APP_ORDERS.redraw) { window.APP_ORDERS.redraw(); } }
+  function mineRow(o) {
+    clock(o); var r = el('button', 'dn-row st-' + o.status + (LIVE[o.status] ? ' live' : '')); r.type = 'button'; r.setAttribute('data-dine', o.id);
+    var ic = el('i', 'dn-row-i', isV(o) ? '🗓' : isE(o) ? '🎉' : isT(o) ? '🪑' : '🍽'); ic.setAttribute('aria-hidden', 'true'); r.appendChild(ic);
+    var t = el('span', 'dn-row-t'); t.appendChild(el('b', '', o.shop_name || 'Заведение')); t.appendChild(el('span', '', isV(o) ? ((o.ev && o.ev.title) || 'Запись') + ' · ' + whenText(o) : isE(o) ? evName(o) + ' · ' + whenText(o) + ' · ' + many(o.guests, 'гость', 'гостя', 'гостей') : isT(o) ? 'Столик · ' + whenText(o) + ' · ' + many(o.guests, 'гость', 'гостя', 'гостей') + (o.zone ? ' · ' + o.zone : '') : '№ ' + o.num + ' · ' + o.lines.map(function (l) { return l.title; }).slice(0, 3).join(', ') + (o.lines.length > 3 ? '…' : ''))); t.appendChild(el('span', 'dn-row-w', dayWord(o.created_at) + hm(o.created_at) + (total(o.lines) ? ' · ' + total(o.lines) : ''))); r.appendChild(t);
+    r.appendChild(el('em', 'dn-badge', stat(o))); r.addEventListener('click', function () { openStatus(o); });
+    return r;
+  }
+  /* строки для общего списка: at — когда создан, live — ещё в работе, kind — food (еда) или book (бронь, заявка, запись) */
+  function mineRows() {
+    if (!OK || !SRV.dineMine) { return Promise.resolve([]); }
+    return SRV.dineMine().then(function (list) { var any = false, out = (list || []).map(function (o) { var r = mineRow(o); any = any || !!LIVE[o.status]; return { at: o.created_at, live: !!LIVE[o.status], kind: isT(o) || isE(o) || isV(o) ? 'book' : 'food', node: r }; }); if (any) { watch(); } return out; }, function () { return []; });
+  }
+  /* входящие по моим страницам дела: строка на страницу, с числом новых */
+  function shopRows() {
+    var pgs = window.APP_BIZ && window.APP_BIZ.pages ? window.APP_BIZ.pages().filter(function (p) { return p.id; }) : []; if (!OK || !pgs.length) { return Promise.resolve([]); }
+    return (SRV.dineBadge ? SRV.dineBadge().then(function (d) { return (d && d.shops) || []; }, function () { return []; }) : Promise.resolve([])).then(function (sh) {
+      return pgs.map(function (p) { var n = 0; sh.forEach(function (s) { if (s.shop === p.id) { n = Number(s.fresh) || 0; } });
+        var r = el('button', 'dn-row' + (n ? ' live' : '')); r.type = 'button'; r.setAttribute('data-shop', p.id); var ic = el('i', 'dn-row-i', '🏪'); ic.setAttribute('aria-hidden', 'true'); r.appendChild(ic);
+        var t = el('span', 'dn-row-t'); t.appendChild(el('b', '', p.name || 'Страница дела')); t.appendChild(el('span', '', 'Заказы, брони и записи по странице')); r.appendChild(t);
+        r.appendChild(el('em', 'dn-badge', n ? many(n, 'новый', 'новых', 'новых') : 'открыть')); r.addEventListener('click', function () { openShop(p); }); return { fresh: n, node: r }; });
+    });
   }
 
   /* ---------- заведение: страница заказов ---------- */
@@ -579,9 +592,9 @@
   if ($('bvEvent')) { $('bvEvent').addEventListener('click', openEvent); }
   if ($('bvVisit')) { $('bvVisit').addEventListener('click', openVisit); }
   window.APP_DINE = {
-    mount: mount, ctl: ctl, items: function (list) { items = list || []; prune(); saveCart(); drawBar(); }, mine: openMine, shop: openShop,
+    mount: mount, ctl: ctl, items: function (list) { items = list || []; prune(); saveCart(); drawBar(); }, mine: openMine, rows: mineRows, shops: shopRows, shop: openShop,
     note: function () { return page && !own && info && info.active ? 'У вас уже есть заказ здесь — он в полосе внизу.' : (can() && tableNo() ? 'Вы за столом ' + tableNo() + '. Выберите блюда — заказ принесут к столу.' : ''); },
-    back: function () { var a = [qrS, cartS, bookS, evS, vsS, statS, shopP, mineP], i; for (i = 0; i < a.length; i += 1) { if (a[i] && !a[i].hidden) { a[i].hidden = true; return true; } } return false; },
+    back: function () { var a = [qrS, cartS, bookS, evS, vsS, statS, shopP], i; for (i = 0; i < a.length; i += 1) { if (a[i] && !a[i].hidden) { a[i].hidden = true; return true; } } return false; },
     qr: openQr, table: tableNo,
     hide: function () { [qrS, cartS, bookS, evS, vsS, statS, shopP].forEach(function (x) { if (x) { x.hidden = true; } }); page = null; drawBar(); drawBook(); drawEvent(); drawVisit(); }
   };

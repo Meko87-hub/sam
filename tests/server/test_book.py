@@ -97,7 +97,7 @@ try:
     A.locator('#dnShop .dn-card .dn-yes').click(); A.wait_for_timeout(700); A.locator('#dnShop .dn-card .dn-no').click(); A.wait_for_timeout(200); A.locator('#dnShop .dn-card .dn-no').click(); A.wait_for_timeout(700)
     ok('«Не пришли» со вторым подтверждением', fdb(A)['dine_orders'][1]['status']=='noshow')
     B.evaluate("window.APP_NAV.back()"); B.wait_for_timeout(200); B.evaluate("window.APP_DINE.mine()"); B.wait_for_timeout(600)
-    ok('«Заказы и брони»: две брони', B.locator('#dnMine .dn-row').count()==2 and 'Столик' in B.inner_text('#dnMine'))
+    ok('«Заказы и брони»: две брони', B.locator('#ordersPage .dn-row').count()==2 and 'Столик' in B.inner_text('#ordersPage'))
     B.evaluate("localStorage.setItem('fake.no60','1')"); B.reload(); B.wait_for_timeout(700); openB()
     ok('без файла 60: кнопки брони нет, ошибок нет', B.is_hidden('#bvBook') and B.is_visible('#bizView'))
     A.evaluate("localStorage.setItem('fake.no60','1')"); A.evaluate("window.APP_NAV.back()"); openA(); A.click('#bvDineBtn'); A.wait_for_timeout(600)

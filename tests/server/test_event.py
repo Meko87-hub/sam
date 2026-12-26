@@ -82,7 +82,7 @@ try:
     sync(A,B); B.evaluate("document.dispatchEvent(new Event('visibilitychange'))"); B.wait_for_timeout(1300)
     ok('после мероприятия гость может оценить заведение', 'состоялось' in B.inner_text('#dnStTitle').lower() and B.is_visible('#dnRate'))
     B.evaluate("window.APP_NAV.back()"); B.wait_for_timeout(300); ok('кнопка снова «Заявка на мероприятие»', 'Заявка на мероприятие' in B.inner_text('#bvEvent'))
-    B.evaluate("window.APP_DINE.mine()"); B.wait_for_timeout(600); ok('в «Заказы и брони» заявка видна', 'Свадьба' in B.inner_text('#dnMine') and 'Мероприятие состоялось' in B.inner_text('#dnMine'))
+    B.evaluate("window.APP_DINE.mine()"); B.wait_for_timeout(600); ok('в «Заказы и брони» заявка видна', 'Свадьба' in B.inner_text('#ordersPage') and 'Мероприятие состоялось' in B.inner_text('#ordersPage'))
     B.evaluate("localStorage.setItem('fake.no64','1')"); B.reload(); B.wait_for_timeout(700); openB()
     ok('без файла 64: кнопки заявки нет, ошибок нет', B.is_hidden('#bvEvent') and B.is_visible('#bizView'))
     ok('ошибок на страницах нет', not errs, errs[:3])

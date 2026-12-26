@@ -93,7 +93,7 @@
       row({ title: 'Звонки', sub: 'Набрать номер и журнал звонков', icon: 'bell', color: '#22C55E', id: 'stDial', click: function () { if (window.APP_DIAL) { window.APP_DIAL.open(); } } }),
       row({ title: 'Мои номера', sub: 'Личный, рабочие и именные', icon: 'user', color: '#F59E0B', id: 'stNums', click: function () { if (window.APP_NUM && window.APP_NUM.mine) { window.APP_NUM.mine(); } } }),
       row({ title: 'Кто может мне звонить', sub: 'Все, близкие или никто', icon: 'bell', color: '#22C55E', id: 'stCalls', click: function () { if (window.APP_CALL && window.APP_CALL.rules) { window.APP_CALL.rules(); } } }),
-      row({ title: 'Мои заказы', sub: 'Покупки и продажи, состояние заказов', icon: 'wallet', color: '#F59E0B', id: 'stOrders', click: function () { close(); if (window.APP_ORDERS) { window.APP_ORDERS.open(); } } }),
+      row({ title: 'Мои заказы', sub: 'Товары, еда, брони и записи — всё в одном месте', icon: 'wallet', color: '#F59E0B', id: 'stOrders', click: function () { close(); if (window.APP_ORDERS) { window.APP_ORDERS.open(); } } }),
       row({ title: 'Кошелёк', sub: 'Баланс, пополнение, история', icon: 'wallet', color: '#D4A017', id: 'stWallet', click: function () { close(); if (window.APP_FEED) { window.APP_FEED.wallet(); } } }),
       row({ title: 'Пригласить друзей', sub: 'Ссылка, QR-код, СМС', icon: 'invite', color: '#0EA5E9', id: 'stInvite', click: function () { close(); if (window.APP_AUTH) { window.APP_AUTH.invite(); } } })
     ]));

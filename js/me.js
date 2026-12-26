@@ -492,7 +492,7 @@
     if (own) {
       main.appendChild(rb('wallet', 'Кошелёк', function () { window.APP_FEED.wallet(); }));
       main.appendChild(rb('coupons', 'Мои купоны', function () { window.APP_FEED.coupons(); }));
-      if (window.APP_DINE) { main.appendChild(rb('orders', 'Заказы в кафе', function () { window.APP_DINE.mine(); })); }
+      if (window.APP_ORDERS) { main.appendChild(rb('orders', 'Мои заказы', function () { window.APP_ORDERS.open('buy'); })); }
       if (window.APP_BIZ && window.APP_BIZ.pages().length) { main.appendChild(rb('redeem', 'Погасить купон', function () { window.APP_FEED.redeem(); })); }
       var dl = rb('deals', 'Мои запросы', function () { window.APP_DEALS.openList(); }); if (document.getElementById('dockDeals').classList.contains('news')) { dl.classList.add('news'); } main.appendChild(dl);
       return;

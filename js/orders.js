@@ -149,32 +149,54 @@
     back.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5.5L8 12l6.5 6.500"></path></svg>';
     back.addEventListener('click', close); head.appendChild(back); var ttl = el('div', 'cartp-ttl'); ttl.appendChild(el('strong', '', 'Мои заказы')); head.appendChild(ttl); page.appendChild(head);
     var tabs = el('div', 'orp-tabs'); tabs.setAttribute('role', 'tablist');
-    [['buy', 'Мои покупки'], ['sell', 'Мои продажи']].forEach(function (t) { var b = el('button', '', t[1]); b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('data-tab', t[0]); b.addEventListener('click', function () { tab = t[0]; drawList(); }); tabs.appendChild(b); });
-    page.appendChild(tabs); var body = el('div', 'cartp-body'); body.id = 'ordersBody'; page.appendChild(body); document.body.appendChild(page);
+    [['buy', 'Я заказал'], ['sell', 'Заказали у меня']].forEach(function (t) { var b = el('button', '', t[1]); b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('data-tab', t[0]); b.addEventListener('click', function () { tab = t[0]; drawList(); }); tabs.appendChild(b); });
+    page.appendChild(tabs); var fl = el('div', 'orp-filter'); fl.id = 'ordersFilter'; fl.hidden = true; page.appendChild(fl); var body = el('div', 'cartp-body'); body.id = 'ordersBody'; page.appendChild(body); document.body.appendChild(page);
   }
   function money(n, cur) { return String(Math.round(n * 100) / 100).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' ' + (cur || ''); }
   function sumOf(items) { var by = {}, n = 0; (items || []).forEach(function (x) { n += x.q || 1; if (typeof x.price === 'number') { by[x.cur] = (by[x.cur] || 0) + x.price * (x.q || 1); } }); var s = Object.keys(by).map(function (c) { return money(by[c], c); }).join(' + '); return { n: n, text: s || 'по договорённости' }; }
   function plural(n, a, b, c) { var d = n % 10, h = n % 100; return d === 1 && h !== 11 ? a : (d >= 2 && d <= 4 && (h < 12 || h > 14) ? b : c); }
-  var listed = null;
+  var listed = null, filt = 'all', drawSeq = 0;
+  var KINDS = [['all', 'Все'], ['goods', 'Товары'], ['food', 'Еда'], ['book', 'Брони и записи']];
+  function goodsRow(o) {
+    var other = listed.people[tab === 'buy' ? o.seller : o.buyer] || { id: tab === 'buy' ? o.seller : o.buyer, name: 'Человек' }, s = sumOf(o.items), r = el('button', 'orp-row'); r.type = 'button'; r.setAttribute('data-order', o.id);
+    var av = el('span', 'cartp-ava'); if (other.photo) { var im = el('img'); im.src = other.photo; im.alt = ''; av.appendChild(im); } else { av.textContent = String(other.name || '?').trim().charAt(0).toUpperCase(); } r.appendChild(av);
+    var mid = el('span', 'orp-mid'); mid.appendChild(el('strong', '', other.name || 'Человек')); mid.appendChild(el('span', '', s.n + ' ' + plural(s.n, 'товар', 'товара', 'товаров') + ' · ' + s.text));
+    var em2 = el('em', 's-' + o.status, (STATE[o.status] || ['', ''])[tab === 'buy' ? 0 : 1]); mid.appendChild(em2);
+    if (o.status === 'done') { if (o.stars) { em2.textContent = 'Выполнен · '; em2.appendChild(stars(o.stars)); } else if (tab === 'buy') { em2.textContent = 'Выполнен · оцените продавца'; em2.className = 's-offer'; } }
+    r.appendChild(mid);
+    var d = new Date(o.created_at); r.appendChild(el('small', '', ('0' + d.getDate()).slice(-2) + '.' + ('0' + (d.getMonth() + 1)).slice(-2)));
+    r.addEventListener('click', function () { close(); if (window.APP_CART) { window.APP_CART.back(); } if (window.APP_FEED && window.APP_FEED.leave) { window.APP_FEED.leave(); } if (window.APP_CHAT) { window.APP_CHAT.openWith(other); } });
+    return r;
+  }
+  /* один общий список: товары из корзины, еда, брони, заявки и записи. Сверху — то, что ещё в работе, дальше по дате */
   function drawList() {
-    var body = document.getElementById('ordersBody'); Array.prototype.slice.call(page.querySelectorAll('.orp-tabs button')).forEach(function (b) { var on = b.getAttribute('data-tab') === tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
-    if (!live()) { body.textContent = ''; body.appendChild(el('p', 'cartp-note', 'В режиме показа заказов нет.')); return; }
-    if (!listed) { body.textContent = ''; body.appendChild(el('p', 'cartp-note', 'Загружаем…')); }
-    Promise.all([mine(), SRV.ordersMine()]).then(function (x) {
-      listed = x[1]; body.textContent = ''; var list = listed.orders.filter(function (o) { return tab === 'buy' ? o.buyer === meId : o.seller === meId; });
-      if (!list.length) { var em = el('div', 'cartp-empty'); em.appendChild(el('strong', '', tab === 'buy' ? 'Покупок пока нет' : 'Продаж пока нет')); em.appendChild(el('p', '', tab === 'buy' ? 'Положите товар в корзину и нажмите «Оформить заказ» — он появится здесь.' : 'Когда покупатель оформит заказ по вашему объявлению, он появится здесь и в чате.')); body.appendChild(em); return; }
-      list.forEach(function (o) {
-        var other = listed.people[tab === 'buy' ? o.seller : o.buyer] || { id: tab === 'buy' ? o.seller : o.buyer, name: 'Человек' }, s = sumOf(o.items), r = el('button', 'orp-row'); r.type = 'button'; r.setAttribute('data-order', o.id);
-        var av = el('span', 'cartp-ava'); if (other.photo) { var im = el('img'); im.src = other.photo; im.alt = ''; av.appendChild(im); } else { av.textContent = String(other.name || '?').trim().charAt(0).toUpperCase(); } r.appendChild(av);
-        var mid = el('span', 'orp-mid'); mid.appendChild(el('strong', '', other.name || 'Человек')); mid.appendChild(el('span', '', s.n + ' ' + plural(s.n, 'товар', 'товара', 'товаров') + ' · ' + s.text));
-        var em2 = el('em', 's-' + o.status, (STATE[o.status] || ['', ''])[tab === 'buy' ? 0 : 1]); mid.appendChild(em2);
-        if (o.status === 'done') { if (o.stars) { em2.textContent = 'Выполнен · '; em2.appendChild(stars(o.stars)); } else if (tab === 'buy') { em2.textContent = 'Выполнен · оцените продавца'; em2.className = 's-offer'; } }
-        r.appendChild(mid);
-        var d = new Date(o.created_at); r.appendChild(el('small', '', ('0' + d.getDate()).slice(-2) + '.' + ('0' + (d.getMonth() + 1)).slice(-2)));
-        r.addEventListener('click', function () { close(); if (window.APP_CART) { window.APP_CART.back(); } if (window.APP_FEED && window.APP_FEED.leave) { window.APP_FEED.leave(); } if (window.APP_CHAT) { window.APP_CHAT.openWith(other); } });
-        body.appendChild(r);
-      });
-    }).catch(function (e) { body.textContent = ''; body.appendChild(el('p', 'cartp-note', e && e.noFn ? 'Заказы включатся после обновления базы.' : 'Не получилось загрузить заказы. Проверьте связь.')); });
+    var body = document.getElementById('ordersBody'), fl = document.getElementById('ordersFilter'), my = (drawSeq += 1);
+    Array.prototype.slice.call(page.querySelectorAll('.orp-tabs button')).forEach(function (b) { var on = b.getAttribute('data-tab') === tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
+    if (!live()) { fl.hidden = true; body.textContent = ''; body.appendChild(el('p', 'cartp-note', 'В режиме показа заказов нет.')); return; }
+    if (!listed) { fl.hidden = true; body.textContent = ''; body.appendChild(el('p', 'cartp-note', 'Загружаем…')); }
+    var D = window.APP_DINE, failed = false;
+    Promise.all([mine(), SRV.ordersMine().catch(function () { failed = true; return { orders: [], people: {} }; }), tab === 'buy' ? (D && D.rows ? D.rows() : []) : (D && D.shops ? D.shops() : [])]).then(function (x) {
+      if (my !== drawSeq || page.hidden) { return; }
+      listed = x[1]; body.textContent = ''; var extra = x[2] || [];
+      var rows = listed.orders.filter(function (o) { return tab === 'buy' ? o.buyer === meId : o.seller === meId; }).map(function (o) { return { at: o.created_at, live: ['new', 'offer', 'ok'].indexOf(o.status) >= 0, kind: 'goods', node: goodsRow(o) }; });
+      if (tab === 'sell') {
+        fl.hidden = true;
+        if (extra.length) { body.appendChild(el('h3', 'orp-h', 'Страницы дела')); extra.forEach(function (s) { body.appendChild(s.node); }); if (rows.length) { body.appendChild(el('h3', 'orp-h', 'Товары по объявлениям')); } }
+        rows.sort(function (a, b) { return (b.live - a.live) || String(b.at).localeCompare(String(a.at)); }).forEach(function (r) { body.appendChild(r.node); });
+        if (!rows.length && !extra.length) { var em = el('div', 'cartp-empty'); em.appendChild(el('strong', '', 'У вас пока ничего не заказали')); em.appendChild(el('p', '', failed ? 'Не получилось загрузить заказы. Проверьте связь.' : 'Когда покупатель оформит заказ по вашему объявлению или странице дела, он появится здесь.')); body.appendChild(em); }
+        return;
+      }
+      rows = rows.concat(extra);
+      var has = {}; rows.forEach(function (r) { has[r.kind] = true; }); var kinds = Object.keys(has).length;
+      if (!has[filt]) { filt = 'all'; }
+      fl.textContent = ''; fl.hidden = kinds < 2;
+      if (kinds >= 2) { KINDS.forEach(function (k) { if (k[0] !== 'all' && !has[k[0]]) { return; } var c = el('button', 'orp-chip' + (filt === k[0] ? ' on' : ''), k[1]); c.type = 'button'; c.setAttribute('data-k', k[0]); c.setAttribute('aria-pressed', filt === k[0] ? 'true' : 'false'); c.addEventListener('click', function () { filt = k[0]; drawList(); }); fl.appendChild(c); }); }
+      var list = rows.filter(function (r) { return filt === 'all' || r.kind === filt; }).sort(function (a, b) { return (b.live - a.live) || String(b.at).localeCompare(String(a.at)); });
+      if (!list.length) { var e2 = el('div', 'cartp-empty'); e2.appendChild(el('strong', '', 'Заказов пока нет')); e2.appendChild(el('p', '', failed ? 'Не получилось загрузить заказы. Проверьте связь.' : 'Здесь будет всё, что вы заказали: товары из корзины, еда из кафе, брони столиков и записи к мастерам.')); body.appendChild(e2); return; }
+      var liveN = list.filter(function (r) { return r.live; }).length;
+      if (liveN && liveN < list.length) { body.appendChild(el('h3', 'orp-h', 'Сейчас в работе')); }
+      list.forEach(function (r, i) { if (liveN && liveN < list.length && i === liveN) { body.appendChild(el('h3', 'orp-h', 'История')); } body.appendChild(r.node); });
+    }).catch(function () { if (my !== drawSeq) { return; } body.textContent = ''; body.appendChild(el('p', 'cartp-note', 'Не получилось загрузить заказы. Проверьте связь.')); });
   }
   function open(which) { build(); if (which) { tab = which; } listed = null; page.hidden = false; drawList(); }
   function close() { if (page) { page.hidden = true; } }
@@ -200,6 +222,6 @@
   /* поставить значок рядом с элементом (один на место: старый убирается) */
   function place(host, key, kind, id, after) { if (!host) { return; } var old = host.querySelector('.rt[data-k="' + key + '"]'); if (old) { old.remove(); } if (!id) { return; } var b = badge(kind, id); b.setAttribute('data-k', key); if (after && after.parentNode === host) { host.insertBefore(b, after.nextSibling); } else { host.appendChild(b); } }
   window.APP_RATING = { badge: badge, place: place, forget: function () { rc = { p: {}, s: {} }; } };
-  window.APP_ORDERS = { hydrate: hydrate, refresh: refresh, parseReply: parseReply, replyNode: replyNode, open: open,
+  window.APP_ORDERS = { hydrate: hydrate, refresh: refresh, parseReply: parseReply, replyNode: replyNode, open: open, redraw: function () { if (page && !page.hidden) { drawList(); } }, shown: function () { return !!(page && !page.hidden); },
     back: function () { if (sheet && !sheet.hidden) { sheet.hidden = true; return true; } if (page && !page.hidden) { close(); return true; } return false; } };
 }());
