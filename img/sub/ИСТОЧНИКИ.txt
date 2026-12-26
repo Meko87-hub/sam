@@ -583,3 +583,62 @@ jobs-1-18	папка 11/Gemini_Generated_Image (45).jpeg
 jobs-2-6	папка 11/Gemini_Generated_Image (48).jpeg
 jobs-2-7	папка 11/Gemini_Generated_Image (49).jpeg
 jobs-2-8	папка 11/Gemini_Generated_Image (50).jpeg
+sport-3-6	папка 12/Gemini_Generated_Image (1).jpeg
+fun-1-6	папка 12/Gemini_Generated_Image (2).jpeg
+fun-1-7	папка 12/Gemini_Generated_Image (3).jpeg
+fun-1-8	папка 12/Gemini_Generated_Image (4).jpeg
+fun-1-9	папка 12/Gemini_Generated_Image (5).jpeg
+fun-1-10	папка 12/Gemini_Generated_Image (6).jpeg
+fun-2-6	папка 12/Gemini_Generated_Image (7).jpeg
+fun-2-7	папка 12/Gemini_Generated_Image (8).jpeg
+fun-2-8	папка 12/Gemini_Generated_Image (9).jpeg
+fun-2-9	папка 12/Gemini_Generated_Image (10).jpeg
+fun-2-10	папка 12/Gemini_Generated_Image (11).jpeg
+fun-2-11	папка 12/Gemini_Generated_Image (12).jpeg
+fun-2-12	папка 12/Gemini_Generated_Image (13).jpeg
+fun-3-4	папка 12/Gemini_Generated_Image (14).jpeg
+fun-3-5	папка 12/Gemini_Generated_Image (15).jpeg
+fun-3-6	папка 12/Gemini_Generated_Image (16).jpeg
+kids-1-6	папка 12/Gemini_Generated_Image (17).jpeg
+kids-1-7	папка 12/Gemini_Generated_Image (18).jpeg
+kids-1-8	папка 12/Gemini_Generated_Image (19).jpeg
+clothes-7-4	папка 12/Gemini_Generated_Image (20).jpeg
+home-5-6	папка 12/Gemini_Generated_Image (21).jpeg
+masters-2-8	папка 12/Gemini_Generated_Image (22).jpeg
+auto-6-4	папка 12/Gemini_Generated_Image (23).jpeg
+gifts-3-6	папка 12/Gemini_Generated_Image (24).jpeg
+sport-1-6	папка 12/Gemini_Generated_Image (25).jpeg
+sport-1-10	папка 12/Gemini_Generated_Image (26).jpeg
+sport-3-4	папка 12/Gemini_Generated_Image (28).jpeg
+sport-3-5	папка 12/Gemini_Generated_Image (29).jpeg
+kids-4-4	папка 12/Gemini_Generated_Image (58).jpeg
+jobs-1-17	папка 12/Gemini_Generated_Image (74).jpeg
+jobs-2-9	папка 12/Gemini_Generated_Image (81).jpeg
+jobs-2-10	папка 12/Gemini_Generated_Image (82).jpeg
+jobs-2-11	папка 12/Gemini_Generated_Image (83).jpeg
+jobs-2-12	папка 12/Gemini_Generated_Image (84).jpeg
+jobs-2-13	папка 12/Gemini_Generated_Image (85).jpeg
+jobs-2-15	папка 12/Gemini_Generated_Image (88).jpeg
+jobs-2-16	папка 12/Gemini_Generated_Image (89).jpeg
+jobs-2-17	папка 12/Gemini_Generated_Image (90).jpeg
+jobs-2-18	папка 12/Gemini_Generated_Image (91).jpeg
+travel-1-6	папка 12/Gemini_Generated_Image (96).jpeg
+travel-1-5	папка 12/Gemini_Generated_Image (97).jpeg
+travel-1-7	папка 12/Gemini_Generated_Image (98).jpeg
+travel-1-8	папка 12/Gemini_Generated_Image (99).jpeg
+travel-1-9	папка 12/Gemini_Generated_Image (100).jpeg
+travel-2-4	папка 12/Gemini_Generated_Image - 2026-12-26T183650.679.jpeg
+travel-2-5	папка 12/Gemini_Generated_Image - 2026-12-26T183713.198.jpeg
+biz-1-6	папка 12/Gemini_Generated_Image - 2026-12-26T184212.659.jpeg
+biz-1-7	папка 12/Gemini_Generated_Image - 2026-12-26T184245.479.jpeg
+biz-1-8	папка 12/Gemini_Generated_Image - 2026-12-26T184325.310.jpeg
+biz-1-9	папка 12/Gemini_Generated_Image - 2026-12-26T184528.342.jpeg
+biz-2-6	папка 12/Gemini_Generated_Image - 2026-12-26T185048.913.jpeg
+biz-2-7	папка 12/Gemini_Generated_Image - 2026-12-26T185547.520.jpeg
+biz-2-8	папка 12/Gemini_Generated_Image - 2026-12-26T185642.185.jpeg
+biz-2-9	папка 12/Gemini_Generated_Image - 2026-12-26T185720.517.jpeg
+biz-2-10	папка 12/Gemini_Generated_Image - 2026-12-26T185756.417.jpeg
+biz-2-11	папка 12/Gemini_Generated_Image - 2026-12-26T185838.492.jpeg
+biz-3-1	папка 12/Gemini_Generated_Image - 2026-12-26T185940.505.jpeg
+biz-3-2	папка 12/Gemini_Generated_Image - 2026-12-26T190023.581.jpeg
+biz-3-3	папка 12/Gemini_Generated_Image - 2026-12-26T190053.316.jpeg
