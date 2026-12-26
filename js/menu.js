@@ -22,6 +22,13 @@
     var box = $('bvMenu'); if (!box) { return; } box.textContent = '';
     var groups = byCat(); if (!groups.length) { return; }
     var on = OR() ? OR().note() : ''; if (on) { box.appendChild(el('p', 'dn-have', on)); }
+    /* заказы выключены: гость должен понять, почему нет «+», а хозяин — что гости не могут заказать */
+    if (OR() && OR().accepting && OR().accepting() === false) {
+      var off = el(own ? 'button' : 'p', 'mn-offnote' + (own ? ' own' : '')); off.id = 'mnOff';
+      if (own) { off.type = 'button'; off.appendChild(el('b', '', 'Гости видят меню, но заказать не могут')); off.appendChild(el('span', '', 'Приём заказов выключен. Нажмите, чтобы включить.')); off.addEventListener('click', function () { OR().manage(); }); }
+      else { off.textContent = 'Это меню для просмотра: заказы через приложение здесь пока не принимают. Позвоните или напишите заведению.'; }
+      box.appendChild(off);
+    }
     if (groups.length > 1) {
       var nav = el('div', 'mn-nav'); nav.id = 'mnNav';
       groups.forEach(function (g, i) { var c = el('button', 'mn-chip' + (i ? '' : ' on'), g.name); c.type = 'button'; c.addEventListener('click', function () { var h = $('mnCat' + i); if (h) { h.scrollIntoView({ block: 'start', behavior: 'smooth' }); } Array.prototype.forEach.call(nav.children, function (x) { x.classList.toggle('on', x === c); }); }); nav.appendChild(c); });

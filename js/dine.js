@@ -596,6 +596,8 @@
     note: function () { return page && !own && info && info.active ? 'У вас уже есть заказ здесь — он в полосе внизу.' : (can() && tableNo() ? 'Вы за столом ' + tableNo() + '. Выберите блюда — заказ принесут к столу.' : ''); },
     back: function () { var a = [qrS, cartS, bookS, evS, vsS, statS, shopP], i; for (i = 0; i < a.length; i += 1) { if (a[i] && !a[i].hidden) { a[i].hidden = true; return true; } } return false; },
     qr: openQr, table: tableNo,
+    /* принимает ли страница заказы по меню: true, false или null, пока не знаем */
+    accepting: function () { return page && info ? !!info.accept : null; }, manage: function () { if (page && own) { openShop(page); } },
     hide: function () { [qrS, cartS, bookS, evS, vsS, statS, shopP].forEach(function (x) { if (x) { x.hidden = true; } }); page = null; drawBar(); drawBook(); drawEvent(); drawVisit(); }
   };
 }());

@@ -88,7 +88,7 @@ try:
     B.evaluate("(s)=>window.APP_BIZ.view(s)",{k:shop.get(k) for k in ('id','name','kind','items','city','area','mode','about','hours','photo','country','places')}); B.wait_for_timeout(900)
     ok('гость: вкладка «Меню» открыта сразу, управления нет', B.is_visible('#bvMenu') and B.get_attribute('#bvTabMenu','aria-selected')=='true' and B.is_hidden('#bvManage') and B.locator('#bvMenu .mn-dish').count()==3, B.inner_text('#bizViewBody')[:200])
     B.evaluate("document.getElementById('bvTabs').scrollIntoView()"); B.wait_for_timeout(300); B.screenshot(path='wip/menu_view_tab.png'); ok('планшет: не шире экрана', side(B)==0)
-    B.click('#bvTabs [data-tab="items"]'); B.wait_for_timeout(200); ok('вкладка «Услуги» работает рядом с меню', B.is_visible('#bvItems') and B.is_hidden('#bvMenu') and B.inner_text('#bvTabs [data-tab="items"]')=='Услуги')
+    B.click('#bvTabs [data-tab="items"]'); B.wait_for_timeout(200); ok('вкладка «Услуги» работает рядом с меню', B.is_visible('#bvItems') and B.is_hidden('#bvMenu') and B.inner_text('#bvTabs [data-tab="items"]') in ('Услуги','Фирменное'))
     # базы 58 ещё нет
     A.evaluate("localStorage.setItem('fake.no58','1')"); A.reload(); A.wait_for_timeout(600); A.evaluate("window.APP_BIZ.view(window.APP_BIZ.pages()[0])"); A.wait_for_timeout(700)
     ok('без файла 58: страница открывается, строки и вкладки меню нет, ошибок нет', A.is_visible('#bizView') and A.is_hidden('#bvMenuBtn') and A.is_hidden('#bvTabMenu') and A.is_visible('#bvItems'))

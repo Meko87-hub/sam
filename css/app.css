@@ -3691,3 +3691,9 @@ button.fd-cm-ava { position: relative; overflow: visible; } button.fd-cm-ava img
 #vnForm .vn-chip { min-height: 38px; padding: 0 13px; font-size: 14px; border-radius: 19px; } #vnForm .vn-chips { gap: 7px; }
 #vnForm .vn-cap, #vnForm h4 { font-size: 14px; margin-top: 6px; }
 #biz .bz-item { min-height: 46px; border-radius: 14px; }
+
+/* меню без приёма заказов: понятная подпись */
+.mn-offnote { margin: 0 0 10px; padding: 10px 14px; border-radius: 14px; border: 1px solid rgba(148,163,184,0.25); background: rgba(4,9,28,0.6); color: #CBD5E1; font: inherit; font-size: 13.5px; line-height: 1.4; text-align: left; width: 100%; }
+.mn-offnote.own { display: flex; flex-direction: column; gap: 2px; border-color: rgba(251,191,36,0.5); background: rgba(251,191,36,0.08); } .mn-offnote.own b { color: #FDE68A; font-size: 14.5px; } .mn-offnote.own span { color: #CBD5E1; }
+/* телефон, гость: строка часов не заходит под кнопки «Позвонить» и «Написать» */
+@media (max-width: 560px) { .bzp .bz-hours { padding: 0 54px; } .hr-chipline { border-radius: 16px; row-gap: 2px; padding: 6px 12px; } .hr-chipline .hr-ct { flex-basis: 100%; text-align: center; } }
