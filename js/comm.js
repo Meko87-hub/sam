@@ -134,21 +134,24 @@
   /* Два входа в один каталог. «Объявления» — здесь подают и добавляют своё дело. «Поиск» — только ищут и смотрят: кнопок подачи нет нигде. */
   var seek = false;
   function head(title, sub, back) { $('cmPost').hidden = lvl !== 0 || seek; $('cmTitle').textContent = title; $('cmSub').textContent = sub || ''; $('cmSub').hidden = !sub; $('cmBack').hidden = !back; $('cmFindBox').hidden = lvl !== 0; $('cmTabs').hidden = lvl !== 0 || $('cmFind').value.trim().length > 1; $('cmBody').scrollTop = 0; }
-  /* Картинки разделов: у раздела несколько вариантов, раз в несколько секунд одна плитка плавно меняет свою. */
+  /* Картинки разделов: у раздела несколько вариантов, примерно раз в две секунды одна из видимых плиток плавно меняет свою. */
   var PICS = { food: 13, grocery: 17, malls: 10, clothes: 15, beauty: 9, health: 8, home: 7, tech: 8, build: 8, masters: 8, auto: 8, realty: 8, gifts: 8, services: 8, sport: 8, fun: 8, kids: 8, jobs: 8, travel: 9, biz: 8, pets: 8, neighbors: 8 }, picAt = {}, live = [], turn = 0;
   function picUrl(g, k) { return 'img/tiles/' + g.id + '-' + (k + 1) + '.webp'; }
   function spin() {
     if (document.hidden || $('comm').hidden || lvl !== 0 || tab !== 'cat') { return; }
     var pool = live.filter(function (x) { return PICS[x.g.id] > 1 && x.b.isConnected; }); if (!pool.length) { return; }
-    var t = pool[turn % pool.length]; turn += 1;
+    /* меняем только плитки, которые сейчас видны на экране, и не ту же, что в прошлый раз: так движение заметно сразу */
+    var H = window.innerHeight || 800, seen = pool.filter(function (x) { var r = x.b.getBoundingClientRect(); return r.bottom > 60 && r.top < H - 40; }); if (seen.length) { pool = seen; }
+    if (pool.length > 1) { pool = pool.filter(function (x) { return x.b !== spin.last; }); }
+    var t = pool[(turn + Math.floor(Math.random() * 3)) % pool.length]; turn += 1; spin.last = t.b;
     var k = (picAt[t.g.id] + 1) % PICS[t.g.id], im = el('img', 'new'); im.alt = ''; im.decoding = 'async';
     im.onload = function () {
       if (!t.b.isConnected) { return; } picAt[t.g.id] = k; t.ph.appendChild(im); im.getBoundingClientRect(); im.classList.remove('new');
-      window.setTimeout(function () { while (t.ph.children.length > 1) { t.ph.removeChild(t.ph.firstChild); } }, 1600);
+      window.setTimeout(function () { while (t.ph.children.length > 1) { t.ph.removeChild(t.ph.firstChild); } }, 1100);
     };
     im.src = picUrl(t.g, k);
   }
-  if (!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) { window.setInterval(spin, 3500); }
+  if (!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) { window.setInterval(spin, 1700); }
   function tile(g, i) {
     var b = el('button', 'cm-tile'); b.type = 'button'; b.style.setProperty('--c', g.c); b.style.animationDelay = Math.min(i * 0.03, 0.4) + 's';
     var ic = el('span', 'cm-ic'); ic.innerHTML = g.i; b.appendChild(ic); b.appendChild(el('strong', '', g.n));
