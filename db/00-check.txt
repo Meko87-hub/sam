@@ -480,6 +480,7 @@ with want(f, kind, name, tbl) as (values
 ('67','F','shop_social',''),
 ('67','F','shop_followers',''),
 ('67','F','shop_reviews',''),
+('68','F','posts_need_photo',''),
 ('17','Q','messages_read (новая версия)','messages'),
 ('18','K','виды сообщений (файл, место, контакт, звонок)','messages'),
 ('22','G','сторож на сообщениях','messages'),

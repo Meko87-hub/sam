@@ -35,7 +35,7 @@ try:
     rows=lambda pg: pg.evaluate("Array.prototype.map.call(document.querySelectorAll('#pplList .ppl-row'),function(r){var b=r.querySelector('.ppl-btn');return [r.querySelector('.ppl-txt b').textContent, r.querySelector('.ppl-sub').textContent, b.hidden?'':b.textContent]})")
     A=user(); page(A,'Мерет','meret'); B=user(); sync(A,B); page(B,'Айка','ayka_g'); C=user(); sync(B,C); page(C,'Берды','berdy_k')
     sync(C,A); sync(C,B); ids={x['handle']:x['id'] for x in D(C)['people']}; a,bb,c=ids['meret'],ids['ayka_g'],ids['berdy_k']
-    A.click('#fdNew'); A.wait_for_timeout(400); A.click(PLAIN); A.wait_for_timeout(300); photo(A); A.fill('#poText','Моё фото'); A.click('#poSend'); A.wait_for_timeout(2000)
+    A.click('#fdNew'); A.wait_for_timeout(400); A.click(PLAIN); A.wait_for_timeout(300); photo(A); A.fill('#poText','Моё фото'); A.evaluate("(function(){var b=document.getElementById('poIllus'); if(b&&document.getElementById('poSend').disabled){b.click();}})()"); A.wait_for_timeout(450); A.click('#poSend'); A.wait_for_timeout(2000)
     sync(A,B); rpc(B,"window.APP_SERVER.follow('person','%s',true)"%a); rpc(B,"window.APP_SERVER.friendAsk('%s')"%a); sync(B,C)
     rpc(C,"window.APP_SERVER.follow('person','%s',true)"%a); rpc(C,"window.APP_SERVER.friendAsk('%s')"%a); sync(C,A)
     rpc(A,"window.APP_SERVER.follow('person','%s',true)"%bb); rpc(A,"window.APP_SERVER.friendAsk('%s')"%bb)

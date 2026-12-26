@@ -1,0 +1,18 @@
+-- СЭМ, файл 68: объявление нельзя опубликовать без фото или видео.
+-- Что добавляет: проверку на сервере — даже в обход приложения объявление без картинки не сохранится.
+-- Старые объявления без фото остаются как есть. Публикации «Жизнь города» и раньше требовали фото.
+-- Выполнять после файла 67. Можно выполнять повторно.
+
+create or replace function public.posts_need_photo() returns trigger
+language plpgsql set search_path = public as $$
+begin
+  if coalesce(new.sub, '') <> '' and coalesce(new.photo, '') = '' then
+    raise exception 'Добавьте хотя бы одно фото или видео: без него объявление не публикуется.';
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists posts_need_photo on public.posts;
+create trigger posts_need_photo before insert on public.posts for each row execute function public.posts_need_photo();
+
+select 'Файл 68 выполнен: объявление без фото не публикуется' as итог;

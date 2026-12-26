@@ -233,6 +233,7 @@
     var pic = el('span', 'cm-adc-pic');
     if (p.url) { var im = el('img'); im.src = p.url; im.alt = ''; im.loading = 'lazy'; im.decoding = 'async'; pic.appendChild(im); } else { var ic = el('span', 'cm-adc-ic'); ic.innerHTML = gr.i; pic.appendChild(ic); }
     var n = (p.photo ? 1 : 0) + ((p.pics || []).length), marks = el('span', 'cm-adc-marks');
+    if (!p.video && (p.facts || []).some(function (x) { return x && x[0] === '_illus'; })) { marks.appendChild(el('i', 'ill', 'иллюстрация')); }
     if (p.video) { marks.appendChild(el('i', 'vid', '▶ видео')); } if (n > 1) { marks.appendChild(el('i', '', n + ' фото')); } if (marks.firstChild) { pic.appendChild(marks); }
     pic.appendChild(el('span', 'cm-adc-tag', String(p.sub).split(' › ').pop()));
     b.appendChild(pic);

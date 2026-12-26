@@ -205,7 +205,7 @@
   }
   function final(A) {
     var ad = !st.plain;
-    head('pic', ad ? 'Фото и описание' : 'Фото и подпись', ad ? 'Фото по желанию, но с ним объявление открывают чаще.' : 'Публикацию увидят все в ленте.');
+    head('pic', ad ? 'Фото и описание' : 'Фото и подпись', ad ? 'Нужно хотя бы одно фото или видео: без него объявление не публикуется.' : 'Публикацию увидят все в ленте.');
     if (ad) {
       var s = el('div', 'po-review'); s.appendChild(el('strong', '', title()));
       var pr = st.promo ? ((st.ans['Было'] ? '~' + st.ans['Было'] + '~ ' : '') + (st.ans['Стало'] || '') + ' ' + st.cur) : priceText(); if (st.promo && st.ans['Было'] && st.ans['Стало']) { pr = st.ans['Стало'] + ' ' + st.cur + ' вместо ' + st.ans['Было'] + ' · −' + Math.round((st.ans['Было'] - st.ans['Стало']) / st.ans['Было'] * 100) + '%'; } if (pr) { s.appendChild(el('span', 'po-price', pr + (st.unit && !st.deal ? ' ' + st.unit : ''))); }
@@ -219,7 +219,7 @@
     var media = el('div', 'po-media'); media.id = 'poMedia';
     function mtile(src, label, onX) { var t = el('div', 'po-mt'); var im = el('img'); im.src = src; im.alt = ''; t.appendChild(im); if (label) { t.appendChild(el('b', '', label)); } var x = el('button', 'po-mx', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Убрать'); x.addEventListener('click', onX); t.appendChild(x); media.appendChild(t); }
     if (st.video) { mtile(st.vf.preview, '▶ Видео · ' + st.vdur + ' с', function () { URL.revokeObjectURL(st.vf.preview); st.video = null; st.vf = null; st.vdur = 0; draw(); }); }
-    st.pics.forEach(function (x, k) { mtile(x.preview, k === 0 && !st.video ? 'Обложка' : '', function () { URL.revokeObjectURL(x.preview); st.pics.splice(k, 1); draw(); }); });
+    st.pics.forEach(function (x, k) { mtile(x.preview, x.illus ? 'Иллюстрация' : (k === 0 && !st.video ? 'Обложка' : ''), function () { URL.revokeObjectURL(x.preview); st.pics.splice(k, 1); draw(); }); });
     var ph = el('button', 'po-photo' + (st.pics.length || st.video ? ' more' : '')); ph.type = 'button'; ph.id = 'poPhoto';
     var inn = el('span'); inn.appendChild(el('i', '', '+')); inn.appendChild(document.createTextNode(st.pics.length || st.video ? 'Ещё' : (ad ? 'Добавить фото или видео' : 'Выбрать фото или видео'))); ph.appendChild(inn);
     ph.hidden = st.pics.length >= 9 && !!st.video;
@@ -235,8 +235,16 @@
     };
     ta.addEventListener('input', function () { st.text = ta.value; count(); }); count();
     if (st.from.length > 1) { A.appendChild(el('p', 'po-lab', 'От кого?')); var w = el('div', 'po-opts tight'); w.id = 'poWho'; st.from.forEach(function (f) { w.appendChild(opt(f.name, st.who === f.id, function () { st.who = f.id; draw(); })); }); A.appendChild(w); }
-    var need = !ad && !st.pics.length && !st.video;
-    foot(false, true, sending ? (st.video ? 'Загружаю видео…' : (st.pics.length > 1 ? 'Загружаю фото…' : 'Публикую…')) : (need ? 'Сначала выберите фото или видео' : 'Опубликовать'), need || sending);
+    /* нет своего фото — можно поставить картинку раздела; на ней всегда пометка «Иллюстрация», чтобы покупатель не принял её за снимок товара */
+    var ill = ad && !st.pics.length && !st.video ? illusUrl() : '';
+    if (ill) {
+      var ib = el('button', 'po-illus'); ib.type = 'button'; ib.id = 'poIllus'; var ii = el('img'); ii.src = ill; ii.alt = ''; ib.appendChild(ii);
+      var it = el('span'); it.appendChild(el('strong', '', 'Нет своего фото? Поставить картинку раздела')); it.appendChild(el('i', '', 'На ней будет пометка «Иллюстрация»: видно, что это не снимок вашего товара. С настоящим фото откликаются чаще.')); ib.appendChild(it);
+      ib.addEventListener('click', function () { ib.disabled = true; addIllus(ill).then(function (err) { if (err) { info(err, true); ib.disabled = false; } else { info(''); draw(); } }); });
+      A.insertBefore(ib, media.nextSibling);
+    }
+    var need = !st.pics.length && !st.video;
+    foot(false, true, sending ? (st.video ? 'Загружаю видео…' : (st.pics.length > 1 ? 'Загружаю фото…' : 'Публикую…')) : (need ? (ad ? 'Сначала добавьте фото' : 'Сначала выберите фото или видео') : 'Опубликовать'), need || sending);
   }
   /* Место объявления: выбранное человеком, иначе город его страницы или дела. */
   function where() {
@@ -303,6 +311,23 @@
     v.src = url;
   }
   /* Одно фото: уменьшаем до 1600 по длинной стороне и держим в пределах 1 МБ — на весь экран оно остаётся резким. */
+  /* картинка раздела для объявления без своего фото: рисунок подраздела, а если его ещё нет — рисунок раздела */
+  function illusUrl() {
+    if (!st.topic || !window.APP_COMM || !window.APP_COMM.groups) { return ''; }
+    var g = window.APP_COMM.groups().filter(function (x) { return x.id === st.topic.id; })[0]; if (!g) { return ''; }
+    var ci = -1, k = -1; g.s.forEach(function (c, i) { if (st.comm && c.n === st.comm.n) { ci = i; (c.u || []).forEach(function (u, j) { var n = typeof u === 'string' ? u.split('|')[0] : u.n; if (st.sub && n === st.sub.n) { k = j; } }); } });
+    var have = ci >= 0 ? ((window.APP_SUBPICS || {})[g.id + '-' + (ci + 1)] || []) : [];
+    return k >= 0 && have.indexOf(k + 1) >= 0 ? 'img/sub/' + g.id + '-' + (ci + 1) + '-' + (k + 1) + '.webp' : 'img/tiles/' + g.id + '-1.webp';
+  }
+  function addIllus(url) {
+    return new Promise(function (done) {
+      var img = new Image(), mine = st;
+      img.onload = function () { var c = document.createElement('canvas'); c.width = 800; c.height = 800; var x = c.getContext('2d'), s = Math.min(img.width, img.height); x.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, 800, 800);
+        c.toBlob(function (b) { if (!b) { done('Картинка не открылась. Добавьте своё фото.'); return; } if (st === mine && !st.pics.length) { st.pics.push({ blob: b, w: 800, h: 800, preview: URL.createObjectURL(b), illus: true }); } done(''); }, 'image/jpeg', 0.860); };
+      img.onerror = function () { done('Картинка не открылась. Добавьте своё фото.'); };
+      img.src = url;
+    });
+  }
   function addPhoto(f) {
     return new Promise(function (done) {
       var url = URL.createObjectURL(f), img = new Image(), mine = st;
@@ -310,6 +335,7 @@
         var k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement('canvas'), q = [0.820, 0.720, 0.620, 0.500, 0.400], i = 0;
         c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k)); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
         (function next() { c.toBlob(function (b) { if (b && b.size > 1000000 && i < q.length - 1) { i += 1; next(); return; } if (!b || b.size > 1000000) { done('Одно фото слишком тяжёлое, оно пропущено.'); return; }
+          if (st === mine) { st.pics = st.pics.filter(function (x) { if (x.illus) { URL.revokeObjectURL(x.preview); } return !x.illus; }); }
           if (st === mine && st.pics.length < 9) { st.pics.push({ blob: b, w: c.width, h: c.height, preview: URL.createObjectURL(b) }); } done(''); }, 'image/jpeg', q[i]); }());
       };
       img.onerror = function () { URL.revokeObjectURL(url); done('Одно фото не открылось, оно пропущено.'); };
@@ -334,7 +360,7 @@
     if (st.ph === 'place' || st.ph === 'tell') { if (st.read) { st.read(); } return; }
     if (st.ph === 'q') { if (st.read && st.read()) { nextQ(); } return; }
     if (st.ph !== 'final') { return; }
-    var ad = !st.plain; if (!ad && !st.pics.length && !st.video) { return; }
+    var ad = !st.plain; if (!st.pics.length && !st.video) { return; }
     if (ad) { var why0 = ruleFail(); if (why0) { info(why0, true); return; } }
     sending = true; draw(); info('');
     var hex = ''; for (var i = 0; i < 32; i += 1) { hex += Math.floor(Math.random() * 16).toString(16); }
@@ -345,7 +371,7 @@
     var d = { file: cov ? hex + '_' + cov.w + 'x' + cov.h + '.jpg' : '', blob: cov ? cov.blob : null, topic: st.topic.id, body: st.text.trim(), shop: st.who || null, city: w.city };
     d.more = rest.map(function (x) { return { file: rnd() + '_' + x.w + 'x' + x.h + '.jpg', blob: x.blob }; });
     if (st.video) { d.video = st.video; d.vext = st.vext; d.vmime = st.vmime; d.vdur = st.vdur; }
-    if (ad) { d.sub = st.comm.n + ' › ' + st.sub.n; d.title = title(); d.facts = facts(); if (w.country) { d.facts.push(['_country', w.country]); } if (w.region) { d.facts.push(['_region', w.region]); } d.cur = typeof st.price === 'number' ? st.cur : ''; if (typeof st.price === 'number') { d.price = st.price; } }
+    if (ad) { d.sub = st.comm.n + ' › ' + st.sub.n; d.title = title(); d.facts = facts(); if (w.country) { d.facts.push(['_country', w.country]); } if (w.region) { d.facts.push(['_region', w.region]); } if (!st.video && st.pics[0] && st.pics[0].illus) { d.facts.push(['_illus', '1']); } d.cur = typeof st.price === 'number' ? st.cur : ''; if (typeof st.price === 'number') { d.price = st.price; } }
     var keep = { topic: st.topic.id, comm: ad ? st.comm.n : '', sub: ad ? st.sub.n : '' };
     if (st.promo) {
       var was = +st.ans['Было'], now = +st.ans['Стало'], days = parseInt(st.ans['Срок'], 10) || 7, max = parseInt(st.ans['Купонов'], 10) || 100, fr = parseInt(st.ans['За друга'], 10) || 0;

@@ -33,21 +33,21 @@ try:
     def tap(pg,text): pg.click(f'#poA .po-opt >> text="{text}"'); pg.wait_for_timeout(180)
     A=user(); page(A,'Мерет','meret'); B=user(); sync(A,B); page(B,'Айка','ayka_g')
     # 1) самый старый: ролик
-    A.click('#fdNew'); A.wait_for_timeout(400); A.click(PLAIN); A.wait_for_timeout(300); pick(A,'/tmp/alb/clip.mp4',3000); A.fill('#poText','Ролик из мастерской'); A.click('#poSend'); A.wait_for_timeout(2500)
+    A.click('#fdNew'); A.wait_for_timeout(400); A.click(PLAIN); A.wait_for_timeout(300); pick(A,'/tmp/alb/clip.mp4',3000); A.fill('#poText','Ролик из мастерской'); A.evaluate("(function(){var b=document.getElementById('poIllus'); if(b&&document.getElementById('poSend').disabled){b.click();}})()"); A.wait_for_timeout(450); A.click('#poSend'); A.wait_for_timeout(2500)
     # 2) фото
-    A.click('#fdNew'); A.wait_for_timeout(400); A.click(PLAIN); A.wait_for_timeout(300); photo(A); A.fill('#poText','Фото двора'); A.click('#poSend'); A.wait_for_timeout(2000)
+    A.click('#fdNew'); A.wait_for_timeout(400); A.click(PLAIN); A.wait_for_timeout(300); photo(A); A.fill('#poText','Фото двора'); A.evaluate("(function(){var b=document.getElementById('poIllus'); if(b&&document.getElementById('poSend').disabled){b.click();}})()"); A.wait_for_timeout(450); A.click('#poSend'); A.wait_for_timeout(2000)
     # 3) самое новое: объявление без фото и видео
     A.evaluate("window.APP_ADS.open({topic:'masters',comm:'Мастера по дому',sub:'Сантехники'})"); A.wait_for_timeout(400)
     for x in ['Предлагаю услугу','Устранить протечку']: tap(A,x)
     for _ in range(5): A.click('#poSkip'); A.wait_for_timeout(150)
-    A.fill('#poIn','100'); A.click('#poSend'); A.wait_for_timeout(300); A.click('#poSend'); A.wait_for_timeout(1500)
+    A.fill('#poIn','100'); A.evaluate("(function(){var b=document.getElementById('poIllus'); if(b&&document.getElementById('poSend').disabled){b.click();}})()"); A.wait_for_timeout(450); A.click('#poSend'); A.wait_for_timeout(300); A.evaluate("(function(){var b=document.getElementById('poIllus'); if(b&&document.getElementById('poSend').disabled){b.click();}})()"); A.wait_for_timeout(450); A.click('#poSend'); A.wait_for_timeout(1500)
     # 4) объявление с видео
     A.evaluate("window.APP_ADS.open({topic:'masters',comm:'Мастера по дому',sub:'Электрики'})"); A.wait_for_timeout(400)
     for x in ['Предлагаю услугу','Повесить люстру']: tap(A,x)
     for _ in range(5): A.click('#poSkip'); A.wait_for_timeout(150)
-    A.fill('#poIn','80'); A.click('#poSend'); A.wait_for_timeout(300); pick(A,'/tmp/alb/clip.mp4',3000); A.click('#poSend'); A.wait_for_timeout(2500)
+    A.fill('#poIn','80'); A.evaluate("(function(){var b=document.getElementById('poIllus'); if(b&&document.getElementById('poSend').disabled){b.click();}})()"); A.wait_for_timeout(450); A.click('#poSend'); A.wait_for_timeout(300); pick(A,'/tmp/alb/clip.mp4',3000); A.evaluate("(function(){var b=document.getElementById('poIllus'); if(b&&document.getElementById('poSend').disabled){b.click();}})()"); A.wait_for_timeout(450); A.click('#poSend'); A.wait_for_timeout(2500)
     d=D(A); posts=d['posts']; bare=[x for x in posts if 'Сантехники' in (x.get('sub') or '')][0]; vad=[x for x in posts if 'Электрики' in (x.get('sub') or '')][0]
-    ok('четыре публикации созданы: ролик, фото, объявление без фото, объявление с видео', len(posts)==4 and not bare.get('photo') and not bare.get('video') and vad.get('video'), [(x.get('sub'),bool(x.get('photo')),bool(x.get('video'))) for x in posts])
+    ok('четыре публикации созданы: ролик, фото, объявление с картинкой раздела, объявление с видео', len(posts)==4 and bool(bare.get('photo')) and ['_illus','1'] in bare.get('facts',[]) and not bare.get('video') and vad.get('video'), [(x.get('sub'),bool(x.get('photo')),bool(x.get('video'))) for x in posts])
     sync(A,B); B.reload(); B.wait_for_timeout(1500)
     cards=B.evaluate("Array.prototype.map.call(document.querySelectorAll('#feed .fd-post'),function(c){return [!!c.querySelector('video'), c.innerText.slice(0,60).replace(/\\n/g,' ')]})")
     ok('лента: сначала всё с видео, даже если оно старше', len(cards)==3 and cards[0][0] and cards[1][0] and not cards[2][0], cards)

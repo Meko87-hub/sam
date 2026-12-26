@@ -1704,9 +1704,18 @@ ok('удаление учётной записи убирает и каналы 
   await q(O,`delete from public.shops where id=$1`,[S]);
 }
 // ---------- 00: проверочный запрос ----------
+// ---- файл 68: объявление без фото не публикуется
+await db.exec(fs.readFileSync('68-ad-photo.txt','utf8'));
+{
+  const e1 = await q(A,`insert into public.posts (person,topic,body,sub,title) values ($1,'food','Продаю','Еда › Плов','Плов')`,[A]);
+  ok('объявление без фото сервер не принимает', /хотя бы одно фото/.test(e1.error || ''), e1.error || 'прошло');
+  const e2 = await q(A,`insert into public.posts (person,topic,body,sub,title,photo) values ($1,'food','Продаю','Еда › Плов','Плов',$2) returning id`,[A,'ab'.repeat(16)+'_800x800.jpg']);
+  ok('объявление с фото публикуется', !e2.error && e2.rows.length === 1, e2.error || '');
+}
+
 const chkSql = fs.readFileSync('00-check.txt','utf8');
 const c1 = (await db.query(chkSql)).rows;
-ok('проверка: 67 файлов, все выполнены', c1.length === 67 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
+ok('проверка: 68 файлов, все выполнены', c1.length === 68 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
 await db.exec(`drop function public.terms_mine(); drop function public.wallet_me(); drop function public.wallet_move(uuid,numeric,text,text); drop function public.topup_request(numeric,text); drop function public.topup_cancel(bigint); drop function public.topup_paid(bigint,boolean); drop function public.boost_pay_wallet(uuid); drop function public.wallet_total(); drop table public.topups, public.wallet_tx, public.wallets cascade;`);
 const c2 = (await db.query(chkSql)).rows;
 ok('проверка видит пропуски: 21 не полностью, 20 не выполнен', c2.find(r => r['файл'] === 'файл 21')['итог'].startsWith('⚠️') && c2.find(r => r['файл'] === 'файл 21')['чего не хватает'] === 'terms_mine' && c2.find(r => r['файл'] === 'файл 20')['итог'].startsWith('❌'), JSON.stringify(c2.slice(-2)));

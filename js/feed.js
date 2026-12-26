@@ -305,6 +305,7 @@
     paintCounts(c); paintFollow(c);
     if (mine.indexOf(p.id) >= 0 && !promoOff) { side.appendChild(sideBtn('Поднять', ROCKET, function () { boostSheet(p); })); }
     if ((p.facts || []).some(function (f) { return f && f[0] === '_promo'; })) { c.classList.add('fd-promo'); }
+    if (!p.video && (p.facts || []).some(function (f) { return f && f[0] === '_illus'; })) { var il = el('span', 'fd-illus', 'Иллюстрация · не фото товара'); c.appendChild(il); }
     if (mine.indexOf(p.id) >= 0) {
       side.appendChild(sideBtn('Удалить публикацию', '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12M10 11v5M14 11v5"></path></svg>', function (b) {
         twice(b, 'Коснитесь ещё раз, чтобы удалить публикацию.', function () { SRV.removePost(p).then(function () { c.remove(); if (window.APP_SAM) { window.APP_SAM.toast('Публикация удалена.'); } }).catch(function () { if (window.APP_SAM) { window.APP_SAM.toast('Не получилось удалить: нет связи.'); } }); });
@@ -339,7 +340,7 @@
     pool = (data.posts || []).filter(function (x) { return gone.indexOf(x.id) < 0; }).map(function (x) {
       var c = postCard(x); if (!c) { return null; }
       var promo = (x.facts || []).some(function (f) { return f && (f[0] === '_promo' || f[0] === '_old'); });
-      return { el: c, id: x.id, topic: x.topic, person: x.person, shopId: x.shop, promo: promo, v: !!x.vurl, bare: !!x.sub && !x.vurl && !x.url && !promo && mine.indexOf(x.id) < 0, t: new Date(x.created_at).getTime() + Math.min(liked[x.topic] || 0, 5) * H6 };
+      return { el: c, id: x.id, topic: x.topic, person: x.person, shopId: x.shop, promo: promo, v: !!x.vurl, bare: !!x.sub && !x.vurl && (!x.url || (x.facts || []).some(function (f) { return f && f[0] === '_illus'; })) && !promo && mine.indexOf(x.id) < 0, t: new Date(x.created_at).getTime() + Math.min(liked[x.topic] || 0, 5) * H6 };
     }).filter(Boolean).sort(function (a, b) { return b.t - a.t; });
     /* фото и видео со страниц дел встают в ленту по времени вместе с публикациями */
     (data.media || []).forEach(function (m) { var mc = mediaCard(m); if (mc) { seen[m.shop] = 1; pool.push({ el: mc, topic: '', shopId: m.shop, v: !!m.vurl, t: new Date(m.created_at).getTime() }); } });
@@ -389,7 +390,7 @@
   function render() {
     quiet(); playing = null; list.textContent = '';
     var shown = pool.filter(inTab);
-    /* «Для вас»: люди идут в ленту за видео. Сначала всё с видео, потом остальное. Объявление без фото и видео в ленту
+    /* «Для вас»: люди идут в ленту за видео. Сначала всё с видео, потом остальное. Объявление без своего фото и видео (в том числе с картинкой раздела) в ленту
        не попадает: оно стоит на своей полке в каталоге и находится поиском. */
     if (tab === 'all' && !savedMode) { shown = shown.filter(function (x) { return !x.bare; }); shown = shown.filter(function (x) { return x.v; }).concat(shown.filter(function (x) { return !x.v; })); }
     var items = shown.map(function (x) { return x.el; });
