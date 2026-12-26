@@ -3458,3 +3458,41 @@ button.fd-cm-ava { position: relative; overflow: visible; } button.fd-cm-ava img
 .dn-zadd { display: flex; gap: 8px; } .dn-zadd input { flex: 1; min-width: 0; height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid rgba(148,163,184,0.28); background: rgba(15,23,52,0.8); color: #F1F5F9; font: inherit; font-size: 15px; }
 .dn-zone-line { margin: 0; } .dn-zone { display: inline-block; padding: 6px 12px; border-radius: 10px; background: rgba(56,189,248,0.18); border: 1px solid rgba(56,189,248,0.4); color: #BAE6FD; font-style: normal; font-size: 14px; font-weight: 700; }
 .dn-stat .dn-zone-line { text-align: center; margin-top: 4px; }
+
+/* ---------- страница дела = личная страница: тот же шар, те же угловые кнопки и ряд кнопок под цифрами ---------- */
+#bizView:has(.pf-globe:not(.flat)) .pf-space { display: none; }
+#bizView:has(.pf-globe:not(.flat)) .pf-ava { margin-top: 112px; margin-bottom: 74px; }
+@media (min-width: 700px) { #bizView:has(.pf-globe:not(.flat)) .pf-ava { margin-top: 160px; margin-bottom: 120px; } }
+#bizView:has(.pf-globe:not(.flat)) .pf-flare { display: none; }
+#bizView:has(.pf-globe:not(.flat)) .pf-pic { box-shadow: 0 0 0 3px rgba(253,230,138,0.85), 0 0 0 7px rgba(2,6,20,0.85), 0 0 30px rgba(251,191,36,0.45); }
+.bzp .pf-corner.bz-c2 { left: 82px; } .bzp .pf-corner.bz-c2 i { color: #BAE6FD; }
+.bzp .pf-corner.news i { position: relative; } .bzp .pf-corner.news i::after { content: ''; position: absolute; top: 2px; right: 2px; width: 10px; height: 10px; border-radius: 50%; background: #FBBF24; box-shadow: 0 0 8px #FBBF24; }
+/* название — крупно, с переливом золота и света */
+.bzp .bz-hero h2.bz-name { margin: 0; font-size: clamp(34px, 9.2vw, 56px); font-weight: 800; line-height: 1.08; letter-spacing: -0.015em; text-shadow: none;
+  background: linear-gradient(100deg, #FFFFFF 0%, #FDE68A 22%, #FFFFFF 40%, #7DD3FC 58%, #FFFFFF 76%, #FDE68A 100%); background-size: 260% 100%; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: transparent;
+  filter: drop-shadow(0 2px 10px rgba(1,3,12,0.95)) drop-shadow(0 0 26px rgba(251,191,36,0.38)); animation: rise 0.5s ease-out both, bzShine 7s ease-in-out 0.6s infinite; }
+.bzp .bz-hero h2.bz-name > * { -webkit-text-fill-color: initial; }
+@keyframes bzShine { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+@media (prefers-reduced-motion: reduce) { .bzp .bz-hero h2.bz-name { animation: none; } }
+.bzp .pf-nrow { align-items: center; }
+/* ряд хозяина */
+.bz-ownrow[hidden] { display: none; }
+.bzp .bz-ownrow { align-self: center; width: 100%; margin: 14px auto 0; }
+.bz-ownrow .pf-rb[hidden] { display: none; }
+.bz-ownrow .pf-rb { position: relative; }
+.bz-ownrow .pf-ric { color: #FDE68A; border-color: rgba(253,230,138,0.4) !important; }
+.bz-rv { display: block; max-width: 100%; min-height: 13px; margin-top: -2px; font-size: 10.5px; font-weight: 500; color: #94A3B8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bz-ownrow .bz-menubtn.hot .pf-ric { border-color: #EF4444 !important; box-shadow: 0 0 0 3px rgba(239,68,68,0.25), 0 0 18px rgba(239,68,68,0.5); } .bz-ownrow .bz-menubtn.hot .bz-rv { color: #FCA5A5; font-weight: 700; }
+.bz-ownrow .bz-menubtn { border: 0; }
+/* «заполнено на …» — тонкая строка вместо большого блока */
+.bz-pill { align-self: center; width: 100%; max-width: 460px; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 10px; margin: 0 auto; padding: 10px 14px; border-radius: 16px; border: 1px solid rgba(125,211,252,0.25); background: rgba(4,9,28,0.72); color: inherit; font: inherit; text-align: left; }
+.bz-pill[hidden] { display: none; }
+.bz-pill .bz-bar { grid-column: 1 / -1; display: block; height: 6px; } .bz-pill .bz-bar i { display: block; }
+.bz-pill strong { grid-column: 1; font-size: 13.5px; } .bz-pill span { grid-column: 1; font-size: 12.5px; line-height: 1.35; color: #94A3B8; } .bz-pill em { grid-column: 2; grid-row: 2 / 4; font-style: normal; font-size: 22px; color: #94A3B8; }
+.bzp .bz-todo { max-width: 460px; width: 100%; margin: 10px auto 0; }
+/* настройки страницы */
+.bz-set .mn-card { padding: 16px 18px max(22px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 12px; }
+.bz-set .bz-secret, .bz-set .bz-nonum { background: rgba(15,23,52,0.6); }
+.bz-set .bz-owner { justify-content: center; margin-top: 4px; }
+.bz-set .mn-card { padding-bottom: calc(118px + env(safe-area-inset-bottom)); }   /* нижняя кнопка не прячется под сферой СЭМ */
+@media (min-width: 700px) { .bz-set .mn-card { padding-bottom: 24px; } }

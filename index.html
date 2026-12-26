@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-title" content="СЭМ">
 <script>try{if(localStorage.getItem('lock.on')&&localStorage.getItem('lock.id')){document.documentElement.classList.add('locked');}}catch(e){}</script>
 <script>try{(function(){var L=localStorage,t=L.getItem('auth.test');if(navigator.webdriver&&!t){return;}if(/[?&]demo(?:[=&]|$)/.test(location.search)){return;}var s=JSON.parse(L.getItem('sam.session')||'null'),u=s&&(s.user||(s.currentSession&&s.currentSession.user)||(s.id?s:null));var f=L.getItem('auth.force');if((f&&f!=='null'&&f!=='false')||!u||u.is_anonymous||!(u.email||u.phone)){document.documentElement.classList.add('au-wait');setTimeout(function(){document.documentElement.classList.remove('au-wait');},9000);}})();}catch(e){}</script>
-<link rel="stylesheet" href="css/app.css?v=12252027">
+<link rel="stylesheet" href="css/app.css?v=12260621">
 </head>
 <body>
 <div class="app" id="app">
@@ -70,7 +70,7 @@
   <!-- Лента «Рядом»: главный экран приложения -->
   <section class="feed" id="feed" aria-label="Лента">
     <div class="fd-top">
-      <small class="ver" id="ver">версия 25.12 20:27</small>
+      <small class="ver" id="ver">версия 26.12 06:21</small>
       <button type="button" class="fd-new" id="fdNew" aria-label="Новая публикация" hidden><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
       <div class="fd-tabs2" id="fdTabs" role="tablist" aria-label="Лента">
         <button type="button" role="tab" data-tab="friends">Друзья</button>
@@ -493,10 +493,14 @@
         <div class="pf-flare" aria-hidden="true"></div>
         <button type="button" class="icon-btn pf-close bz-close" id="bizViewClose" aria-label="Закрыть"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
         <div class="pf-ava bz-ava">
+          <div class="pf-globe globe3d" id="bvGlobe" aria-hidden="true"></div>
           <span class="pf-orbit" aria-hidden="true"><i></i></span>
           <span class="pf-pic bz-logo" id="bvPic"></span>
         </div>
-        <div class="pf-nrow"><h2 class="pf-name" id="bvName"></h2></div>
+        <!-- хозяин: те же угловые кнопки, что на личной странице -->
+        <button type="button" class="pf-corner left" id="bvSetBtn" hidden aria-label="Настройки страницы"><i><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06A1.65 1.65 0 004.6 15a1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06A1.65 1.65 0 009 4.6a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg></i><span>Настройки</span></button>
+        <button type="button" class="pf-corner left bz-c2" id="bvShareC" hidden aria-label="Поделиться страницей"><i><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M8 7.5L12 3.5l4 4M5 12.5v6a1.5 1.5 0 001.5 1.5h11a1.5 1.5 0 001.5-1.5v-6"></path></svg></i><span>Поделиться</span></button>
+        <div class="pf-nrow"><h2 class="pf-name bz-name" id="bvName"></h2><button type="button" class="pf-edit" id="bvEditP" hidden aria-label="Изменить страницу"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"></path><path d="M13.5 6.5l4 4"></path></svg></button></div>
         <p class="bz-kind" id="bvKind"></p>
         <p class="pf-sub bz-where" id="bvWhere"></p>
         <p class="bz-addr-v" id="bvAddr" hidden></p>
@@ -512,22 +516,16 @@
         </div>
         <button type="button" class="dn-bookbtn" id="bvBook" hidden></button>
       </div>
-      <!-- хозяин: всё управление страницей — одним блоком наверху; ниже страница такая, какой её видят другие -->
-      <div class="bz-manage" id="bvManage" hidden>
-        <b class="bz-manage-h">Управление страницей<span>видите только вы</span></b>
-        <div class="bz-power" id="bvPower">
-          <div class="bz-bar"><i id="bvBar"></i></div>
-          <strong id="bvPct"></strong><span id="bvTip"></span>
-        </div>
-        <div class="bz-todo" id="bvTodo" hidden></div>
-        <button type="button" class="pf-main bz-editbtn" id="bvEdit">Изменить страницу</button>
-        <button type="button" class="bz-calls bz-menubtn" id="bvMenuBtn" hidden><span>Меню</span><b id="bvMenuV"></b></button>
-        <button type="button" class="bz-calls bz-menubtn" id="bvDineBtn" hidden><span>Заказы</span><b id="bvDineV"></b></button>
-        <button type="button" class="bz-calls" id="bvCalls" hidden><span>Кто может звонить по странице</span><b id="bvCallsV"></b></button>
-        <p class="bz-nonum" id="bvNoNum" hidden>У этой страницы пока нет своего номера. Бесплатный номер — у одной страницы дела, остальным его можно подключить. Позвонить и написать вам клиенты могут и без номера. <span class="bz-nonum-row"><button type="button" class="bz-getnum" id="bvGetNum">Подключить номер</button><button type="button" class="bz-link" id="bvMyNums">Мои номера</button></span></p>
-        <p class="bz-secret" id="bvSecret" hidden>Страница опубликована: её видят в каталоге, в ленте и находят по номеру. Кто её ведёт, другим людям не показывается.</p>
+      <!-- хозяин: кнопки управления в ряд под цифрами, как на личной странице; редкое — в «Настройках» -->
+      <div class="pf-actions row bz-ownrow" id="bvManage" hidden>
+        <button type="button" class="pf-rb" id="bvEdit" aria-label="Изменить страницу"><span class="pf-ric"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"></path><path d="M13.5 6.5l4 4"></path></svg></span><span class="pf-rl">Изменить</span></button>
+        <button type="button" class="pf-rb bz-menubtn" id="bvMenuBtn" hidden aria-label="Меню"><span class="pf-ric"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3v8a2 2 0 002 2v8M8 3v6M10 3v8a2 2 0 01-2 2M17 3c-1.7 1.4-2.5 3.6-2.5 6.5V13H17v8z"></path></svg></span><span class="pf-rl">Меню</span><b class="bz-rv" id="bvMenuV"></b></button>
+        <button type="button" class="pf-rb bz-menubtn" id="bvDineBtn" hidden aria-label="Заказы"><span class="pf-ric"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"></path><path d="M9 8h6M9 12h6"></path></svg></span><span class="pf-rl">Заказы</span><b class="bz-rv" id="bvDineV"></b></button>
+        <button type="button" class="pf-rb" id="bvCalls" hidden aria-label="Кто может звонить по странице"><span class="pf-ric"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.6 3.5h3l1.5 4.2-2.2 1.5a11 11 0 005.9 5.9l1.5-2.2 4.2 1.5v3a2 2 0 01-2.2 2A17 17 0 014.6 5.7a2 2 0 012-2.2z"></path></svg></span><span class="pf-rl">Звонки</span><b class="bz-rv" id="bvCallsV"></b></button>
+        <button type="button" class="pf-rb" id="bvNumBtn" aria-label="Номера страницы"><span class="pf-ric"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4L7 20M17 4l-2 16M4.5 9h16M3.5 15h16"></path></svg></span><span class="pf-rl">Номера</span></button>
       </div>
-      <p class="bz-asothers" id="bvAsOthers" hidden><span>Так страницу видят другие</span></p>
+      <button type="button" class="bz-pill" id="bvPower" hidden><i class="bz-bar"><i id="bvBar"></i></i><strong id="bvPct"></strong><span id="bvTip"></span><em aria-hidden="true">›</em></button>
+      <div class="bz-todo" id="bvTodo" hidden></div>
       <p class="bz-about" id="bvAbout" hidden></p>
       <p class="bz-hours" id="bvHours" hidden></p>
       <div class="pf-tabs bz-tabs" id="bvTabs" role="tablist">
@@ -541,8 +539,16 @@
       <div class="bz-gal" id="bvMedia" hidden></div>
       <div class="bz-ads" id="bvAds" hidden></div>
       <p class="d-empty" id="bvEmpty" hidden></p>
-      <div class="bz-owner" id="bvOwner" hidden>
-        <button type="button" class="bz-del" id="bvDel">Удалить страницу</button>
+    </div>
+    <!-- настройки страницы: редкие действия хозяина -->
+    <div class="mn-sheet bz-set" id="bvSet" hidden>
+      <div class="mn-card">
+        <div class="mf-head"><h2>Настройки страницы</h2><button type="button" class="mn-x in" id="bvSetX" aria-label="Закрыть">×</button></div>
+        <p class="bz-secret" id="bvSecret" hidden>Страница опубликована: её видят в каталоге, в ленте и находят по номеру. Кто её ведёт, другим людям не показывается.</p>
+        <p class="bz-nonum" id="bvNoNum" hidden>У этой страницы пока нет своего номера. Бесплатный номер — у одной страницы дела, остальным его можно подключить. Позвонить и написать вам клиенты могут и без номера. <span class="bz-nonum-row"><button type="button" class="bz-getnum" id="bvGetNum">Подключить номер</button><button type="button" class="bz-link" id="bvMyNums">Мои номера</button></span></p>
+        <div class="bz-owner" id="bvOwner" hidden>
+          <button type="button" class="bz-del" id="bvDel">Удалить страницу</button>
+        </div>
       </div>
     </div>
   </section>
@@ -932,56 +938,56 @@
 
   <div class="toast" id="toast" role="status" hidden></div>
 </div>
-<script src="js/faq.js?v=12252027"></script>
-<script src="js/matcher.js?v=12252027"></script>
-<script src="js/region.js?v=12252027"></script>
-<script src="js/places.js?v=12252027"></script>
-<script src="js/catalog.js?v=12252027"></script>
-<script src="js/vendor/supabase.js?v=12252027"></script>
-<script src="js/config.js?v=12252027"></script>
-<script src="js/server.js?v=12252027"></script>
-<script src="js/app.js?v=12252027"></script>
-<script src="js/deals.js?v=12252027"></script>
-<script src="js/me.js?v=12252027"></script>
-<script src="js/geo.js?v=12252027"></script>
-<script src="js/world.js?v=12252027"></script>
-<script src="js/biz.js?v=12252027"></script>
-<script src="js/forms.js?v=12252027"></script>
-<script src="js/shelves.js?v=12252027"></script>
-<script src="js/subpics.js?v=12252027"></script>
-<script src="js/comm.js?v=12252027"></script>
-<script src="js/stars.js?v=12252027"></script>
-<script src="js/globe.js?v=12252027"></script>
-<script src="js/trust.js?v=12252027"></script>
-<script src="js/roomfind.js?v=12252027"></script>
-<script src="js/rooms.js?v=12252027"></script>
-<script src="js/social.js?v=12252027"></script>
-<script src="js/people.js?v=12252027"></script>
-<script src="js/intro.js?v=12252027"></script>
-<script src="js/viewer.js?v=12252027"></script>
-<script src="js/feed.js?v=12252027"></script>
-<script src="js/tell.js?v=12252027"></script>
-<script src="js/find.js?v=12252027"></script>
-<script src="js/ads.js?v=12252027"></script>
-<script src="js/chat.js?v=12252027"></script>
-<script src="js/auth.js?v=12252027"></script>
-<script src="js/call.js?v=12252027"></script>
-<script src="js/push.js?v=12252027"></script>
-<script src="js/pushtest.js?v=12252027"></script>
-<script src="js/lock.js?v=12252027"></script>
-<script src="js/bday.js?v=12252027"></script>
-<script src="js/cardtexts.js?v=12252027"></script>
-<script src="js/numbers.js?v=12252027"></script>
-<script src="js/dial.js?v=12252027"></script>
-<script src="js/numshop.js?v=12252027"></script>
-<script src="js/dine.js?v=12252027"></script>
-<script src="js/menu.js?v=12252027"></script>
-<script src="js/cart.js?v=12252027"></script>
-<script src="js/orders.js?v=12252027"></script>
-<script src="js/cardfx.js?v=12252027"></script>
-<script src="js/cardpics.js?v=12252027"></script>
-<script src="js/cards.js?v=12252027"></script>
-<script src="js/settings.js?v=12252027"></script>
-<script src="js/home.js?v=12252027"></script>
+<script src="js/faq.js?v=12260621"></script>
+<script src="js/matcher.js?v=12260621"></script>
+<script src="js/region.js?v=12260621"></script>
+<script src="js/places.js?v=12260621"></script>
+<script src="js/catalog.js?v=12260621"></script>
+<script src="js/vendor/supabase.js?v=12260621"></script>
+<script src="js/config.js?v=12260621"></script>
+<script src="js/server.js?v=12260621"></script>
+<script src="js/app.js?v=12260621"></script>
+<script src="js/deals.js?v=12260621"></script>
+<script src="js/me.js?v=12260621"></script>
+<script src="js/geo.js?v=12260621"></script>
+<script src="js/world.js?v=12260621"></script>
+<script src="js/biz.js?v=12260621"></script>
+<script src="js/forms.js?v=12260621"></script>
+<script src="js/shelves.js?v=12260621"></script>
+<script src="js/subpics.js?v=12260621"></script>
+<script src="js/comm.js?v=12260621"></script>
+<script src="js/stars.js?v=12260621"></script>
+<script src="js/globe.js?v=12260621"></script>
+<script src="js/trust.js?v=12260621"></script>
+<script src="js/roomfind.js?v=12260621"></script>
+<script src="js/rooms.js?v=12260621"></script>
+<script src="js/social.js?v=12260621"></script>
+<script src="js/people.js?v=12260621"></script>
+<script src="js/intro.js?v=12260621"></script>
+<script src="js/viewer.js?v=12260621"></script>
+<script src="js/feed.js?v=12260621"></script>
+<script src="js/tell.js?v=12260621"></script>
+<script src="js/find.js?v=12260621"></script>
+<script src="js/ads.js?v=12260621"></script>
+<script src="js/chat.js?v=12260621"></script>
+<script src="js/auth.js?v=12260621"></script>
+<script src="js/call.js?v=12260621"></script>
+<script src="js/push.js?v=12260621"></script>
+<script src="js/pushtest.js?v=12260621"></script>
+<script src="js/lock.js?v=12260621"></script>
+<script src="js/bday.js?v=12260621"></script>
+<script src="js/cardtexts.js?v=12260621"></script>
+<script src="js/numbers.js?v=12260621"></script>
+<script src="js/dial.js?v=12260621"></script>
+<script src="js/numshop.js?v=12260621"></script>
+<script src="js/dine.js?v=12260621"></script>
+<script src="js/menu.js?v=12260621"></script>
+<script src="js/cart.js?v=12260621"></script>
+<script src="js/orders.js?v=12260621"></script>
+<script src="js/cardfx.js?v=12260621"></script>
+<script src="js/cardpics.js?v=12260621"></script>
+<script src="js/cards.js?v=12260621"></script>
+<script src="js/settings.js?v=12260621"></script>
+<script src="js/home.js?v=12260621"></script>
 </body>
 </html>

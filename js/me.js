@@ -563,7 +563,7 @@
   }
   /* живая Земля позади фото: включается при первом открытии страницы */
   var globeOn = false;
-  function globe() { if (globeOn) { return; } globeOn = true; var g = $('pfGlobe'); if (window.APP_GLOBE) { window.APP_GLOBE.mount(g); } else { g.classList.add('flat'); } }
+  function globe() { var g0 = $('pfGlobe'); if (globeOn && g0.querySelector('canvas')) { return; } globeOn = true; var g = g0; if (window.APP_GLOBE) { window.APP_GLOBE.mount(g); } else { g.classList.add('flat'); } }
   function open() { globe(); hideOthers(); page.hidden = true; tab = 'posts'; drawView(me); view.hidden = false; $('pfBody').scrollTop = 0; space.style.setProperty('--sy', '0px'); }
   function openDemo() { hideOthers(); page.hidden = true; tab = 'posts'; drawView(DEMO); view.hidden = false; $('pfBody').scrollTop = 0; }
   function openEdit() { hideOthers(); editing = ''; draw(); view.hidden = true; page.hidden = false; page.querySelector('.page-body').scrollTop = 0; }

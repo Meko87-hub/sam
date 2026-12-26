@@ -99,7 +99,7 @@ try:
         A.set_viewport_size({'width':w,'height':h}); A.reload(); A.wait_for_timeout(600)
         A.evaluate("window.APP_SERVER.shopMediaUrl=function(p){return p&&p.indexOf('demo/')===0?'img/sub/'+p.slice(5)+'.webp':'';}")
         A.evaluate("window.APP_BIZ.view(window.APP_BIZ.pages()[0])"); A.wait_for_timeout(900); A.click('#bvTabMenu'); A.wait_for_timeout(300)
-        A.evaluate("document.getElementById('bvAsOthers').scrollIntoView()"); A.wait_for_timeout(700); A.screenshot(path='wip/menu_demo_%s.png'%name); ok('снимок %s: не шире экрана'%name, side(A)==0)
+        A.evaluate("document.getElementById('bvTabs').scrollIntoView()"); A.wait_for_timeout(700); A.screenshot(path='wip/menu_demo_%s.png'%name); ok('снимок %s: не шире экрана'%name, side(A)==0)
         if name=='ph':
             A.locator('#bvMenu .mn-dish', has_text='Плов').click(); A.wait_for_timeout(500); A.screenshot(path='wip/menu_demo_dish.png'); A.evaluate("window.APP_NAV.back()")
             A.click('#bvMenuBtn'); A.wait_for_timeout(500); A.screenshot(path='wip/menu_demo_ed.png'); A.locator('#meBody .me-row', has_text='Плов').locator('.me-go').click(); A.wait_for_timeout(500); A.screenshot(path='wip/menu_demo_form.png')

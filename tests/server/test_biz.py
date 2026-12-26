@@ -109,7 +109,7 @@ try:
     B=user(); B.evaluate("([d])=>{localStorage.setItem('fake.db',d);localStorage.setItem('me.profile',JSON.stringify({handle:'ayka',name:'Айка',photo:'',tags:[],synced:''}))}",[A.evaluate("localStorage.getItem('fake.db')")]); B.reload(); B.wait_for_timeout(500)
     B.evaluate("document.getElementById('meBtn').click()"); B.wait_for_timeout(700); ok('у другого человека чужих дел в полоске нет', B.locator('.pf-biz-chip').count()==1 and B.locator('.pf-biz-chip.add').count()==1)
     # удаление в два касания
-    A.click('.pf-biz-chip >> nth=2'); A.wait_for_timeout(300); A.click('#bvDel'); A.wait_for_timeout(200)
+    A.click('.pf-biz-chip >> nth=2'); A.wait_for_timeout(300); A.click('#bvSetBtn'); A.wait_for_timeout(300); A.click('#bvDel'); A.wait_for_timeout(200)
     ok('первое касание только спрашивает', A.inner_text('#bvDel')=='Удалить навсегда?' and len(shops(A))==3)
     A.click('#bvDel'); A.wait_for_timeout(700); ok('второе удаляет и возвращает на страницу', len(shops(A))==2 and A.is_visible('#me') and A.locator('.pf-biz-chip.add').count()==1)
     # после перезагрузки список с сервера

@@ -490,7 +490,9 @@
     vtab = 'items'; vads = null; $('bvStItems').textContent = String((p.items || []).length); $('bvStMedia').textContent = '0'; $('bvStAds').textContent = '0'; $('bvAds').textContent = '';
     showMedia(p); showAds(p); showTab();
     if (window.APP_MENU) { window.APP_MENU.mount(p, own, food(p), !!p.id && !fresh && !p.demo); }
-    $('bvOwner').hidden = !own; $('bvSecret').hidden = !own; $('bvPower').hidden = !own; $('bvManage').hidden = !own; $('bvAsOthers').hidden = !own;
+    $('bvOwner').hidden = !own; $('bvSecret').hidden = !own; $('bvPower').hidden = !own; $('bvManage').hidden = !own; $('bvSetBtn').hidden = !own; $('bvShareC').hidden = !own; $('bvEditP').hidden = !own; $('bvSet').hidden = true; $('bvSetBtn').classList.remove('news');
+    /* тот же шар Земли, что на личной странице */
+    var gl = $('bvGlobe'); if (window.APP_GLOBE) { if (!window.APP_GLOBE.mount(gl)) { gl.classList.add('flat'); } } else { gl.classList.add('flat'); }
     /* хозяину: что обязательно нужно исправить, чтобы страницу находили */
     var todo = $('bvTodo'); todo.textContent = ''; todo.hidden = true;
     if (own) {
@@ -516,15 +518,22 @@
     }
     /* рабочий номер страницы; хозяину страницы без номера — честная подсказка */
     $('bvNoNum').hidden = true;
-    if (window.APP_NUM && window.APP_NUM.placeShop) { window.APP_NUM.placeShop($('bvWhere').parentNode, real ? p.id : '', $('bvAddr'), function (has) { if (viewing === p && own && has === false) { $('bvNoNum').hidden = false; } }, { shop: { id: p.id, name: p.name, photo: /^https?:/.test(p.photo || '') ? p.photo : '' }, own: own }); }
-    if (own) { var w = power(p); $('bvBar').style.width = w.pct + '%'; $('bvPct').textContent = 'Заполнено на ' + w.pct + '%'; $('bvTip').textContent = w.tip; }
+    if (window.APP_NUM && window.APP_NUM.placeShop) { window.APP_NUM.placeShop($('bvWhere').parentNode, real ? p.id : '', $('bvAddr'), function (has) { if (viewing === p && own && has === false) { $('bvNoNum').hidden = false; $('bvSetBtn').classList.add('news'); } }, { shop: { id: p.id, name: p.name, photo: /^https?:/.test(p.photo || '') ? p.photo : '' }, own: own }); }
+    if (own) { var w = power(p); $('bvBar').style.width = w.pct + '%'; $('bvPct').textContent = 'Заполнено на ' + w.pct + '%'; $('bvTip').textContent = w.tip; $('bvPower').hidden = w.pct >= 100; }
     $('bvDel').textContent = 'Удалить страницу'; $('bvDel').removeAttribute('data-sure');
     if (window.APP_ME) { window.APP_ME.hide(); }
     $('biz').hidden = true; $('bizView').hidden = false; $('bizViewBody').scrollTop = 0; $('bvSpace').style.setProperty('--sy', '0px'); $('bvAct').classList.remove('dim');
     if (fresh) { toast('Страница создана. Заполните её до конца, чтобы вас выбирали чаще.'); }
   }
-  $('bizViewClose').addEventListener('click', function () { $('bizView').hidden = true; if (window.APP_ROOMS && window.APP_ROOMS.claim && window.APP_ROOMS.claim()) { return; } if (window.APP_COMM && window.APP_COMM.claim()) { return; } if (window.APP_FEED && window.APP_FEED.claim()) { return; } if (window.APP_ME) { window.APP_ME.open(); } });
-  $('bvEdit').addEventListener('click', function () { if (viewing) { start(viewing); } });
+  $('bizViewClose').addEventListener('click', function () { $('bizView').hidden = true; $('bvSet').hidden = true; globeBack(); if (window.APP_MENU) { window.APP_MENU.hide(); } if (window.APP_DINE) { window.APP_DINE.hide(); } if (window.APP_ROOMS && window.APP_ROOMS.claim && window.APP_ROOMS.claim()) { return; } if (window.APP_COMM && window.APP_COMM.claim()) { return; } if (window.APP_FEED && window.APP_FEED.claim()) { return; } if (window.APP_ME) { window.APP_ME.open(); } });
+  ['bvEdit', 'bvEditP', 'bvPower'].forEach(function (id) { $(id).addEventListener('click', function () { if (viewing) { start(viewing); } }); });
+  $('bvSetBtn').addEventListener('click', function () { $('bvSet').hidden = false; });
+  $('bvSetX').addEventListener('click', function () { $('bvSet').hidden = true; });
+  $('bvSet').addEventListener('click', function (e) { if (e.target === this || (e.target.closest && e.target.closest('#bvGetNum, #bvMyNums'))) { this.hidden = true; } });
+  $('bvShareC').addEventListener('click', function () { $('bvShare').click(); });
+  $('bvNumBtn').addEventListener('click', function () { var m = document.getElementById('bvMyNums'); if (m) { m.click(); } });
+  /* шар Земли один на всё приложение: закрыли страницу дела — возвращаем его личной странице */
+  function globeBack() { var g = document.getElementById('pfGlobe'); if (g && window.APP_GLOBE && $('bvGlobe').querySelector('canvas')) { window.APP_GLOBE.mount(g); } }
   var shopOf = function (p) { return { id: p.id, name: p.name, photo: /^https?:/.test(p.photo || '') ? p.photo : '' }; };
   $('bvCall').addEventListener('click', function () { if (!viewing || !window.APP_CALL) { return; } var no = $('bvCall')._no; if (no) { window.APP_CALL.refuse('shop_hours', null, shopOf(viewing), false, no.hours); return; } window.APP_CALL.to({ shop: shopOf(viewing) }, false); });
   Array.prototype.slice.call($('bvTabs').children).concat(Array.prototype.slice.call($('bvStats').children)).forEach(function (b) {
@@ -574,5 +583,5 @@
   };
   /* свои дела нужны и ленте (акции, погашение купонов), поэтому подгружаем их вскоре после запуска */
   window.setTimeout(function () { if (!loaded) { refresh(); } }, 1200);
-  window.APP_BIZ = { price: price, tab: function (name) { if (name) { vtab = name; } else if (vtab === 'menu' && !(window.APP_MENU && window.APP_MENU.count())) { vtab = 'items'; } showTab(); }, catBack: function () { if (!cat || cat.hidden) { return false; } catBack(); return true; }, hide: function () { $('bizView').hidden = true; if (window.APP_MENU) { window.APP_MENU.hide(); } if (window.APP_DINE) { window.APP_DINE.hide(); } }, view: function (p) { openView(p); }, start: function () { if (window.APP_ME) { window.APP_ME.hide(); } start(null); }, strip: strip, refresh: refresh, pages: function () { return pages.slice(); }, kinds: function () { return GROUPS; }, kindName: function (id) { return NAME[id] || ''; } };
+  window.APP_BIZ = { price: price, tab: function (name) { if (name) { vtab = name; } else if (vtab === 'menu' && !(window.APP_MENU && window.APP_MENU.count())) { vtab = 'items'; } showTab(); }, catBack: function () { if (!$('bvSet').hidden) { $('bvSet').hidden = true; return true; } if (!cat || cat.hidden) { return false; } catBack(); return true; }, hide: function () { $('bizView').hidden = true; $('bvSet').hidden = true; globeBack(); if (window.APP_MENU) { window.APP_MENU.hide(); } if (window.APP_DINE) { window.APP_DINE.hide(); } }, view: function (p) { openView(p); }, start: function () { if (window.APP_ME) { window.APP_ME.hide(); } start(null); }, strip: strip, refresh: refresh, pages: function () { return pages.slice(); }, kinds: function () { return GROUPS; }, kindName: function (id) { return NAME[id] || ''; } };
 }());

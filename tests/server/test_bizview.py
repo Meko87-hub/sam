@@ -30,7 +30,7 @@ try:
     d.setdefault('posts',[]).append({'id':'ad-v','author':bid,'created_at':'2026-12-24T01:00:00.000Z','hidden':False,'person':bid,'shop':'shop-v','topic':'food','body':'Плов на заказ к празднику','city':'Ашхабад','photo':'','pics':[],'sub':'Кафе и рестораны › Национальная кухня','title':'Плов на заказ','facts':[],'price':30,'cur':'TMT'})
     setdb(A,d); setdb(B,d); A.reload(); B.reload(); A.wait_for_timeout(1500)
     A.evaluate("s=>window.APP_BIZ.view(s)",shop); A.wait_for_timeout(1300)
-    ok('гость: открыта страница дела на фоне Земли, как личная', A.is_visible('#bizView') and A.is_visible('#bvSpace') and A.inner_text('#bvName')=='Кафе «Айна»' and 'Туркменистан, Ашхабад' in A.inner_text('#bvWhere'))
+    ok('гость: открыта страница дела на фоне Земли, как личная', A.is_visible('#bizView') and A.is_visible('#bvGlobe') and A.inner_text('#bvName')=='Кафе «Айна»' and 'Туркменистан, Ашхабад' in A.inner_text('#bvWhere'))
     r=A.locator('#bvAct').bounding_box(); n=A.locator('#bvName').bounding_box(); vp=A.viewport_size
     ok('две стеклянные кнопки справа, у имени: «Позвонить» и «Написать»', A.is_visible('#bvCall') and A.is_visible('#bvWrite') and r['x']+r['width']<=vp['width'] and r['x']>vp['width']*0.7 and A.locator('#bvAct .pf-rb').count()==2, str(r))
     cb=A.locator('#bvCall').bounding_box(); ok('кнопки удобны пальцу и не закрывают название', cb['width']>=48 and cb['height']>=48 and n['x']+n['width']<=r['x']+4, [cb,n,r])
@@ -52,9 +52,12 @@ try:
     A.evaluate("document.getElementById('bizViewBody').scrollTop=0"); A.click('#bvWrite'); A.wait_for_timeout(1200); ok('«Написать» открывает переписку', A.is_visible('#chText'))
     # хозяйка
     B.evaluate("window.APP_BIZ.view(window.APP_BIZ.pages().filter(function(p){return p.id==='shop-v'})[0])"); B.wait_for_timeout(1200)
-    ok('хозяйка: кнопок гостя нет, есть полоска заполнения, подпись и «Изменить страницу»', B.is_hidden('#bvAct') and B.is_hidden('#bvMain') and B.is_visible('#bvPower') and B.is_visible('#bvSecret') and B.is_visible('#bvEdit') and B.is_visible('#bvDel') and 'опубликована' in B.inner_text('#bvSecret'))
+    ok('хозяйка: кнопок гостя нет; полоска заполнения, «Изменить», карандаш у названия, угловые «Настройки» и «Поделиться»', B.is_hidden('#bvAct') and B.is_hidden('#bvMain') and B.is_visible('#bvPower') and B.is_visible('#bvEdit') and B.is_visible('#bvEditP') and B.is_visible('#bvSetBtn') and B.is_visible('#bvShareC') and B.is_hidden('#bvSet'))
+    B.click('#bvSetBtn'); B.wait_for_timeout(300)
+    ok('«Настройки»: подпись об опубликованной странице и «Удалить страницу»; «назад» закрывает', B.is_visible('#bvSet') and B.is_visible('#bvSecret') and 'опубликована' in B.inner_text('#bvSecret') and B.is_visible('#bvDel'))
+    B.evaluate("window.APP_NAV.back()"); B.wait_for_timeout(200); ok('окно настроек закрыто, страница на месте', B.is_hidden('#bvSet') and B.is_visible('#bizView'))
     mb=B.locator('#bvManage').bounding_box(); tb=B.locator('#bvTabs').bounding_box(); ab=B.locator('#bvAbout').bounding_box()
-    ok('управление собрано одним блоком наверху, ниже — «Так страницу видят другие» и сама страница', B.is_visible('#bvManage') and 'видите только вы' in B.inner_text('#bvManage') and B.is_visible('#bvAsOthers') and mb['y']+mb['height']<=ab['y'] and ab['y']<tb['y'] and B.locator('#bvManage #bvEdit').count()==1 and B.locator('#bvManage #bvCalls').count()==1)
+    ok('кнопки хозяина — в ряд под цифрами, выше вкладок, как на личной странице', B.is_visible('#bvManage') and mb['y']+mb['height']<=tb['y'] and B.locator('#bvManage #bvEdit').count()==1 and B.locator('#bvManage #bvCalls').count()==1 and B.evaluate("getComputedStyle(document.getElementById('bvName')).fontSize")>='34px')
     ok('место в каталоге выбрано — красных строк «Исправить» нет', B.is_hidden('#bvTodo'))
     d=D(B); [s for s in d['shops'] if s['id']=='shop-v'][0]['places']=[]; setdb(B,d); B.reload(); B.wait_for_timeout(1500)
     B.evaluate("window.APP_BIZ.view(window.APP_BIZ.pages().filter(function(p){return p.id==='shop-v'})[0])"); B.wait_for_timeout(1200)
