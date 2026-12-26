@@ -3496,3 +3496,33 @@ button.fd-cm-ava { position: relative; overflow: visible; } button.fd-cm-ava img
 .bz-set .bz-owner { justify-content: center; margin-top: 4px; }
 .bz-set .mn-card { padding-bottom: calc(118px + env(safe-area-inset-bottom)); }   /* нижняя кнопка не прячется под сферой СЭМ */
 @media (min-width: 700px) { .bz-set .mn-card { padding-bottom: 24px; } }
+
+/* ---------- «О заведении»: анкета ---------- */
+.vn-form { display: flex; flex-direction: column; gap: 16px; }
+.vn-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; } @media (max-width: 460px) { .vn-two { grid-template-columns: minmax(0, 1fr); } }
+.vn-f { display: flex; flex-direction: column; gap: 6px; } .vn-f span { font-size: 13.5px; font-weight: 600; color: #94A3B8; }
+.vn-form.nohall .vn-two { opacity: 0.4; }
+.vn-nohall { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 8px 14px; border-radius: 16px; border: 1px solid rgba(148,163,184,0.24); background: rgba(8,14,40,0.55); color: #CBD5E1; font: inherit; font-size: 14.5px; text-align: left; }
+.vn-nohall.on { border-color: rgba(34,197,94,0.6); color: #BBF7D0; } .vn-nohall.on .pv-sw { background: #22C55E; } .vn-nohall.on .pv-sw::after { transform: translateX(20px); }
+.vn-group { display: flex; flex-direction: column; gap: 10px; } .vn-group > b { font-size: 16px; }
+.vn-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.vn-chip { min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid rgba(148,163,184,0.28); background: rgba(8,14,40,0.55); color: #CBD5E1; font: inherit; font-size: 15px; font-weight: 500; font-style: normal; display: inline-flex; align-items: center; }
+.vn-chip.on { border-color: transparent; background: linear-gradient(135deg, #38BDF8, #6366F1); color: #fff; font-weight: 700; box-shadow: 0 6px 18px rgba(56,189,248,0.28); }
+.vn-chips.gold .vn-chip.on { background: linear-gradient(135deg, #FBBF24, #F97316); color: #1C1002; box-shadow: 0 6px 18px rgba(249,115,22,0.3); }
+.vn-chips.warm .vn-chip.on { background: linear-gradient(135deg, #FB7185, #F97316); color: #fff; box-shadow: 0 6px 18px rgba(251,113,133,0.28); }
+.vn-chips.green .vn-chip.on { background: linear-gradient(135deg, #22C55E, #0D9488); color: #fff; box-shadow: 0 6px 18px rgba(34,197,94,0.28); }
+.vn-price { display: flex; gap: 8px; max-width: 320px; } .vn-price input { flex: 1; min-width: 0; } .vn-price select { flex: 0 0 96px; width: 96px; }
+.bz-step.need .vn-two input { border-color: rgba(248,113,113,0.85); box-shadow: 0 0 0 3px rgba(248,113,113,0.14); }
+/* ---------- «О заведении»: карточка на странице ---------- */
+.vn-card { display: flex; flex-direction: column; gap: 14px; padding: 16px; border-radius: 24px; border: 1px solid rgba(251,191,36,0.3); background: linear-gradient(160deg, rgba(40,28,6,0.55), rgba(4,9,28,0.8) 55%); animation: rise 0.4s ease-out both; }
+.vn-card[hidden] { display: none; }
+.vn-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 10px; }
+.vn-tile { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 14px 8px 12px; border-radius: 18px; border: 1px solid rgba(251,191,36,0.28); background: rgba(8,14,40,0.6); text-align: center; }
+.vn-tile b { font-size: 24px; line-height: 1.15; color: #FDE68A; font-variant-numeric: tabular-nums; } .vn-tile span { font-size: 12.5px; color: #CBD5E1; }
+.vn-vgroup { display: flex; flex-direction: column; gap: 8px; } .vn-cap { font-size: 12.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #94A3B8; }
+.vn-chips.view .vn-chip { min-height: 34px; padding: 0 13px; font-size: 14px; font-weight: 600; box-shadow: none; background: rgba(56,189,248,0.16); border: 1px solid rgba(56,189,248,0.38); color: #BAE6FD; }
+.vn-chips.view.gold .vn-chip { background: rgba(251,191,36,0.16); border-color: rgba(251,191,36,0.45); color: #FDE68A; }
+.vn-chips.view.warm .vn-chip { background: rgba(251,113,133,0.14); border-color: rgba(251,113,133,0.4); color: #FECDD3; }
+.vn-chips.view.green .vn-chip { background: rgba(34,197,94,0.14); border-color: rgba(34,197,94,0.4); color: #BBF7D0; }
+.vn-chips.view .vn-chip.on { box-shadow: none !important; }
+.vn-tile b.long { font-size: 19px; line-height: 1.25; }

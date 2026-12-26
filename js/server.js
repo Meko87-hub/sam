@@ -633,6 +633,9 @@
     dineBadge: function () { return rpcN('dine_badge', {}); },
     /* уведомление на телефон: заведению — о новом заказе, гостю — об ответе */
     dineNotify: function (id) { if (make() && id) { ready().then(function () { return client.functions.invoke('notify', { body: { dine: id } }); }).catch(function () {}); } },
+    /* «О заведении» (файл 62) */
+    shopVenue: function (shop) { return rpcN('shop_venue_get', { s: shop }); },
+    shopVenueSet: function (shop, d) { return rpcN('shop_venue_set', { s: shop, d: d }); },
     shopMediaUrl: function (path) { return path ? client.storage.from('shops').getPublicUrl(path).data.publicUrl : ''; },
     roomSet: function (id, d) { return rpcN('room_set', { r: id, re: 'reacts' in d ? d.reacts : null, wa: 'write_all' in d ? d.write_all : null, ma: 'media_all' in d ? d.media_all : null, sg: 'sign' in d ? d.sign : null }); },
     roomPeople: function (id, what, q, skip) { return rpcN('room_people', { r: id, what: what || 'all', q: q || '', skip: skip || 0 }).then(function (d) { return d || []; }); },

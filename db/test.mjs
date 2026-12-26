@@ -1556,10 +1556,30 @@ ok('удаление учётной записи убирает и каналы 
   ok('оценка: через 7 дней изменить нельзя', /уже нельзя/.test((await q(G,`select public.dine_rate($1,1,'')`,[b1])).error || ''));
   await q(U,`delete from public.shops where id=$1`,[S]);
 }
+// ---------- 62: «О заведении» ----------
+{
+  const m62 = fs.readFileSync('62-shop-venue.txt','utf8').replace(/notify[^;]*;/,'');
+  await db.exec(m62); await db.exec(m62);
+  const U = (await db.query(`select owner from public.shops order by created_at limit 1`)).rows[0].owner;
+  const G = (await db.query(`select id from public.people where id <> $1 limit 1`,[U])).rows[0].id;
+  const S = (await q(U,`insert into public.shops (name, kind, city) values ('Ресторан 62','cafe','Ашхабад') returning id`)).rows[0].id;
+  const set = (u, d) => q(u,`select public.shop_venue_set($1,$2::jsonb) v`,[S,JSON.stringify(d)]);
+  ok('заведение: пока сведений нет — пусто', (await q(G,`select public.shop_venue_get($1) v`,[S])).rows[0].v === null);
+  const r = await set(U,{ seats: 120, banquet: 200, events: ['wedding','memorial','sadaka','wedding','ПЛОХОЙ код','x'.repeat(30)], feats: ['parking','prayer'], cuisine: ['turkmen'], extra: ['halal'], chk: 2, bprice: 150, bcur: 'tmt' });
+  const v = r.rows?.[0]?.v;
+  ok('заведение: записано — места, банкет, коды без повторов и мусора, валюта', v && v.seats === 120 && v.banquet === 200 && JSON.stringify([...v.events].sort()) === JSON.stringify(['memorial','sadaka','wedding']) && v.feats.length === 2 && v.chk === 2 && v.bprice === 150 && v.bcur === 'TMT', r.error || JSON.stringify(v));
+  ok('заведение: гость видит сведения', (await q(G,`select public.shop_venue_get($1) v`,[S])).rows[0].v.seats === 120);
+  ok('заведение: чужой не запишет; проверки чисел', /не найдена/.test((await set(G,{ seats: 5 })).error || '') && /мест/.test((await set(U,{ seats: 9000 })).error || '') && /уровень цен/.test((await set(U,{ seats: 10, chk: 7 })).error || ''));
+  const n = (await set(U,{ nohall: true, seats: 50, banquet: 60, cuisine: ['bakery'] })).rows[0].v;
+  ok('заведение: «нет зала» обнуляет места; повторная запись заменяет прежнюю', n.nohall === true && n.seats === 0 && n.banquet === 0 && n.events.length === 0 && JSON.stringify(n.cuisine) === JSON.stringify(['bakery']));
+  ok('заведение: напрямую в таблицу никто не пишет', !!(await q(U,`update public.shop_venue set seats = 1`)).error);
+  await q(U,`delete from public.shops where id=$1`,[S]);
+  ok('заведение: страница удалена — сведения удалены', (await db.query(`select count(*)::int n from public.shop_venue where shop=$1`,[S])).rows[0].n === 0);
+}
 // ---------- 00: проверочный запрос ----------
 const chkSql = fs.readFileSync('00-check.txt','utf8');
 const c1 = (await db.query(chkSql)).rows;
-ok('проверка: 61 файлов, все выполнены', c1.length === 61 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
+ok('проверка: 62 файлов, все выполнены', c1.length === 62 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
 await db.exec(`drop function public.terms_mine(); drop function public.wallet_me(); drop function public.wallet_move(uuid,numeric,text,text); drop function public.topup_request(numeric,text); drop function public.topup_cancel(bigint); drop function public.topup_paid(bigint,boolean); drop function public.boost_pay_wallet(uuid); drop function public.wallet_total(); drop table public.topups, public.wallet_tx, public.wallets cascade;`);
 const c2 = (await db.query(chkSql)).rows;
 ok('проверка видит пропуски: 21 не полностью, 20 не выполнен', c2.find(r => r['файл'] === 'файл 21')['итог'].startsWith('⚠️') && c2.find(r => r['файл'] === 'файл 21')['чего не хватает'] === 'terms_mine' && c2.find(r => r['файл'] === 'файл 20')['итог'].startsWith('❌'), JSON.stringify(c2.slice(-2)));

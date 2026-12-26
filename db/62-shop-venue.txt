@@ -1,0 +1,73 @@
+-- СЭМ: «О заведении» для страниц еды — кафе, ресторанов, кофеен и других.
+-- Хозяин отмечает: сколько посадочных мест, какие мероприятия проводит (свадьба, день рождения, поминки, садака и другие),
+-- удобства (кабинки, парковка, намазхана…), кухню, уровень цен и цену банкета на гостя.
+-- Гости видят это на странице; дальше по этим отметкам будет работать поиск («ресторан на 200 мест для свадьбы»).
+-- Отметки хранятся короткими словами-кодами: «wedding», «parking». Названия показывает приложение.
+-- Сведения указывает само заведение — приложение их не проверяет.
+-- Выполнять после файла 61. Можно запускать повторно.
+
+create table if not exists public.shop_venue (
+  shop uuid primary key references public.shops (id) on delete cascade,
+  updated_at timestamptz not null default now(),
+  nohall boolean not null default false,
+  seats integer not null default 0 check (seats between 0 and 5000),
+  banquet integer not null default 0 check (banquet between 0 and 5000),
+  events text[] not null default '{}',
+  feats text[] not null default '{}',
+  cuisine text[] not null default '{}',
+  extra text[] not null default '{}',
+  chk smallint not null default 0 check (chk between 0 and 3),
+  bprice integer not null default 0 check (bprice between 0 and 9999999),
+  bcur text not null default 'TMT' check (bcur ~ '^[A-Z]{3}$')
+);
+create index if not exists shop_venue_events on public.shop_venue using gin (events);
+create index if not exists shop_venue_feats on public.shop_venue using gin (feats);
+create index if not exists shop_venue_cuisine on public.shop_venue using gin (cuisine);
+alter table public.shop_venue enable row level security;
+revoke all on public.shop_venue from anon, authenticated;
+
+-- список кодов из запроса: только короткие латинские слова, без повторов, не больше 20
+create or replace function public.venue_codes(j jsonb) returns text[]
+language sql immutable as $$
+  select coalesce(array_agg(distinct v), '{}') from (
+    select v from jsonb_array_elements_text(case when jsonb_typeof(j) = 'array' then j else '[]'::jsonb end) v where v ~ '^[a-z0-9_]{1,24}$' limit 20) t;
+$$;
+
+create or replace function public.shop_venue_json(v public.shop_venue) returns jsonb
+language sql immutable as $$
+  select jsonb_build_object('nohall', v.nohall, 'seats', v.seats, 'banquet', v.banquet, 'events', to_jsonb(v.events), 'feats', to_jsonb(v.feats),
+    'cuisine', to_jsonb(v.cuisine), 'extra', to_jsonb(v.extra), 'chk', v.chk, 'bprice', v.bprice, 'bcur', v.bcur);
+$$;
+
+-- Сведения о заведении: видят все, кто вошёл
+create or replace function public.shop_venue_get(s uuid) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select public.shop_venue_json(v) from public.shop_venue v where v.shop = s;
+$$;
+
+-- Хозяин записывает сведения
+create or replace function public.shop_venue_set(s uuid, d jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare v public.shop_venue; nh boolean := coalesce((d->>'nohall')::boolean, false);
+  se integer := coalesce(nullif(d->>'seats', '')::integer, 0); ba integer := coalesce(nullif(d->>'banquet', '')::integer, 0);
+  ck integer := coalesce(nullif(d->>'chk', '')::integer, 0); bp integer := coalesce(nullif(d->>'bprice', '')::integer, 0); bc text := upper(coalesce(nullif(btrim(d->>'bcur'), ''), 'TMT'));
+begin
+  if not exists (select 1 from public.shops where id = s and owner = auth.uid()) then raise exception 'Страница не найдена.'; end if;
+  if se < 0 or se > 5000 then raise exception 'Посадочных мест: от 0 до 5000.'; end if;
+  if ba < 0 or ba > 5000 then raise exception 'Гостей на банкете: от 0 до 5000.'; end if;
+  if ck < 0 or ck > 3 then raise exception 'Проверьте уровень цен.'; end if;
+  if bp < 0 or bp > 9999999 then raise exception 'Проверьте цену банкета.'; end if;
+  if bc !~ '^[A-Z]{3}$' then raise exception 'Проверьте валюту.'; end if;
+  if nh then se := 0; ba := 0; end if;
+  insert into public.shop_venue (shop, nohall, seats, banquet, events, feats, cuisine, extra, chk, bprice, bcur)
+    values (s, nh, se, ba, public.venue_codes(d->'events'), public.venue_codes(d->'feats'), public.venue_codes(d->'cuisine'), public.venue_codes(d->'extra'), ck, bp, bc)
+  on conflict (shop) do update set updated_at = now(), nohall = excluded.nohall, seats = excluded.seats, banquet = excluded.banquet, events = excluded.events,
+    feats = excluded.feats, cuisine = excluded.cuisine, extra = excluded.extra, chk = excluded.chk, bprice = excluded.bprice, bcur = excluded.bcur
+  returning * into v;
+  return public.shop_venue_json(v);
+end $$;
+
+revoke all on function public.venue_codes(jsonb), public.shop_venue_json(public.shop_venue), public.shop_venue_get(uuid), public.shop_venue_set(uuid, jsonb) from public, anon, authenticated;
+grant execute on function public.shop_venue_get(uuid), public.shop_venue_set(uuid, jsonb) to authenticated;
+
+notify pgrst, 'reload schema';

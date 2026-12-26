@@ -88,7 +88,7 @@
     $('bizCity').value = draft.city; $('bizArea').value = draft.area; $('bizName').value = draft.name; $('bizAbout').value = draft.about; $('bizHours').value = draft.hours;
     $('bizTitle').textContent = page ? 'Изменить страницу' : 'Моё дело';
     if (window.APP_ME) { window.APP_ME.hide(); }
-    $('bizView').hidden = true; $('biz').hidden = false; draw(); $('bizBody').scrollTop = 0;
+    $('bizView').hidden = true; $('biz').hidden = false; draw(); venueStep(); $('bizBody').scrollTop = 0;
   }
   /* Одна анкета: все блоки на одной странице. Чего не хватает — подсвечивается при нажатии «Опубликовать». */
   var choosing = true, media = [], queue = [], gone = [];
@@ -98,20 +98,22 @@
     if (!draft.kind) { l.push(['bzKind', 'Выберите, чем вы занимаетесь.', 'bizFind']); }
     else if (catOn() && !draft.places.length) { l.push(['bzKind', 'Выберите, где показывать страницу в каталоге.', 'bizPlacesBtn']); }
     if (!draft.items.length) { l.push(['bzItems', 'Добавьте хотя бы одну услугу или товар.', 'bizItem']); }
+    if (window.APP_VENUE && draft.kind && window.APP_VENUE.need()) { l.push(['bzVenue', window.APP_VENUE.need(), 'vnSeats']); }
     if (!draft.country) { l.push(['bzWhere', 'Выберите страну из списка.', 'bizCountry']); }
     else if (draft.city.trim().length < 2) { l.push(['bzWhere', 'Укажите город.', 'bizCity']); }
     return l;
   }
   function valid() { return !lacks().length; }
   function unmark() { Array.prototype.slice.call($('biz').querySelectorAll('.bz-step.need')).forEach(function (n) { n.classList.remove('need'); }); }
-  function progress() { if (!busy) { $('bizSub').textContent = 'Одна анкета · заполнено ' + (4 - lacks().length) + ' из 4'; $('bizNext').disabled = false; } }
+  function progress() { if (!busy) { var all = 4 + ($('bzVenue') && !$('bzVenue').hidden ? 1 : 0); $('bizSub').textContent = 'Одна анкета · заполнено ' + (all - lacks().length) + ' из ' + all; $('bizNext').disabled = false; } }
   function draw() {
     $('bizNext').textContent = cur ? 'Сохранить' : 'Опубликовать страницу'; $('bizNext').disabled = busy;
     drawKinds(); drawPlaces(); drawItems(); drawPic(); drawMedia(); progress();
     $('bizItemsHint').textContent = 'Добавьте услуги или товары, хотя бы одну строку. Цену можно не указывать.';
     Array.prototype.slice.call($('bizMode').children).forEach(function (b) { var on = b.getAttribute('data-mode') === draft.mode; b.classList.toggle('on', on); b.setAttribute('aria-checked', on ? 'true' : 'false'); });
   }
-  function pickKind(id) { draft.kind = id; choosing = false; group = null; $('bizFind').value = ''; info(''); $('bzKind').classList.remove('need'); drawKinds(); drawPlaces(); progress(); }
+  function venueStep() { if (window.APP_VENUE) { window.APP_VENUE.form(!!draft.kind && food(draft), cur ? cur.id : null); } }
+  function pickKind(id) { draft.kind = id; choosing = false; group = null; $('bizFind').value = ''; info(''); $('bzKind').classList.remove('need'); drawKinds(); drawPlaces(); venueStep(); progress(); }
   /* ---------- место в каталоге: до трёх подразделов ---------- */
   var PMAX = 3;
   function catalog() { return window.APP_COMM && window.APP_COMM.groups ? window.APP_COMM.groups() : []; }
@@ -304,7 +306,7 @@
       if (cur) { pages[pages.indexOf(cur)] = d; } else { pages.push(d); }
       var lost = SRV.hasAddress && !SRV.hasAddress() && (d.street || d.mark || typeof d.lat === 'number');
       var fresh = !cur; keep(); if (window.APP_COMM && window.APP_COMM.fresh) { window.APP_COMM.fresh(); }
-      return sendMedia(id).then(function () { busy = false; $('biz').hidden = true; openView(d, fresh); if (lost) { toast('Страница сохранена. Улица, ориентир и точка сохранятся после обновления базы.'); } });
+      return (window.APP_VENUE ? window.APP_VENUE.save(id).catch(function () { toast('Страница сохранена, но сведения о заведении не записались. Откройте «Изменить» и сохраните ещё раз.'); }) : Promise.resolve()).then(function () { return sendMedia(id); }).then(function () { busy = false; $('biz').hidden = true; openView(d, fresh); if (lost) { toast('Страница сохранена. Улица, ориентир и точка сохранятся после обновления базы.'); } });
     }).catch(function (e) {
       busy = false; draw();
       var why = String((e && e.message) || '') + ' ' + String((e && e.code) || '');
@@ -490,6 +492,7 @@
     vtab = 'items'; vads = null; $('bvStItems').textContent = String((p.items || []).length); $('bvStMedia').textContent = '0'; $('bvStAds').textContent = '0'; $('bvAds').textContent = '';
     showMedia(p); showAds(p); showTab();
     if (window.APP_MENU) { window.APP_MENU.mount(p, own, food(p), !!p.id && !fresh && !p.demo); }
+    if (window.APP_VENUE) { window.APP_VENUE.view(p, food(p), !!p.id && !p.demo); }
     $('bvOwner').hidden = !own; $('bvSecret').hidden = !own; $('bvPower').hidden = !own; $('bvManage').hidden = !own; $('bvSetBtn').hidden = !own; $('bvShareC').hidden = !own; $('bvEditP').hidden = !own; $('bvSet').hidden = true; $('bvSetBtn').classList.remove('news');
     /* тот же шар Земли, что на личной странице */
     var gl = $('bvGlobe'); if (window.APP_GLOBE) { if (!window.APP_GLOBE.mount(gl)) { gl.classList.add('flat'); } } else { gl.classList.add('flat'); }
@@ -583,5 +586,5 @@
   };
   /* свои дела нужны и ленте (акции, погашение купонов), поэтому подгружаем их вскоре после запуска */
   window.setTimeout(function () { if (!loaded) { refresh(); } }, 1200);
-  window.APP_BIZ = { price: price, tab: function (name) { if (name) { vtab = name; } else if (vtab === 'menu' && !(window.APP_MENU && window.APP_MENU.count())) { vtab = 'items'; } showTab(); }, catBack: function () { if (!$('bvSet').hidden) { $('bvSet').hidden = true; return true; } if (!cat || cat.hidden) { return false; } catBack(); return true; }, hide: function () { $('bizView').hidden = true; $('bvSet').hidden = true; globeBack(); if (window.APP_MENU) { window.APP_MENU.hide(); } if (window.APP_DINE) { window.APP_DINE.hide(); } }, view: function (p) { openView(p); }, start: function () { if (window.APP_ME) { window.APP_ME.hide(); } start(null); }, strip: strip, refresh: refresh, pages: function () { return pages.slice(); }, kinds: function () { return GROUPS; }, kindName: function (id) { return NAME[id] || ''; } };
+  window.APP_BIZ = { price: price, progress: function () { if (draft) { progress(); } }, tab: function (name) { if (name) { vtab = name; } else if (vtab === 'menu' && !(window.APP_MENU && window.APP_MENU.count())) { vtab = 'items'; } showTab(); }, catBack: function () { if (!$('bvSet').hidden) { $('bvSet').hidden = true; return true; } if (!cat || cat.hidden) { return false; } catBack(); return true; }, hide: function () { $('bizView').hidden = true; $('bvSet').hidden = true; globeBack(); if (window.APP_MENU) { window.APP_MENU.hide(); } if (window.APP_DINE) { window.APP_DINE.hide(); } }, view: function (p) { openView(p); }, start: function () { if (window.APP_ME) { window.APP_ME.hide(); } start(null); }, strip: strip, refresh: refresh, pages: function () { return pages.slice(); }, kinds: function () { return GROUPS; }, kindName: function (id) { return NAME[id] || ''; } };
 }());

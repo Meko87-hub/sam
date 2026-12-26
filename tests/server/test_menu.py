@@ -27,6 +27,7 @@ try:
         if A.is_visible('#bizName'): break
         A.click('#bizNext'); A.wait_for_timeout(300)
     A.fill('#bizName','Чайхана Ак Ёл')
+    if A.is_visible('#vnSeats'): A.fill('#vnSeats','40')
     for _ in range(8):
         if A.is_visible('#bizView'): break
         if A.is_visible('#bizItem') and A.locator('#bizItems > *').count()==0: A.fill('#bizItem','Бизнес-ланч'); A.fill('#bizPrice','60'); A.click('#bizAdd')
