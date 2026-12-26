@@ -63,7 +63,7 @@
   /* ---------- загрузка ---------- */
   function sync() {
     has = menu.items.length > 0;
-    var tab = $('bvTabMenu'); if (tab) { tab.hidden = !has; } var tabs = $('bvTabs'); if (tabs) { tabs.classList.toggle('four', has); var it = tabs.querySelector('[data-tab="items"]'), md = tabs.querySelector('[data-tab="media"]'); if (it) { it.textContent = has ? 'Услуги' : 'Услуги и цены'; } if (md) { md.textContent = has ? 'Фото' : 'Фото и видео'; } }
+    var tab = $('bvTabMenu'); if (tab) { tab.hidden = !has; } var tabs = $('bvTabs'); if (tabs) { tabs.classList.toggle('four', has); var it = tabs.querySelector('[data-tab="items"]'), md = tabs.querySelector('[data-tab="media"]'); if (it) { it.textContent = isFood ? 'Фирменное' : (has ? 'Услуги' : 'Услуги и цены'); } if (md) { md.textContent = has ? 'Фото' : 'Фото и видео'; } }
     var btn = $('bvMenuBtn'); if (btn) { $('bvMenuV').textContent = has ? many(menu.items.length, 'позиция', 'позиции', 'позиций') : 'Создать'; }
     drawView();
   }

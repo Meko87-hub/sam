@@ -1713,9 +1713,19 @@ await db.exec(fs.readFileSync('68-ad-photo.txt','utf8'));
   ok('объявление с фото публикуется', !e2.error && e2.rows.length === 1, e2.error || '');
 }
 
+// ---- файл 69: пять мест в каталоге
+await db.exec(fs.readFileSync('69-places-five.txt','utf8'));
+{
+  const sh = (await db.query(`select id, owner from public.shops limit 1`)).rows[0];
+  const five = await q(sh.owner,`update public.shops set places = array['a:1','a:2','a:3','a:4','a:5'] where id = $1`,[sh.id]);
+  const six = await q(sh.owner,`update public.shops set places = array['a:1','a:2','a:3','a:4','a:5','a:6'] where id = $1`,[sh.id]);
+  ok('страница принимает пять мест в каталоге, шестое — нет', !five.error && /shops_places_ok/.test(six.error || ''), (five.error || '') + ' | ' + (six.error || 'шесть прошло'));
+  await q(sh.owner,`update public.shops set places = '{}' where id = $1`,[sh.id]);
+}
+
 const chkSql = fs.readFileSync('00-check.txt','utf8');
 const c1 = (await db.query(chkSql)).rows;
-ok('проверка: 68 файлов, все выполнены', c1.length === 68 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
+ok('проверка: 69 файлов, все выполнены', c1.length === 69 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
 await db.exec(`drop function public.terms_mine(); drop function public.wallet_me(); drop function public.wallet_move(uuid,numeric,text,text); drop function public.topup_request(numeric,text); drop function public.topup_cancel(bigint); drop function public.topup_paid(bigint,boolean); drop function public.boost_pay_wallet(uuid); drop function public.wallet_total(); drop table public.topups, public.wallet_tx, public.wallets cascade;`);
 const c2 = (await db.query(chkSql)).rows;
 ok('проверка видит пропуски: 21 не полностью, 20 не выполнен', c2.find(r => r['файл'] === 'файл 21')['итог'].startsWith('⚠️') && c2.find(r => r['файл'] === 'файл 21')['чего не хватает'] === 'terms_mine' && c2.find(r => r['файл'] === 'файл 20')['итог'].startsWith('❌'), JSON.stringify(c2.slice(-2)));

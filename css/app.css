@@ -3677,3 +3677,17 @@ button.fd-cm-ava { position: relative; overflow: visible; } button.fd-cm-ava img
 .bzp .bz-about { text-align: center; font-size: 14.5px; color: #CBD5E1; }
 /* на планшете всё содержимое — в одной ровной колонке, а не во всю ширину */
 @media (min-width: 640px) { .bzp .bz-view > .bz-about, .bzp .bz-view > .vn-card, .bzp .bz-view > .bz-tabs, .bzp .bz-view > .bz-list, .bzp .bz-view > .bz-gal, .bzp .bz-view > .bz-ads, .bzp .bz-view > .mn-view, .bzp .bz-view > .d-empty, .bzp .bz-view > .bz-todo { width: 100%; max-width: 620px; margin-left: auto; margin-right: auto; } }
+
+/* ---------- анкета дела: плотнее и чище (26.12) ---------- */
+#biz .bz-step { padding: 16px 16px 18px; border-radius: 22px; } #biz .bz-step h3 { font-size: 18px; } #biz .bz-step h3 i { width: 26px; height: 26px; font-size: 13.5px; }
+#biz .bz-hint { font-size: 13.5px; line-height: 1.4; color: #94A3B8; }
+#biz .bz-in { min-height: 48px; padding: 10px 14px; border-radius: 14px; font-size: 16px; }
+/* выбранные места в каталоге — компактные строки в два столбца на широком экране */
+#bizPlaces { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
+#bizPlaces .bz-place { min-height: 50px; padding: 6px 6px 6px 12px; border-radius: 14px; margin: 0; }
+#bizPlaces .bz-place-t b { font-size: 14.5px; } #bizPlaces .bz-place-t span { font-size: 12px; }
+#bizPlaces .bz-item-x { width: 36px; height: 36px; }
+/* значки «О заведении» мельче: больше видно на одном экране */
+#vnForm .vn-chip { min-height: 38px; padding: 0 13px; font-size: 14px; border-radius: 19px; } #vnForm .vn-chips { gap: 7px; }
+#vnForm .vn-cap, #vnForm h4 { font-size: 14px; margin-top: 6px; }
+#biz .bz-item { min-height: 46px; border-radius: 14px; }

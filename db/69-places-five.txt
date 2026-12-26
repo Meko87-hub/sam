@@ -1,0 +1,16 @@
+-- СЭМ, файл 69: страница дела может стоять на пяти полках каталога вместо трёх.
+-- Что меняет: только предел в проверке. Уже выбранные места остаются как есть.
+-- Выполнять после файла 68. Можно выполнять повторно.
+
+alter table public.shops drop constraint if exists shops_places_ok;
+alter table public.shops add constraint shops_places_ok check (
+  coalesce(array_length(places, 1), 0) <= 5 and char_length(array_to_string(places, '|')) <= 700);
+
+-- сколько мест разрешено: по этой отметке проверка базы видит, что файл выполнен
+create or replace function public.shop_places_max() returns integer language sql immutable as $$ select 5 $$;
+revoke all on function public.shop_places_max() from public, anon;
+grant execute on function public.shop_places_max() to authenticated;
+
+notify pgrst, 'reload schema';
+
+select 'Файл 69 выполнен: до пяти мест в каталоге' as итог;

@@ -97,7 +97,7 @@
     if (draft.name.trim().length < 2) { l.push(['bzName', 'Напишите название: по нему вас запомнят.', 'bizName']); }
     if (!draft.kind) { l.push(['bzKind', 'Выберите, чем вы занимаетесь.', 'bizFind']); }
     else if (catOn() && !draft.places.length) { l.push(['bzKind', 'Выберите, где показывать страницу в каталоге.', 'bizPlacesBtn']); }
-    if (!draft.items.length) { l.push(['bzItems', 'Добавьте хотя бы одну услугу или товар.', 'bizItem']); }
+    if (!draft.items.length) { l.push(['bzItems', food(draft) ? 'Добавьте хотя бы одно фирменное блюдо.' : 'Добавьте хотя бы одну услугу или товар.', 'bizItem']); }
     if (window.APP_VENUE && draft.kind && window.APP_VENUE.need()) { l.push(['bzVenue', window.APP_VENUE.need(), 'vnSeats']); }
     if (!draft.country) { l.push(['bzWhere', 'Выберите страну из списка.', 'bizCountry']); }
     else if (draft.city.trim().length < 2) { l.push(['bzWhere', 'Укажите город.', 'bizCity']); }
@@ -109,13 +109,13 @@
   function draw() {
     $('bizNext').textContent = cur ? 'Сохранить' : 'Опубликовать страницу'; $('bizNext').disabled = busy;
     drawKinds(); drawPlaces(); drawItems(); drawPic(); drawMedia(); progress();
-    $('bizItemsHint').textContent = 'Добавьте услуги или товары, хотя бы одну строку. Цену можно не указывать.';
+    offerText();
     Array.prototype.slice.call($('bizMode').children).forEach(function (b) { var on = b.getAttribute('data-mode') === draft.mode; b.classList.toggle('on', on); b.setAttribute('aria-checked', on ? 'true' : 'false'); });
   }
   function venueStep() { if (window.APP_VENUE) { window.APP_VENUE.form(!!draft.kind && food(draft), cur ? cur.id : null); } }
   function pickKind(id) { draft.kind = id; choosing = false; group = null; $('bizFind').value = ''; info(''); $('bzKind').classList.remove('need'); drawKinds(); drawPlaces(); venueStep(); progress(); }
-  /* ---------- место в каталоге: до трёх подразделов ---------- */
-  var PMAX = 3;
+  /* ---------- место в каталоге: до пяти подразделов (файл базы 69; до него сервер принимает три) ---------- */
+  var PMAX = 5;
   function catalog() { return window.APP_COMM && window.APP_COMM.groups ? window.APP_COMM.groups() : []; }
   function catOn() { return catalog().length > 0 && !!window.APP_COMM.placeKey && (!SRV || !SRV.hasPlaces || SRV.hasPlaces()); }
   function leaves() { var out = []; catalog().forEach(function (g) { g.s.forEach(function (c) { if (!c.u.length) { out.push({ key: window.APP_COMM.placeKey(c), g: g, c: c, u: null, kinds: c.kinds }); } c.u.forEach(function (u) { out.push({ key: window.APP_COMM.placeKey(c, u), g: g, c: c, u: u, kinds: u.kinds }); }); }); }); return out; }
@@ -123,11 +123,28 @@
   function placeName(key) { var p = String(key).split(':'), rest = p.slice(1).join(':').split(' › '), g = catalog().filter(function (x) { return x.id === p[0]; })[0]; return { top: (g ? g.n + ' › ' : '') + rest[0], leaf: rest[1] || rest[0] }; }
   function togglePlace(key) {
     var i = draft.places.indexOf(key);
-    if (i >= 0) { draft.places.splice(i, 1); } else { if (draft.places.length >= PMAX) { toast('Не больше трёх мест. Сначала уберите одно.'); return false; } draft.places.push(key); }
+    if (i >= 0) { draft.places.splice(i, 1); } else { if (draft.places.length >= PMAX) { toast('Не больше пяти мест. Сначала уберите одно.'); return false; } draft.places.push(key); }
     $('bzKind').classList.remove('need'); info(''); drawPlaces(); progress(); return true;
   }
+  /* третий шаг анкеты говорит на языке дела: у кафе — фирменные блюда, у мастера — услуги, у магазина — товары */
+  var OFFER = [
+    [/стриж|парикмах|барбер|салон|маникюр|космет|красот|визаж|массаж|бров|ресниц/i, 'Ваши услуги', 'стрижка мужская'],
+    [/авто|шино|мойк|сто\b|кузов|эвакуатор/i, 'Ваши услуги', 'замена масла'],
+    [/сантех|электрик|ремонт|мастер|уборк|клининг|строит|отделк|мебел/i, 'Ваши услуги', 'замена смесителя'],
+    [/репетитор|курс|школ|обучен|тренер|секци/i, 'Ваши занятия', 'урок английского, 60 минут'],
+    [/врач|клиник|стомат|аптек|мед/i, 'Ваши услуги', 'приём терапевта'],
+    [/магазин|товар|одежд|обув|цвет|подар|техник|продукт|маркет|бутик/i, 'Ваши товары', 'букет из 15 роз'],
+    [/фото|видео|ведущ|аниматор|музык|декор|праздник/i, 'Ваши услуги', 'фотосъёмка, 1 час']
+  ];
+  function offerText() {
+    if (!draft) { return; } var isF = food(draft), title = 'Что вы предлагаете?', ph = 'консультация', hint = 'Добавьте услуги или товары, хотя бы одну строку. Цену можно не указывать.', k = draft.kind || '', i;
+    var kn = ''; GROUPS.forEach(function (g) { g.kinds.forEach(function (x) { if (x.id === k) { kn = g.name + ' ' + x.name; } }); }); kn = kn + ' ' + (draft.places || []).join(' ');
+    if (isF) { title = 'Фирменные блюда'; ph = 'плов с бараниной'; hint = 'Назовите 3–5 блюд, ради которых к вам приходят: гость увидит их первыми. Всё меню добавите после публикации кнопкой «Меню».'; }
+    else { for (i = 0; i < OFFER.length; i += 1) { if (OFFER[i][0].test(kn)) { title = OFFER[i][1]; ph = OFFER[i][2]; hint = 'Добавьте главное, хотя бы одну строку: по этим словам вас находят в поиске. Цену можно не указывать.'; break; } } }
+    $('bizItemsTitle').textContent = title; $('bizItem').placeholder = 'Например: ' + ph; $('bizItemsHint').textContent = hint; $('bizItem').setAttribute('aria-label', isF ? 'Блюдо' : 'Услуга или товар');
+  }
   function drawPlaces() {
-    var box = $('bizPlacesBox'); box.hidden = !catOn() || !draft.kind; if (box.hidden) { return; }
+    offerText(); var box = $('bizPlacesBox'); box.hidden = !catOn() || !draft.kind; if (box.hidden) { return; }
     var list = $('bizPlaces'), sug = $('bizPlacesSug'); list.textContent = ''; sug.textContent = '';
     draft.places.forEach(function (k) {
       var n = placeName(k), r = el('div', 'bz-place'); var t = el('span', 'bz-place-t'); t.appendChild(el('b', '', n.leaf)); t.appendChild(el('span', '', n.top)); r.appendChild(t);
@@ -310,7 +327,8 @@
     }).catch(function (e) {
       busy = false; draw();
       var why = String((e && e.message) || '') + ' ' + String((e && e.code) || '');
-      if (/shops_limit|P0001/.test(why)) { info('У вас уже три страницы для работы. Удалите одну, чтобы создать новую.', true); }
+      if (/shops_places_ok/.test(why)) { info('Сервер пока принимает три места в каталоге. Выполните в базе файл «69 — пять мест в каталоге» или уберите лишние места.', true); }
+      else if (/shops_limit|P0001/.test(why)) { info('У вас уже три страницы для работы. Удалите одну, чтобы создать новую.', true); }
       else if (missing(e)) { info('Страницы для работы включатся после обновления базы.', true); }
       else if (/23514|22001/.test(why)) { info('Сервер не принял страницу: что-то длиннее допустимого. Сократите описание или строки услуг.', true); }
       else { info('Нет связи с сервером. Ничего не потеряно: нажмите «' + $('bizNext').textContent + '» ещё раз.', true); }
@@ -428,7 +446,7 @@
   /* ---------- бизнес-страница ---------- */
   var viewing = null;
   function power(p) {
-    var parts = [[!!p.photo, 'Добавьте фото или логотип: страницы с фото открывают чаще.'], [p.items.length >= 3, 'Добавьте хотя бы три услуги или товара.'], [p.items.some(function (i) { return !!i.p; }), 'Укажите цену «от» хотя бы у одной строки: людям проще решиться.'], [!!p.area, 'Укажите район: так вас найдут те, кто рядом.'], [typeof p.lat === 'number' || p.mode === 'visit' || !SRV.hasAddress || !SRV.hasAddress(), 'Поставьте точку «Я сейчас здесь»: людям покажется расстояние до вас.'], [!!p.about, 'Напишите пару слов о деле.'], [!!p.hours, 'Укажите часы работы.']];
+    var parts = [[!!p.photo, 'Добавьте фото или логотип: страницы с фото открывают чаще.'], [p.items.length >= 3, food(p) ? 'Добавьте три фирменных блюда: гость увидит их первыми.' : 'Добавьте хотя бы три услуги или товара.'], [p.items.some(function (i) { return !!i.p; }), 'Укажите цену «от» хотя бы у одной строки: людям проще решиться.'], [!!p.area, 'Укажите район: так вас найдут те, кто рядом.'], [typeof p.lat === 'number' || p.mode === 'visit' || !SRV.hasAddress || !SRV.hasAddress(), 'Поставьте точку «Я сейчас здесь»: людям покажется расстояние до вас.'], [!!p.about, 'Напишите пару слов о деле.'], [!!p.hours, 'Укажите часы работы.']];
     var done = parts.filter(function (x) { return x[0]; }).length, next = parts.filter(function (x) { return !x[0]; })[0];
     return { pct: Math.round((2 + done) / (2 + parts.length) * 100), tip: next ? next[1] : 'Страница заполнена полностью.' };
   }
