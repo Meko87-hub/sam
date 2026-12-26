@@ -3563,3 +3563,16 @@ button.fd-cm-ava { position: relative; overflow: visible; } button.fd-cm-ava img
 .dn-stat .dn-zone-line .dn-tno { margin-right: 6px; }
 .dn-zone-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } .dn-stat .dn-zone-line { justify-content: center; } .dn-stat .dn-zone-line .dn-tno { margin-right: 0; }
 .dn-stat #dnCancel { order: 8; } .dn-stat .dn-link { order: 9; }
+
+/* ---------- запись на услугу ---------- */
+.dn-bookbtn.vs { border-color: rgba(34,211,238,0.6); background: linear-gradient(135deg, rgba(34,211,238,0.22), rgba(8,14,40,0.72) 70%); color: #A5F3FC; box-shadow: 0 0 24px rgba(34,211,238,0.16); }
+.dn-svc { margin-top: 0; max-height: 264px; overflow-y: auto; }
+.dn-pick { width: 100%; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; min-height: 52px; }
+.dn-pick + .dn-pick { border-top: 1px solid rgba(148,163,184,0.12); }
+.dn-radio { flex: 0 0 22px; width: 22px; height: 22px; border-radius: 50%; border: 2px solid rgba(148,163,184,0.6); }
+.dn-pick.on .dn-radio { border-color: #22D3EE; background: radial-gradient(circle, #22D3EE 0 45%, transparent 50%); }
+.dn-pick.on b { color: #A5F3FC; } .dn-pick strong { color: #FDE68A; }
+.dn-sheet #dnVsSend { background: linear-gradient(135deg, #22D3EE, #6366F1); color: #fff; box-shadow: 0 10px 28px rgba(34,211,238,0.3); } .dn-sheet #dnVsSend:disabled { background: rgba(148,163,184,0.2); color: #94A3B8; box-shadow: none; }
+.dn-ticket b.sm { font-size: 19px; line-height: 1.4; }
+.dn-card.appt { border-color: rgba(34,211,238,0.4); border-style: solid; } .dn-card.appt.st-new { border-color: rgba(34,211,238,0.75); box-shadow: 0 0 0 1px rgba(34,211,238,0.25), 0 12px 30px rgba(0,0,0,0.3); }
+.dn-sheet .mn-card > * { flex-shrink: 0; }

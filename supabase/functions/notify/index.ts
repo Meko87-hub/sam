@@ -126,6 +126,11 @@ Deno.serve(async (req) => {
       if (!shop || (me.id !== o.buyer && me.id !== shop.owner)) return reply({ error: 'нет такого заказа' }, 403);
       if (Date.now() - new Date(o.status_at).getTime() > 120000) return reply({ sent: 0 });
       if (me.id === o.buyer) {
+        if (o.kind === 'appt') {
+          if (o.status === 'cancelled') return reply({ sent: await sendTo([shop.owner], { type: 'msg', title: 'Запись отменена · ' + shop.name, body: 'Клиент отменил запись № ' + o.num + '.', tag: 'dine-' + o.id, url: SITE }) });
+          if (o.status !== 'new') return reply({ sent: 0 });
+          return reply({ sent: await sendTo([shop.owner], { type: 'msg', title: 'Новая запись · ' + shop.name, body: 'Запись № ' + o.num + '. Ответьте в течение часа.', tag: 'dine-' + o.id, url: SITE }) });
+        }
         if (o.kind === 'event') {
           if (o.status === 'cancelled') return reply({ sent: await sendTo([shop.owner], { type: 'msg', title: 'Заявка отменена · ' + shop.name, body: 'Гость отменил заявку № ' + o.num + '.', tag: 'dine-' + o.id, url: SITE }) });
           if (o.status !== 'new') return reply({ sent: 0 });
@@ -135,6 +140,11 @@ Deno.serve(async (req) => {
         if (tbl && o.status === 'cancelled') return reply({ sent: await sendTo([shop.owner], { type: 'msg', title: 'Бронь отменена · ' + shop.name, body: 'Гость отменил бронь № ' + o.num + '.', tag: 'dine-' + o.id, url: SITE }) });
         if (o.status !== 'new') return reply({ sent: 0 });
         return reply({ sent: await sendTo([shop.owner], { type: 'msg', title: (tbl ? 'Бронь столика · ' : 'Новый заказ · ') + shop.name, body: (tbl ? 'Бронь № ' : 'Заказ № ') + o.num + '. Ответьте в течение 10 минут.', tag: 'dine-' + o.id, url: SITE }) });
+      }
+      if (o.kind === 'appt') {
+        const at: Record<string, string> = { accepted: 'Запись подтверждена. Вас ждут!', declined: 'Записать на это время не получится.' };
+        if (!at[o.status]) return reply({ sent: 0 });
+        return reply({ sent: await sendTo([o.buyer], { type: 'msg', title: shop.name + ' · запись № ' + o.num, body: at[o.status], tag: 'dine-' + o.id, url: SITE }) });
       }
       if (o.kind === 'event') {
         const et: Record<string, string> = { accepted: 'Заведение готово принять вашу заявку. Откройте ответ.', declined: 'Заведение не может принять вашу заявку.' };
