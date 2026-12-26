@@ -49,6 +49,9 @@
   var calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var cv = null, gl = null, prog = null, U = {}, tex = [], ready = 0, broken = false;
   var host = null, seen = false, raf = 0, last = 0, skip = false;
+  /* Шар крутится сам 12 секунд после открытия или касания, потом плавно останавливается и перестаёт рисоваться: телефон не греется, пока страница просто открыта. */
+  var REST = 12000, awakeTill = 0;
+  function stir() { awakeTill = (window.performance ? window.performance.now() : Date.now()) + REST; }
   var yaw = 0, tilt = 0.5, vel = -AUTO, drift = 0, drag = null, dirty = true;
   var io = null;
 
@@ -100,8 +103,8 @@
     if (!active()) { last = 0; return; }
     var dt = last ? Math.min(0.05, (now - last) / 1000) : 0; last = now;
     if (!drag) {
-      var target = calm ? 0 : -AUTO; vel += (target - vel) * Math.min(1, dt * 1.6);   // после броска плавно возвращается к своему ходу
-      yaw += vel * dt; if (!calm) { drift -= dt * 0.0022; }
+      var target = calm || now > awakeTill ? 0 : -AUTO; vel += (target - vel) * Math.min(1, dt * 1.6);   // после броска плавно возвращается к своему ходу
+      yaw += vel * dt; if (!calm && now <= awakeTill) { drift -= dt * 0.0022; }
     }
     var moving = drag || Math.abs(vel) > 0.0005;
     /* в покое хватает 30 кадров в секунду: шар идёт медленно, а батарея целее */
@@ -111,6 +114,7 @@
   function wake() { if (!raf && active()) { raf = window.requestAnimationFrame(frame); } }
 
   function down(e) {
+    stir();
     if (e.button) { return; }
     drag = { id: e.pointerId, x: e.clientX, t: e.timeStamp, v: 0 };
     try { cv.setPointerCapture(e.pointerId); } catch (err) { /* не страшно */ }
@@ -123,6 +127,7 @@
     yaw -= dx * k; drag.v = drag.v * 0.6 + (-dx * k / dt) * 0.4; drag.x = e.clientX; drag.t = e.timeStamp; dirty = true;
   }
   function up(e) {
+    stir();
     if (!drag || e.pointerId !== drag.id) { return; }
     vel = Math.max(-6, Math.min(6, e.timeStamp - drag.t > 120 ? 0 : drag.v)); drag = null; host.classList.remove('grab'); wake();
   }
@@ -145,7 +150,7 @@
     if (host && host !== box && io) { io.unobserve(host); host.classList.remove('live'); }
     host = box; box.appendChild(cv); if (ready >= 3) { box.classList.add('live'); }
     yaw = (typeof lon === 'number' ? lon : 58) * Math.PI / 180 + 0.3;      // чуть в стороне от нужного места: оно выплывает к центру (Земля идёт с запада на восток)
-    tilt = (typeof lat === 'number' ? lat : 38) * Math.PI / 180 * 0.75; vel = calm ? 0 : -AUTO; dirty = true;
+    tilt = (typeof lat === 'number' ? lat : 38) * Math.PI / 180 * 0.75; vel = calm ? 0 : -AUTO; dirty = true; stir();
     if (io) { io.observe(box); } else { seen = true; }
     size(); wake(); return true;
   }

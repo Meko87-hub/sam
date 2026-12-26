@@ -274,8 +274,9 @@
     if (shopP && !shopP.hidden) { loadShop(true); }
   }
   function watch() {
-    if (!tickT) { tickT = window.setInterval(function () { if (statS && !statS.hidden) { tickStatus(); } if (shopP && !shopP.hidden) { tickShop(); } }, 1000); }
-    if (!pollT) { pollT = window.setInterval(function () { if (!document.hidden) { refresh(); } }, 8000); }
+    /* секундный счётчик работает только пока открыто окно заказа или страница заказов */
+    if (!tickT) { tickT = window.setInterval(function () { var a = statS && !statS.hidden, b = shopP && !shopP.hidden; if (a) { tickStatus(); } if (b) { tickShop(); } if (!a && !b) { window.clearInterval(tickT); tickT = null; } }, 1000); }
+    if (!pollT) { pollT = window.setInterval(function () { if (document.hidden) { return; } var need = (statS && !statS.hidden) || (shopP && !shopP.hidden) || (mineP && !mineP.hidden) || (page && !own && info && (info.active || (info.booking && info.booking.status === 'new') || (info.event && info.event.status === 'new'))); if (!need) { window.clearInterval(pollT); pollT = null; return; } refresh(); }, 8000); }
   }
 
   /* ---------- мои заказы ---------- */
@@ -431,17 +432,21 @@
     alertB.textContent = ''; alertB.appendChild(el('i', 'dn-dot')); alertB.appendChild(el('span', '', text)); alertB.appendChild(el('em', '', 'Открыть')); alertB.onclick = function () { alertB.hidden = true; fn(); }; alertB.hidden = false;
     try { if (navigator.vibrate) { navigator.vibrate([200, 100, 200]); } var AC = window.AudioContext || window.webkitAudioContext; if (AC) { var a = new AC(), o = a.createOscillator(), g = a.createGain(); o.frequency.value = 880; g.gain.value = 0.08; o.connect(g); g.connect(a.destination); o.start(); o.frequency.setValueAtTime(1175, a.currentTime + 0.15); o.stop(a.currentTime + 0.32); window.setTimeout(function () { a.close(); }, 600); } } catch (e) { /* звук запрещён — остаётся полоса */ }
   }
+  /* опрос сервера: раз в 25 секунд — только если есть текущие заказы или страницы, принимающие заказы; иначе раз в 5 минут */
+  var badgeEvery = 0;
+  function reBadge(ms) { if (badgeEvery === ms) { return; } badgeEvery = ms; window.clearInterval(badgeT); badgeT = window.setInterval(badge, ms); }
   function badge() {
     if (!OK || document.hidden) { return; }
     SRV.dineBadge().then(function (d) {
       if (!d) { return; } var first = !seen; if (first) { seen = {}; }
+      reBadge((d.shops || []).length || (d.mine || []).some(function (o) { return LIVE[o.status]; }) ? 25000 : 300000);
       (d.mine || []).forEach(function (o) { var was = seen[o.id]; seen[o.id] = o.status; if (first || was === o.status || (was === undefined && o.status === 'new')) { return; } if (shown && shown.id === o.id && statS && !statS.hidden) { refresh(); return; } if (isE(o) && page && page.id === o.shop && info && info.event) { info.event.status = o.status; if (o.status !== 'accepted') { info.event = null; } drawEvent(); } else if (isT(o) && page && page.id === o.shop && info && info.booking) { info.booking.status = o.status; if (o.status !== 'accepted') { info.booking = null; } drawBook(); }
         var txt = isE(o) ? { accepted: 'Заведение ответило на вашу заявку', declined: 'Заявка на мероприятие отклонена', expired: 'Заявка: заведение не ответило' }[o.status] : isT(o) ? { accepted: 'Бронь подтверждена', declined: 'Бронь отклонена', expired: 'Бронь: заведение не ответило' }[o.status] : { accepted: 'Заказ № ' + o.num + ' принят', ready: 'Заказ № ' + o.num + ' готов', declined: 'Заказ № ' + o.num + ' отклонён', expired: 'Заказ № ' + o.num + ': заведение не ответило', done: '' , noshow: '' }[o.status]; if (!txt) { return; }
         showAlert(txt, function () { SRV.dineMine().then(function (l) { var x = (l || []).filter(function (q) { return q.id === o.id; })[0]; if (x) { applyMine(x); openStatus(x); } }); }); if (page && page.id === o.shop) { refresh(); } });
       (d.shops || []).forEach(function (s) { var k = 'shop:' + s.shop, was = seen[k] || 0, n = Number(s.fresh); seen[k] = n; if (page && own && page.id === s.shop) { syncBtn({ accept: true, fresh: n }); } if (n > was && !(shopP && !shopP.hidden && shopState.shop && shopState.shop.id === s.shop)) { showAlert('Новый заказ или бронь · ' + s.name, function () { var pg = (window.APP_BIZ ? window.APP_BIZ.pages() : []).filter(function (x) { return x.id === s.shop; })[0] || { id: s.shop, name: s.name }; openShop(pg); }); } });
     }).catch(function (e) { if (e && e.noFn) { OK = false; window.clearInterval(badgeT); } });
   }
-  if (OK && SRV.available && SRV.available() && !/[?&]demo(?:[=&]|$)/.test(window.location.search)) { window.setTimeout(badge, 4000); badgeT = window.setInterval(badge, 25000); document.addEventListener('visibilitychange', function () { if (!document.hidden) { badge(); refresh(); } }); }
+  if (OK && SRV.available && SRV.available() && !/[?&]demo(?:[=&]|$)/.test(window.location.search)) { window.setTimeout(badge, 4000); reBadge(25000); document.addEventListener('visibilitychange', function () { if (!document.hidden) { badge(); refresh(); } }); }
 
   /* ---------- страницу дела открыли ---------- */
   function mount(p, isOwn, real, list, isFood) {

@@ -3470,7 +3470,7 @@ button.fd-cm-ava { position: relative; overflow: visible; } button.fd-cm-ava img
 /* название — крупно, с переливом золота и света */
 .bzp .bz-hero h2.bz-name { margin: 0; font-size: clamp(34px, 9.2vw, 56px); font-weight: 800; line-height: 1.08; letter-spacing: -0.015em; text-shadow: none;
   background: linear-gradient(100deg, #FFFFFF 0%, #FDE68A 22%, #FFFFFF 40%, #7DD3FC 58%, #FFFFFF 76%, #FDE68A 100%); background-size: 260% 100%; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: transparent;
-  filter: drop-shadow(0 2px 10px rgba(1,3,12,0.95)) drop-shadow(0 0 26px rgba(251,191,36,0.38)); animation: rise 0.5s ease-out both, bzShine 7s ease-in-out 0.6s infinite; }
+  filter: drop-shadow(0 2px 10px rgba(1,3,12,0.95)) drop-shadow(0 0 26px rgba(251,191,36,0.38)); animation: rise 0.5s ease-out both, bzShine 6s ease-in-out 0.6s 2; }   /* перелив проходит дважды и замирает: постоянная перерисовка текста грела телефон */
 .bzp .bz-hero h2.bz-name > * { -webkit-text-fill-color: initial; }
 @keyframes bzShine { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
 @media (prefers-reduced-motion: reduce) { .bzp .bz-hero h2.bz-name { animation: none; } }
