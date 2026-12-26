@@ -103,6 +103,11 @@
       if (q.other) { A.appendChild(opt('Другое', !!cur && list.indexOf(cur) < 0, function () { A.textContent = ''; A.className = ''; typed('Напишите свой вариант'); }, 'other')); }
       return;
     }
+    if (q.t === 'hours' && window.APP_HOURS) {
+      A.className = 'po-hours'; foot(true, true, 'Дальше'); var hv = cur && window.APP_HOURS.parse(cur) ? cur : 'Каждый день · 09:00–18:00';
+      A.appendChild(window.APP_HOURS.picker(hv, function (v) { hv = v; })); st.read = function () { answer(q.k, hv); return true; };
+      return;
+    }
     if (q.t === 'year') {
       A.className = 'po-years'; foot(true, false); var y = new Date().getFullYear();
       for (var n = y; n >= 1980; n -= 1) { (function (v) { A.appendChild(opt(String(v), cur === String(v), function () { done(v); })); }(n)); }

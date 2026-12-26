@@ -85,7 +85,7 @@
     $('bizCountry').value = draft.country; prevCountry = draft.country; fillCur();
     $('bizFind').value = ''; $('bizItem').value = ''; $('bizPrice').value = '';
     $('bizStreet').value = draft.street || ''; $('bizMark').value = draft.mark || ''; geoDraw('');
-    $('bizCity').value = draft.city; $('bizArea').value = draft.area; $('bizName').value = draft.name; $('bizAbout').value = draft.about; $('bizHours').value = draft.hours;
+    $('bizCity').value = draft.city; $('bizArea').value = draft.area; $('bizName').value = draft.name; $('bizAbout').value = draft.about; $('bizHours').value = draft.hours; drawHours();
     $('bizTitle').textContent = page ? 'Изменить страницу' : 'Моё дело';
     if (window.APP_ME) { window.APP_ME.hide(); }
     $('bizView').hidden = true; $('biz').hidden = false; draw(); venueStep(); $('bizBody').scrollTop = 0;
@@ -405,7 +405,19 @@
   });
   $('bizName').addEventListener('input', function () { draft.name = this.value; $('bzName').classList.remove('need'); progress(); });
   $('bizAbout').addEventListener('input', function () { draft.about = this.value; });
-  $('bizHours').addEventListener('input', function () { draft.hours = this.value; });
+  /* часы работы выбираются кнопками (js/hours.js); в базе остаются строкой */
+  function drawHours() {
+    var box = $('bizHoursBox'), H = window.APP_HOURS; box.textContent = ''; if (!H || !draft) { return; }
+    var set = function (v) { draft.hours = v; $('bizHours').value = v; };
+    if (!draft.hours) {
+      var b = el('button', 'bz-hrset'); b.type = 'button'; b.id = 'bizHoursSet'; b.appendChild(el('i', '', '🕘')); b.appendChild(el('span', '', 'Указать часы работы'));
+      b.addEventListener('click', function () { set('Каждый день · 09:00–18:00'); drawHours(); }); box.appendChild(b); return;
+    }
+    var head = el('div', 'bz-hrhead'); head.appendChild(el('b', '', 'Часы работы'));
+    var x = el('button', 'bz-hrx', 'Убрать'); x.type = 'button'; x.id = 'bizHoursOff'; x.addEventListener('click', function () { set(''); drawHours(); }); head.appendChild(x); box.appendChild(head);
+    if (!H.parse(draft.hours)) { box.appendChild(el('p', 'bz-hrold', 'Раньше было записано: «' + draft.hours + '». Выберите часы кнопками — на странице они станут крупными и понятными.')); }
+    box.appendChild(H.picker(draft.hours, set));
+  }
   Array.prototype.slice.call($('bizMode').children).forEach(function (b) { b.addEventListener('click', function () { draft.mode = b.getAttribute('data-mode'); draw(); }); });
   $('bizPic').addEventListener('click', function () { $('bizFile').click(); });
   $('bizFile').addEventListener('change', function () {
@@ -586,7 +598,7 @@
     var ad = [p.street, p.mark].filter(Boolean).join(' · '), far = window.APP_GEO && typeof p.lat === 'number' ? window.APP_GEO.far(p) : '';
     $('bvAddr').textContent = [ad, far].filter(Boolean).join(' · '); $('bvAddr').hidden = !ad && !far;
     $('bvAbout').textContent = p.about; $('bvAbout').hidden = !p.about;
-    $('bvHours').textContent = p.hours ? 'Часы работы: ' + p.hours : ''; $('bvHours').hidden = !p.hours;
+    var hv = window.APP_HOURS ? window.APP_HOURS.view(p.hours) : null; $('bvHours').textContent = ''; if (hv) { $('bvHours').appendChild(hv); } else if (p.hours) { $('bvHours').textContent = 'Часы работы: ' + p.hours; } $('bvHours').hidden = !p.hours;
     var box = $('bvItems'); box.textContent = '';
     (p.items || []).forEach(function (it, i) { var r = el('div', 'bz-line'); r.style.animationDelay = (i * 0.05) + 's'; r.appendChild(el('span', '', it.t)); if (it.p) { r.appendChild(el('strong', '', price(it))); } box.appendChild(r); });
     /* вкладки и счётчики, как на личной странице */

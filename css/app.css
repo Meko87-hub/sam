@@ -3627,3 +3627,29 @@ button.fd-cm-ava { position: relative; overflow: visible; } button.fd-cm-ava img
 .po-illus:disabled { opacity: 0.6; }
 .fd-illus { position: absolute; left: 12px; top: calc(env(safe-area-inset-top, 0px) + 64px); z-index: 3; padding: 5px 10px; border-radius: 10px; background: rgba(2,6,20,0.72); border: 1px solid rgba(253,230,138,0.5); color: #FDE68A; font-size: 12px; font-weight: 600; pointer-events: none; }
 .cm-adc-marks i.ill { background: rgba(2,6,20,0.78); color: #FDE68A; border: 1px solid rgba(253,230,138,0.45); }
+
+/* ---------- часы работы: выбор кнопками и крупный показ ---------- */
+.hr-pick { display: flex; flex-direction: column; gap: 10px; }
+.hr-l { font-size: 12.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #94A3B8; }
+.hr-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.hr-chip { min-height: 44px; padding: 0 16px; border-radius: 22px; border: 1px solid rgba(125,211,252,0.32); background: rgba(8,14,40,0.55); color: #E2E8F0; font: inherit; font-size: 15px; font-weight: 600; }
+.hr-chip.day { min-width: 48px; padding: 0 10px; }
+.hr-chip.on { background: linear-gradient(135deg, #38BDF8, #6366F1); border-color: transparent; color: #fff; box-shadow: 0 0 16px rgba(56,189,248,0.35); }
+.hr-chip.all { align-self: flex-start; } .hr-chip.all.on { background: linear-gradient(135deg, #FBBF24, #F97316); color: #1A1203; box-shadow: 0 0 16px rgba(251,191,36,0.35); }
+.hr-time { display: flex; align-items: center; gap: 10px; } .hr-time i { font-style: normal; font-size: 15px; color: #94A3B8; }
+.hr-time select { flex: 1 1 0; min-width: 0; height: 54px; padding: 0 12px; border-radius: 16px; border: 1px solid rgba(125,211,252,0.35); background: rgba(8,14,40,0.75); color: #F8FAFC; font: inherit; font-size: 20px; font-weight: 700; text-align: center; color-scheme: dark; } .hr-time select:disabled { opacity: 0.35; }
+.hr-sum { margin: 0; font-size: 14px; color: #7DD3FC; }
+.bz-hrbox { margin-top: 12px; padding: 14px; border-radius: 18px; border: 1px solid rgba(125,211,252,0.22); background: rgba(8,14,40,0.4); display: flex; flex-direction: column; gap: 10px; }
+.bz-hrbox:has(.bz-hrset) { padding: 0; border: 0; background: none; }
+.bz-hrset { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 56px; padding: 0 16px; border-radius: 16px; border: 1px dashed rgba(125,211,252,0.5); background: rgba(8,14,40,0.45); color: #BAE6FD; font: inherit; font-size: 16px; font-weight: 600; } .bz-hrset i { font-style: normal; font-size: 22px; }
+.bz-hrhead { display: flex; align-items: center; justify-content: space-between; } .bz-hrhead b { font-size: 16px; color: #F1F5F9; }
+.bz-hrx { min-height: 36px; padding: 0 12px; border-radius: 12px; border: 0; background: none; color: #FCA5A5; font: inherit; font-size: 14px; }
+.bz-hrold { margin: 0; font-size: 13.5px; line-height: 1.4; color: #FDE68A; }
+.po-hours { padding: 4px 2px; }
+.bz-hours { color: inherit; font-size: inherit; }
+.hr-view { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 14px 16px; border-radius: 20px; border: 1px solid rgba(148,163,184,0.25); background: linear-gradient(145deg, rgba(15,23,52,0.75), rgba(8,14,40,0.5)); }
+.hr-view.open { border-color: rgba(52,211,153,0.45); box-shadow: 0 0 22px rgba(52,211,153,0.12); }
+.hr-ic { flex: 0 0 46px; width: 46px; height: 46px; color: #94A3B8; } .hr-view.open .hr-ic { color: #34D399; filter: drop-shadow(0 0 8px rgba(52,211,153,0.55)); } .hr-ic svg { width: 100%; height: 100%; display: block; }
+.hr-mid { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; } .hr-mid b { font-size: 30px; font-weight: 800; line-height: 1.1; letter-spacing: 0.01em; color: #F8FAFC; font-variant-numeric: tabular-nums; } .hr-mid b.hr-raw { font-size: 18px; font-weight: 600; overflow-wrap: anywhere; } .hr-mid span { font-size: 14.5px; color: #CBD5E1; }
+.hr-pill { flex: 0 0 auto; padding: 7px 12px; border-radius: 14px; font-style: normal; font-size: 13.5px; font-weight: 700; background: rgba(148,163,184,0.16); color: #CBD5E1; } .hr-pill.open { background: rgba(52,211,153,0.16); color: #6EE7B7; }
+@media (max-width: 420px) { .hr-mid b { font-size: 26px; } .hr-pill { flex-basis: 100%; text-align: center; } }
