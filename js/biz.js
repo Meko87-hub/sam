@@ -598,7 +598,7 @@
     var ad = [p.street, p.mark].filter(Boolean).join(' · '), far = window.APP_GEO && typeof p.lat === 'number' ? window.APP_GEO.far(p) : '';
     $('bvAddr').textContent = [ad, far].filter(Boolean).join(' · '); $('bvAddr').hidden = !ad && !far;
     $('bvAbout').textContent = p.about; $('bvAbout').hidden = !p.about;
-    var hv = window.APP_HOURS ? window.APP_HOURS.view(p.hours) : null; $('bvHours').textContent = ''; if (hv) { $('bvHours').appendChild(hv); } else if (p.hours) { $('bvHours').textContent = 'Часы работы: ' + p.hours; } $('bvHours').hidden = !p.hours;
+    var hv = window.APP_HOURS ? window.APP_HOURS.chip(p.hours) : null; $('bvHours').textContent = ''; if (hv) { $('bvHours').appendChild(hv); } else if (p.hours) { $('bvHours').textContent = 'Часы работы: ' + p.hours; } $('bvHours').hidden = !p.hours;
     var box = $('bvItems'); box.textContent = '';
     (p.items || []).forEach(function (it, i) { var r = el('div', 'bz-line'); r.style.animationDelay = (i * 0.05) + 's'; r.appendChild(el('span', '', it.t)); if (it.p) { r.appendChild(el('strong', '', price(it))); } box.appendChild(r); });
     /* вкладки и счётчики, как на личной странице */

@@ -102,7 +102,7 @@ try:
     ok('свои дни: добавили воскресенье — стало «Каждый день»', A.input_value('#bizHours')=='Каждый день · 09:00–23:00'); A.screenshot(path='wip/hours_form.png')
     A.click('#bizNext'); A.wait_for_timeout(900)
     ss=shops(A); ok('правка сохранена, страница одна', len(ss)==1 and ss[0]['about'].startswith('Домашняя') and ss[0]['hours']=='Каждый день · 09:00–23:00')
-    ok('заполнено на 89%: не хватает только точки', 'Заполнено на 89%' in A.inner_text('#bvPct') and A.is_visible('#bvAbout') and A.locator('#bvHours .hr-view .hr-ic svg').count()==1 and A.inner_text('#bvHours .hr-mid b')=='09:00 – 23:00' and 'Каждый день' in A.inner_text('#bvHours') and ('Открыто' in A.inner_text('#bvHours .hr-pill') or 'Закрыто' in A.inner_text('#bvHours .hr-pill')) and 'Каждый день' in A.inner_text('#bvHours'))
+    ok('заполнено на 89%: не хватает только точки', 'Заполнено на 89%' in A.inner_text('#bvPct') and A.is_visible('#bvAbout') and A.locator('#bvHours .hr-chipline .hr-ci svg').count()==1 and '09:00–23:00' in A.inner_text('#bvHours') and ('Открыто' in A.inner_text('#bvHours b') or 'Закрыто' in A.inner_text('#bvHours b')) and A.evaluate("document.getElementById('bvHours').getBoundingClientRect().top < document.getElementById('bvStats').getBoundingClientRect().top") and 'каждый день' in A.inner_text('#bvHours'))
     A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(300)
     ok('«назад» возвращает на личную страницу с делом в полоске', A.is_visible('#me') and A.is_hidden('#bizView') and 'Кафе «Айна»' in A.inner_text('#pfBiz') and '+ Ещё' in A.inner_text('#pfBiz')); A.screenshot(path='shots/b_strip2.png')
     # три страницы: кнопка пропадает

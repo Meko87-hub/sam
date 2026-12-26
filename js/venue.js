@@ -66,11 +66,19 @@
   function save(shopId) { if (!on || !shopId) { return Promise.resolve(); } var copy = JSON.parse(JSON.stringify(d)); forId = shopId; return SRV.shopVenueSet(shopId, copy).then(function (r) { cache[shopId] = r || copy; }).catch(function (e) { if (!(e && e.noFn)) { throw e; } }); }
 
   /* ---------- страница ---------- */
-  var cache = {};
+  var cache = {}, openFull = false;
   function draw(v) {
     var box = $('bvVenue'); if (!box) { return; } box.textContent = '';
     var has = v && (v.seats || v.banquet || v.bprice || v.chk || v.nohall || ORDER.some(function (k) { return (v[st(k)] || []).length; }));
     if (!has) { box.hidden = true; return; }
+    /* обычному гостю хватает одной строки; подробности нужны тому, кто выбирает место для мероприятия, — они раскрываются по нажатию */
+    var full = el('div', 'vn-full'); full.id = 'vnFull'; full.hidden = !openFull;
+    var bits = []; if (v.seats) { bits.push(many(v.seats, 'место', 'места', 'мест')); } if (v.banquet) { bits.push('банкет до ' + num(v.banquet)); } if (v.bprice) { bits.push('от ' + num(v.bprice) + ' ' + cur(v.bcur) + ' на гостя'); }
+    if (!bits.length) { ORDER.forEach(function (k) { (v[st(k)] || []).forEach(function (c) { var l = label(k, c); if (l && bits.length < 3) { bits.push(l); } }); }); }
+    var sum = el('button', 'vn-sum' + (openFull ? ' open' : '')); sum.type = 'button'; sum.id = 'vnSum'; sum.setAttribute('aria-expanded', openFull ? 'true' : 'false');
+    var si = el('i', 'vn-sum-i', '✦'); si.setAttribute('aria-hidden', 'true'); sum.appendChild(si); var sm = el('span', 'vn-sum-t'); sm.appendChild(el('b', '', 'Зал, банкеты и удобства')); sm.appendChild(el('span', '', bits.join(' · '))); sum.appendChild(sm); sum.appendChild(el('em', '', '›'));
+    sum.addEventListener('click', function () { openFull = !openFull; full.hidden = !openFull; sum.classList.toggle('open', openFull); sum.setAttribute('aria-expanded', openFull ? 'true' : 'false'); });
+    box.appendChild(sum); box.appendChild(full);
     var tiles = el('div', 'vn-tiles');
     var tile = function (big, small) { var t = el('div', 'vn-tile'); t.appendChild(el('b', big.length > 8 ? 'long' : '', big)); t.appendChild(el('span', '', small)); tiles.appendChild(t); };
     if (v.seats) { tile(num(v.seats), many(v.seats, 'место', 'места', 'мест').replace(/^\d+\s/, '') + ' в зале'); }
@@ -78,17 +86,17 @@
     if (v.bprice) { tile('от ' + num(v.bprice) + ' ' + cur(v.bcur), 'банкет на гостя'); }
     if (v.chk) { tile(CHK[v.chk], 'уровень цен'); }
     if (v.nohall && !v.seats) { tile('Без зала', 'с собой и доставка'); }
-    if (tiles.children.length) { box.appendChild(tiles); }
+    if (tiles.children.length) { full.appendChild(tiles); }
     ORDER.forEach(function (k) {
       var list = (v[st(k)] || []).map(function (c) { return label(k, c); }).filter(Boolean); if (!list.length) { return; }
       /* в том же порядке, что в анкете */
       var order = SETS[k].list.map(function (x) { return x[1]; }); list.sort(function (a, b) { return order.indexOf(a) - order.indexOf(b); });
-      var g = el('div', 'vn-vgroup'); g.appendChild(el('span', 'vn-cap', SETS[k].view)); var row = el('div', 'vn-chips view ' + SETS[k].cls); list.forEach(function (t) { row.appendChild(el('i', 'vn-chip on', t)); }); g.appendChild(row); box.appendChild(g);
+      var g = el('div', 'vn-vgroup'); g.appendChild(el('span', 'vn-cap', SETS[k].view)); var row = el('div', 'vn-chips view ' + SETS[k].cls); list.forEach(function (t) { row.appendChild(el('i', 'vn-chip on', t)); }); g.appendChild(row); full.appendChild(g);
     });
     box.hidden = false;
   }
   function view(p, isFood, real) {
-    var box = $('bvVenue'); if (!box) { return; } box.hidden = true; box.textContent = '';
+    var box = $('bvVenue'); if (!box) { return; } box.hidden = true; box.textContent = ''; if (box.getAttribute('data-shop') !== String(p && p.id)) { openFull = false; }
     if (!OK || !isFood || !real || !p || !p.id) { return; }
     if (cache[p.id]) { draw(cache[p.id]); }
     SRV.shopVenue(p.id).then(function (r) { cache[p.id] = r || null; if ($('bizView').hidden || box.getAttribute('data-shop') !== String(p.id)) { return; } draw(r); }).catch(function (e) { if (e && e.noFn) { OK = false; } });

@@ -55,6 +55,13 @@
     box.classList.toggle('open', s.open); box.setAttribute('aria-label', 'Часы работы: ' + format(v) + '. ' + s.text);
     return box;
   }
+  /* компактная строка под названием страницы: значок часов, «Открыто до 23:00», время и дни мелко */
+  function chip(text) {
+    if (!String(text || '').trim()) { return null; } var v = parse(text), box = el('div', 'hr-chipline'), ic = el('span', 'hr-ci'); ic.innerHTML = CLOCK; box.appendChild(ic);
+    if (!v) { box.appendChild(el('span', 'hr-ct', text)); box.setAttribute('aria-label', 'Часы работы: ' + text); return box; }
+    var s = state(v); box.classList.toggle('open', s.open); box.appendChild(el('b', '', s.text)); box.appendChild(el('span', 'hr-ct', (v.all ? 'круглосуточно' : v.from + '–' + v.to) + ' · ' + daysText(v.days).toLowerCase()));
+    box.setAttribute('aria-label', 'Часы работы: ' + format(v) + '. ' + s.text); return box;
+  }
   /* выбор кнопками. value — строка; onChange(строка) зовётся при каждом изменении */
   function picker(value, onChange, opt) {
     opt = opt || {}; var v = parse(value) || { days: [1, 2, 3, 4, 5, 6, 0], all: false, from: '09:00', to: '18:00' }, custom = [7, 5, 6].indexOf(v.days.length) < 0 || (v.days.length === 5 && daysText(v.days) !== 'Пн–Пт') || (v.days.length === 6 && daysText(v.days) !== 'Пн–Сб');
@@ -78,5 +85,5 @@
     draw(); if (opt.emitNow) { emit(); }
     return box;
   }
-  window.APP_HOURS = { parse: parse, format: format, view: view, picker: picker, state: state, daysText: daysText };
+  window.APP_HOURS = { parse: parse, format: format, view: view, chip: chip, picker: picker, state: state, daysText: daysText };
 }());
