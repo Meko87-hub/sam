@@ -1723,9 +1723,37 @@ await db.exec(fs.readFileSync('69-places-five.txt','utf8'));
   await q(sh.owner,`update public.shops set places = '{}' where id = $1`,[sh.id]);
 }
 
+// ---- файл 70: отмена с причиной, счётчик отмен, «не принимаем»
+await db.exec(fs.readFileSync('70-cancel-reason.txt','utf8'));
+{
+  const sh = (await db.query(`select s.id, s.owner from public.shops s order by s.created_at limit 1`)).rows[0]; const eb = await q(sh.owner,`select public.dine_book_accept($1,true)`,[sh.id]);
+  let g = null; for (const r of (await db.query(`select id from public.people where id <> $1`,[sh.owner])).rows) { const x = await q(r.id,`select public.is_registered() r`); if (!x.error && x.rows[0].r === true) { g = r.id; break; } }
+  const when = new Date(Date.now() + 3 * 864e5).toISOString();
+  const b1 = await q(g,`select public.dine_book($1,$2,2,'','') v`,[sh.id, when]);
+  if (b1.error || eb.error) { console.log('бронь 70:', b1.error, eb.error); }
+  const no = await q(g,`select public.dine_cancel($1) v`,[b1.rows[0].v.id]);
+  const bad = await q(g,`select public.dine_cancel($1,'дураки') v`,[b1.rows[0].v.id]);
+  ok('отмена без причины и со своими словами не проходит', !b1.error && /причину отмены/.test(no.error || '') && /причину отмены/.test(bad.error || ''), (b1.error || '') + '|' + (no.error || 'прошло') + '|' + (bad.error || 'прошло'));
+  const yes = await q(g,`select public.dine_cancel($1,'plans') v`,[b1.rows[0].v.id]);
+  ok('отмена с причиной из списка: статус и причина записаны', !yes.error && yes.rows[0].v.status === 'cancelled' && yes.rows[0].v.why === 'изменились планы', yes.error || JSON.stringify(yes.rows[0].v.why));
+  const li = (await q(sh.owner,`select public.dine_list($1) v`,[sh.id])).rows[0].v.list.find(o => o.id === b1.rows[0].v.id);
+  ok('бронь осталась в истории заведения: причина и счётчик отмен клиента', li && li.status === 'cancelled' && li.why === 'изменились планы' && Number(li.buyer.cancel) >= 1 && li.buyer.blocked === false, JSON.stringify(li && li.buyer));
+  const st = await q(g,`select public.dine_block_set($1,$2,true) v`,[sh.id, sh.owner]);
+  const bl = await q(sh.owner,`select public.dine_block_set($1,$2,true) v`,[sh.id, g]);
+  ok('закрыть клиента может только хозяин страницы', /не найдена/.test(st.error || '') && !bl.error && bl.rows[0].v === true, (st.error || 'прошло') + '|' + (bl.error || ''));
+  const b2 = await q(g,`select public.dine_book($1,$2,2,'','') v`,[sh.id, when]);
+  ok('закрытый клиент получает вежливый отказ вместо брони', /сейчас не принимает от вас/.test(b2.error || ''), b2.error || 'прошло');
+  const lst = (await q(sh.owner,`select public.dine_blocked($1) v`,[sh.id])).rows[0].v;
+  ok('хозяин видит список закрытых; чужой — нет', lst.length === 1 && lst[0].id === g && /не найдена/.test((await q(g,`select public.dine_blocked($1) v`,[sh.id])).error || ''));
+  await q(sh.owner,`select public.dine_block_set($1,$2,false)`,[sh.id, g]);
+  const b3 = await q(g,`select public.dine_book($1,$2,2,'','') v`,[sh.id, when]);
+  ok('после снятия запрета бронь снова проходит', !b3.error && b3.rows[0].v.status === 'new', b3.error || '');
+  await q(g,`select public.dine_cancel($1,'mistake')`,[b3.rows[0].v.id]);
+}
+
 const chkSql = fs.readFileSync('00-check.txt','utf8');
 const c1 = (await db.query(chkSql)).rows;
-ok('проверка: 69 файлов, все выполнены', c1.length === 69 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
+ok('проверка: 70 файлов, все выполнены', c1.length === 70 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
 await db.exec(`drop function public.terms_mine(); drop function public.wallet_me(); drop function public.wallet_move(uuid,numeric,text,text); drop function public.topup_request(numeric,text); drop function public.topup_cancel(bigint); drop function public.topup_paid(bigint,boolean); drop function public.boost_pay_wallet(uuid); drop function public.wallet_total(); drop table public.topups, public.wallet_tx, public.wallets cascade;`);
 const c2 = (await db.query(chkSql)).rows;
 ok('проверка видит пропуски: 21 не полностью, 20 не выполнен', c2.find(r => r['файл'] === 'файл 21')['итог'].startsWith('⚠️') && c2.find(r => r['файл'] === 'файл 21')['чего не хватает'] === 'terms_mine' && c2.find(r => r['файл'] === 'файл 20')['итог'].startsWith('❌'), JSON.stringify(c2.slice(-2)));

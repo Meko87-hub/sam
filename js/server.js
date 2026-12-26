@@ -626,7 +626,10 @@
     dineInfo: function (shop) { return rpcN('dine_info', { s: shop }); },
     dineAccept: function (shop, on) { return rpcN('dine_accept', { s: shop, o: !!on }); },
     dineSend: function (shop, d) { return rpcN('dine_send', { s: shop, k: d.kind, w: d.want || null, g: d.guests || 0, n: d.note || '', l: d.lines }); },
-    dineCancel: function (id) { return rpcN('dine_cancel', { i: id }); },
+    /* отмена с причиной из списка (файл 70); до него сервер знает только отмену без причины */
+    dineCancel: function (id, why) { return rpcN('dine_cancel', { i: id, w: why || '' }).catch(function (e) { if (e && e.noFn) { return rpcN('dine_cancel', { i: id }); } throw e; }); },
+    dineBlockSet: function (shop, person, on) { return rpcN('dine_block_set', { s: shop, p: person, v: !!on }); },
+    dineBlocked: function (shop) { return rpcN('dine_blocked', { s: shop }).then(function (d) { return d || []; }); },
     dineMine: function () { return rpcN('dine_mine', {}); },
     dineList: function (shop) { return rpcN('dine_list', { s: shop }); },
     dineSet: function (id, st, why) { return rpcN('dine_set', { i: id, st: st, w: why || '' }); },

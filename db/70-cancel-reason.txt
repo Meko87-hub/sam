@@ -1,0 +1,103 @@
+-- СЭМ, файл 70: честная отмена заказов и броней.
+-- Что добавляет:
+--   1. Гость отменяет только с причиной из списка — заведение видит её в истории.
+--   2. В карточке заказа хозяин видит, сколько раз клиент отменял и не приходил.
+--   3. Хозяин может не принимать заказы и брони от клиента, который подводит. Клиент получает вежливый отказ.
+-- Отменённые заказы и брони из истории заведения не удаляются.
+-- Выполнять после файла 69. Можно выполнять повторно.
+
+-- кого страница не принимает: видит и меняет только хозяин, через функции ниже
+create table if not exists public.dine_block (
+  shop uuid not null references public.shops(id) on delete cascade,
+  person uuid not null references public.people(id) on delete cascade,
+  at timestamptz not null default now(),
+  primary key (shop, person));
+alter table public.dine_block enable row level security;
+revoke all on public.dine_block from anon, authenticated;
+
+-- новый заказ, бронь, заявка или запись от того, кого страница не принимает, не создаются
+create or replace function public.dine_block_check() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if exists (select 1 from public.dine_block b where b.shop = new.shop and b.person = new.buyer) then
+    raise exception 'Это заведение сейчас не принимает от вас заказы и брони через приложение. Вы можете позвонить или написать ему.';
+  end if;
+  return new;
+end $$;
+drop trigger if exists dine_block_check on public.dine_orders;
+create trigger dine_block_check before insert on public.dine_orders for each row execute function public.dine_block_check();
+
+-- причины отмены: только из списка, своих слов нет — так в отмене не бывает грубости
+create or replace function public.dine_why(c text) returns text
+language sql immutable as $$
+  select case c
+    when 'plans' then 'изменились планы'
+    when 'late' then 'не успеваю ко времени'
+    when 'sick' then 'плохо себя чувствую'
+    when 'guests' then 'изменилось число гостей'
+    when 'mistake' then 'ошибся при оформлении'
+    when 'place' then 'выбрали другое место'
+    when 'other' then 'личные обстоятельства'
+    else null end;
+$$;
+
+-- Гость отменяет: причина обязательна. Старый вызов без причины больше не работает.
+drop function if exists public.dine_cancel(bigint);
+create or replace function public.dine_cancel(i bigint, w text default '') returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare o public.dine_orders; reason text := public.dine_why(btrim(coalesce(w, '')));
+begin
+  if reason is null then raise exception 'Выберите причину отмены: заведение должно знать, почему вы не придёте.'; end if;
+  perform public.dine_tick();
+  update public.dine_orders set status = 'cancelled', status_at = now(), why = reason
+    where id = i and buyer = auth.uid() and (status = 'new' or (kind in ('table', 'event', 'appt') and status = 'accepted')) returning * into o;
+  if o.id is null then raise exception 'Заказ уже нельзя отменить здесь: заведение ответило. Позвоните или напишите ему.'; end if;
+  return public.dine_json(o, false);
+end $$;
+
+-- карточка заказа: у клиента добавились счётчик отмен и отметка «не принимаем»
+create or replace function public.dine_json(o public.dine_orders, owner_view boolean) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('id', o.id, 'num', o.num, 'shop', o.shop, 'created_at', o.created_at, 'kind', o.kind, 'want_at', o.want_at, 'guests', o.guests,
+    'note', o.note, 'lines', o.lines, 'status', o.status, 'status_at', o.status_at, 'expires_at', o.expires_at, 'why', o.why, 'now', now(),
+    'stars', o.stars, 'rate_note', o.rate_note, 'rated_at', o.rated_at, 'zone', o.zone, 'ev', o.ev)
+  || case when owner_view then jsonb_build_object('buyer', jsonb_build_object('id', o.buyer,
+        'name', coalesce((select p.name from public.people p where p.id = o.buyer), 'Гость'),
+        'handle', coalesce((select p.handle from public.people p where p.id = o.buyer), ''),
+        'done', (select count(*) from public.dine_orders x where x.buyer = o.buyer and x.status = 'done'),
+        'noshow', (select count(*) from public.dine_orders x where x.buyer = o.buyer and x.status = 'noshow'),
+        'cancel', (select count(*) from public.dine_orders x where x.buyer = o.buyer and x.status = 'cancelled'),
+        'blocked', exists (select 1 from public.dine_block b where b.shop = o.shop and b.person = o.buyer)))
+     else jsonb_build_object('shop_name', coalesce((select s.name from public.shops s where s.id = o.shop), '')) end;
+$$;
+
+-- хозяин: не принимать заказы от клиента или снова принимать
+create or replace function public.dine_block_set(s uuid, p uuid, v boolean) returns boolean
+language plpgsql security definer set search_path = public as $$
+begin
+  if not exists (select 1 from public.shops where id = s and owner = auth.uid()) then raise exception 'Страница не найдена.'; end if;
+  if p = auth.uid() then raise exception 'Себя закрыть нельзя.'; end if;
+  if coalesce(v, false) then
+    if not exists (select 1 from public.dine_orders where shop = s and buyer = p) then raise exception 'Закрыть можно только того, кто уже делал у вас заказ или бронь.'; end if;
+    insert into public.dine_block (shop, person) values (s, p) on conflict do nothing;
+  else
+    delete from public.dine_block where shop = s and person = p;
+  end if;
+  return coalesce(v, false);
+end $$;
+
+-- хозяин: кого страница сейчас не принимает
+create or replace function public.dine_blocked(s uuid) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not exists (select 1 from public.shops where id = s and owner = auth.uid()) then raise exception 'Страница не найдена.'; end if;
+  return coalesce((select jsonb_agg(jsonb_build_object('id', b.person, 'name', coalesce(pe.name, 'Гость'), 'at', b.at) order by b.at desc)
+    from public.dine_block b left join public.people pe on pe.id = b.person where b.shop = s), '[]'::jsonb);
+end $$;
+
+revoke all on function public.dine_block_check(), public.dine_why(text), public.dine_cancel(bigint, text), public.dine_block_set(uuid, uuid, boolean), public.dine_blocked(uuid) from public, anon, authenticated;
+grant execute on function public.dine_cancel(bigint, text), public.dine_block_set(uuid, uuid, boolean), public.dine_blocked(uuid) to authenticated;
+
+notify pgrst, 'reload schema';
+
+select 'Файл 70 выполнен: отмена с причиной, счётчик отмен, список «не принимаем»' as итог;

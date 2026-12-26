@@ -122,7 +122,7 @@ try:
     sync(B,A); A.evaluate("document.dispatchEvent(new Event('visibilitychange'))"); A.wait_for_timeout(1200)
     ok('заведение: сверху «Новый заказ · Чайхана Ак Ёл»', A.is_visible('#dnAlert') and 'Новый заказ' in A.inner_text('#dnAlert') and 'Чайхана' in A.inner_text('#dnAlert'), A.inner_text('#dnAlert') if A.locator('#dnAlert').count() else 'нет')
     A.click('#dnAlert'); A.wait_for_timeout(700)
-    ok('уведомление открывает заказы; у гостя уже видна история «получено заказов: 1»', A.is_visible('#dnShop') and A.locator('#dnShop .dn-card.st-new').count()==1 and 'получено заказов: 1' in A.inner_text('#dnShop .dn-card'))
+    ok('уведомление открывает заказы; у гостя уже видна история «выполнено: 1»', A.is_visible('#dnShop') and A.locator('#dnShop .dn-card.st-new').count()==1 and 'выполнено: 1' in A.inner_text('#dnShop .dn-card'))
     A.locator('#dnShop .dn-card .dn-no').click(); A.wait_for_timeout(200); A.locator('#dnShop .dn-card .mf-chip', has_text='Мы закрыты').click(); A.wait_for_timeout(600)
     ok('отклонён с причиной', fdb(A)['dine_orders'][2]['status']=='declined' and fdb(A)['dine_orders'][2]['why']=='Мы закрыты')
     sync(A,B); B.evaluate("document.dispatchEvent(new Event('visibilitychange'))"); B.wait_for_timeout(1200)
