@@ -1,0 +1,30 @@
+-- СЭМ: подбор заведения по отметкам «О заведении» (файл 62).
+-- «Ресторан на 200 мест для свадьбы с парковкой»: гость задаёт число гостей, событие, удобства, кухню —
+-- и получает страницы, у которых всё это отмечено. Число гостей сравнивается с большим из двух чисел: мест в зале и гостей на банкет.
+-- Город и страна — по желанию: без них поиск идёт везде.
+-- Выполнять после файла 62. Можно запускать повторно.
+
+create or replace function public.shop_venue_find(pcity text, pcountry text, pguests integer, pchk integer, pwant jsonb) returns jsonb
+language sql stable security definer set search_path = public as $$
+  with w as (
+    select public.venue_codes(pwant->'events') ev, public.venue_codes(pwant->'feats') fe, public.venue_codes(pwant->'cuisine') cu, public.venue_codes(pwant->'extra') ex,
+      btrim(coalesce(pcity, '')) ci, btrim(coalesce(pcountry, '')) co, coalesce(pguests, 0) g, coalesce(pchk, 0) ck
+  ), hit as (
+    select s.id, s.name, s.kind, s.city, s.area, s.photo, v
+    from public.shop_venue v join public.shops s on s.id = v.shop, w
+    where (w.ci = '' or lower(s.city) = lower(w.ci))
+      and (w.co = '' or coalesce(to_jsonb(s)->>'country', '') = w.co)
+      and (w.g = 0 or greatest(v.seats, v.banquet) >= w.g)
+      and (w.ck = 0 or v.chk = w.ck)
+      and v.events @> w.ev and v.feats @> w.fe and v.extra @> w.ex
+      and (coalesce(array_length(w.cu, 1), 0) = 0 or v.cuisine && w.cu)
+    order by greatest(v.seats, v.banquet) desc, s.created_at
+    limit 60
+  )
+  select coalesce(jsonb_agg(jsonb_build_object('id', h.id, 'name', h.name, 'kind', h.kind, 'city', h.city, 'area', h.area,
+    'photo', case when h.photo ~ '^https?:' then h.photo else '' end, 'venue', public.shop_venue_json(h.v))), '[]'::jsonb) from hit h;
+$$;
+revoke all on function public.shop_venue_find(text, text, integer, integer, jsonb) from public, anon, authenticated;
+grant execute on function public.shop_venue_find(text, text, integer, integer, jsonb) to authenticated;
+
+notify pgrst, 'reload schema';

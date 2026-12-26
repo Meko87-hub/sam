@@ -1576,10 +1576,32 @@ ok('удаление учётной записи убирает и каналы 
   await q(U,`delete from public.shops where id=$1`,[S]);
   ok('заведение: страница удалена — сведения удалены', (await db.query(`select count(*)::int n from public.shop_venue where shop=$1`,[S])).rows[0].n === 0);
 }
+// ---------- 63: подбор заведения ----------
+{
+  const m63 = fs.readFileSync('63-venue-find.txt','utf8').replace(/notify[^;]*;/,'');
+  await db.exec(m63); await db.exec(m63);
+  const U = (await db.query(`select owner from public.shops order by created_at limit 1`)).rows[0].owner;
+  const G = (await db.query(`select id from public.people where id <> $1 limit 1`,[U])).rows[0].id;
+  const free = (await db.query(`select p.id from public.people p where (select count(*) from public.shops s where s.owner = p.id) = 0 limit 3`)).rows.map(r => r.id); let fi = 0;
+  const owners = {};
+  const mk = async (name, city, d) => { const o = free[fi++ % free.length]; const s = (await q(o,`insert into public.shops (name, kind, city) values ($1,'cafe',$2) returning id`,[name,city])).rows[0].id; owners[s] = o; await q(o,`select public.shop_venue_set($1,$2::jsonb)`,[s,JSON.stringify(d)]); return s; };
+  const big = await mk('Той зал 63','Ашхабад',{ seats: 150, banquet: 300, events: ['wedding','memorial','sadaka'], feats: ['parking','prayer'], cuisine: ['turkmen'], extra: ['halal','outside'], chk: 2 });
+  const small = await mk('Кафе 63','Ашхабад',{ seats: 40, events: ['birthday'], feats: ['parking'], cuisine: ['euro'], extra: [], chk: 1 });
+  const other = await mk('Мары зал 63','Мары',{ seats: 250, events: ['wedding'], feats: [], cuisine: ['turkmen'], extra: [], chk: 3 });
+  const find = async (city, g, ck, w) => (await q(G,`select public.shop_venue_find($1,'',$2,$3,$4::jsonb) v`,[city,g,ck,JSON.stringify(w)])).rows[0].v.filter(x => [big,small,other].includes(x.id)).map(x => x.id);
+  ok('подбор: без условий — все три, крупные первыми', JSON.stringify(await find('',0,0,{})) === JSON.stringify([big,other,small]), JSON.stringify(await find('',0,0,{})));
+  ok('подбор: свадьба на 200 гостей с парковкой в Ашхабаде — один зал (по числу банкета)', JSON.stringify(await find('ашхабад',200,0,{ events: ['wedding'], feats: ['parking'] })) === JSON.stringify([big]));
+  ok('подбор: свадьба на 200 без города — два зала; на 280 — один', (await find('',200,0,{ events: ['wedding'] })).length === 2 && JSON.stringify(await find('',280,0,{ events: ['wedding'] })) === JSON.stringify([big]));
+  ok('подбор: все отмеченные удобства обязательны; кухня — любая из выбранных', (await find('',0,0,{ feats: ['parking','prayer'] })).length === 1 && (await find('',0,0,{ cuisine: ['euro','turkmen'] })).length === 3 && (await find('',0,0,{ cuisine: ['sushi'] })).length === 0);
+  ok('подбор: выездной банкет и уровень цен', JSON.stringify(await find('',0,0,{ extra: ['outside'] })) === JSON.stringify([big]) && JSON.stringify(await find('',0,1,{})) === JSON.stringify([small]));
+  const row = (await q(G,`select public.shop_venue_find('','',0,0,'{}'::jsonb) v`)).rows[0].v.find(x => x.id === big);
+  ok('подбор: в ответе название, город и сведения', row.name === 'Той зал 63' && row.city === 'Ашхабад' && row.venue.banquet === 300 && row.venue.events.includes('sadaka'));
+  for (const s of [big, small, other]) await q(owners[s],`delete from public.shops where id=$1`,[s]);
+}
 // ---------- 00: проверочный запрос ----------
 const chkSql = fs.readFileSync('00-check.txt','utf8');
 const c1 = (await db.query(chkSql)).rows;
-ok('проверка: 62 файлов, все выполнены', c1.length === 62 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
+ok('проверка: 63 файлов, все выполнены', c1.length === 63 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
 await db.exec(`drop function public.terms_mine(); drop function public.wallet_me(); drop function public.wallet_move(uuid,numeric,text,text); drop function public.topup_request(numeric,text); drop function public.topup_cancel(bigint); drop function public.topup_paid(bigint,boolean); drop function public.boost_pay_wallet(uuid); drop function public.wallet_total(); drop table public.topups, public.wallet_tx, public.wallets cascade;`);
 const c2 = (await db.query(chkSql)).rows;
 ok('проверка видит пропуски: 21 не полностью, 20 не выполнен', c2.find(r => r['файл'] === 'файл 21')['итог'].startsWith('⚠️') && c2.find(r => r['файл'] === 'файл 21')['чего не хватает'] === 'terms_mine' && c2.find(r => r['файл'] === 'файл 20')['итог'].startsWith('❌'), JSON.stringify(c2.slice(-2)));

@@ -9,7 +9,7 @@
     /* как база 22: писать может только тот, у кого есть учётная запись и согласие с условиями (проверка включается флагом fake.needreg) */
     function isReg() { var d0 = db(), u0 = me(); if (!u0) { return false; } if (u0.id === 'op') { return true; } var a0 = (d0.accounts || {})[u0.id]; return !!(a0 && (a0.phone || a0.email)) && (d0.terms_log || []).some(function (x) { return x.person === u0.id; }); }
     function regd() { return localStorage.getItem('fake.needreg') !== '1' || isReg(); }
-    var READS = /^(handle_check$|page_extra_mine$|page_extra_of$|birthday_mine$|birthdays_today$|is_registered|terms_accept|terms_mine|account_save|my_|post_boosts$|post_counts$|post_stars_of$|promo_info$|wallet_me$|wallet_total$|room_search$|room_mine$|room_feed$|room_seen$|room_state$|room_info$|room_people$|room_pins_list$|room_bans_list$|msg_pins_list$|shop_media_list$|shop_menu_list$|shop_venue_get$|dine_info$|dine_mine$|dine_badge$|feed_media$|person_stats$|people_list$|friend_list$|albums_of$|album_list$|person_trust$)/;
+    var READS = /^(handle_check$|page_extra_mine$|page_extra_of$|birthday_mine$|birthdays_today$|is_registered|terms_accept|terms_mine|account_save|my_|post_boosts$|post_counts$|post_stars_of$|promo_info$|wallet_me$|wallet_total$|room_search$|room_mine$|room_feed$|room_seen$|room_state$|room_info$|room_people$|room_pins_list$|room_bans_list$|msg_pins_list$|shop_media_list$|shop_menu_list$|shop_venue_get$|shop_venue_find$|dine_info$|dine_mine$|dine_badge$|feed_media$|person_stats$|people_list$|friend_list$|albums_of$|album_list$|person_trust$)/;
     function Q(t) { this.t = t; this.f = []; this.op = 'select'; }
     Q.prototype.select = function (c) { if (c) { this.cols = c; } return this; };
     Q.prototype.insert = function (o) { this.op = 'insert'; this.p = o; return this; };
@@ -188,6 +188,15 @@ rows = rows.filter(function (r) { return r.id === u.id; });
         if (/^shop_venue_/.test(name)) {
           if (localStorage.getItem('fake.no62') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + name } }); }
           var vd = db(), vu = me(); vd.shop_venue = vd.shop_venue || {};
+          if (name === 'shop_venue_find') {
+            if (localStorage.getItem('fake.no63') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.shop_venue_find' } }); }
+            var has63 = function (a2, b2) { return (b2 || []).every(function (x) { return (a2 || []).indexOf(x) >= 0; }); }, w63 = args.pwant || {};
+            var out63 = (vd.shops || []).filter(function (s) { var v = vd.shop_venue[s.id]; if (!v) { return false; } if (args.pcity && String(s.city || '').toLowerCase() !== String(args.pcity).toLowerCase()) { return false; } if (args.pguests && Math.max(v.seats || 0, v.banquet || 0) < args.pguests) { return false; } if (args.pchk && v.chk !== args.pchk) { return false; }
+              return has63(v.events, w63.events) && has63(v.feats, w63.feats) && has63(v.extra, w63.extra) && (!(w63.cuisine || []).length || (w63.cuisine || []).some(function (x) { return (v.cuisine || []).indexOf(x) >= 0; })); })
+              .sort(function (a2, b2) { var va = vd.shop_venue[a2.id], vb2 = vd.shop_venue[b2.id]; return Math.max(vb2.seats || 0, vb2.banquet || 0) - Math.max(va.seats || 0, va.banquet || 0); })
+              .map(function (s) { return { id: s.id, name: s.name, kind: s.kind, city: s.city, area: s.area, photo: '', venue: vd.shop_venue[s.id] }; });
+            return Promise.resolve({ data: out63, error: null });
+          }
           if (name === 'shop_venue_get') { return Promise.resolve({ data: vd.shop_venue[args.s] || null, error: null }); }
           if (!(vd.shops || []).some(function (x) { return x.id === args.s && x.owner === vu.id; })) { return Promise.resolve({ data: null, error: { code: 'P0001', message: 'Страница не найдена.' } }); }
           var vv = JSON.parse(JSON.stringify(args.d || {})); if (vv.nohall) { vv.seats = 0; vv.banquet = 0; } vd.shop_venue[args.s] = vv; put(vd); return Promise.resolve({ data: vv, error: null });

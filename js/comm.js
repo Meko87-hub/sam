@@ -287,6 +287,8 @@
     }
     if (lvl === 1) {
       head(grp.n, 'Выберите сообщество', true); list.className = 'cm-grid';
+      /* еда: подбор заведения по числу гостей, событию и удобствам */
+      if (grp.id === 'food' && window.APP_VENUE && window.APP_VENUE.find) { var vb = el('button', 'cm-venue'); vb.type = 'button'; vb.id = 'cmVenue'; var vt = el('span', ''); vt.appendChild(el('b', '', 'Подобрать заведение')); vt.appendChild(el('span', '', 'Свадьба, юбилей, поминки, выездной банкет — по числу гостей и удобствам')); vb.appendChild(el('i', '', '🎉')); vb.appendChild(vt); vb.appendChild(el('em', '', '›')); vb.addEventListener('click', function () { window.APP_VENUE.find(); }); list.appendChild(vb); }
       grp.s.forEach(function (c, i) {
         var p = subPics(c), cover = p.have.indexOf(0) >= 0, k = cover ? 0 : (p.have.length ? p.have[Math.floor(Math.random() * p.have.length)] : 0);   /* у сообщества своя общая картинка (номер 0), иначе случайная из его полок */
         list.appendChild(miniTile(c.n, note(count(grp, c), adsOn(c), c.u.length + ' ' + (c.u.length === 1 ? 'полка' : (c.u.length < 5 ? 'полки' : 'полок'))), grp, (k || cover) ? subSrc(c, k) : '', i, function () { com = c; sb = null; lvl = 2; via = false; draw(); }));

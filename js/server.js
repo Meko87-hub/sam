@@ -635,6 +635,7 @@
     dineNotify: function (id) { if (make() && id) { ready().then(function () { return client.functions.invoke('notify', { body: { dine: id } }); }).catch(function () {}); } },
     /* «О заведении» (файл 62) */
     shopVenue: function (shop) { return rpcN('shop_venue_get', { s: shop }); },
+    shopVenueFind: function (city, guests, chk, want) { return rpcN('shop_venue_find', { pcity: city || '', pcountry: '', pguests: guests || 0, pchk: chk || 0, pwant: want || {} }); },
     shopVenueSet: function (shop, d) { return rpcN('shop_venue_set', { s: shop, d: d }); },
     shopMediaUrl: function (path) { return path ? client.storage.from('shops').getPublicUrl(path).data.publicUrl : ''; },
     roomSet: function (id, d) { return rpcN('room_set', { r: id, re: 'reacts' in d ? d.reacts : null, wa: 'write_all' in d ? d.write_all : null, ma: 'media_all' in d ? d.media_all : null, sg: 'sign' in d ? d.sign : null }); },

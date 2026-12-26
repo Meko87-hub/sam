@@ -450,6 +450,7 @@ with want(f, kind, name, tbl) as (values
 ('62','F','shop_venue_json',''),
 ('62','F','shop_venue_get',''),
 ('62','F','shop_venue_set',''),
+('63','F','shop_venue_find',''),
 ('17','Q','messages_read (новая версия)','messages'),
 ('18','K','виды сообщений (файл, место, контакт, звонок)','messages'),
 ('22','G','сторож на сообщениях','messages'),

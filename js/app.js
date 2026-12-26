@@ -549,6 +549,9 @@
         return;
       }
       if (roomsVoice(text)) { return; }
+      /* «ресторан на 200 мест для свадьбы с парковкой»: сразу подбор заведения с готовыми условиями */
+      var vq = !(r.entry && r.score >= 99) && window.APP_VENUE && window.APP_VENUE.voice && CAT.direction(text) !== 'offer' ? window.APP_VENUE.voice(text) : null;
+      if (vq) { reply(vq.say, true); window.setTimeout(function () { panel.hidden = true; window.APP_VENUE.find(vq); }, 350); return; }
       /* Товар, еда, место: СЭМ открывает нужную полку. Точный ответ из справки важнее («как подать объявление»). */
       var shelfHit = !(r.entry && r.score >= 99) && window.APP_FIND ? window.APP_FIND.find(text, prof) : null;
       if (shelfHit) { openShelf(shelfHit, said, CAT.direction(text) === 'offer'); return; }
@@ -934,6 +937,7 @@
       if (window.APP_VIEW && window.APP_VIEW.back()) { return true; }
       if (window.APP_DINE && window.APP_DINE.back()) { return true; }
       if (window.APP_MENU && window.APP_MENU.back()) { return true; }
+      if (window.APP_VENUE && window.APP_VENUE.back && window.APP_VENUE.back()) { return true; }
       if (window.APP_BIZ && window.APP_BIZ.catBack && window.APP_BIZ.catBack()) { return true; }
       if (window.APP_DIAL && window.APP_DIAL.back()) { return true; }
       if (window.APP_AUTH && window.APP_AUTH.back()) { return true; }
