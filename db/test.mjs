@@ -1658,10 +1658,43 @@ ok('удаление учётной записи убирает и каналы 
   ok('запись: страница без выезда — выезд не проходит', /не выезжает/.test((await ap(G, at(5), { title: 'Стрижка', outside: true, addr: 'адрес' })).error || ''));
   await q(O,`delete from public.shops where id=$1`,[S]);
 }
+// ---------- 66: расписание записи и занятые окошки ----------
+{
+  const m66 = fs.readFileSync('66-appt-schedule.txt','utf8').replace(/notify[^;]*;/,'');
+  await db.exec(m66); await db.exec(m66);
+  const free = (await db.query(`select p.id from public.people p where (select count(*) from public.shops s where s.owner = p.id) = 0 limit 3`)).rows.map(r => r.id);
+  const O = free[0], G = free[1], G2 = free[2];
+  const S = (await q(O,`insert into public.shops (name, kind, city, mode, items) values ('Салон 66','barber','Ашхабад','place',$1::jsonb) returning id`,[JSON.stringify([{t:'Стрижка',p:'80'}])])).rows[0].id;
+  await q(O,`select public.dine_appt_accept($1,true)`,[S]);
+  const TZ = 300;                                   // Ашхабад: +5 часов
+  // ближайший день не раньше послезавтра по часам мастера; время на его часах → всемирное
+  const base = new Date(Date.now() + TZ * 60000 + 2 * 864e5); const dow = base.getUTCDay();
+  const at = (hh, mm, plusDays = 0) => new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth(), base.getUTCDate() + plusDays, hh, mm) - TZ * 60000).toISOString();
+  const ap = (u, w) => q(u,`select public.dine_appt($1,$2,'',$3::jsonb) v`,[S,w,JSON.stringify({ title: 'Стрижка' })]);
+  const set = (u, d) => q(u,`select public.dine_appt_sched_set($1,$2::jsonb) v`,[S,JSON.stringify(d)]);
+  ok('расписание: без него любое время проходит; сведения — sched пуст', (await q(G,`select public.dine_appt_slots($1) v`,[S])).rows[0].v.sched === null);
+  ok('расписание: проверки — чужой, без дней, плохие часы, шаг, приём не помещается', /не найдена/.test((await set(G,{ days: [1], from: '09:00', to: '18:00' })).error || '') && /рабочий день/.test((await set(O,{ days: [], from: '09:00', to: '18:00' })).error || '') && /из списка/.test((await set(O,{ days: [1], from: '09:10', to: '18:00' })).error || '') && /Длительность/.test((await set(O,{ days: [1], from: '09:00', to: '18:00', step: 45 })).error || '') && /не помещается/.test((await set(O,{ days: [1], from: '17:30', to: '18:00', step: 60 })).error || ''));
+  const sc = (await set(O,{ days: [dow, dow, 9, (dow + 1) % 7], from: '09:00', to: '18:00', step: 60, cap: 1, tz: TZ })).rows[0].v;
+  ok('расписание: записано — дни без повторов и мусора, часы, шаг, один клиент', sc.days.length === 2 && sc.days.includes(dow) && sc.from === '09:00' && sc.to === '18:00' && sc.step === 60 && sc.cap === 1 && sc.tz === TZ, JSON.stringify(sc));
+  ok('расписание: выходной не проходит', /выходной/.test((await ap(G, at(10, 0, 3))).error || ''), (await ap(G, at(10, 0, 3))).error || 'прошло');
+  ok('расписание: вне часов и не по шагу не проходит; последний приём 17:00 — проходит по часам', /вне рабочих часов/.test((await ap(G, at(8, 0))).error || '') && /вне рабочих часов/.test((await ap(G, at(18, 0))).error || '') && /из списка/.test((await ap(G, at(10, 30))).error || ''));
+  const a1 = await ap(G, at(10, 0));
+  ok('расписание: рабочее время — запись проходит', !a1.error && a1.rows[0].v.kind === 'appt', a1.error || '');
+  ok('занятость: второй клиент на то же время не проходит; на соседнее — проходит', /уже заняли/.test((await ap(G2, at(10, 0))).error || '') && !(await ap(G2, at(11, 0))).error);
+  const sl = (await q(G,`select public.dine_appt_slots($1) v`,[S])).rows[0].v;
+  ok('занятость: в сведениях два занятых окошка без имён', sl.sched.step === 60 && sl.busy.length === 2 && sl.busy.every(x => Number(x.n) === 1 && !('buyer' in x)) && sl.busy.some(x => new Date(x.at).toISOString() === at(10, 0)));
+  await q(G,`select public.dine_cancel($1)`,[a1.rows[0].v.id]);
+  ok('занятость: отмена освобождает окошко', !(await ap(G, at(10, 0))).error && (await q(G,`select public.dine_appt_slots($1) v`,[S])).rows[0].v.busy.length === 2);
+  await set(O,{ days: [dow], from: '09:00', to: '18:00', step: 60, cap: 2, tz: TZ });
+  const G3 = (await db.query(`select id from public.people where id not in ($1,$2,$3) limit 1`,[O,G,G2])).rows[0].id;
+  ok('занятость: два клиента одновременно — третий на 10:00 проходит вторым, четвёртому уже нельзя', !(await ap(G3, at(10, 0))).error && (await q(G,`select public.dine_appt_slots($1) v`,[S])).rows[0].v.busy.find(x => new Date(x.at).toISOString() === at(10, 0)).n == 2);
+  ok('расписание: можно снять — тогда снова любое время', (await q(O,`select public.dine_appt_sched_set($1,null) v`,[S])).rows[0].v === null && (await q(G,`select public.dine_appt_slots($1) v`,[S])).rows[0].v.sched === null);
+  await q(O,`delete from public.shops where id=$1`,[S]);
+}
 // ---------- 00: проверочный запрос ----------
 const chkSql = fs.readFileSync('00-check.txt','utf8');
 const c1 = (await db.query(chkSql)).rows;
-ok('проверка: 65 файлов, все выполнены', c1.length === 65 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
+ok('проверка: 66 файлов, все выполнены', c1.length === 66 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
 await db.exec(`drop function public.terms_mine(); drop function public.wallet_me(); drop function public.wallet_move(uuid,numeric,text,text); drop function public.topup_request(numeric,text); drop function public.topup_cancel(bigint); drop function public.topup_paid(bigint,boolean); drop function public.boost_pay_wallet(uuid); drop function public.wallet_total(); drop table public.topups, public.wallet_tx, public.wallets cascade;`);
 const c2 = (await db.query(chkSql)).rows;
 ok('проверка видит пропуски: 21 не полностью, 20 не выполнен', c2.find(r => r['файл'] === 'файл 21')['итог'].startsWith('⚠️') && c2.find(r => r['файл'] === 'файл 21')['чего не хватает'] === 'terms_mine' && c2.find(r => r['файл'] === 'файл 20')['итог'].startsWith('❌'), JSON.stringify(c2.slice(-2)));

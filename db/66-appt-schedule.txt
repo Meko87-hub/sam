@@ -1,0 +1,91 @@
+-- СЭМ: расписание записи и занятые окошки.
+-- Хозяин задаёт рабочие дни, часы, длительность одного приёма и сколько клиентов принимает одновременно.
+-- Клиент видит только рабочие дни и свободное время; занятые окошки закрыты.
+-- Сервер сам проверяет: выходной, время вне часов и уже занятое окошко не пройдут — два клиента на одно время не запишутся.
+-- Окошко занимает запись, которая ждёт ответа или подтверждена. Отменённая и отклонённая освобождают его.
+-- Время хранится по часам мастера (его сдвиг от всемирного времени записывается вместе с расписанием).
+-- Без расписания всё работает как раньше: любое время с 8:00 до 22:00.
+-- Выполнять после файла 65. Можно запускать повторно.
+
+alter table public.dine_cfg add column if not exists appt_sched jsonb;
+create index if not exists dine_orders_appt_at on public.dine_orders (shop, want_at) where kind = 'appt' and status in ('new', 'accepted');
+
+-- Хозяин задаёт расписание. d: {"days":[1,2,3,4,5], "from":"09:00", "to":"19:00", "step":60, "cap":1, "tz":300}; d пусто — расписание снято
+create or replace function public.dine_appt_sched_set(s uuid, d jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare days jsonb; f text; t text; st integer; cp integer; tz integer; res jsonb;
+begin
+  if not exists (select 1 from public.shops where id = s and owner = auth.uid()) then raise exception 'Страница не найдена.'; end if;
+  if d is null or jsonb_typeof(d) <> 'object' then
+    insert into public.dine_cfg (shop, appt_sched) values (s, null) on conflict (shop) do update set appt_sched = null;
+    return null;
+  end if;
+  select coalesce(jsonb_agg(distinct v order by v), '[]'::jsonb) into days from (select (x)::integer v from jsonb_array_elements_text(case when jsonb_typeof(d->'days') = 'array' then d->'days' else '[]'::jsonb end) x where x ~ '^[0-6]$') q;
+  f := coalesce(d->>'from', ''); t := coalesce(d->>'to', ''); st := coalesce(nullif(d->>'step', '')::integer, 60); cp := coalesce(nullif(d->>'cap', '')::integer, 1); tz := coalesce(nullif(d->>'tz', '')::integer, 0);
+  if jsonb_array_length(days) = 0 then raise exception 'Отметьте хотя бы один рабочий день.'; end if;
+  if f !~ '^([01]\d|2[0-3]):(00|30)$' or t !~ '^([01]\d|2[0-3]):(00|30)$' then raise exception 'Часы работы: выберите время из списка.'; end if;
+  if st not in (30, 60, 90, 120) then raise exception 'Длительность приёма: 30 минут, час, полтора или два часа.'; end if;
+  if f::time + make_interval(mins => st) > t::time then raise exception 'В рабочие часы не помещается ни один приём. Проверьте время начала и конца.'; end if;
+  if cp < 1 or cp > 20 then raise exception 'Клиентов одновременно: от 1 до 20.'; end if;
+  if tz < -720 or tz > 840 then raise exception 'Не получилось определить часовой пояс.'; end if;
+  res := jsonb_build_object('days', days, 'from', f, 'to', t, 'step', st, 'cap', cp, 'tz', tz);
+  insert into public.dine_cfg (shop, appt_sched) values (s, res) on conflict (shop) do update set appt_sched = excluded.appt_sched;
+  return res;
+end $$;
+
+-- Расписание и занятые окошки на ближайшие два месяца: видят все, кто вошёл (без имён клиентов — только время и сколько записей)
+create or replace function public.dine_appt_slots(s uuid) returns jsonb
+language plpgsql security definer set search_path = public as $$
+begin
+  perform public.dine_tick();
+  return jsonb_build_object('sched', (select appt_sched from public.dine_cfg where shop = s),
+    'busy', coalesce((select jsonb_agg(jsonb_build_object('at', want_at, 'n', n)) from (
+      select want_at, count(*) n from public.dine_orders where shop = s and kind = 'appt' and status in ('new', 'accepted') and want_at > now() - interval '1 hour' group by want_at) b), '[]'::jsonb));
+end $$;
+
+-- Запись с проверкой расписания и занятости
+create or replace function public.dine_appt(s uuid, w timestamptz, n text, d jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); sh public.shops; o public.dine_orders; vn text := btrim(coalesce(n, ''));
+  sc jsonb; lt timestamp; st integer; cp integer;
+  vt text := btrim(regexp_replace(coalesce(d->>'title', ''), '\s+', ' ', 'g')); vo boolean := coalesce((d->>'outside')::boolean, false);
+  va text := btrim(regexp_replace(coalesce(d->>'addr', ''), '\s+', ' ', 'g')); it jsonb;
+begin
+  if me is null then raise exception 'нужен вход'; end if;
+  perform public.dine_tick();
+  select * into sh from public.shops where id = s;
+  if sh.id is null then raise exception 'Страница не найдена.'; end if;
+  if sh.owner = me then raise exception 'Это ваша страница: записаться к себе нельзя.'; end if;
+  if not coalesce((select appt from public.dine_cfg where shop = s), false) then raise exception 'Страница сейчас не принимает записи.'; end if;
+  if char_length(vt) > 60 then raise exception 'Название услуги: не больше 60 знаков.'; end if;
+  if w is null or w < now() + interval '30 minutes' or w > now() + interval '60 days' then raise exception 'Выберите время: не раньше чем через полчаса и не позже чем через два месяца.'; end if;
+  if char_length(vn) > 200 then raise exception 'Пожелания: не больше 200 знаков.'; end if;
+  if vo and sh.mode = 'place' then raise exception 'Эта страница не выезжает к клиенту.'; end if;
+  if vo and char_length(va) < 3 then raise exception 'Для выезда укажите адрес или ориентир.'; end if;
+  if char_length(va) > 120 then raise exception 'Адрес: не больше 120 знаков.'; end if;
+  if exists (select 1 from public.dine_orders where shop = s and buyer = me and kind = 'appt' and status in ('new', 'accepted')) then raise exception 'У вас уже есть запись на этой странице. Отмените её, чтобы записаться заново.'; end if;
+  if (select count(*) from public.dine_orders where buyer = me and kind = 'appt' and status in ('new', 'accepted')) >= 5 then raise exception 'У вас уже пять записей. Сначала отмените лишнюю.'; end if;
+  perform pg_advisory_xact_lock(hashtext('dine:' || s::text));
+  -- расписание страницы: рабочий день, рабочие часы, шаг приёма и сколько клиентов можно принять на одно время
+  select appt_sched into sc from public.dine_cfg where shop = s;
+  if sc is not null then
+    lt := (w at time zone 'UTC') + make_interval(mins => coalesce((sc->>'tz')::integer, 0));   -- время на часах мастера
+    st := coalesce((sc->>'step')::integer, 60); cp := coalesce((sc->>'cap')::integer, 1);
+    if not (sc->'days') @> to_jsonb(extract(dow from lt)::integer) then raise exception 'В этот день записи нет: выходной. Выберите другой день.'; end if;
+    if lt::time < (sc->>'from')::time or lt::time + make_interval(mins => st) > (sc->>'to')::time + interval '1 second' then raise exception 'Это время вне рабочих часов. Выберите время из списка.'; end if;
+    if (extract(epoch from (lt::time - (sc->>'from')::time)) / 60)::integer % st <> 0 then raise exception 'Выберите время из списка.'; end if;
+    if (select count(*) from public.dine_orders where shop = s and kind = 'appt' and status in ('new', 'accepted') and want_at = w) >= cp then raise exception 'Это время уже заняли. Выберите другое.'; end if;
+  end if;
+  -- цена — из прайса страницы, а не из запроса
+  select e into it from jsonb_array_elements(case when jsonb_typeof(sh.items) = 'array' then sh.items else '[]'::jsonb end) e where e->>'t' = vt limit 1;
+  insert into public.dine_orders (shop, buyer, num, kind, want_at, guests, note, lines, expires_at, ev)
+    values (s, me, coalesce((select max(num) from public.dine_orders where shop = s), 0) + 1, 'appt', w, 0, vn, '[]'::jsonb, now() + interval '1 hour',
+      jsonb_build_object('title', vt, 'price', coalesce(nullif(regexp_replace(coalesce(it->>'p', ''), '\D', '', 'g'), '')::bigint, 0), 'cur', coalesce(nullif(it->>'c', ''), 'TMT'),
+        'outside', vo, 'addr', case when vo then va else '' end)) returning * into o;
+  return public.dine_json(o, false);
+end $$;
+
+revoke all on function public.dine_appt_sched_set(uuid, jsonb), public.dine_appt_slots(uuid) from public, anon, authenticated;
+grant execute on function public.dine_appt_sched_set(uuid, jsonb), public.dine_appt_slots(uuid) to authenticated;
+
+notify pgrst, 'reload schema';

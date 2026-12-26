@@ -128,10 +128,24 @@
     var t = el('span', 'dn-bar-t'); if (o) { t.appendChild(el('b', '', 'Ваша запись · ' + whenText(o))); t.appendChild(el('span', '', stat(o) + (o.ev && o.ev.title ? ' · ' + o.ev.title : ''))); } else { t.appendChild(el('b', '', 'Записаться')); t.appendChild(el('span', '', 'Выберите услугу, день и время')); }
     b.appendChild(t); b.appendChild(el('em', '', '›')); b.hidden = false;
   }
-  function vsAt() { var m = /^(\d\d):(\d\d)$/.exec(vq.time); if (!m) { return null; } var d = new Date(); d.setDate(d.getDate() + vq.day); d.setHours(+m[1], +m[2], 0, 0); return d; }
+  /* расписание мастера и занятые окошки. Время считаем по часам мастера: tz — его сдвиг от всемирного времени в минутах */
+  var vsSl = null;
+  function vsTz() { return vsSl && vsSl.sched ? vsSl.sched.tz : -new Date().getTimezoneOffset(); }
+  function vsDay(n) { var s = new Date(Date.now() + vsTz() * 60000 + n * 864e5), sc = vsSl && vsSl.sched; return { y: s.getUTCFullYear(), m: s.getUTCMonth(), d: s.getUTCDate(), dow: s.getUTCDay(), off: !!(sc && sc.days.indexOf(s.getUTCDay()) < 0) }; }
+  function vsDate(n, hhmm) { var m = /^(\d\d):(\d\d)$/.exec(hhmm), di = vsDay(n); return m ? new Date(Date.UTC(di.y, di.m, di.d, +m[1], +m[2]) - vsTz() * 60000) : null; }
+  function vsSlots(n) {
+    var sc = vsSl && vsSl.sched, out = [], di = vsDay(n), lim = Date.now() + 30 * 60000, from = 480, to = 1320, step = 30, cap = 0, mins, t0, at;
+    if (di.off) { return out; } if (sc) { from = +sc.from.slice(0, 2) * 60 + +sc.from.slice(3); to = +sc.to.slice(0, 2) * 60 + +sc.to.slice(3); step = sc.step; cap = sc.cap; }
+    for (mins = from; (sc ? mins + step <= to : mins < to); mins += step) { t0 = ('0' + Math.floor(mins / 60)).slice(-2) + ':' + ('0' + (mins % 60)).slice(-2); at = vsDate(n, t0); if (at.getTime() < lim) { continue; } out.push({ t: t0, busy: !!(cap && vsSl.busy[at.toISOString()] >= cap) }); }
+    return out;
+  }
+  function vsLoad(p) { return SRV.dineSlots ? SRV.dineSlots(p.id).then(function (r) { var b = {}; ((r && r.busy) || []).forEach(function (x) { b[new Date(x.at).toISOString()] = Number(x.n); }); return { sched: (r && r.sched) || null, busy: b }; }).catch(function () { return null; }) : Promise.resolve(null); }
+  function vsFirst() { var n; for (n = 0; n < 14; n += 1) { if (vsSlots(n).some(function (x) { return !x.busy; })) { return n; } } return 0; }
+  function vsAt() { return vq.time ? vsDate(vq.day, vq.time) : null; }
   function openVisit() {
     if (!page || own || !info) { return; } if (info.visit) { openStatus(info.visit); return; } if (!info.appt) { return; }
-    if (!vsS) { vsS = sheet('dnVisit'); } if (!slots(vq.day, 8, 22).length) { vq.day = 1; } vq.outside = page.mode === 'visit';
+    if (!vsS) { vsS = sheet('dnVisit'); } vsSl = null; vq.time = ''; vq.day = vsFirst(); vq.outside = page.mode === 'visit';
+    var p0 = page; vsLoad(p0).then(function (r) { if (page !== p0 || !vsS || vsS.hidden || !r) { return; } vsSl = r; vq.time = ''; vq.day = vsFirst(); drawVisitSheet(); });
     if (vq.title && !(page.items || []).some(function (x) { return x.t === vq.title; })) { vq.title = ''; }
     drawVisitSheet(); vsS.hidden = false; vsS.firstChild.scrollTop = 0;
   }
@@ -146,10 +160,12 @@
     if (!vq.title) { var oi = el('input'); oi.type = 'text'; oi.id = 'dnVsOwn'; oi.maxLength = 60; oi.placeholder = 'Что нужно сделать'; oi.value = vq.own; oi.setAttribute('aria-label', 'Услуга своими словами'); oi.addEventListener('input', function () { vq.own = oi.value; }); c.appendChild(oi); }
     c.appendChild(el('p', 'mf-l', 'День'));
     var days = el('div', 'dn-days'); days.id = 'dnVsDays';
-    for (i = 0; i < 14; i += 1) { (function (n) { var d = new Date(); d.setDate(d.getDate() + n); if (!n && !slots(0, 8, 22).length) { return; } var b = el('button', 'dn-day' + (vq.day === n ? ' on' : '')); b.type = 'button'; b.setAttribute('data-d', n); b.appendChild(el('span', '', n === 0 ? 'сегодня' : (n === 1 ? 'завтра' : WD[d.getDay()]))); b.appendChild(el('b', '', String(d.getDate()))); b.appendChild(el('i', '', MON[d.getMonth()])); b.addEventListener('click', function () { vq.day = n; if (slots(n, 8, 22).indexOf(vq.time) < 0) { vq.time = ''; } drawVisitSheet(); }); days.appendChild(b); }(i)); }
+    for (i = 0; i < 14; i += 1) { (function (n) { var di = vsDay(n), sl = vsSlots(n), free = sl.filter(function (x) { return !x.busy; }).length; if (!n && !sl.length && !di.off) { return; } var b = el('button', 'dn-day' + (vq.day === n ? ' on' : '') + (di.off ? ' off' : (!free ? ' full' : ''))); b.type = 'button'; b.setAttribute('data-d', n); b.disabled = di.off || !free; b.appendChild(el('span', '', n === 0 ? 'сегодня' : (n === 1 ? 'завтра' : WD[di.dow]))); b.appendChild(el('b', '', String(di.d))); b.appendChild(el('i', '', di.off ? 'выходной' : (!free ? 'занято' : MON[di.m]))); b.addEventListener('click', function () { vq.day = n; if (!vsSlots(n).some(function (x) { return x.t === vq.time && !x.busy; })) { vq.time = ''; } drawVisitSheet(); }); days.appendChild(b); }(i)); }
     c.appendChild(days); days.scrollLeft = dx;
     c.appendChild(el('p', 'mf-l', 'Время'));
-    var tm = el('div', 'dn-times'); tm.id = 'dnVsTimes'; slots(vq.day, 8, 22).forEach(function (s) { var b = el('button', 'dn-time' + (vq.time === s ? ' on' : ''), s); b.type = 'button'; b.addEventListener('click', function () { vq.time = s; drawVisitSheet(); }); tm.appendChild(b); }); c.appendChild(tm);
+    var tm = el('div', 'dn-times'); tm.id = 'dnVsTimes'; var ts = vsSlots(vq.day); ts.forEach(function (s) { var b = el('button', 'dn-time' + (vq.time === s.t ? ' on' : '') + (s.busy ? ' busy' : ''), s.t); b.type = 'button'; b.disabled = s.busy; if (s.busy) { b.setAttribute('aria-label', s.t + ' — занято'); } b.addEventListener('click', function () { vq.time = s.t; drawVisitSheet(); }); tm.appendChild(b); }); c.appendChild(tm);
+    if (!ts.length) { c.appendChild(el('p', 'dn-hint', 'В этот день свободного времени нет. Выберите другой день.')); }
+    if (vsSl && vsSl.sched && vsSl.sched.tz !== -new Date().getTimezoneOffset()) { c.appendChild(el('p', 'dn-hint', 'Время указано по часам мастера.')); }
     if (page.mode === 'both') { c.appendChild(el('p', 'mf-l', 'Где')); var pr = seg([['in', 'Приду сам'], ['out', 'Нужен выезд ко мне']], vq.outside ? 'out' : 'in', function (v) { vq.outside = v === 'out'; drawVisitSheet(); }, 'two'); pr.id = 'dnVsPlace'; c.appendChild(pr); }
     if (vq.outside) { if (page.mode === 'visit') { c.appendChild(el('p', 'mf-l', 'Куда приехать')); } var ai = el('input'); ai.type = 'text'; ai.id = 'dnVsAddr'; ai.maxLength = 120; ai.placeholder = 'Адрес или ориентир: улица, дом, подъезд'; ai.value = vq.addr; ai.setAttribute('aria-label', 'Адрес'); ai.addEventListener('input', function () { vq.addr = ai.value; if ($('dnVsErr')) { $('dnVsErr').hidden = true; } }); c.appendChild(ai); }
     var lab = el('label', 'mf-l', 'Пожелания'); lab.setAttribute('for', 'dnVsNote'); c.appendChild(lab);
@@ -167,7 +183,7 @@
     SRV.dineAppt(p.id, { want: at.toISOString(), note: vq.note, title: title, outside: vq.outside, addr: vq.outside ? vq.addr : '' }).then(function (o) {
       busy = false; clock(o); vq.note = ''; vq.time = ''; vq.own = ''; if (info) { info.visit = o; } vsS.hidden = true; if (seen) { seen[o.id] = o.status; }
       if (SRV.dineNotify) { SRV.dineNotify(o.id); } drawVisit(); openStatus(o);
-    }, function (e) { busy = false; go.disabled = false; go.textContent = 'Записаться'; nt.textContent = err(e); nt.hidden = false; });
+    }, function (e) { busy = false; go.disabled = false; go.textContent = 'Записаться'; var msg = err(e); if (/заняли|выходной|вне рабочих|из списка/.test(msg)) { vsLoad(p).then(function (r) { if (r && vsS && !vsS.hidden) { vsSl = r; vq.time = ''; drawVisitSheet(); var n2 = $('dnVsErr'); if (n2) { n2.textContent = msg; n2.hidden = false; } } }); } nt.textContent = msg; nt.hidden = false; });
   }
 
   /* ---------- заявка на мероприятие: кнопка на странице и окно ---------- */
@@ -350,7 +366,7 @@
 
   /* ---------- заведение: страница заказов ---------- */
   var REASONS = ['Не успеем к этому времени', 'Блюдо закончилось', 'Мы закрыты', 'Нет свободных мест'];
-  function openShop(p) { if (!OK || !p) { return; } if (!shopP) { shopP = fullPage('dnShop', 'Заказы'); } shopState = { shop: p, tab: 'new', data: null, decl: null }; shopP._body.textContent = ''; shopP._body.appendChild(el('p', 'ppl-wait', 'Загружаю…')); shopP.hidden = false; hideAlert(); loadShop(); watch(); }
+  function openShop(p) { if (!OK || !p) { return; } if (!shopP) { shopP = fullPage('dnShop', 'Заказы'); } shopState = { shop: p, tab: 'new', data: null, decl: null, sched: undefined, sd: null }; shopP._body.textContent = ''; shopP._body.appendChild(el('p', 'ppl-wait', 'Загружаю…')); shopP.hidden = false; hideAlert(); loadShop(); watch(); }
   function loadShop(quiet) { var p = shopState.shop; if (!p) { return; } SRV.dineList(p.id).then(function (d) { if (shopState.shop !== p) { return; } (d.list || []).forEach(clock); var sig = JSON.stringify((d.list || []).map(function (o) { return [o.id, o.status, o.stars || 0]; })) + d.accept + d.book + d.evt + d.appt + (d.zones || []).join('|'); if (quiet && shopState.sig === sig) { return; } shopState.data = d; shopState.sig = sig; drawShop(); syncBtn(d); }, function (e) { if (!quiet) { shopP._body.textContent = ''; shopP._body.appendChild(el('p', 'ppl-wait', err(e))); } }); }
   function act(o, st, why, btn) { if (btn) { btn.disabled = true; } SRV.dineSet(o.id, st, why || '').then(function () { if (SRV.dineNotify) { SRV.dineNotify(o.id); } shopState.decl = null; toast(isV(o) ? { accepted: 'Запись подтверждена', declined: 'Запись отклонена', done: 'Отмечено: услуга оказана', noshow: 'Отмечено: клиент не пришёл' }[st] : isE(o) ? { accepted: 'Заявка принята — гость увидит ваш ответ', declined: 'Заявка отклонена', done: 'Отмечено: состоялось', noshow: 'Отмечено: не состоялось' }[st] : isT(o) ? { accepted: 'Бронь подтверждена', declined: 'Бронь отклонена', done: 'Отмечено: гости пришли', noshow: 'Отмечено: гости не пришли' }[st] : { accepted: 'Заказ принят', declined: 'Заказ отклонён', ready: 'Гость узнает, что заказ готов', done: 'Заказ выдан', noshow: 'Отмечено: гость не пришёл' }[st]); if (st === 'accepted') { shopState.tab = 'work'; } loadShop(); }, function (e) { if (btn) { btn.disabled = false; } toast(err(e)); loadShop(); }); }
   function card(o) {
@@ -406,7 +422,9 @@
     sa.addEventListener('click', function () { sa.disabled = true; SRV.dineApptAccept(shopState.shop.id, !d.appt).then(function () { toast(d.appt ? 'Запись выключена' : 'Запись включена'); loadShop(); }, function (e) { sa.disabled = false; toast(e && e.noFn ? 'Запись появится после обновления базы.' : err(e)); }); });
     /* заведениям с едой — заказы, бронь и мероприятия; остальным — запись на услугу */
     var isFoodPg = (shopState.shop === page ? food : false) || d.accept || d.book || d.evt, showAppt = SRV.dineApptAccept && d.appt !== undefined && (!isFoodPg || d.appt);
+    var schedBox = null; if (showAppt && d.appt && SRV.dineSchedSet) { schedBox = drawSched(); }
     var wrap = el('div', 'pv-card'); if (isFoodPg || !showAppt) { wrap.appendChild(sw); if (SRV.dineBookAccept && d.book !== undefined) { wrap.appendChild(sb); } if (SRV.dineEvtAccept && d.evt !== undefined) { wrap.appendChild(se); } } if (showAppt) { wrap.appendChild(sa); } b.appendChild(wrap);
+    if (schedBox) { b.appendChild(schedBox); }
     shopP._title.textContent = isFoodPg ? 'Заказы' : 'Записи';
     if (d.book && d.zones && SRV.dineZones) {
       var zb = el('div', 'dn-zbox'); zb.id = 'dnZoneBox'; zb.appendChild(el('b', '', 'Зоны зала')); zb.appendChild(el('span', '', d.zones.length ? 'Гость выбирает зону при брони. Коснитесь зоны, чтобы убрать.' : 'Есть терраса, кабинки или зона для курящих? Добавьте — гость выберет зону при брони.'));
@@ -425,6 +443,37 @@
     var list = groups[shopState.tab];
     if (!list.length) { b.appendChild(el('p', 'ppl-wait', shopState.tab === 'new' ? (d.appt && !d.accept && !d.book && !d.evt ? 'Новых записей нет. Когда клиент запишется, запись появится здесь, и у вас будет час на ответ.' : d.accept || d.book || d.evt ? 'Новых заказов и броней нет. Когда гость отправит заказ или бронь, они появятся здесь, и у вас будет 10 минут на ответ.' : (showAppt && !isFoodPg ? 'Включите запись — и клиенты смогут записываться к вам прямо со страницы.' : 'Включите приём заказов или бронь столиков — и гости смогут обращаться к вам прямо со страницы.')) : (shopState.tab === 'work' ? 'В работе заказов нет.' : 'История пока пуста.'))); }
     list.forEach(function (o) { b.appendChild(card(o)); }); b.scrollTop = y; tickShop();
+  }
+  /* расписание записи: рабочие дни, часы, длительность приёма, сколько клиентов одновременно */
+  var DAYS = [[1, 'Пн'], [2, 'Вт'], [3, 'Ср'], [4, 'Чт'], [5, 'Пт'], [6, 'Сб'], [0, 'Вс']], STEPS_M = [[30, '30 минут'], [60, '1 час'], [90, '1,5 часа'], [120, '2 часа']];
+  function schedText(s) { var names = DAYS.filter(function (x) { return s.days.indexOf(x[0]) >= 0; }).map(function (x) { return x[1]; }); return (names.length === 7 ? 'Каждый день' : names.join(', ')) + ' · ' + s.from + '–' + s.to + ' · приём ' + STEPS_M.filter(function (x) { return x[0] === s.step; })[0][1] + ' · ' + many(s.cap, 'клиент', 'клиента', 'клиентов') + ' одновременно'; }
+  function drawSched() {
+    var box = el('div', 'dn-zbox dn-sched'); box.id = 'dnSchedBox'; box.appendChild(el('b', '', 'Расписание записи'));
+    if (shopState.sched === undefined) { shopState.sched = null; var sp = shopState.shop; SRV.dineSlots(sp.id).then(function (r) { if (shopState.shop !== sp) { return; } shopState.sched = (r && r.sched) || false; shopState.sd = null; drawShop(); }).catch(function () { shopState.sched = false; }); box.appendChild(el('span', '', 'Загружаю…')); return box; }
+    var cur0 = shopState.sched;
+    if (!shopState.sd) {
+      box.appendChild(el('span', '', cur0 ? schedText(cur0) : 'Расписания нет: клиент может выбрать любое время с 8:00 до 22:00 в любой день. Задайте расписание — и он увидит только ваши рабочие часы и свободные окошки.'));
+      var eb = el('button', 'me-ok', cur0 ? 'Изменить расписание' : 'Задать расписание'); eb.type = 'button'; eb.id = 'dnSchedEdit'; eb.addEventListener('click', function () { shopState.sd = cur0 ? JSON.parse(JSON.stringify(cur0)) : { days: [1, 2, 3, 4, 5, 6], from: '09:00', to: '19:00', step: 60, cap: 1 }; drawShop(); }); box.appendChild(eb);
+      return box;
+    }
+    var sd = shopState.sd;
+    box.appendChild(el('span', '', 'Рабочие дни'));
+    var dr = el('div', 'mf-chips'); dr.id = 'dnSchedDays'; DAYS.forEach(function (x) { var on = sd.days.indexOf(x[0]) >= 0, c2 = el('button', 'mf-chip' + (on ? ' on' : ''), x[1]); c2.type = 'button'; c2.setAttribute('data-d', x[0]); c2.setAttribute('aria-pressed', on ? 'true' : 'false'); c2.addEventListener('click', function () { var i = sd.days.indexOf(x[0]); if (i >= 0) { sd.days.splice(i, 1); } else { sd.days.push(x[0]); } drawShop(); }); dr.appendChild(c2); }); box.appendChild(dr);
+    box.appendChild(el('span', '', 'Часы работы'));
+    var hr = el('div', 'dn-hours'), mkSel = function (id, val) { var s = el('select'); s.id = id; var h, m, v; for (h = 0; h < 24; h += 1) { for (m = 0; m < 60; m += 30) { v = ('0' + h).slice(-2) + ':' + ('0' + m).slice(-2); var o = document.createElement('option'); o.value = v; o.textContent = v; s.appendChild(o); } } s.value = val; return s; };
+    var sf = mkSel('dnSchedFrom', sd.from), st2 = mkSel('dnSchedTo', sd.to); sf.setAttribute('aria-label', 'Начало работы'); st2.setAttribute('aria-label', 'Конец работы'); sf.addEventListener('change', function () { sd.from = sf.value; }); st2.addEventListener('change', function () { sd.to = st2.value; });
+    hr.appendChild(el('i', '', 'с')); hr.appendChild(sf); hr.appendChild(el('i', '', 'до')); hr.appendChild(st2); box.appendChild(hr);
+    box.appendChild(el('span', '', 'Сколько длится один приём'));
+    var sr = el('div', 'mf-chips'); sr.id = 'dnSchedStep'; STEPS_M.forEach(function (x) { var c3 = el('button', 'mf-chip' + (sd.step === x[0] ? ' on' : ''), x[1]); c3.type = 'button'; c3.setAttribute('data-s', x[0]); c3.addEventListener('click', function () { sd.step = x[0]; drawShop(); }); sr.appendChild(c3); }); box.appendChild(sr);
+    var g = el('div', 'dn-guests'); g.appendChild(el('span', '', 'Клиентов одновременно')); var stp = el('span', 'dn-step on');
+    var mi = el('button', 'dn-b', '−'); mi.type = 'button'; mi.setAttribute('aria-label', 'Меньше'); mi.addEventListener('click', function () { sd.cap = Math.max(1, sd.cap - 1); drawShop(); });
+    var pl = el('button', 'dn-b plus', '+'); pl.type = 'button'; pl.setAttribute('aria-label', 'Больше'); pl.addEventListener('click', function () { sd.cap = Math.min(20, sd.cap + 1); drawShop(); });
+    stp.appendChild(mi); var cb = el('b', '', String(sd.cap)); cb.id = 'dnSchedCap'; stp.appendChild(cb); stp.appendChild(pl); g.appendChild(stp); box.appendChild(g);
+    var sv = el('button', 'pf-main', 'Сохранить расписание'); sv.type = 'button'; sv.id = 'dnSchedSave'; sv.addEventListener('click', function () { sv.disabled = true; var d2 = { days: sd.days, from: sd.from, to: sd.to, step: sd.step, cap: sd.cap, tz: -new Date().getTimezoneOffset() }; SRV.dineSchedSet(shopState.shop.id, d2).then(function (r) { shopState.sched = r || false; shopState.sd = null; toast('Расписание сохранено'); drawShop(); }, function (e) { sv.disabled = false; toast(err(e)); }); }); box.appendChild(sv);
+    var row = el('div', 'dn-sched-row'); var cn = el('button', 'dn-link', 'Не менять'); cn.type = 'button'; cn.addEventListener('click', function () { shopState.sd = null; drawShop(); }); row.appendChild(cn);
+    if (cur0) { var rm = el('button', 'dn-link red', 'Убрать расписание'); rm.type = 'button'; rm.id = 'dnSchedOff'; rm.addEventListener('click', function () { rm.disabled = true; SRV.dineSchedSet(shopState.shop.id, null).then(function () { shopState.sched = false; shopState.sd = null; toast('Расписание убрано'); drawShop(); }, function (e) { rm.disabled = false; toast(err(e)); }); }); row.appendChild(rm); }
+    box.appendChild(row);
+    return box;
   }
   function tickShop() { if (!shopP) { return; } Array.prototype.forEach.call(shopP.querySelectorAll('.dn-timer'), function (t) { var l = Math.max(0, Math.floor((new Date(t.getAttribute('data-exp')).getTime() - now()) / 1000)); t.textContent = l ? 'ответьте за ' + (l > 3600 ? hours(l) : mmss(l)) : 'время вышло'; t.classList.toggle('hot', l < 180); }); }
   /* строка «Заказы» в управлении страницей */

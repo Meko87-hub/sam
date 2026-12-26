@@ -634,6 +634,8 @@
     dineEvtAccept: function (shop, on) { return rpcN('dine_evt_accept', { s: shop, o: !!on }); },
     dineAppt: function (shop, d) { return rpcN('dine_appt', { s: shop, w: d.want, n: d.note || '', d: { title: d.title || '', outside: !!d.outside, addr: d.addr || '' } }); },
     dineApptAccept: function (shop, on) { return rpcN('dine_appt_accept', { s: shop, o: !!on }); },
+    dineSlots: function (shop) { return rpcN('dine_appt_slots', { s: shop }); },
+    dineSchedSet: function (shop, d) { return rpcN('dine_appt_sched_set', { s: shop, d: d }); },
     dineBadge: function () { return rpcN('dine_badge', {}); },
     /* уведомление на телефон: заведению — о новом заказе, гостю — об ответе */
     dineNotify: function (id) { if (make() && id) { ready().then(function () { return client.functions.invoke('notify', { body: { dine: id } }); }).catch(function () {}); } },
