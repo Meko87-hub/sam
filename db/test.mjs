@@ -1598,10 +1598,41 @@ ok('удаление учётной записи убирает и каналы 
   ok('подбор: в ответе название, город и сведения', row.name === 'Той зал 63' && row.city === 'Ашхабад' && row.venue.banquet === 300 && row.venue.events.includes('sadaka'));
   for (const s of [big, small, other]) await q(owners[s],`delete from public.shops where id=$1`,[s]);
 }
+// ---------- 64: заявка на мероприятие ----------
+{
+  const m64 = fs.readFileSync('64-dine-event.txt','utf8').replace(/notify[^;]*;/,'');
+  await db.exec(m64); await db.exec(m64);
+  const free = (await db.query(`select p.id from public.people p where (select count(*) from public.shops s where s.owner = p.id) = 0 limit 3`)).rows.map(r => r.id);
+  const O = free[0], G = free[1];
+  const S = (await q(O,`insert into public.shops (name, kind, city) values ('Той зал 64','cafe','Ашхабад') returning id`)).rows[0].id;
+  const at = (h) => new Date(Date.now() + h * 36e5).toISOString();
+  const ev = (u, w, g, d, n = '') => q(u,`select public.dine_event($1,$2,$3,$4,$5::jsonb) v`,[S,w,g,n,JSON.stringify(d)]);
+  ok('заявка: пока приём выключен — отказ', /не принимает заявки/.test((await ev(G, at(48), 100, { event: 'wedding' })).error || '') && (await q(G,`select public.dine_info($1) v`,[S])).rows[0].v.evt === false);
+  ok('заявка: хозяин включил; чужой не включит', (await q(O,`select public.dine_evt_accept($1,true) v`,[S])).rows[0].v === true && /не найдена/.test((await q(G,`select public.dine_evt_accept($1,false)`,[S])).error || ''));
+  ok('заявка: проверки — своя страница, время, гости, выезд без адреса', /ваша страница/.test((await ev(O, at(48), 100, {})).error || '') && /день и время/.test((await ev(G, at(1), 100, {})).error || '') && /гостей/.test((await ev(G, at(48), 0, {})).error || '') && /адрес/.test((await ev(G, at(48), 100, { outside: true })).error || ''));
+  const r1 = await ev(G, at(72), 250, { event: 'wedding', outside: true, addr: ' ул. Махтумкули,  двор  дома 5 ', budget: 150, cur: 'tmt' }, ' Нужна сцена ');
+  const e1 = r1.rows?.[0]?.v;
+  ok('заявка: отправлена — мероприятие, 250 гостей, выезд с адресом, сутки на ответ', e1 && e1.kind === 'event' && e1.guests === 250 && e1.ev.event === 'wedding' && e1.ev.outside === true && e1.ev.addr === 'ул. Махтумкули, двор дома 5' && e1.ev.budget === 150 && e1.ev.cur === 'TMT' && e1.note === 'Нужна сцена' && Math.abs(new Date(e1.expires_at) - new Date(e1.created_at) - 864e5) < 3000, r1.error || JSON.stringify(e1));
+  ok('заявка: вторая в то же заведение не проходит; видна в сведениях отдельно от брони и заказа', /уже есть заявка/.test((await ev(G, at(90), 50, {})).error || '') && (await q(G,`select public.dine_info($1) v`,[S])).rows[0].v.event.id == e1.id && (await q(G,`select public.dine_info($1) v`,[S])).rows[0].v.booking === null && (await q(G,`select public.dine_info($1) v`,[S])).rows[0].v.active === null);
+  const L = (await q(O,`select public.dine_list($1) v`,[S])).rows[0].v;
+  ok('заявка: заведение видит заявку и значок', L.evt === true && L.list[0].kind === 'event' && L.list[0].ev.addr.includes('Махтумкули') && (await q(O,`select public.dine_badge() v`)).rows[0].v.shops.find(x => x.shop === S).fresh == 1);
+  ok('заявка: «готов» не бывает; принять можно с сообщением гостю', /нельзя/.test((await q(O,`select public.dine_set($1,'ready','')`,[e1.id])).error || '') && (await q(O,`select public.dine_set($1,'accepted',' Можем: 160 ман. на гостя, предоплата 30% ') v`,[e1.id])).rows[0].v.why === 'Можем: 160 ман. на гостя, предоплата 30%');
+  ok('заявка: гость видит ответ заведения; может отменить и после ответа', (await q(G,`select public.dine_mine() v`)).rows[0].v[0].why.includes('160 ман.') && (await q(G,`select public.dine_cancel($1) v`,[e1.id])).rows[0].v.status === 'cancelled');
+  const e2 = (await ev(G, at(72), 80, { event: 'memorial' })).rows[0].v;
+  await db.query(`update public.dine_orders set expires_at = now() - interval '1 second' where id = $1`,[e2.id]);
+  ok('заявка: сутки без ответа — отменена сама', (await q(G,`select public.dine_mine() v`)).rows[0].v[0].status === 'expired');
+  const e3 = (await ev(G, at(72), 80, { event: 'jubilee' })).rows[0].v; await q(O,`select public.dine_set($1,'accepted','')`,[e3.id]);
+  ok('заявка: состоялось → можно оценить; сообщение заведения не стирается', (await q(O,`select public.dine_set($1,'done','') v`,[e3.id])).rows[0].v.status === 'done' && (await q(G,`select public.dine_rate($1,5,'Спасибо') v`,[e3.id])).rows[0].v.stars === 5);
+  await q(O,`select public.dine_book_accept($1,true)`,[S]);
+  const e4 = (await ev(G, at(72), 60, { event: 'birthday' })).rows[0].v;
+  const bk = await q(G,`select public.dine_book($1,$2,4,'') v`,[S,at(5)]);
+  ok('заявка не мешает забронировать столик там же', !bk.error && bk.rows[0].v.kind === 'table' && (await q(G,`select public.dine_info($1) v`,[S])).rows[0].v.event.id == e4.id && (await q(G,`select public.dine_info($1) v`,[S])).rows[0].v.booking.id == bk.rows[0].v.id, bk.error || '');
+  await q(O,`delete from public.shops where id=$1`,[S]);
+}
 // ---------- 00: проверочный запрос ----------
 const chkSql = fs.readFileSync('00-check.txt','utf8');
 const c1 = (await db.query(chkSql)).rows;
-ok('проверка: 63 файлов, все выполнены', c1.length === 63 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
+ok('проверка: 64 файлов, все выполнены', c1.length === 64 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
 await db.exec(`drop function public.terms_mine(); drop function public.wallet_me(); drop function public.wallet_move(uuid,numeric,text,text); drop function public.topup_request(numeric,text); drop function public.topup_cancel(bigint); drop function public.topup_paid(bigint,boolean); drop function public.boost_pay_wallet(uuid); drop function public.wallet_total(); drop table public.topups, public.wallet_tx, public.wallets cascade;`);
 const c2 = (await db.query(chkSql)).rows;
 ok('проверка видит пропуски: 21 не полностью, 20 не выполнен', c2.find(r => r['файл'] === 'файл 21')['итог'].startsWith('⚠️') && c2.find(r => r['файл'] === 'файл 21')['чего не хватает'] === 'terms_mine' && c2.find(r => r['файл'] === 'файл 20')['итог'].startsWith('❌'), JSON.stringify(c2.slice(-2)));

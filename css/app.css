@@ -3548,3 +3548,18 @@ button.fd-cm-ava { position: relative; overflow: visible; } button.fd-cm-ava img
 .vf-top { position: sticky; top: 0; z-index: 2; align-self: center; display: block; width: 100%; min-height: 44px; margin: 0 0 10px; padding: 0 16px; border-radius: 14px; border: 1px solid rgba(34,197,94,0.5); background: rgba(6,24,16,0.94); color: #86EFAC; font: inherit; font-size: 15px; font-weight: 700; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
 .vf-top:empty { display: none; } .vf-top.none { border-color: rgba(248,113,113,0.5); background: rgba(30,8,8,0.94); color: #FCA5A5; }
 .vn-chip.more { border-style: dashed; color: #93C5FD; }
+
+/* ---------- заявка на мероприятие ---------- */
+.dn-bookbtn.ev { border-color: rgba(167,139,250,0.6); background: linear-gradient(135deg, rgba(167,139,250,0.2), rgba(8,14,40,0.72) 70%); color: #DDD6FE; box-shadow: 0 0 24px rgba(167,139,250,0.16); }
+.dn-sheet input[type="date"], .dn-sheet input[type="text"], .dn-sheet select { width: 100%; min-height: 48px; padding: 0 14px; border-radius: 14px; border: 1px solid rgba(148,163,184,0.28); background: rgba(15,23,52,0.8); color: #F1F5F9; font: inherit; font-size: 16px; color-scheme: dark; }
+.dn-sheet .mf-two > div { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.dn-sheet .mf-price { display: flex; gap: 8px; } .dn-sheet .mf-price input { flex: 1; min-width: 0; } .dn-sheet .mf-price select { flex: 0 0 92px; width: 92px; padding: 0 8px; }
+.dn-sheet input:focus, .dn-sheet select:focus, .dn-sheet textarea:focus { outline: none; border-color: #38BDF8; }
+.dn-sheet #dnEvSend { background: linear-gradient(135deg, #A78BFA, #6366F1); color: #fff; box-shadow: 0 10px 28px rgba(139,92,246,0.35); }
+.dn-meta.ev { font-size: 14.5px; font-weight: 600; color: #FDE68A; text-align: center; margin-top: 2px; }
+.dn-zone.gold { background: rgba(251,191,36,0.16); border-color: rgba(251,191,36,0.45); color: #FDE68A; }
+.dn-card.event { border-color: rgba(167,139,250,0.4); } .dn-card.event.st-new { border-color: rgba(167,139,250,0.75); box-shadow: 0 0 0 1px rgba(167,139,250,0.25), 0 12px 30px rgba(0,0,0,0.3); }
+.dn-reply { width: 100%; padding: 12px 14px; border-radius: 14px; border: 1px solid rgba(148,163,184,0.28); background: rgba(15,23,52,0.8); color: #F1F5F9; font: inherit; font-size: 15px; line-height: 1.4; resize: none; }
+.dn-stat .dn-zone-line .dn-tno { margin-right: 6px; }
+.dn-zone-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } .dn-stat .dn-zone-line { justify-content: center; } .dn-stat .dn-zone-line .dn-tno { margin-right: 0; }
+.dn-stat #dnCancel { order: 8; } .dn-stat .dn-link { order: 9; }

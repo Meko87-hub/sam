@@ -630,6 +630,8 @@
     dineZones: function (shop, list) { return rpcN('dine_zones_set', { s: shop, z: list || [] }); },
     dineBookAccept: function (shop, on) { return rpcN('dine_book_accept', { s: shop, o: !!on }); },
     dineRate: function (id, stars, note) { return rpcN('dine_rate', { i: id, st: stars, n: note || '' }); },
+    dineEvent: function (shop, d) { return rpcN('dine_event', { s: shop, w: d.want, g: d.guests, n: d.note || '', d: { event: d.event || '', outside: !!d.outside, addr: d.addr || '', budget: d.budget || 0, cur: d.cur || 'TMT' } }); },
+    dineEvtAccept: function (shop, on) { return rpcN('dine_evt_accept', { s: shop, o: !!on }); },
     dineBadge: function () { return rpcN('dine_badge', {}); },
     /* уведомление на телефон: заведению — о новом заказе, гостю — об ответе */
     dineNotify: function (id) { if (make() && id) { ready().then(function () { return client.functions.invoke('notify', { body: { dine: id } }); }).catch(function () {}); } },
