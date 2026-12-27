@@ -250,6 +250,8 @@
     };
     ta.addEventListener('input', function () { st.text = ta.value; count(); }); count();
     if (st.from.length > 1) { A.appendChild(el('p', 'po-lab', 'От кого?')); var w = el('div', 'po-opts tight'); w.id = 'poWho'; st.from.forEach(function (f) { w.appendChild(opt(f.name, st.who === f.id, function () { st.who = f.id; draw(); })); }); A.appendChild(w); }
+    /* объявление от страницы дела, у которой есть логотип: одним касанием — ставить его на фото и видео или нет */
+    var LGO = window.APP_LOGO; if (LGO && st.who) { if (LGO.cached(st.who)) { var lt = LGO.toggle(st.who); lt.id = 'poLogo'; A.appendChild(lt); } else if (LGO.cached(st.who) === undefined) { var who0 = st.who, st0 = st; LGO.get(who0).then(function (u) { if (u && st === st0 && st.who === who0 && st.ph === 'final') { draw(); } }); } }
     /* нет своего фото — можно поставить картинку раздела; на ней всегда пометка «Иллюстрация», чтобы покупатель не принял её за снимок товара */
     var ill = ad && !st.pics.length && !st.video ? illusUrl() : '';
     if (ill) {
@@ -384,6 +386,10 @@
     var ad = !st.plain; if (!st.pics.length && !st.video) { return; }
     if (ad) { var why0 = ruleFail(); if (why0) { info(why0, true); return; } }
     sending = true; draw(); info('');
+    var LG1 = window.APP_LOGO, mark = !!(LG1 && st.who && LG1.cached(st.who) && LG1.markOn(st.who)), mine1 = st;
+    var pre = !mark ? Promise.resolve() : Promise.all(st.pics.filter(function (x) { return !x.illus && !x.lgo; }).map(function (x) { return LG1.stamp(x.blob, st.who).then(function (b) { x.blob = b; x.lgo = true; }); }).concat(st.video && st.vf && !st.vf.lgo ? [LG1.stamp(st.vf.blob, st.who).then(function (b) { st.vf.blob = b; st.vf.lgo = true; })] : []));
+    pre.then(function () { if (st === mine1) { sendNow(ad, mark); } }, function () { if (st === mine1) { sendNow(ad, false); } });
+    function sendNow(ad, mark) {
     var hex = ''; for (var i = 0; i < 32; i += 1) { hex += Math.floor(Math.random() * 16).toString(16); }
     var w = where();
     function rnd() { var h = ''; for (var k = 0; k < 32; k += 1) { h += Math.floor(Math.random() * 16).toString(16); } return h; }
@@ -392,7 +398,7 @@
     var d = { file: cov ? hex + '_' + cov.w + 'x' + cov.h + '.jpg' : '', blob: cov ? cov.blob : null, topic: st.topic.id, body: st.text.trim(), shop: st.who || null, city: w.city };
     d.more = rest.map(function (x) { return { file: rnd() + '_' + x.w + 'x' + x.h + '.jpg', blob: x.blob }; });
     if (st.video) { d.video = st.video; d.vext = st.vext; d.vmime = st.vmime; d.vdur = st.vdur; }
-    if (ad) { d.sub = st.comm.n + ' › ' + st.sub.n; d.title = title(); d.facts = facts(); if (w.country) { d.facts.push(['_country', w.country]); } if (w.region) { d.facts.push(['_region', w.region]); } if (!st.video && st.pics[0] && st.pics[0].illus) { d.facts.push(['_illus', '1']); } d.cur = typeof st.price === 'number' ? st.cur : ''; if (typeof st.price === 'number') { d.price = st.price; } }
+    if (ad) { d.sub = st.comm.n + ' › ' + st.sub.n; d.title = title(); d.facts = facts(); if (w.country) { d.facts.push(['_country', w.country]); } if (w.region) { d.facts.push(['_region', w.region]); } if (!st.video && st.pics[0] && st.pics[0].illus) { d.facts.push(['_illus', '1']); } if (mark && st.video) { d.facts.push(['_logo', '1']); } d.cur = typeof st.price === 'number' ? st.cur : ''; if (typeof st.price === 'number') { d.price = st.price; } }
     var keep = { topic: st.topic.id, comm: ad ? st.comm.n : '', sub: ad ? st.sub.n : '' };
     if (st.promo) {
       var was = +st.ans['Было'], now = +st.ans['Стало'], days = parseInt(st.ans['Срок'], 10) || 7, max = parseInt(st.ans['Купонов'], 10) || 100, fr = parseInt(st.ans['За друга'], 10) || 0;
@@ -419,6 +425,7 @@
       if (/5 роликов/.test(why)) { info('Сегодня вы уже выложили 5 роликов. Продолжите завтра.', true); return; }
       info(/posts_limit|P0001/.test(why) ? 'Сегодня вы уже опубликовали 20 раз. Продолжите завтра.' : (/PGRST204|42703|column|schema cache/i.test(why) ? 'Объявления включатся после обновления базы. Пока можно выложить простую публикацию с фото.' : (/row-level|42501|23514/.test(why) ? 'Сервер не принял объявление. Проверьте, что ваша страница заполнена.' : 'Нет связи с сервером. Ответы на месте: нажмите «Опубликовать» ещё раз.')), true);
     });
+    }
   });
   $('poBack').addEventListener('click', function () {
     if (!st) { shut(); return; }

@@ -1848,9 +1848,28 @@ await db.exec(fs.readFileSync('71-biz-cabinet.txt','utf8'));
   await q(N,`delete from public.shops where id=$1`,[S]);
 }
 
+// ---- файл 75: логотип страницы
+{
+  const m75 = fs.readFileSync('75-shop-logo.txt','utf8').replace(/notify[^;]*;/,'');
+  await db.exec(m75); await db.exec(m75);
+  const free = (await db.query(`select p.id from public.people p where (select count(*) from public.shops s where s.owner = p.id) = 0 limit 2`)).rows.map(r => r.id);
+  const O = free[0], G = free[1];
+  const S = (await q(O,`insert into public.shops (name, kind, city) values ('Лого 75','cafe','Ашхабад') returning id`)).rows[0].id;
+  const good = `${O}/${S}/logo-abc.png`;
+  ok('логотип ставит только хозяин; чужой путь и не картинка не проходят', /не найдена/.test((await q(G,`select public.shop_logo_set($1,$2)`,[S,good])).error || '') && /не сохранился/.test((await q(O,`select public.shop_logo_set($1,$2)`,[S,`${G}/${S}/logo.png`])).error || '') && /не сохранился/.test((await q(O,`select public.shop_logo_set($1,$2)`,[S,`${O}/${S}/logo.mp4`])).error || ''));
+  const s1 = await q(O,`select public.shop_logo_set($1,$2) v`,[S,good]);
+  const l1 = (await q(G,`select public.shop_logos($1::uuid[]) v`,[[S, O]])).rows[0].v;
+  ok('логотип сохранён и виден всем', !s1.error && s1.rows[0].v === '' && l1[S] === good && Object.keys(l1).length === 1, s1.error || JSON.stringify(l1));
+  const s2 = await q(O,`select public.shop_logo_set($1,$2) v`,[S,`${O}/${S}/logo-new.webp`]);
+  ok('замена возвращает путь старого файла', s2.rows[0].v === good);
+  const s3 = await q(O,`select public.shop_logo_set($1,'') v`,[S]);
+  ok('логотип можно убрать', s3.rows[0].v === `${O}/${S}/logo-new.webp` && Object.keys((await q(G,`select public.shop_logos($1::uuid[]) v`,[[S]])).rows[0].v).length === 0);
+  await q(O,`delete from public.shops where id=$1`,[S]);
+}
+
 const chkSql = fs.readFileSync('00-check.txt','utf8');
 const c1 = (await db.query(chkSql)).rows;
-ok('проверка: 74 файла, все выполнены', c1.length === 74 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
+ok('проверка: 75 файлов, все выполнены', c1.length === 75 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
 await db.exec(`drop function public.terms_mine(); drop function public.wallet_me(); drop function public.wallet_move(uuid,numeric,text,text); drop function public.topup_request(numeric,text); drop function public.topup_cancel(bigint); drop function public.topup_paid(bigint,boolean); drop function public.boost_pay_wallet(uuid); drop function public.wallet_total(); drop table public.topups, public.wallet_tx, public.wallets cascade;`);
 const c2 = (await db.query(chkSql)).rows;
 ok('проверка видит пропуски: 21 не полностью, 20 не выполнен', c2.find(r => r['файл'] === 'файл 21')['итог'].startsWith('⚠️') && c2.find(r => r['файл'] === 'файл 21')['чего не хватает'] === 'terms_mine' && c2.find(r => r['файл'] === 'файл 20')['итог'].startsWith('❌'), JSON.stringify(c2.slice(-2)));

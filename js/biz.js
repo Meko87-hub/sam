@@ -500,6 +500,7 @@
       var add = el('button', 'bz-gt add' + (albBusy ? ' busy' : '')); add.type = 'button'; add.id = 'bvAlbAdd'; add.disabled = !!albBusy;
       add.appendChild(el('b', '', albBusy ? '' : '+')); add.appendChild(el('small', '', albBusy || 'Добавить фото или видео'));
       add.addEventListener('click', function () { $('bvAlbFile').click(); }); box.appendChild(add);
+      var LG0 = window.APP_LOGO; if (LG0 && p.id && LG0.cached(p.id)) { var tg = LG0.toggle(p.id); tg.id = 'bvAlbMark'; box.insertBefore(tg, add); } else if (LG0 && p.id && LG0.cached(p.id) === undefined) { LG0.get(p.id).then(function (u) { if (u && viewing === p) { drawAlbum(p); } }); }
     }
     gal.forEach(function (m, i) {
       var t = el('button', 'bz-gt' + (m.kind === 'video' ? ' video' : '')); t.type = 'button'; t.setAttribute('aria-label', m.kind === 'video' ? 'Видео' : 'Фото'); t.style.animationDelay = (Math.min(i, 12) * 0.040) + 's';
@@ -519,7 +520,12 @@
       return chain.then(function () {
         say(i + 1);
         return window.APP_ALBUMS.prep(f).then(function (x) {
-          var stamp = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+          /* логотип: на фото впечатывается в картинку; у видео — в обложку, а сам ролик помечается, и логотип рисуется поверх при показе */
+          var LG = window.APP_LOGO, mk = LG && LG.cached(p.id) && LG.markOn(p.id);
+          if (!mk) { return x; }
+          return (x.kind === 'photo' ? LG.stamp(x.main, p.id) : Promise.resolve(x.main)).then(function (m2) { x.main = m2; return x.thumb ? LG.stamp(x.thumb, p.id) : null; }).then(function (t2) { if (t2) { x.thumb = t2; } x.lg = x.kind === 'video'; return x; });
+        }).then(function (x) {
+          var stamp = Date.now().toString(36) + Math.random().toString(36).slice(2, 8) + (x.lg ? '-lg' : '');
           return SRV.shopMediaUpload(p.id, x.main, stamp + '.' + x.ext, x.mime).then(function (path) {
             return (x.thumb ? SRV.shopMediaUpload(p.id, x.thumb, stamp + '.t.jpg', 'image/jpeg').catch(function () { return ''; }) : Promise.resolve('')).then(function (th) { return SRV.shopMediaAdd(p.id, path, th, x.kind, x.w, x.h); });
           });
@@ -604,6 +610,7 @@
     $('bvZoomN').textContent = (galAt + 1) + ' из ' + gal.length; $('bvPrev').hidden = galAt === 0; $('bvNext').hidden = galAt >= gal.length - 1;
     var n; if (m.kind === 'video') { n = el('video'); n.controls = true; n.playsInline = true; n.setAttribute('playsinline', ''); n.autoplay = true; n.preload = 'auto'; if (m.thumb) { n.poster = SRV.shopMediaUrl(m.thumb); } } else { n = el('img'); n.alt = ''; }
     n.src = SRV.shopMediaUrl(m.path); st.appendChild(n);
+    if (m.kind === 'video' && /-lg\.[a-z0-9]+$/i.test(m.path) && window.APP_LOGO && viewing && viewing.id) { window.APP_LOGO.overlay(st, viewing.id); }
   }
   $('bvZoomX').addEventListener('click', function () { $('bvZoom').hidden = true; $('bvStage').textContent = ''; });
   $('bvPrev').addEventListener('click', function () { if (galAt > 0) { galAt -= 1; zoom(); } });
@@ -611,7 +618,7 @@
   function openView(p, fresh) {
     viewing = p; var own = pages.indexOf(p) >= 0, pic = $('bvPic');
     pic.textContent = ''; if (p.photo) { var im = el('img'); im.src = p.photo; im.alt = ''; pic.appendChild(im); } else { pic.textContent = (p.name || 'Д').charAt(0).toUpperCase(); }
-    $('bvName').textContent = p.name; if (window.APP_RATING) { window.APP_RATING.place($('bvName').parentNode, 'bv', 'shop', p && p.id && !fresh ? p.id : '', $('bvName')); } $('bvKind').textContent = NAME[p.kind] || 'Своё дело';
+    $('bvName').textContent = p.name; if (window.APP_LOGO) { window.APP_LOGO.hero(p, pages.indexOf(p) >= 0); } if (window.APP_RATING) { window.APP_RATING.place($('bvName').parentNode, 'bv', 'shop', p && p.id && !fresh ? p.id : '', $('bvName')); } $('bvKind').textContent = NAME[p.kind] || 'Своё дело';
     $('bvWhere').textContent = [[p.country, p.city].filter(Boolean).join(', '), p.area, MODE[p.mode]].filter(Boolean).join(' · ');
     var ad = [p.street, p.mark].filter(Boolean).join(' · '), far = window.APP_GEO && typeof p.lat === 'number' ? window.APP_GEO.far(p) : '';
     $('bvAddr').textContent = [ad, far].filter(Boolean).join(' · '); $('bvAddr').hidden = !ad && !far;
@@ -717,5 +724,5 @@
   };
   /* свои дела нужны и ленте (акции, погашение купонов), поэтому подгружаем их вскоре после запуска */
   window.setTimeout(function () { if (!loaded) { refresh(); } }, 1200);
-  window.APP_BIZ = { price: price, progress: function () { if (draft) { progress(); } }, tab: function (name) { if (name) { vtab = name; } else if (vtab === 'menu' && !(window.APP_MENU && window.APP_MENU.count())) { vtab = 'items'; } showTab(); }, catBack: function () { if (!$('bvSet').hidden) { $('bvSet').hidden = true; return true; } if (!cat || cat.hidden) { return false; } catBack(); return true; }, hide: function () { $('bizView').hidden = true; $('bvSet').hidden = true; globeBack(); if (window.APP_MENU) { window.APP_MENU.hide(); } if (window.APP_DINE) { window.APP_DINE.hide(); } }, view: function (p) { openView(p); }, start: function () { if (window.APP_ME) { window.APP_ME.hide(); } start(null); }, strip: strip, refresh: refresh, pages: function () { return pages.slice(); }, kinds: function () { return GROUPS; }, kindName: function (id) { return NAME[id] || ''; } };
+  window.APP_BIZ = { price: price, progress: function () { if (draft) { progress(); } }, tab: function (name) { if (name) { vtab = name; } else if (vtab === 'menu' && !(window.APP_MENU && window.APP_MENU.count())) { vtab = 'items'; } showTab(); }, catBack: function () { if (!$('bvSet').hidden) { $('bvSet').hidden = true; return true; } if (!cat || cat.hidden) { return false; } catBack(); return true; }, hide: function () { $('bizView').hidden = true; $('bvSet').hidden = true; globeBack(); if (window.APP_MENU) { window.APP_MENU.hide(); } if (window.APP_DINE) { window.APP_DINE.hide(); } }, view: function (p) { openView(p); }, start: function () { if (window.APP_ME) { window.APP_ME.hide(); } start(null); }, strip: strip, refresh: refresh, logoChanged: function (p) { if (viewing === p) { drawAlbum(p); } }, pages: function () { return pages.slice(); }, kinds: function () { return GROUPS; }, kindName: function (id) { return NAME[id] || ''; } };
 }());

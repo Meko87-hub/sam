@@ -124,7 +124,7 @@
         if (url) { var im = el('img', 'fg'); im.alt = ''; im.decoding = 'async'; if (lazy) { im.loading = 'lazy'; } im.src = url; sl.appendChild(im); }
         return sl;
       };
-      var first = slide(o.photo, !!o.wide, false); if (o.video) { clip(c, first, o.video, o.photo); }
+      var first = slide(o.photo, !!o.wide, false); if (o.video) { clip(c, first, o.video, o.photo); if (o.logo && window.APP_LOGO) { window.APP_LOGO.overlay(first, o.logo); } }
       if (!more.length) { bg.appendChild(first); }
       else {
         var strip = el('div', 'fd-strip'), total = more.length + 1, cnt = el('span', 'fd-count', '1 / ' + total); strip.appendChild(first);
@@ -243,7 +243,7 @@
   /* Карточка из фото и видео страницы дела: под ней сразу действие — открыть страницу. */
   function mediaCard(m) {
     var shop = shopsById[m.shop]; if (!shop || (!m.url && !m.vurl)) { return null; }
-    var c = card({ key: 'm' + m.id, photo: m.url, video: m.vurl || '', wide: m.w > m.h * 1.150, title: shop.name, tag: 'Дело', gold: true,
+    var c = card({ key: 'm' + m.id, logo: m.vurl && /-lg\.[a-z0-9]+$/i.test(m.path || '') ? m.shop : '', photo: m.url, video: m.vurl || '', wide: m.w > m.h * 1.150, title: shop.name, tag: 'Дело', gold: true,
       sub: [window.APP_BIZ ? window.APP_BIZ.kindName(shop.kind) : '', shop.city, shop.area].filter(Boolean).join(' · '), body: shop.about || '',
       lines: (shop.items || []).slice(0, 3), buttons: [action('Открыть страницу', function () { fromFeed = true; window.APP_BIZ.view(shop); }, true)] });
     c.classList.add('fd-post', 'fd-media'); if (m.w > m.h * 1.150) { c.classList.add('wide'); }
@@ -274,7 +274,7 @@
     if (isAd && mine.indexOf(p.id) < 0 && window.APP_CALL && window.APP_CALL.button) { btns.push(shop ? window.APP_CALL.button('shop', { id: shop.id, name: shop.name, photo: urlOnly(shop.url) }) : window.APP_CALL.button('man', man)); }
     var rateOf = (isAd && window.APP_RATING) ? (shop ? ['shop', shop.id] : (man && man.id ? ['man', man.id] : null)) : null;
     var wideOf = function (f) { var z = /_(\d+)x(\d+)\./.exec(f || ''); return !!z && +z[1] > +z[2] * 1.150; };
-    var c = card({ key: p.id, link: plink(p), photo: p.url, video: p.vurl || '', wide: wideOf(p.photo), more: (p.more || []).map(function (x) { return { url: x.url, wide: wideOf(x.file) }; }), title: isAd ? (p.title || tp.name) : name, tag: shop ? 'Дело' : '', gold: !!shop,
+    var c = card({ key: p.id, logo: p.vurl && p.shop && (p.facts || []).some(function (x) { return x && x[0] === '_logo'; }) ? p.shop : '', link: plink(p), photo: p.url, video: p.vurl || '', wide: wideOf(p.photo), more: (p.more || []).map(function (x) { return { url: x.url, wide: wideOf(x.file) }; }), title: isAd ? (p.title || tp.name) : name, tag: shop ? 'Дело' : '', gold: !!shop,
       sub: [isAd ? name : '', isAd ? String(p.sub).split(' › ').pop() : tp.name, placeOf(p), ago(p.created_at)].filter(Boolean).join(' · '), price: price, facts: isAd ? facts.slice(0, 8) : null, body: p.body, buttons: btns });
     if (isAd) { c.classList.add('fd-ad'); }
     if (rateOf) { window.APP_RATING.place(c.querySelector('.fd-who'), 'ad', rateOf[0], rateOf[1]); }   // рейтинг продавца рядом с именем

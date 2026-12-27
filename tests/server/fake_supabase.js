@@ -9,7 +9,7 @@
     /* как база 22: писать может только тот, у кого есть учётная запись и согласие с условиями (проверка включается флагом fake.needreg) */
     function isReg() { var d0 = db(), u0 = me(); if (!u0) { return false; } if (u0.id === 'op') { return true; } var a0 = (d0.accounts || {})[u0.id]; return !!(a0 && (a0.phone || a0.email)) && (d0.terms_log || []).some(function (x) { return x.person === u0.id; }); }
     function regd() { return localStorage.getItem('fake.needreg') !== '1' || isReg(); }
-    var READS = /^(handle_check$|page_extra_mine$|page_extra_of$|birthday_mine$|birthdays_today$|is_registered|terms_accept|terms_mine|account_save|my_|post_boosts$|post_counts$|post_stars_of$|promo_info$|wallet_me$|wallet_total$|room_search$|room_mine$|room_feed$|room_seen$|room_state$|room_info$|room_people$|room_pins_list$|room_bans_list$|msg_pins_list$|shop_media_list$|shop_social$|shop_followers$|shop_reviews$|shop_menu_list$|shop_venue_get$|dine_appt_slots$|shop_venue_find$|shop_venue_find2$|shop_busy_list$|dine_info$|dine_mine$|dine_badge$|feed_media$|person_stats$|people_list$|friend_list$|albums_of$|album_list$|person_trust$)/;
+    var READS = /^(handle_check$|page_extra_mine$|page_extra_of$|birthday_mine$|birthdays_today$|is_registered|terms_accept|terms_mine|account_save|my_|post_boosts$|post_counts$|post_stars_of$|promo_info$|wallet_me$|wallet_total$|room_search$|room_mine$|room_feed$|room_seen$|room_state$|room_info$|room_people$|room_pins_list$|room_bans_list$|msg_pins_list$|shop_media_list$|shop_social$|shop_followers$|shop_reviews$|shop_menu_list$|shop_venue_get$|dine_appt_slots$|shop_venue_find$|shop_venue_find2$|shop_busy_list$|shop_logos$|dine_info$|dine_mine$|dine_badge$|feed_media$|person_stats$|people_list$|friend_list$|albums_of$|album_list$|person_trust$)/;
     function Q(t) { this.t = t; this.f = []; this.op = 'select'; }
     Q.prototype.select = function (c) { if (c) { this.cols = c; } return this; };
     Q.prototype.insert = function (o) { this.op = 'insert'; this.p = o; return this; };
@@ -238,6 +238,13 @@ rows = rows.filter(function (r) { return r.id === u.id; });
             o9.status = args.st; o9.status_at = new Date().toISOString(); o9.why = (args.st === 'declined' || (args.st === 'accepted' && (o9.kind === 'event' || o9.kind === 'appt'))) ? String(args.w || '').trim() : ((o9.kind === 'event' || o9.kind === 'appt') ? o9.why : ''); return ok59(json59(o9, true));
           }
           if (name === 'dine_badge') { return ok59({ mine: od.dine_orders.filter(function (o) { return o.buyer === ou.id; }).slice(-5).reverse().map(function (o) { return { id: o.id, shop: o.shop, num: o.num, kind: o.kind, status: o.status, status_at: o.status_at }; }), shops: (od.shops || []).filter(function (s) { return s.owner === ou.id && (od.dine_cfg[s.id] || od.dine_book[s.id] || od.dine_evt[s.id] || od.dine_appt[s.id]); }).map(function (s) { return { shop: s.id, name: s.name, fresh: od.dine_orders.filter(function (o) { return o.shop === s.id && o.status === 'new'; }).length }; }) }); }
+        }
+        if (name === 'shop_logos' || name === 'shop_logo_set') {
+          if (localStorage.getItem('fake.no75') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + name } }); }
+          var ld = db(), lu = me(); ld.shop_logo = ld.shop_logo || {};
+          if (name === 'shop_logos') { var lm = {}; (args.ids || []).forEach(function (i) { if (ld.shop_logo[i]) { lm[i] = ld.shop_logo[i]; } }); return Promise.resolve({ data: lm, error: null }); }
+          var ls = (ld.shops || []).filter(function (x) { return x.id === args.s; })[0]; if (!ls || ls.owner !== lu.id) { return Promise.resolve({ data: null, error: { code: 'P0001', message: 'Страница не найдена.' } }); }
+          var lo = ld.shop_logo[args.s] || ''; if (args.p) { ld.shop_logo[args.s] = args.p; } else { delete ld.shop_logo[args.s]; } put(ld); return Promise.resolve({ data: lo && lo !== args.p ? lo : '', error: null });
         }
         if (name === 'shop_busy_set' || name === 'shop_busy_list') {
           if (localStorage.getItem('fake.no73') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + name } }); }

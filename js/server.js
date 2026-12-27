@@ -657,6 +657,9 @@
       var old = function () { return rpcN('shop_venue_find', { pcity: city || '', pcountry: '', pguests: guests || 0, pchk: chk || 0, pwant: want || {} }); };
       return rpcN('shop_venue_find2', { pcity: city || '', pcountry: '', pguests: guests || 0, pchk: chk || 0, pwant: want || {}, pday: day || null, pmax: max || 0, pcur: cur || 'TMT' }).catch(function (e) { if (e && e.noFn) { return old().then(function (l) { if (l) { l.old = true; } return l; }); } throw e; });
     },
+    /* логотип страницы (файл 75) */
+    shopLogos: function (ids) { return rpcN('shop_logos', { ids: ids || [] }); },
+    shopLogoSet: function (shop, path) { return rpcN('shop_logo_set', { s: shop, p: path || '' }); },
     shopBusyList: function (shop) { return rpcN('shop_busy_list', { s: shop }); },
     shopBusySet: function (shop, day, on) { return rpcN('shop_busy_set', { s: shop, d: day, v: !!on }); },
     /* скрытая страница и передача владельцу (файл 74) */

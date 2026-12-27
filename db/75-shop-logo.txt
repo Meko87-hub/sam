@@ -1,0 +1,40 @@
+-- СЭМ: логотип страницы дела.
+-- У компании, салона, магазина или мастера есть свой знак. Хозяин загружает его один раз:
+-- логотип стоит рядом с названием на странице, и его можно ставить на свои фото и видео.
+-- Логотип — только знак: без номеров телефонов и ссылок. Такой логотип могут убрать без предупреждения.
+-- Сам файл лежит в хранилище страницы (как фото альбома); здесь хранится только путь к нему.
+-- Выполнять после файла 74. Можно запускать повторно.
+
+create table if not exists public.shop_logo (
+  shop uuid primary key references public.shops (id) on delete cascade,
+  path text not null check (char_length(path) between 10 and 200 and path ~ '^[A-Za-z0-9/_.\-]+$'),
+  updated_at timestamptz not null default now()
+);
+alter table public.shop_logo enable row level security;
+revoke all on public.shop_logo from anon, authenticated;
+
+-- Хозяин ставит логотип (p — путь к файлу в хранилище страницы) или убирает его (p пусто). Возвращает путь прежнего файла, чтобы приложение его удалило.
+create or replace function public.shop_logo_set(s uuid, p text) returns text
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); old text; v text := btrim(coalesce(p, ''));
+begin
+  if not exists (select 1 from public.shops where id = s and owner = me) then raise exception 'Страница не найдена.'; end if;
+  select path into old from public.shop_logo where shop = s;
+  if v = '' then delete from public.shop_logo where shop = s; return coalesce(old, ''); end if;
+  if v !~ '^[A-Za-z0-9/_.\-]+$' or char_length(v) > 200 or split_part(v, '/', 1) <> me::text or split_part(v, '/', 2) <> s::text or v !~ '\.(png|jpg|jpeg|webp)$' then
+    raise exception 'Логотип не сохранился. Выберите картинку ещё раз.'; end if;
+  insert into public.shop_logo (shop, path) values (s, v) on conflict (shop) do update set path = excluded.path, updated_at = now();
+  return case when old is distinct from v then coalesce(old, '') else '' end;
+end $$;
+
+-- Логотипы страниц: видят все, кто вошёл. Ответ: {"страница": "путь"} — только для страниц, у которых логотип есть.
+create or replace function public.shop_logos(ids uuid[]) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_object_agg(l.shop::text, l.path), '{}'::jsonb) from public.shop_logo l
+  where l.shop = any ((coalesce(ids, '{}'::uuid[]))[1:60]);
+$$;
+
+revoke all on function public.shop_logo_set(uuid, text), public.shop_logos(uuid[]) from public, anon, authenticated;
+grant execute on function public.shop_logo_set(uuid, text), public.shop_logos(uuid[]) to authenticated;
+
+notify pgrst, 'reload schema';
