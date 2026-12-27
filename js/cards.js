@@ -93,6 +93,13 @@
       coll: ['{n}, с Новым годом! Спасибо за совместную работу в этом году. Желаю Вам здоровья, успехов и побольше радостных событий.',
         '{n}, поздравляю Вас с Новым годом! Пусть работа спорится, а дома будут тепло и уют.']
     },
+    easter: {
+      any: ['{n}, со светлым праздником Пасхи! Пусть в доме будут мир, тепло и радость, а в сердце — вера, надежда и любовь.',
+        'Со Светлой Пасхой, {n}! Желаю здоровья, душевного покоя и добрых вестей. Пусть рядом всегда будут близкие люди.',
+        '{n}, с Пасхой! Пусть этот светлый день принесёт в дом обновление, радость и благополучие.',
+        'Христос воскресе, {n}! Пусть праздник наполнит дом светом, а душу — покоем и добротой.',
+        '{n}, со Светлым Христовым Воскресением! Желаю крепкого здоровья, мира в семье и щедрого праздничного стола.']
+    },
     xmas: {
       any: ['{n}, с Рождеством! Пусть этот светлый праздник принесёт в дом мир, тепло и добрые вести.',
         'С Рождеством, {n}! Желаю здоровья, душевного покоя и радости рядом с близкими.'],
@@ -216,6 +223,7 @@
       { name: 'Шар', draw: function (id) { var r = rng(89); return svg('<defs><linearGradient id="G" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7F1D1D"/><stop offset="0.55" stop-color="#3B0764"/><stop offset="1" stop-color="#0B1026"/></linearGradient><radialGradient id="Gb" cx="0.35" cy="0.3" r="0.8"><stop offset="0" stop-color="#FDE68A"/><stop offset="0.45" stop-color="#F59E0B"/><stop offset="1" stop-color="#92400E"/></radialGradient></defs><rect width="400" height="300" fill="url(#G)"/>' + stars(r, 44, '#FDE68A') + '<path d="M40 0 q80 60 160 40 t160 -40" stroke="#065F46" stroke-width="14" fill="none" stroke-linecap="round"/><path d="M200 44 v40" stroke="#FDE68A" stroke-width="2"/><rect x="188" y="80" width="24" height="16" rx="4" fill="#FDE68A"/><circle cx="200" cy="170" r="76" fill="url(#Gb)"/><path d="M128 150 q72 30 144 0 M126 184 q74 30 148 0" stroke="#FEF3C7" stroke-width="3" fill="none" opacity="0.8"/><ellipse cx="172" cy="134" rx="18" ry="26" fill="#FFFBEB" opacity="0.35" transform="rotate(-24 172 134)"/>', id); } },
       { name: 'Полночь', soon: true, draw: function (id) { var r = rng(97), t = '', i; for (i = 0; i < 12; i += 1) { var a = i * 30 * Math.PI / 180; t += '<line x1="' + (200 + Math.sin(a) * 78).toFixed(1) + '" y1="' + (150 - Math.cos(a) * 78).toFixed(1) + '" x2="' + (200 + Math.sin(a) * 88).toFixed(1) + '" y2="' + (150 - Math.cos(a) * 88).toFixed(1) + '" stroke="#FDE68A" stroke-width="3" stroke-linecap="round"/>'; } return svg('<defs><linearGradient id="G" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#020617"/><stop offset="1" stop-color="#312E81"/></linearGradient></defs><rect width="400" height="300" fill="url(#G)"/>' + stars(r, 50, '#E0E7FF') + burst(70, 70, 44, '#F472B6', r) + burst(336, 78, 48, '#38BDF8', r) + '<circle cx="200" cy="150" r="96" fill="#0B1026" stroke="#FBBF24" stroke-width="4"/>' + t + '<line x1="200" y1="150" x2="200" y2="84" stroke="#FDE68A" stroke-width="5" stroke-linecap="round"/><line x1="200" y1="150" x2="200" y2="98" stroke="#F8FAFC" stroke-width="3" stroke-linecap="round" transform="rotate(-8 200 150)"/><circle cx="200" cy="150" r="6" fill="#FBBF24"/>', id); } }
     ],
+    easter: [],
     xmas: [
       { name: 'Звезда', draw: function (id) { var r = rng(101); return svg('<defs><linearGradient id="G" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#020617"/><stop offset="1" stop-color="#1E3A8A"/></linearGradient></defs><rect width="400" height="300" fill="url(#G)"/>' + stars(r, 56, '#E0F2FE') + '<path d="M200 0 L206 78 L200 250 L194 78Z" fill="#FDE68A" opacity="0.22"/><circle cx="200" cy="76" r="46" fill="#FDE68A" opacity="0.12"/>' + star5(200, 76, 26, '#FDE68A') + hills('#DBEAFE', '#F8FAFC') + '<path d="M286 226 l14 -30 l14 30z M298 240 l-18 0 l18 -34 l18 34z" fill="#065F46"/><path d="M92 236 l12 -26 l12 26z" fill="#065F46"/><rect x="150" y="222" width="34" height="24" fill="#78350F"/><path d="M144 224 l23 -18 l23 18z" fill="#B45309"/><rect x="162" y="230" width="10" height="16" fill="#FDE68A"/>', id); } },
       { name: 'Свеча', draw: function (id) { var r = rng(113); return svg('<defs><radialGradient id="G" cx="0.5" cy="0.4" r="0.8"><stop offset="0" stop-color="#7C2D12"/><stop offset="0.55" stop-color="#1E1B4B"/><stop offset="1" stop-color="#020617"/></radialGradient></defs><rect width="400" height="300" fill="url(#G)"/>' + stars(r, 34, '#FDE68A') + '<circle cx="200" cy="98" r="64" fill="#FBBF24" opacity="0.14"/><ellipse cx="200" cy="96" rx="13" ry="24" fill="#FB923C"/><ellipse cx="200" cy="102" rx="6" ry="13" fill="#FEF3C7"/><rect x="182" y="120" width="36" height="118" rx="6" fill="#F8FAFC"/><path d="M182 132 q8 14 14 0 q6 -8 10 6 q6 10 12 -6 v-12 h-36z" fill="#E2E8F0"/><path d="M96 252 q60 -40 104 -14 q44 -26 104 14" stroke="#065F46" stroke-width="16" fill="none" stroke-linecap="round"/><path d="M120 246 q40 -26 80 -8 M280 246 q-40 -26 -80 -8" stroke="#047857" stroke-width="7" fill="none" stroke-linecap="round"/><circle cx="150" cy="240" r="8" fill="#DC2626"/><circle cx="252" cy="238" r="8" fill="#DC2626"/><circle cx="200" cy="246" r="7" fill="#FBBF24"/>', id); } },
@@ -246,6 +254,7 @@
     { id: 'bday', name: 'День рождения', title: 'С днём рождения!', mark: '🎂' },
     { id: 'ny', name: 'Новый год', title: 'С Новым годом!', mark: '🎄' },
     { id: 'xmas', name: 'Рождество', title: 'С Рождеством!', mark: '⭐' },
+    { id: 'easter', name: 'Пасха', title: 'Со Светлой Пасхой!', mark: '🕊️', roles: ['any'] },
     { id: 'mar8', name: '8 Марта', title: 'С 8 Марта!', mark: '🌷', roles: ['any', 'mom', 'wife', 'girl', 'daughter', 'sister', 'grandma', 'friendf', 'boss', 'coll'] },
     { id: 'nowruz', name: 'Новруз', title: 'С праздником Новруз!', mark: '🌱' },
     { id: 'kurban', name: 'Курбан-байрам', title: 'С праздником Курбан-байрам!', mark: '🌙' },
@@ -260,19 +269,28 @@
   var CAP = { mom: 'Любимой маме', dad: 'Дорогому папе', wife: 'Любимой жене', husband: 'Любимому мужу', girl: 'Моей любимой', boy: 'Моему любимому', daughter: 'Любимой дочке', son: 'Любимому сыну', sister: 'Любимой сестре', brother: 'Дорогому брату', grandma: 'Любимой бабушке', grandpa: 'Дорогому дедушке', friendf: 'Дорогой подруге', friendm: 'Дорогому другу', boss: 'С уважением и благодарностью', coll: 'С уважением' };
   function photoNo(o, role) { var p = (window.APP_CARDPICS || {})[o]; return p && p[role] ? p[role] : 0; }
   function photoIdx(o, role) { var k = -1; ROLES.forEach(function (r, j) { if (r.id === role) { k = j; } }); return k >= 0 && photoNo(o, role) ? PHOTO + k : -1; }
+  var EXTRA = 40;   // 40 + j — общая картинка праздника № j (подходит любому адресату)
+  function extras(o) { var p = (window.APP_CARDPICS || {})[o]; return p && p.more ? p.more : []; }
+  function picArt(n, cap) { var src = 'img/cards/' + ('00' + n).slice(-3) + '.webp'; return { name: 'Картинка', photo: true, cap: cap, draw: function () { return '<img class="cd-photo" src="' + src + '" alt="" decoding="async">'; } }; }
   function photoArt(o, i) {
+    if (i >= EXTRA) { var e = extras(o)[i - EXTRA]; return e ? picArt(e, '') : null; }
     var r = ROLES[i - PHOTO], n = r ? photoNo(o, r.id) : 0; if (!n) { return null; }
     var src = 'img/cards/' + ('00' + n).slice(-3) + '.webp';
     return { name: 'Картинка', photo: true, cap: CAP[r.id] || '', draw: function () { return '<img class="cd-photo" src="' + src + '" alt="" decoding="async">'; } };
   }
   function art(o, i) { var list = ART[o] || []; return (i >= PHOTO && photoArt(o, i)) || list[i] || list[0] || null; }
+  /* та же картинка, но надпись «кому» — по адресату: пользователь может взять любую картинку праздника */
+  function artFor(o, i, role) { var a = art(o, i); if (!a || !a.photo || role === undefined || role === null) { return a; } return { name: a.name, photo: true, cap: CAP[role] || '', draw: a.draw }; }
+  function roleIdx(role) { var k = -1; ROLES.forEach(function (r, j) { if (r.id === role) { k = j; } }); return k; }
 
   /* ---------- сообщение ---------- */
-  var TAIL = /\n‹card:([a-z0-9]{2,10})\.(\d{1,2})(\.a)?›\s*$/;
-  function pack(o, i, text, ava) { var x = occ(o); return x.mark + ' Открытка «' + x.title.replace(/!$/, '') + '»\n\n' + String(text).trim().slice(0, 600) + '\n‹card:' + o + '.' + i + (ava ? '.a' : '') + '›'; }
+  var TAIL = /\n‹card:([a-z0-9]{2,10})\.(\d{1,2})(\.a)?(?:\.r(\d{1,2}))?›\s*$/;
+  function pack(o, i, text, ava, role) { var x = occ(o); return x.mark + ' Открытка «' + x.title.replace(/!$/, '') + '»\n\n' + String(text).trim().slice(0, 600) + '\n‹card:' + o + '.' + i + (ava ? '.a' : '') + (capMark(i, role)) + '›'; }
+  /* метка адресата нужна, только когда картинка не «его»: чужая картинка праздника или общая */
+  function capMark(i, role) { var k = roleIdx(role); if (k < 0 || i < PHOTO) { return ''; } if (i < EXTRA) { return i - PHOTO === k ? '' : '.r' + k; } return k > 0 ? '.r' + k : ''; }
   function parse(text) {
     var m = TAIL.exec(String(text || '')); if (!m) { return null; }
-    var x = occ(m[1]), a = x ? art(m[1], +m[2]) : null; if (!x || !a) { return null; }
+    var x = occ(m[1]), a = x ? (m[4] !== undefined && ROLES[+m[4]] ? artFor(m[1], +m[2], ROLES[+m[4]].id) : art(m[1], +m[2])) : null; if (!x || !a) { return null; }
     var body = String(text).slice(0, m.index).replace(/^[^\n]*\n\n?/, '').trim();
     return { occ: x, art: a, text: body, ava: !!m[3] };
   }
@@ -322,42 +340,53 @@
     var body = el('div', 'cdp-body');
     body.appendChild(el('h3', 'cdp-h', 'Повод')); var oc = el('div', 'cdp-chips'); oc.id = 'cdOcc'; body.appendChild(oc);
     body.appendChild(el('h3', 'cdp-h', 'Кто этот человек для вас?')); var rl = el('div', 'cdp-chips'); rl.id = 'cdRole'; body.appendChild(rl);
-    body.appendChild(el('h3', 'cdp-h', 'Рисунок')); var ar = el('div', 'cdp-arts'); ar.id = 'cdArts'; body.appendChild(ar);
+    body.appendChild(el('h3', 'cdp-h', 'Картинка')); var ar = el('div', 'cdp-arts'); ar.id = 'cdArts'; body.appendChild(ar);
     var prev = el('div', 'cdp-prev'); prev.id = 'cdPrev'; body.appendChild(prev);
     var al = el('label', 'cdp-ava'), ac = document.createElement('input'); ac.type = 'checkbox'; ac.id = 'cdAva'; ac.addEventListener('change', function () { st.ava = ac.checked; try { window.localStorage.setItem('card.ava', ac.checked ? '1' : '0'); } catch (e) {} drawPrev(); });
     al.appendChild(ac); al.appendChild(el('span', '', 'Моё фото на открытке')); body.appendChild(al);
     var row = el('div', 'cdp-row'); row.appendChild(el('h3', 'cdp-h', 'Слова'));
-    var other = el('button', 'cdp-other'); other.type = 'button'; other.id = 'cdOther'; other.appendChild(el('span', '', 'Другие слова')); var cnt = el('i', 'cdp-cnt'); cnt.id = 'cdCnt'; other.appendChild(cnt); other.addEventListener('click', function () { st.k += 1; st.edited = false; fillText(); draw(); }); row.appendChild(other); body.appendChild(row);
+    var nav = el('div', 'cdp-nav');
+    function step(d) { var all = total(st.occ, st.role); st.k = ((st.k + d) % all + all) % all; st.edited = false; fillText(); draw(); }
+    var back = el('button', 'cdp-other', '‹ Назад'); back.type = 'button'; back.id = 'cdWordsBack'; back.setAttribute('aria-label', 'Предыдущие слова'); back.addEventListener('click', function () { step(-1); });
+    var cnt = el('i', 'cdp-cnt'); cnt.id = 'cdCnt';
+    var other = el('button', 'cdp-other', 'Дальше ›'); other.type = 'button'; other.id = 'cdOther'; other.setAttribute('aria-label', 'Следующие слова'); other.addEventListener('click', function () { step(1); });
+    nav.appendChild(back); nav.appendChild(cnt); nav.appendChild(other); row.appendChild(nav); body.appendChild(row);
     var ta = document.createElement('textarea'); ta.id = 'cdText'; ta.className = 'cdp-text'; ta.maxLength = 600; ta.rows = 5; ta.setAttribute('aria-label', 'Слова поздравления, их можно изменить');
     ta.addEventListener('input', function () { st.edited = true; st.text = ta.value; drawPrev(); check(); }); body.appendChild(ta);
     body.appendChild(el('small', 'cdp-note', 'Слова можно изменить под себя. Имя подставляется само.'));
     page.appendChild(body);
     var foot = el('div', 'cdp-foot'), go = el('button', 'big-btn', 'Отправить открытку'); go.type = 'button'; go.id = 'cdSend';
-    go.addEventListener('click', function () { var t = (st.text || '').trim(); if (!t || !onSend) { return; } var msg = pack(st.occ, st.art, t, st.ava), f = onSend; close(); f(msg); });
+    go.addEventListener('click', function () { var t = (st.text || '').trim(); if (!t || !onSend) { return; } var msg = pack(st.occ, st.art, t, st.ava, st.role), f = onSend; close(); f(msg); });
     foot.appendChild(go); page.appendChild(foot);
     document.body.appendChild(page);
   }
   function chip(label, on, fn, cls) { var b = el('button', 'cdp-chip' + (on ? ' on' : '') + (cls ? ' ' + cls : ''), label); b.type = 'button'; b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.addEventListener('click', fn); return b; }
-  function fillText() { st.text = text(st.occ, st.role, st.k, st.name); document.getElementById('cdText').value = st.text; var all = total(st.occ, st.role); document.getElementById('cdCnt').textContent = (st.k % all + 1) + ' из ' + all; }
+  function fillText() { st.text = text(st.occ, st.role, st.k, st.name); document.getElementById('cdText').value = st.text; var all = total(st.occ, st.role); document.getElementById('cdCnt').textContent = (st.k % all + 1) + ' из ' + all; var one = all < 2; document.getElementById('cdWordsBack').disabled = one; document.getElementById('cdOther').disabled = one; }
   function check() { document.getElementById('cdSend').disabled = !(st.text || '').trim(); }
-  function drawPrev() { var p = document.getElementById('cdPrev'); p.textContent = ''; p.appendChild(node({ occ: occ(st.occ), art: art(st.occ, st.art), text: (st.text || '').trim(), from: st.ava ? self() : null })); }
+  function drawPrev() { var p = document.getElementById('cdPrev'); p.textContent = ''; p.appendChild(node({ occ: occ(st.occ), art: artFor(st.occ, st.art, st.art >= PHOTO ? st.role : null), text: (st.text || '').trim(), from: st.ava ? self() : null })); }
   function draw() {
     var oc = document.getElementById('cdOcc'), rl = document.getElementById('cdRole'), ar = document.getElementById('cdArts');
-    oc.textContent = ''; OCC.forEach(function (o) { oc.appendChild(chip(o.mark + ' ' + o.name, o.id === st.occ, function () { if (st.occ === o.id) { return; } st.occ = o.id; st.k = 0; if (!rolesOf(o.id).some(function (r) { return r.id === st.role; })) { st.role = 'any'; st.edited = false; } st.art = bestArt(); if (!st.edited) { fillText(); } draw(); })); });
+    oc.textContent = ''; OCC.forEach(function (o) { oc.appendChild(chip(o.mark + ' ' + o.name, o.id === st.occ, function () { if (st.occ === o.id) { return; } st.occ = o.id; st.k = 0; st.allPics = false; if (!rolesOf(o.id).some(function (r) { return r.id === st.role; })) { st.role = 'any'; st.edited = false; } st.art = bestArt(); if (!st.edited) { fillText(); } draw(); })); });
     rl.textContent = ''; rolesOf(st.occ).forEach(function (r) { rl.appendChild(chip(r.name, r.id === st.role, function () { var was = st.art; st.role = r.id; st.k = 0; st.edited = false; st.art = was >= PHOTO || photoIdx(st.occ, r.id) >= 0 ? bestArt() : was; fillText(); draw(); })); });
     ar.textContent = '';
     var pi = photoIdx(st.occ, st.role);
-    if (pi >= 0) { var pb = el('button', 'cdp-art photo' + (st.art === pi ? ' on' : '')); pb.type = 'button'; pb.id = 'cdPhoto'; pb.setAttribute('aria-label', 'Картинка для этого адресата'); pb.innerHTML = photoArt(st.occ, pi).draw(); pb.addEventListener('click', function () { st.art = pi; draw(); }); ar.appendChild(pb); }
+    function picBtn(idx, label) { var a0 = photoArt(st.occ, idx); if (!a0) { return; } var b0 = el('button', 'cdp-art photo' + (st.art === idx ? ' on' : '')); b0.type = 'button'; b0.setAttribute('aria-label', label); b0.innerHTML = a0.draw(); b0.addEventListener('click', function () { st.art = idx; draw(); }); ar.appendChild(b0); return b0; }
+    if (pi >= 0) { picBtn(pi, 'Картинка для этого адресата').id = 'cdPhoto'; }
+    extras(st.occ).forEach(function (n, j) { picBtn(EXTRA + j, 'Общая картинка ' + (j + 1)); });
+    /* остальные картинки этого праздника: по умолчанию свёрнуты, чтобы экран не был длинным */
+    var rest = []; ROLES.forEach(function (r, j) { if (PHOTO + j !== pi && photoNo(st.occ, r.id)) { rest.push(PHOTO + j); } });
+    if (rest.length && (st.allPics || rest.indexOf(st.art) >= 0)) { rest.forEach(function (idx) { picBtn(idx, 'Картинка праздника'); }); }
     (ART[st.occ] || []).forEach(function (a, i) {
       var b = el('button', 'cdp-art' + (i === st.art ? ' on' : '') + (a.soon ? ' soon' : '')); b.type = 'button'; b.setAttribute('aria-label', a.name + (a.soon ? ', появится позже' : '')); uid += 1; b.innerHTML = a.draw(uid);
       if (a.soon) { b.appendChild(el('span', 'cdp-soon', 'Скоро')); b.addEventListener('click', function () { if (window.APP_SAM && window.APP_SAM.toast) { window.APP_SAM.toast('Этот рисунок появится позже.'); } }); }
       else { b.addEventListener('click', function () { st.art = i; draw(); }); }
       ar.appendChild(b);
     });
+    if (rest.length && !(st.allPics || rest.indexOf(st.art) >= 0)) { var mb = el('button', 'cdp-morepics', 'Все картинки праздника · ещё ' + rest.length); mb.type = 'button'; mb.id = 'cdAllPics'; mb.addEventListener('click', function () { st.allPics = true; draw(); }); ar.appendChild(mb); }
     drawPrev(); check();
   }
   /* по умолчанию — картинка для этого адресата, если она уже есть */
-  function bestArt() { var p = photoIdx(st.occ, st.role); return p >= 0 ? p : 0; }
+  function bestArt() { var p = photoIdx(st.occ, st.role); return p >= 0 ? p : ((ART[st.occ] || []).length || !extras(st.occ).length ? 0 : EXTRA); }
   function keepAva() { try { return window.localStorage.getItem('card.ava') !== '0'; } catch (e) { return true; } }
   /* person — кому, born — у него сегодня день рождения, send(text) — отправить сообщение в открытый чат */
   function open(person, born, send) {

@@ -103,11 +103,11 @@ try:
     ok('планшет: предпросмотр не шире 360 и по центру', pv['width']<=361 and abs(pv['x']+pv['width']/2-400)<4, str(pv))
     T.screenshot(path='/home/claude/wip/card_tablet.png')
     # все рисунки и все роли рисуются без ошибок
-    n=A.evaluate("(function(){var C=APP_CARDS,n=0,all=0;C.occasions.forEach(function(o){C.arts[o.id].forEach(function(a,i){C.rolesOf(o.id).forEach(function(r){all++;var x=C.node({occ:o,art:a,text:C.text(o.id,r.id,0,'Тест')});if(x.querySelector('svg')&&x.querySelector('.cd-text').textContent.length>20){n++;}});});});return [n,all,C.occasions.length];})()")
-    ok('все сочетания повод × рисунок × роль рисуются', n[0]==n[1] and n[1]>300 and n[2]==7, str(n))
+    n=A.evaluate("(function(){var C=APP_CARDS,n=0,all=0;C.occasions.forEach(function(o){(C.arts[o.id].length?C.arts[o.id]:[C.parse(C.pack(o.id,40,'т',false)).art]).forEach(function(a,i){C.rolesOf(o.id).forEach(function(r){all++;var x=C.node({occ:o,art:a,text:C.text(o.id,r.id,0,'Тест')});if((x.querySelector('svg')||x.querySelector('img.cd-photo'))&&x.querySelector('.cd-text').textContent.length>20){n++;}});});});return [n,all,C.occasions.length];})()")
+    ok('все сочетания повод × рисунок × роль рисуются', n[0]==n[1] and n[1]>300 and n[2]==8, str(n))
     # новые поводы
     A.evaluate("APP_CARDS.open({name:'Айна'}, false, function(t){window.__sent=t;})"); A.wait_for_timeout(300)
-    ok('семь поводов', A.locator('#cdOcc .cdp-chip').count()==7)
+    ok('восемь поводов', A.locator('#cdOcc .cdp-chip').count()==8)
     A.click('#cdRole >> text=Папа'); A.click('#cdOcc >> text=8 Марта'); A.wait_for_timeout(250)
     ok('8 Марта: только женские роли, «Папа» сброшен на общее', A.locator('#cdRole .cdp-chip').count()==10 and A.locator('#cdRole >> text=Папа').count()==0 and 'Просто поздравить' in A.locator('#cdRole .cdp-chip.on').inner_text() and A.input_value('#cdText').startswith('Айна, с 8 Марта!'), A.input_value('#cdText')[:40])
     for name,start in (('Рождество','Мамочка, с Рождеством!'),('Новруз','Мамочка, с праздником Новруз!'),('Курбан-байрам','Мамочка, с праздником Курбан-байрам!'),('Ораза-байрам','Мамочка, с праздником Ораза-байрам!')):
@@ -126,10 +126,10 @@ try:
     ok('открытка-картинка: стоит первой и выбрана сразу, в предпросмотре — она же', A.locator('#cdArts .cdp-art').first.get_attribute('id')=='cdPhoto' and ' on' in A.locator('#cdPhoto').get_attribute('class') and A.locator('#cdPrev img.cd-photo').get_attribute('src').endswith('img/cards/001.webp') and A.evaluate("document.querySelector('#cdPrev img.cd-photo').naturalWidth")==800, A.locator('#cdPrev').inner_html()[:200])
     A.click('#cdRole >> text=Мама'); A.wait_for_timeout(300); ok('сменил адресата — картинка сменилась на «маму»', A.locator('#cdPrev img.cd-photo').get_attribute('src').endswith('002.webp'))
     A.screenshot(path='/home/claude/wip/card_photo.png')
-    A.click('#cdOcc >> text=Новруз'); A.wait_for_timeout(300); ok('у праздника без картинок — прежние рисунки', A.locator('#cdPhoto').count()==0 and A.locator('#cdPrev svg').count()>=1)
+    A.click('#cdOcc >> text=Курбан-байрам'); A.wait_for_timeout(300); ok('у праздника без картинок — прежние рисунки', A.locator('#cdPhoto').count()==0 and A.locator('#cdPrev svg').count()>=1)
     A.click('#cdOcc >> text=Новый год'); A.wait_for_timeout(300); ok('Новый год, мама — картинка № 019', A.locator('#cdPrev img.cd-photo').get_attribute('src').endswith('019.webp'))
     A.click('#cdOcc >> text=Ораза-байрам'); A.wait_for_timeout(300)
-    ok('разбор сообщения: картинка открывается у получателя, неизвестный номер — запасной рисунок', A.evaluate("(function(){var C=window.APP_CARDS,a=C.parse(C.pack('ny',21,'текст',false)),b=C.parse(C.pack('nowruz',21,'текст',false));return a.art.photo===true&&a.art.draw().indexOf('019.webp')>0&&!b.art.photo;})()"))
+    ok('разбор сообщения: картинка открывается у получателя, неизвестный номер — запасной рисунок', A.evaluate("(function(){var C=window.APP_CARDS,a=C.parse(C.pack('ny',21,'текст',false)),b=C.parse(C.pack('kurban',21,'текст',false));return a.art.photo===true&&a.art.draw().indexOf('019.webp')>0&&!b.art.photo;})()"))
     A.click('#cdSend'); A.wait_for_timeout(200); sent=A.evaluate("window.__sent"); ok('открытка Ораза-байрам упакована и читается обратно', sent.startswith('🌙 Открытка «С праздником Ораза-байрам»') and A.evaluate("t=>!!APP_CARDS.parse(t)",sent), sent[:44])
     ok('ошибок на странице нет', not errs, str(errs[:3]))
 finally:

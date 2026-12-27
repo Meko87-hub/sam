@@ -3737,3 +3737,10 @@ html, body { touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; text-siz
 .cd-cap { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; display: flex; justify-content: center; padding: 14% 5% 4.5%; background: linear-gradient(to top, rgba(8,10,24,0.78), rgba(8,10,24,0.42) 45%, rgba(8,10,24,0)); pointer-events: none; }
 .cd-cap b { font-family: Georgia, 'Noto Serif', 'Times New Roman', serif; font-style: italic; font-weight: 700; font-size: clamp(17px, 6.2cqw, 30px); line-height: 1.15; letter-spacing: 0.01em; text-align: center; color: #FDE9A8; background: linear-gradient(180deg, #FFF6D6, #F5C451 60%, #E0A526); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; filter: drop-shadow(0 1px 2px rgba(0,0,0,0.75)) drop-shadow(0 0 10px rgba(245,196,81,0.35)); }
 .cd-art { container-type: inline-size; }
+
+/* ---------- открытка: слова «Назад / Дальше», все картинки праздника ---------- */
+.cdp-nav { display: flex; align-items: center; gap: 6px; }
+.cdp-nav .cdp-other { min-width: 84px; min-height: 40px; }
+.cdp-nav .cdp-other:disabled { opacity: 0.35; }
+.cdp-nav .cdp-cnt { margin: 0 4px; min-width: 62px; text-align: center; font-size: 13px; color: #CBD5E1; opacity: 1; font-variant-numeric: tabular-nums; }
+.cdp-morepics { grid-column: 1 / -1; min-height: 42px; border-radius: 12px; border: 1px dashed rgba(125,211,252,0.5); background: rgba(56,189,248,0.06); color: #7DD3FC; font: inherit; font-size: 14px; font-weight: 600; }

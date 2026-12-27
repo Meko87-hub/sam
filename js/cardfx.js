@@ -4,7 +4,7 @@
    Если в телефоне выключены анимации («уменьшить движение»), слой не создаётся вовсе. */
 (function () {
   'use strict';
-  var KIND = { bday: 'confetti', ny: 'snow', xmas: 'snowstar', mar8: 'petals', nowruz: 'blossom', kurban: 'stars', oraza: 'stars' };
+  var KIND = { bday: 'confetti', ny: 'snow', xmas: 'snowstar', easter: 'blossom', mar8: 'petals', nowruz: 'blossom', kurban: 'stars', oraza: 'stars' };
   var COUNT = { confetti: 26, snow: 30, snowstar: 22, petals: 14, blossom: 14, stars: 16 };
   var CONF = ['#FBBF24', '#F472B6', '#38BDF8', '#A78BFA', '#34D399', '#FB7185', '#FDE68A'];
   var PET = { petals: ['#F9A8D4', '#F472B6', '#FBCFE8', '#FDA4AF'], blossom: ['#FFFFFF', '#FCE7F3', '#FBCFE8', '#FEF3C7'] };
