@@ -256,12 +256,14 @@
   /* Картинка-открытка: у каждого праздника и адресата своя. В сообщении её номер рисунка — 20 + место адресата в списке,
      так что старая версия приложения, получив такую открытку, просто покажет первый рисунок праздника. */
   var PHOTO = 20;
+  /* Надпись «кому» поверх картинки. Её рисует приложение, а не художник: при смене языка она переведётся сама, и ошибок в буквах не бывает. */
+  var CAP = { mom: 'Любимой маме', dad: 'Дорогому папе', wife: 'Любимой жене', husband: 'Любимому мужу', girl: 'Моей любимой', boy: 'Моему любимому', daughter: 'Любимой дочке', son: 'Любимому сыну', sister: 'Любимой сестре', brother: 'Дорогому брату', grandma: 'Любимой бабушке', grandpa: 'Дорогому дедушке', friendf: 'Дорогой подруге', friendm: 'Дорогому другу', boss: 'С уважением и благодарностью', coll: 'С уважением' };
   function photoNo(o, role) { var p = (window.APP_CARDPICS || {})[o]; return p && p[role] ? p[role] : 0; }
   function photoIdx(o, role) { var k = -1; ROLES.forEach(function (r, j) { if (r.id === role) { k = j; } }); return k >= 0 && photoNo(o, role) ? PHOTO + k : -1; }
   function photoArt(o, i) {
     var r = ROLES[i - PHOTO], n = r ? photoNo(o, r.id) : 0; if (!n) { return null; }
     var src = 'img/cards/' + ('00' + n).slice(-3) + '.webp';
-    return { name: 'Картинка', photo: true, draw: function () { return '<img class="cd-photo" src="' + src + '" alt="" decoding="async">'; } };
+    return { name: 'Картинка', photo: true, cap: CAP[r.id] || '', draw: function () { return '<img class="cd-photo" src="' + src + '" alt="" decoding="async">'; } };
   }
   function art(o, i) { var list = ART[o] || []; return (i >= PHOTO && photoArt(o, i)) || list[i] || list[0] || null; }
 
@@ -280,6 +282,7 @@
     var pic = el('div', 'cd-art'); pic.innerHTML = c.art.draw(uid);
     /* фото отправителя в левом верхнем углу: сразу видно, от кого открытка */
     if (c.from) { var av = el('span', 'cd-ava'); if (c.from.photo) { var im = document.createElement('img'); im.src = c.from.photo; im.alt = ''; av.appendChild(im); } else { av.textContent = String(c.from.name || '?').trim().charAt(0).toUpperCase() || '?'; } av.setAttribute('aria-label', 'От: ' + (c.from.name || 'отправитель')); pic.appendChild(av); }
+    if (c.art.cap) { var cp = el('span', 'cd-cap'); cp.appendChild(el('b', '', c.art.cap)); pic.appendChild(cp); }
     if (window.APP_CARDFX) { window.APP_CARDFX.attach(pic, c.occ.id); }   // живой слой: конфетти, снег, лепестки, звёзды
     box.appendChild(pic);
     box.appendChild(el('strong', 'cd-title', c.occ.title));
