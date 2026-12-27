@@ -1751,9 +1751,25 @@ await db.exec(fs.readFileSync('70-cancel-reason.txt','utf8'));
   await q(g,`select public.dine_cancel($1,'mistake')`,[b3.rows[0].v.id]);
 }
 
+// ---- файл 71: бизнес-кабинет, клиенты
+await db.exec(fs.readFileSync('71-biz-cabinet.txt','utf8'));
+{
+  const sh = (await db.query(`select o.shop as id, s.owner, o.buyer from public.dine_orders o join public.shops s on s.id = o.shop order by o.id desc limit 1`)).rows[0];
+  const cl = await q(sh.owner,`select public.dine_clients($1) v`,[sh.id]);
+  const me = cl.error ? null : cl.rows[0].v.list.find(x => x.id === sh.buyer);
+  ok('клиенты страницы: хозяин видит клиента со счётчиками', !cl.error && me && Number(me.n) >= 2 && Number(me.cancel) >= 2 && me.note === '' && me.star === false && Number(cl.rows[0].v.total) >= 1, cl.error || JSON.stringify(me));
+  ok('чужой список клиентов не открыть', /не найдена/.test((await q(sh.buyer,`select public.dine_clients($1) v`,[sh.id])).error || ''));
+  const st = await q(sh.owner,`select public.dine_client_set($1,$2,$3,true) v`,[sh.id, sh.buyer, '  Любит столик   у окна ']);
+  const c2 = (await q(sh.owner,`select public.dine_clients($1,'окна') v`,[sh.id])).rows[0].v.list;
+  ok('заметка и «постоянный» сохраняются, поиск по заметке находит', !st.error && st.rows[0].v.note === 'Любит столик у окна' && c2.length === 1 && c2[0].star === true && c2[0].note === 'Любит столик у окна', st.error || JSON.stringify(c2));
+  ok('заметку о чужом человеке и слишком длинную сервер не принимает', /не ваш клиент/.test((await q(sh.owner,`select public.dine_client_set($1,$2,'x',false)`,[sh.id, sh.owner])).error || '') && /слишком длинная/.test((await q(sh.owner,`select public.dine_client_set($1,$2,$3,false)`,[sh.id, sh.buyer, 'я'.repeat(301)])).error || ''));
+  const ho = await q(sh.owner,`select public.dine_client_orders($1,$2) v`,[sh.id, sh.buyer]);
+  ok('история клиента: все его обращения, новые сверху', !ho.error && ho.rows[0].v.length >= 2 && ho.rows[0].v.every(o => o.buyer.id === sh.buyer) && ho.rows[0].v[0].created_at >= ho.rows[0].v[1].created_at, ho.error || '');
+}
+
 const chkSql = fs.readFileSync('00-check.txt','utf8');
 const c1 = (await db.query(chkSql)).rows;
-ok('проверка: 70 файлов, все выполнены', c1.length === 70 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
+ok('проверка: 71 файлов, все выполнены', c1.length === 71 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
 await db.exec(`drop function public.terms_mine(); drop function public.wallet_me(); drop function public.wallet_move(uuid,numeric,text,text); drop function public.topup_request(numeric,text); drop function public.topup_cancel(bigint); drop function public.topup_paid(bigint,boolean); drop function public.boost_pay_wallet(uuid); drop function public.wallet_total(); drop table public.topups, public.wallet_tx, public.wallets cascade;`);
 const c2 = (await db.query(chkSql)).rows;
 ok('проверка видит пропуски: 21 не полностью, 20 не выполнен', c2.find(r => r['файл'] === 'файл 21')['итог'].startsWith('⚠️') && c2.find(r => r['файл'] === 'файл 21')['чего не хватает'] === 'terms_mine' && c2.find(r => r['файл'] === 'файл 20')['итог'].startsWith('❌'), JSON.stringify(c2.slice(-2)));

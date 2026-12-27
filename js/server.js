@@ -628,6 +628,10 @@
     dineSend: function (shop, d) { return rpcN('dine_send', { s: shop, k: d.kind, w: d.want || null, g: d.guests || 0, n: d.note || '', l: d.lines }); },
     /* отмена с причиной из списка (файл 70); до него сервер знает только отмену без причины */
     dineCancel: function (id, why) { return rpcN('dine_cancel', { i: id, w: why || '' }).catch(function (e) { if (e && e.noFn) { return rpcN('dine_cancel', { i: id }); } throw e; }); },
+    /* бизнес-кабинет: клиенты страницы (файл 71) */
+    dineClients: function (shop, q, off) { return rpcN('dine_clients', { s: shop, q: q || '', off: off || 0 }); },
+    dineClientSet: function (shop, person, note, star) { return rpcN('dine_client_set', { s: shop, p: person, n: note || '', st: !!star }); },
+    dineClientOrders: function (shop, person) { return rpcN('dine_client_orders', { s: shop, p: person }).then(function (d) { return d || []; }); },
     dineBlockSet: function (shop, person, on) { return rpcN('dine_block_set', { s: shop, p: person, v: !!on }); },
     dineBlocked: function (shop) { return rpcN('dine_blocked', { s: shop }).then(function (d) { return d || []; }); },
     dineMine: function () { return rpcN('dine_mine', {}); },

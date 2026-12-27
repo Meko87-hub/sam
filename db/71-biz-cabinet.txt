@@ -1,0 +1,68 @@
+-- СЭМ, файл 71: бизнес-кабинет — клиенты страницы дела.
+-- Что добавляет: список клиентов с историей (сколько выполнено, отменено, не пришёл, когда был),
+-- личную заметку хозяина о клиенте и отметку «постоянный». Заметки видит только хозяин страницы.
+-- Выполнять после файла 70. Можно выполнять повторно.
+
+create table if not exists public.dine_client (
+  shop uuid not null references public.shops(id) on delete cascade,
+  person uuid not null references public.people(id) on delete cascade,
+  note text not null default '' check (char_length(note) <= 300),
+  star boolean not null default false,
+  updated_at timestamptz not null default now(),
+  primary key (shop, person));
+alter table public.dine_client enable row level security;
+revoke all on public.dine_client from anon, authenticated;
+
+-- список клиентов страницы: только хозяину. Сначала постоянные, потом по дате последнего обращения
+create or replace function public.dine_clients(s uuid, q text default '', off integer default 0) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare t text := lower(btrim(coalesce(q, ''))); r jsonb; total integer;
+begin
+  if not exists (select 1 from public.shops where id = s and owner = auth.uid()) then raise exception 'Страница не найдена.'; end if;
+  select count(distinct o.buyer) into total from public.dine_orders o where o.shop = s;
+  select coalesce(jsonb_agg(to_jsonb(y) order by y.star desc, y.last desc), '[]'::jsonb) into r from (
+    select x.buyer as id, coalesce(pe.name, 'Гость') as name, coalesce(pe.handle, '') as handle, coalesce(pe.photo, '') as photo,
+           x.n, x.done, x.cancel, x.noshow, x.live, x.last, coalesce(c.note, '') as note, coalesce(c.star, false) as star,
+           exists (select 1 from public.dine_block b where b.shop = s and b.person = x.buyer) as blocked
+    from (select o.buyer, count(*) as n,
+                 count(*) filter (where o.status = 'done') as done,
+                 count(*) filter (where o.status = 'cancelled') as cancel,
+                 count(*) filter (where o.status = 'noshow') as noshow,
+                 count(*) filter (where o.status in ('new', 'accepted', 'ready')) as live,
+                 max(o.created_at) as last
+          from public.dine_orders o where o.shop = s group by o.buyer) x
+    left join public.people pe on pe.id = x.buyer
+    left join public.dine_client c on c.shop = s and c.person = x.buyer
+    where t = '' or lower(coalesce(pe.name, '')) like '%' || t || '%' or lower(coalesce(pe.handle, '')) like '%' || replace(t, '@', '') || '%' or lower(coalesce(c.note, '')) like '%' || t || '%'
+    order by coalesce(c.star, false) desc, x.last desc limit 40 offset greatest(coalesce(off, 0), 0)) y;
+  return jsonb_build_object('total', total, 'list', r);
+end $$;
+
+-- заметка и отметка «постоянный»
+create or replace function public.dine_client_set(s uuid, p uuid, n text, st boolean) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare v text := btrim(regexp_replace(coalesce(n, ''), '\s+', ' ', 'g'));
+begin
+  if not exists (select 1 from public.shops where id = s and owner = auth.uid()) then raise exception 'Страница не найдена.'; end if;
+  if not exists (select 1 from public.dine_orders where shop = s and buyer = p) then raise exception 'Это не ваш клиент: у него нет заказов на этой странице.'; end if;
+  if char_length(v) > 300 then raise exception 'Заметка слишком длинная: до 300 знаков.'; end if;
+  insert into public.dine_client (shop, person, note, star) values (s, p, v, coalesce(st, false))
+    on conflict (shop, person) do update set note = excluded.note, star = excluded.star, updated_at = now();
+  return jsonb_build_object('note', v, 'star', coalesce(st, false));
+end $$;
+
+-- все обращения одного клиента на этой странице, новые сверху
+create or replace function public.dine_client_orders(s uuid, p uuid) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not exists (select 1 from public.shops where id = s and owner = auth.uid()) then raise exception 'Страница не найдена.'; end if;
+  return coalesce((select jsonb_agg(public.dine_json(o, true) order by o.created_at desc)
+    from (select * from public.dine_orders where shop = s and buyer = p order by created_at desc limit 40) o), '[]'::jsonb);
+end $$;
+
+revoke all on function public.dine_clients(uuid, text, integer), public.dine_client_set(uuid, uuid, text, boolean), public.dine_client_orders(uuid, uuid) from public, anon, authenticated;
+grant execute on function public.dine_clients(uuid, text, integer), public.dine_client_set(uuid, uuid, text, boolean), public.dine_client_orders(uuid, uuid) to authenticated;
+
+notify pgrst, 'reload schema';
+
+select 'Файл 71 выполнен: бизнес-кабинет — клиенты' as итог;

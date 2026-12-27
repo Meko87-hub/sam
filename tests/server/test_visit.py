@@ -33,9 +33,9 @@ try:
     def openA():
         A.reload(); A.wait_for_timeout(700); A.evaluate("window.APP_BIZ.view(window.APP_BIZ.pages()[0])"); A.wait_for_timeout(900)
     openA()
-    ok('салон (не еда): у хозяина кнопка «Записи», кнопки «Меню» нет', A.is_visible('#bvDineBtn') and 'Записи' in A.inner_text('#bvDineBtn') and A.is_hidden('#bvMenuBtn'), A.inner_text('#bvManage'))
+    ok('салон (не еда): у хозяина кнопка «Записи», кнопки «Меню» нет', A.is_visible('#bvDineBtn') and 'Кабинет' in A.inner_text('#bvDineBtn') and A.is_hidden('#bvMenuBtn'), A.inner_text('#bvManage'))
     A.click('#bvDineBtn'); A.wait_for_timeout(500)
-    ok('страница «Записи»: один переключатель — запись; переключателей еды нет', A.is_visible('#dnApptSw') and A.locator('#dnAccept').count()==0 and A.locator('#dnBookSw').count()==0 and A.locator('#dnEvtSw').count()==0 and 'Записи' in A.inner_text('#dnShop .ppl-title') and 'Включите запись' in A.inner_text('#dnShop'), A.inner_text('#dnShop')[:300])
+    ok('страница «Записи»: один переключатель — запись; переключателей еды нет', A.is_visible('#dnApptSw') and A.locator('#dnAccept').count()==0 and A.locator('#dnBookSw').count()==0 and A.locator('#dnEvtSw').count()==0 and 'Бизнес-кабинет' in A.inner_text('#dnShop .ppl-title') and 'Включите запись' in A.inner_text('#dnShop'), A.inner_text('#dnShop')[:300])
     A.click('#dnApptSw'); A.wait_for_timeout(600)
     ok('запись включена', fdb(A)['dine_appt'][sid] is True and 'Принимаем записи' in A.inner_text('#dnApptSw') and 'Новых записей нет' in A.inner_text('#dnShop'))
     B=user(390,844,'Айна','aina_guest'); sync(A,B); B.evaluate("(a)=>{var m=JSON.parse(localStorage.getItem('fake.db')), all=JSON.parse(a); m.dine_appt=all.dine_appt; localStorage.setItem('fake.db',JSON.stringify(m));}",A.evaluate("localStorage.getItem('fake.db')")); B.reload(); B.wait_for_timeout(700)
