@@ -330,7 +330,12 @@
     found.forEach(function (p) { list.appendChild(shopRow(p)); });
     /* объявления людей на этой полке */
     var shelf = com.n + ' › ', mineAds = (ads[grp.id] || { list: [] }).list.filter(function (p) { return sb ? p.sub === shelf + sb.n : String(p.sub).indexOf(shelf) === 0; });
-    mineAds.forEach(function (p) { list.appendChild(adRow(p)); });
+    var LGS = window.APP_LOGIST;
+    if (LGS && com.n === LGS.shelf && !(sb && /Экспедиторы/.test(sb.n))) {
+      /* логистика: отбор по стороне, маршруту и «только собственники»; список под ним обновляется без перерисовки страницы */
+      var lgBox = el('div', 'lg-list'), lgAll = mineAds, lgFill = function () { lgBox.textContent = ''; var l = LGS.filter(lgAll); l.forEach(function (p) { lgBox.appendChild(adRow(p)); }); if (!l.length && lgAll.length) { lgBox.appendChild(el('p', 'lg-none', 'По этим условиям ничего нет. Уберите одно из условий.')); } };
+      if (lgAll.length || LGS.active()) { list.appendChild(LGS.bar(lgFill)); } list.appendChild(lgBox); lgFill();
+    } else { mineAds.forEach(function (p) { list.appendChild(adRow(p)); }); }
     loadAds(grp.id);
     if (!found.length && !mineAds.length) {
       var box = el('div', 'cm-empty');
@@ -352,7 +357,9 @@
     var pic = el('span', 'cm-pic'); if (p.url) { var im = el('img'); im.src = p.url; im.alt = ''; im.loading = 'lazy'; pic.appendChild(im); } else { pic.innerHTML = gr.i; pic.classList.add('ic'); pic.style.setProperty('--c', gr.c); } b.appendChild(pic);
     var t = el('span', 'cm-shop-t'); t.appendChild(el('strong', '', p.title || 'Объявление'));
     var pr = window.APP_FEED.price(p); if (pr) { t.appendChild(el('span', 'cm-price', pr)); }
-    var f = (p.facts || []).filter(function (x) { return x && x[0] && x[0].charAt(0) !== '_' && x[1]; }).slice(0, 3).map(function (x) { return x[1]; }).join(' · '); if (f) { t.appendChild(el('span', '', f)); }
+    var LGA = window.APP_LOGIST, isLg = LGA && LGA.isLog(p);
+    if (isLg) { var bg = el('span', 'lg-badges'); LGA.badges(p).forEach(function (x) { bg.appendChild(el('i', 'lg-b ' + x[1], x[0])); }); if (bg.firstChild) { t.appendChild(bg); } }
+    var f = isLg ? LGA.line(p) : (p.facts || []).filter(function (x) { return x && x[0] && x[0].charAt(0) !== '_' && x[1]; }).slice(0, 3).map(function (x) { return x[1]; }).join(' · '); if (f) { t.appendChild(el('span', '', f)); }
     t.appendChild(el('span', wide ? 'cm-where' : '', [wide ? gr.n + ' › ' + String(p.sub).split(' › ').pop() : String(p.sub).split(' › ').pop(), window.APP_FEED.place(p), window.APP_FEED.ago(p.created_at)].filter(Boolean).join(' · ')));
     b.appendChild(t);
     b.addEventListener('click', function () { var d = (wide ? all.data : ads[gr.id].data) || {}; window.APP_FEED.view(p, { people: d.people, mine: d.mine, shops: shops }); });

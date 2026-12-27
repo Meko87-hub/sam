@@ -153,6 +153,16 @@
       st.read = function () { var v = mi.value.replace(/[^0-9]/g, ''); if (!v || +v <= 0) { info('Напишите сумму цифрами.', true); return false; } if (q.k === 'Стало' && +v >= +String(st.ans['Было'] || '0').replace(/\s/g, '')) { info('Цена по акции должна быть ниже обычной.', true); return false; } answer(q.k, String(+v)); return true; };
       window.setTimeout(function () { mi.focus(); }, 60); return;
     }
+    if (q.t === 'geo' && window.APP_LOGIST) {
+      /* город, аэропорт или железнодорожная станция: пишем — приложение подсказывает; свой вариант тоже принимается */
+      var gi = typed(q.ph || 'Город и страна'), gs = el('div', 'bz-sug lg-sug'), gseq = 0, LG = window.APP_LOGIST;
+      var gdone = function (v) { answer(q.k, v); railKm(); nextQ(); };
+      var gsug = function () { var my = (gseq += 1); LG.suggest(q.set, gi.value, 6).then(function (l) { if (my !== gseq || !gs.isConnected) { return; } gs.textContent = ''; l.forEach(function (n) { var b = el('button', '', n); b.type = 'button'; b.addEventListener('click', function () { gdone(n); }); gs.appendChild(b); }); }, function () { if (my === gseq) { gs.textContent = ''; if (q.set === 'rail') { gs.appendChild(el('small', '', 'Справочник станций не загрузился. Напишите название станции сами.')); } } }); };
+      gi.addEventListener('input', gsug); A.appendChild(gs); gsug();
+      if (q.set === 'rail') { A.appendChild(el('small', 'lg-src', 'Станции и коды — по Тарифному руководству № 4.')); }
+      st.read = function () { answer(q.k, gi.value.trim()); railKm(); return true; };
+      return;
+    }
     if (q.t === 'place') {
       var li2 = typed('Например: Мир 2, 11 микрорайон'), sg = el('div', 'bz-sug');
       function sug() { sg.textContent = ''; var l2 = window.APP_PLACES && li2.value.trim() ? window.APP_PLACES.suggest(li2.value, 6) : []; l2.forEach(function (n) { var b = el('button', '', n); b.type = 'button'; b.addEventListener('click', function () { done(n); }); sg.appendChild(b); }); }
@@ -285,8 +295,14 @@
     { k: 'Срок', q: 'Сколько дней идёт акция?', t: 'pick', i: 'cal', o: ['1 день', '3 дня', '7 дней', '14 дней', '30 дней'] },
     { k: 'Купонов', q: 'Сколько купонов выдать?', t: 'pick', i: 'check', o: ['20', '50', '100', '200', '500'], hint: 'Покупатели увидят, сколько осталось. Когда купоны кончатся, акция закроется сама.' },
     { k: 'За друга', q: 'Скидка тому, кто приведёт друга?', t: 'pick', i: 'user', o: ['Без скидки', '5%', '10%', '15%'], hint: 'Если друг придёт по ссылке и купит, тот, кто позвал, получит эту скидку на следующую покупку.' }] };
+  /* у железнодорожного маршрута считаем расстояние по справочнику станций, если обе станции выбраны из него */
+  function railKm() {
+    var LG = window.APP_LOGIST, a = st.ans['Откуда'], b = st.ans['Куда'], mine = st; delete st.ans['Расстояние'];
+    if (!LG || !a || !b || !LG.code(a) || !LG.code(b)) { return; }
+    LG.km(a, b).then(function (km) { if (st === mine && st.ans['Откуда'] === a && st.ans['Куда'] === b && km) { st.ans['Расстояние'] = '≈ ' + String(km).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' км'; } }, function () { /* без расстояния */ });
+  }
   function facts() {
-    if (st.promo) { return [['_promo', '1'], ['_old', String(st.ans['Было'] || '')], ['Срок', st.ans['Срок'] || ''], ['Купонов', st.ans['Купонов'] || '']].filter(function (x) { return x[1]; }); } var out = []; qs().forEach(function (q) { if (q.t === 'price') { if (st.deal) { out.push(['Цена', 'Договорная']); } return; } if (st.ans[q.k]) { out.push([q.k, st.ans[q.k]]); } }); if (st.unit && typeof st.price === 'number') { out.push(['_unit', st.unit]); } return out; }
+    if (st.promo) { return [['_promo', '1'], ['_old', String(st.ans['Было'] || '')], ['Срок', st.ans['Срок'] || ''], ['Купонов', st.ans['Купонов'] || '']].filter(function (x) { return x[1]; }); } var out = []; qs().forEach(function (q) { if (q.t === 'price') { if (st.deal) { out.push(['Цена', 'Договорная']); } return; } if (st.ans[q.k]) { out.push([q.k, st.ans[q.k]]); if (q.k === 'Куда' && st.ans['Расстояние']) { out.push(['Расстояние', st.ans['Расстояние']]); } } }); if (st.unit && typeof st.price === 'number') { out.push(['_unit', st.unit]); } return out; }
   function title() { var t = ''; try { t = st.form.head(st.ans, st.sub.n) || ''; } catch (e) { t = ''; } t = String(t).replace(/^[\s,·:]+|[\s,·:]+$/g, ''); return (t || st.sub.n).slice(0, 120); }
 
   /* Ролик: до 60 секунд и до 50 МБ. Из него берётся кадр — он станет обложкой и покажется, пока ролик грузится. */

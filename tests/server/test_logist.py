@@ -1,0 +1,90 @@
+from playwright.sync_api import sync_playwright
+import subprocess, time, json
+FAKE=open('sam/tests/server/fake_supabase.js',encoding='utf-8').read()
+srv=subprocess.Popen(['python3','-m','http.server','8876','--directory','sam'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); time.sleep(0.8)
+U='http://localhost:8876/index.html'; bad=0; errs=[]
+def ok(n,c,i=''):
+    global bad; bad+=(not c); print('ok ' if c else 'BAD',n,i)
+def D(pg): return json.loads(pg.evaluate("localStorage.getItem('fake.db')") or '{}')
+def sync(a,b):
+    for k in ('fake.db','fake.files'):
+        v=a.evaluate(f"localStorage.getItem('{k}')")
+        if v is not None: b.evaluate("([k,v])=>localStorage.setItem(k,v)",[k,v])
+try:
+  with sync_playwright() as p:
+    b=p.chromium.launch(channel='chrome',args=['--no-sandbox'])
+    def user(extra='',w=390,h=844):
+        ctx=b.new_context(viewport={'width':w,'height':h},has_touch=True)
+        ctx.route('**/js/vendor/supabase.js*',lambda r:r.fulfill(body=FAKE,content_type='application/javascript'))
+        pg=ctx.new_page(); pg.on('pageerror',lambda e:errs.append(str(e))); pg.goto(U); pg.wait_for_timeout(200)
+        pg.evaluate("localStorage.setItem('orb.told','true')")
+        if extra: pg.evaluate(extra)
+        pg.reload(); pg.wait_for_timeout(900); return pg
+    def page(pg,name,handle):
+        pg.evaluate("document.getElementById('meBtn').click()"); pg.wait_for_timeout(200); pg.click('#pfEdit'); pg.wait_for_timeout(200)
+        pg.fill('#meName',name); pg.fill('#meCity','Ашхабад'); pg.fill('#meHandle',handle); pg.wait_for_timeout(2300); pg.click('#meEditClose'); (pg.click('#meClose') if pg.is_visible('#meClose') else pg.evaluate('window.APP_NAV.back()')); pg.wait_for_timeout(300)
+    def photo(pg):
+        with pg.expect_file_chooser() as fc: pg.click('#poPhoto')
+        fc.value.set_files('shots/src.jpg'); pg.wait_for_timeout(1200)
+    def tap(pg,text): pg.click(f'#poA .po-opt >> text="{text}"'); pg.wait_for_timeout(180)
+    Q=lambda pg: pg.inner_text('#poQ')
+    def D(pg): return json.loads(pg.evaluate("localStorage.getItem('fake.db')") or '{}')
+    A=user(); page(A,'Мерет','meret_lg')
+    cat=A.evaluate("(function(){var g=window.APP_COMM.groups().filter(function(x){return x.id==='auto'})[0], c=g.s[g.s.length-1]; return [c.n, c.u.length, g.s.length, c.u.map(function(u){return u.n||u}).join('|')];})()")
+    ok('в «Авто и транспорт» последним стоит сообщество «Логистика» с 14 подразделами', cat[0]=='Логистика' and cat[1]==14 and 'Крытый вагон' in cat[3] and 'Авиаперевозки' in cat[3], str(cat))
+    r=A.evaluate("window.APP_LOGIST.suggest('rail','ашхабад',6)")
+    ok('станции: «ашхабад» находит Ашгабат с кодом', r and r[0]=='Ашгабат (752800), Туркменистан', str(r))
+    r=A.evaluate("window.APP_LOGIST.suggest('rail','7513',6)"); ok('станции: поиск по коду', r==['Мары (751309), Туркменистан'], str(r))
+    r=A.evaluate("window.APP_LOGIST.suggest('rail','мары',4)"); ok('станции: сначала Туркменистан', r[0].startswith('Мары (751309)'), str(r))
+    km=A.evaluate("Promise.all([window.APP_LOGIST.km('Ашгабат (752800), Туркменистан','Мары (751309), Туркменистан'), window.APP_LOGIST.km('752800','758101'), window.APP_LOGIST.km('752800','722400')])")
+    ok('расстояние по ТР-4: Ашгабат — Мары 343 км, до Дашогуза 550; в другую страну — честно «нет»', km==[343,550,None], str(km))
+    ok('города и аэропорты', A.evaluate("window.APP_LOGIST.suggest('city','стам',3)")==['Стамбул, Турция'] and A.evaluate("window.APP_LOGIST.suggest('air','asb',3)")==['Ашхабад (ASB), Туркменистан'])
+    # ---- объявление: есть груз, крытый вагон
+    A.click('#fdNew'); A.wait_for_timeout(300); A.click('#poA .po-tile >> text="Авто и транспорт"'); A.wait_for_timeout(200); A.click('#poA .cm-row >> text="Логистика"'); A.wait_for_timeout(200); tap(A,'Крытый вагон')
+    ok('первый вопрос: что у вас — груз или транспорт', Q(A)=='Что у вас?' and A.locator('#poA .po-opt').all_inner_texts()==['Есть груз: ищу транспорт','Есть транспорт: ищу груз'], Q(A))
+    tap(A,'Есть груз: ищу транспорт')
+    ok('второй вопрос: чей груз, с пояснением про посредников', Q(A)=='Чей это груз?' and A.locator('#poA .po-opt').all_inner_texts()==['Собственник груза','Экспедитор: груз клиента'] and 'посредников' in A.inner_text('#post'), Q(A))
+    tap(A,'Собственник груза')
+    ok('станция отправления: поле с подсказками', Q(A)=='Станция отправления?' and A.is_visible('#poIn')); A.fill('#poIn','ашх'); A.wait_for_timeout(1500)
+    sg=A.locator('#poA .lg-sug button').all_inner_texts(); ok('подсказка станции с кодом', sg and sg[0]=='Ашгабат (752800), Туркменистан' and 'Тарифному руководству' in A.inner_text('#poA'), str(sg))
+    A.screenshot(path='wip/lg_station.png'); A.locator('#poA .lg-sug button').first.click(); A.wait_for_timeout(300)
+    ok('станция назначения', Q(A)=='Станция назначения?'); A.fill('#poIn','мары'); A.wait_for_timeout(600); A.locator('#poA .lg-sug button').first.click(); A.wait_for_timeout(400)
+    ok('какой груз — свой список для крытого вагона', Q(A)=='Какой груз?' and 'Хлопок и текстиль' in A.locator('#poA .po-opt').all_inner_texts()); tap(A,'Хлопок и текстиль')
+    ok('вес: тонны, килограммы или кубометры', A.locator('#poA .po-opt').all_inner_texts()==['т','кг','м³']); A.fill('#poIn','60'); A.click('#poSend'); A.wait_for_timeout(250)
+    ok('весь транспорт или догруз', Q(A)=='Весь транспорт или часть?' and 'Догруз' in A.inner_text('#post')); A.screenshot(path='wip/lg_load.png'); tap(A,'Весь транспорт целиком')
+    ok('вопрос «чей вагон» грузовладельцу не задаётся', Q(A)=='Когда отправка?', Q(A)); tap(A,'На этой неделе')
+    A.fill('#poIn','9000'); A.click('#poSend'); A.wait_for_timeout(250)
+    ok('подтверждение: груз законный, отвечает отправитель', Q(A)=='Подтвердите сведения о грузе' and 'отвечает отправитель' in A.inner_text('#post') and 'Запрещённые грузы' in A.inner_text('#post'), Q(A)); A.screenshot(path='wip/lg_ok.png')
+    tap(A,'Груз законный и документы есть'); A.wait_for_timeout(300)
+    A.evaluate("(function(){var b=document.getElementById('poIllus'); if(b&&document.getElementById('poSend').disabled){b.click();}})()"); A.wait_for_timeout(600); A.click('#poSend'); A.wait_for_timeout(1500)
+    ps=D(A).get('posts',[]); x=ps[-1] if ps else {}; f=dict((a,b) for a,b in x.get('facts',[]) if not a.startswith('_'))
+    ok('объявление на сервере: заголовок без кодов, маршрут, расстояние', x.get('sub')=='Логистика › Крытый вагон' and x.get('title')=='Груз: Хлопок и текстиль, Ашгабат → Мары, 60 т' and f.get('Откуда')=='Ашгабат (752800), Туркменистан' and f.get('Расстояние')=='≈ 343 км' and f.get('Кто вы')=='Собственник груза' and f.get('Документы')=='Груз законный и документы есть', json.dumps(x,ensure_ascii=False)[:500])
+    # ---- второе: есть транспорт, экспедитор, тент
+    ok('после публикации открыт подраздел «Крытый вагон» с объявлением и отбором', A.is_visible('#comm') and A.inner_text('#cmTitle')=='Крытый вагон' and A.locator('#cmList .lg-list .cm-ad').count()==1 and A.is_visible('#lgBar'))
+    A.evaluate("window.APP_FEED.go('feed')"); A.wait_for_timeout(600)
+    A.click('#fdNew'); A.wait_for_timeout(300); A.click('#poA .po-tile >> text="Авто и транспорт"'); A.wait_for_timeout(200); A.click('#poA .cm-row >> text="Логистика"'); A.wait_for_timeout(200); tap(A,'Тент и фура')
+    tap(A,'Есть транспорт: ищу груз'); ok('перевозчика спрашивают: чей транспорт', Q(A)=='Чей транспорт?'); tap(A,'Экспедитор: транспорт партнёра')
+    ok('для машин — город и страна', Q(A)=='Откуда везти?'); A.fill('#poIn','стам'); A.wait_for_timeout(400); A.locator('#poA .lg-sug button').first.click(); A.wait_for_timeout(300)
+    A.fill('#poIn','Ашхабад'); A.wait_for_timeout(400); A.locator('#poA .lg-sug button').first.click(); A.wait_for_timeout(300)
+    ok('перевозчика про груз не спрашивают — сразу вес', 'Сколько' in Q(A), Q(A)); A.fill('#poIn','5'); A.click('#poSend'); A.wait_for_timeout(250)
+    tap(A,'Догруз: часть места'); tap(A,'Боковая'); tap(A,'Регулярные рейсы'); A.click('#poSkip'); A.wait_for_timeout(300)
+    ok('перевозчику подтверждение о грузе не показывают', A.is_visible('#poText') or A.is_visible('#poIllus'), Q(A))
+    A.evaluate("(function(){var b=document.getElementById('poIllus'); if(b&&document.getElementById('poSend').disabled){b.click();}})()"); A.wait_for_timeout(600); A.click('#poSend'); A.wait_for_timeout(1500)
+    ps=D(A).get('posts',[]); y=ps[-1]
+    ok('второе объявление: транспорт, догруз', len(ps)==2 and y['title'].startswith('Транспорт: Тент и фура, Стамбул → Ашхабад') and ['Загрузка','Догруз: часть места'] in y['facts'], y.get('title'))
+    # ---- каталог: отбор
+    A.evaluate("window.APP_NAV&&window.APP_NAV.back&&0"); A.evaluate("window.APP_COMM.open(); window.APP_COMM.shelf('auto','Логистика')"); A.wait_for_timeout(1800)
+    ok('в сообществе 14 плиток и панель отбора', A.locator('#cmList .cm-mini').count()==14 and A.is_visible('#lgBar'), str(A.locator('#cmList .cm-mini').count()))
+    rows=A.locator('#cmList .lg-list .cm-ad').all_inner_texts()
+    ok('в списке оба объявления с метками и маршрутом', len(rows)==2 and any('Груз' in r and 'Собственник' in r and 'Ашгабат → Мары' in r and '≈ 343 км' in r for r in rows) and any('Транспорт' in r and 'Экспедитор' in r and 'догруз' in r for r in rows), str(rows))
+    A.evaluate("document.getElementById('lgBar').scrollIntoView({block:'start'})"); A.wait_for_timeout(200); A.screenshot(path='wip/lg_list.png')
+    A.click('#lgOwn'); A.wait_for_timeout(300); ok('«Только собственники» убирает экспедитора', A.locator('#cmList .lg-list .cm-ad').count()==1 and 'Собственник' in A.inner_text('#cmList .lg-list'))
+    A.click('#lgOwn'); A.click('#lgBar [data-side=truck]'); A.wait_for_timeout(300); ok('«Есть транспорт» — только перевозчики', A.locator('#cmList .lg-list .cm-ad').count()==1 and 'Стамбул' in A.inner_text('#cmList .lg-list'))
+    A.click('#lgBar [data-side=""]'); A.fill('#lgTo','ашхабад'); A.wait_for_timeout(500); ok('отбор по «куда»: Ашхабад', A.locator('#cmList .lg-list .cm-ad').count()==1 and A.evaluate("document.activeElement.id")=='lgTo')
+    A.fill('#lgTo',''); A.fill('#lgFrom','ашхабад'); A.wait_for_timeout(500); ok('отбор понимает «Ашхабад» = станция Ашгабат', A.locator('#cmList .lg-list .cm-ad').count()==1 and 'Мары' in A.inner_text('#cmList .lg-list'))
+    A.fill('#lgFrom','Пекин'); A.wait_for_timeout(500); ok('ничего не нашлось — понятная строка', 'ничего нет' in A.inner_text('#cmList .lg-list'))
+    ok('страница не шире экрана', A.evaluate("document.documentElement.scrollWidth-document.documentElement.clientWidth")<=0)
+    ok('ошибок в консоли нет', not errs, str(errs[:3]))
+finally:
+    srv.terminate()
+print('плохих:',bad)
