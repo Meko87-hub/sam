@@ -642,3 +642,29 @@ biz-2-11	папка 12/Gemini_Generated_Image - 2026-12-26T185838.492.jpeg
 biz-3-1	папка 12/Gemini_Generated_Image - 2026-12-26T185940.505.jpeg
 biz-3-2	папка 12/Gemini_Generated_Image - 2026-12-26T190023.581.jpeg
 biz-3-3	папка 12/Gemini_Generated_Image - 2026-12-26T190053.316.jpeg
+kids-3-4	папка 13/Gemini_Generated_Image.jpeg
+jobs-2-14	папка 13/Gemini_Generated_Image (1).jpeg
+biz-3-5	папка 13/Gemini_Generated_Image (2).jpeg
+biz-3-4	папка 13/Gemini_Generated_Image (3).jpeg
+biz-3-6	папка 13/Gemini_Generated_Image (4).jpeg
+biz-3-7	папка 13/Gemini_Generated_Image (5).jpeg
+biz-4-1	папка 13/Gemini_Generated_Image (6).jpeg
+biz-4-2	папка 13/Gemini_Generated_Image (7).jpeg
+biz-4-3	папка 13/Gemini_Generated_Image (8).jpeg
+biz-4-4	папка 13/Gemini_Generated_Image (9).jpeg
+biz-4-5	папка 13/Gemini_Generated_Image (10).jpeg
+biz-4-6	папка 13/Gemini_Generated_Image (11).jpeg
+pets-1-6	папка 13/Gemini_Generated_Image (12).jpeg
+pets-1-7	папка 13/Gemini_Generated_Image (13).jpeg
+pets-1-8	папка 13/Gemini_Generated_Image (14).jpeg
+pets-2-1	папка 13/Gemini_Generated_Image (16).jpeg
+pets-2-2	папка 13/Gemini_Generated_Image (17).jpeg
+pets-2-3	папка 13/Gemini_Generated_Image (18).jpeg
+pets-2-4	папка 13/Gemini_Generated_Image (19).jpeg
+pets-2-5	папка 13/Gemini_Generated_Image (20).jpeg
+pets-2-6	папка 13/Gemini_Generated_Image (21).jpeg
+pets-2-7	папка 13/Gemini_Generated_Image (22).jpeg
+pets-2-8	папка 13/Gemini_Generated_Image (23).jpeg
+neighbors-1-6	папка 13/Gemini_Generated_Image (24).jpeg
+neighbors-1-7	папка 13/Gemini_Generated_Image (25).jpeg
+neighbors-2-6	папка 13/Gemini_Generated_Image (26).jpeg
