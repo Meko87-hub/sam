@@ -50,10 +50,10 @@ try:
     d['dine_book']={'shop-v':True}; d['dine_evt']={'shop-v':True}
     setdb(B,d); B.reload(); B.wait_for_timeout(1500)
     B.evaluate("document.getElementById('meBtn').click()"); B.wait_for_timeout(600); B.evaluate("window.APP_BIZ.view(window.APP_BIZ.pages()[0])"); B.wait_for_timeout(1500)
-    ok('на странице дела кнопка называется «Кабинет»', 'Кабинет' in B.inner_text('#bvDineBtn'), B.inner_text('#bvDineBtn'))
+    ok('на странице дела кнопка называется «Кабинет»', 'Пульт' in B.inner_text('#bvDineBtn'), B.inner_text('#bvDineBtn'))
     B.click('#bvDineBtn'); B.wait_for_timeout(900)
-    ok('открылся «Бизнес-кабинет»: Заказы, Календарь, Клиенты', 'Бизнес-кабинет' in B.inner_text('#dnShop') and B.locator('#dnNav .dn-navb').all_inner_texts()[1:]==['Календарь','Клиенты'] and B.locator('#dnNav .dn-navb.on').get_attribute('data-sec')=='orders', str(B.locator('#dnNav .dn-navb').all_inner_texts()))
-    ok('заказы сверху, «Настройки приёма» — под ними', B.evaluate("document.querySelector('#dnShop .dn-tabs').getBoundingClientRect().top < document.getElementById('dnSetBox').getBoundingClientRect().top") and 'НАСТРОЙКИ ПРИЁМА' in B.inner_text('#dnShop').upper())
+    ok('открылся «Бизнес-кабинет»: Заказы, Календарь, Клиенты', 'Пульт заказов' in B.inner_text('#dnShop') and B.locator('#dnNav .dn-navb').all_inner_texts()[1:]==['Календарь','Клиенты'] and B.locator('#dnNav .dn-navb.on').get_attribute('data-sec')=='orders', str(B.locator('#dnNav .dn-navb').all_inner_texts()))
+    ok('на пульте только работа: настроек, ссылки и передачи страницы нет', B.locator('#dnSetBox').count()==0 and B.locator('#dnLinkBtn').count()==0 and B.locator('#dnHandBox').count()==0 and B.is_visible('#dnShop .dn-tabs'))
     B.click('#dnNav [data-sec=cal]'); B.wait_for_timeout(400)
     tx=B.inner_text('#dnCal')
     ok('календарь: сегодня столик с гостями и заметкой, через три дня — свадьба на 120 гостей', B.locator('#dnCal .dn-cday').count()==2 and B.locator('#dnCal .dn-cday.today').count()==1 and 'Сегодня' in tx and 'Столик · 2 гостя' in tx and 'У окна' in tx and '120 гостей' in tx and 'ждёт ответа' in tx and 'подтверждено' in tx, tx[:400])

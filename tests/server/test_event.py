@@ -38,7 +38,7 @@ try:
     KEYS.extend(['dine_evt','shop_venue'])
     def openA():
         A.reload(); A.wait_for_timeout(700); A.evaluate("window.APP_BIZ.view(window.APP_BIZ.pages()[0])"); A.wait_for_timeout(900)
-    openA(); A.click('#bvDineBtn'); A.wait_for_timeout(500)
+    openA(); A.evaluate("window.APP_DINE.settings()"); A.wait_for_timeout(500)
     ok('у заведения три переключателя: заказы, бронь, заявки на мероприятия', A.is_visible('#dnAccept') and A.is_visible('#dnBookSw') and A.is_visible('#dnEvtSw') and 'выключены' in A.inner_text('#dnEvtSw'))
     A.click('#dnEvtSw'); A.wait_for_timeout(600)
     ok('приём заявок включён', fdb(A)['dine_evt'][sid] is True and 'Принимаем заявки' in A.inner_text('#dnEvtSw'))

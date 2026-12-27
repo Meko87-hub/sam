@@ -631,7 +631,7 @@
     albBusy = ''; showMedia(p); showAds(p); showTab(); drawSocial(p);
     if (window.APP_MENU) { window.APP_MENU.mount(p, own, food(p), !!p.id && !fresh && !p.demo); }
     if (window.APP_VENUE) { window.APP_VENUE.view(p, food(p), !!p.id && !p.demo); }
-    $('bvOwner').hidden = !own; $('bvSecret').hidden = !own; $('bvPower').hidden = !own; $('bvManage').hidden = !own; $('bvSetBtn').hidden = !own; $('bvShareC').hidden = !own; $('bvEditP').hidden = !own; $('bvSet').hidden = true; $('bvSetBtn').classList.remove('news');
+    $('bvOwner').hidden = !own; $('bvSecret').hidden = !own; $('bvPower').hidden = !own; $('bvManage').hidden = !own; $('bvSetBtn').hidden = !own; $('bvShareC').hidden = !own; $('bvEditP').hidden = !own; $('bvSet').hidden = true; $('bvSetBtn').classList.remove('news'); drawSetList(p, own);
     /* тот же шар Земли, что на личной странице */
     var gl = $('bvGlobe'); if (window.APP_GLOBE) { if (!window.APP_GLOBE.mount(gl)) { gl.classList.add('flat'); } } else { gl.classList.add('flat'); }
     /* хозяину: что обязательно нужно исправить, чтобы страницу находили */
@@ -668,6 +668,16 @@
   }
   $('bizViewClose').addEventListener('click', function () { $('bizView').hidden = true; $('bvSet').hidden = true; if (socS) { socS.hidden = true; } $('bvZoom').hidden = true; globeBack(); if (window.APP_MENU) { window.APP_MENU.hide(); } if (window.APP_DINE) { window.APP_DINE.hide(); } if (window.APP_ROOMS && window.APP_ROOMS.claim && window.APP_ROOMS.claim()) { return; } if (window.APP_COMM && window.APP_COMM.claim()) { return; } if (window.APP_FEED && window.APP_FEED.claim()) { return; } if (window.APP_ME) { window.APP_ME.open(); } });
   ['bvEdit', 'bvEditP', 'bvPower'].forEach(function (id) { $(id).addEventListener('click', function () { if (viewing) { start(viewing); } }); });
+  /* шестерёнка хозяина: всё, что настраивают один раз, — в одном месте; работа с заказами — на «Пульте» */
+  function drawSetList(p, own) {
+    var box = $('bvSetList'); box.textContent = ''; box.hidden = true; if (!own || !p || !p.id) { return; }
+    var row = function (id, ic, title, sub, fn) { var b = el('button', 'bz-setrow'); b.type = 'button'; b.id = id; b.appendChild(el('i', '', ic)); var s = el('span'); s.appendChild(el('b', '', title)); s.appendChild(el('small', '', sub)); b.appendChild(s); b.appendChild(el('em', '', '›')); b.addEventListener('click', function () { $('bvSet').hidden = true; fn(); }); box.appendChild(b); };
+    var D = window.APP_DINE;
+    if (D && D.settings) { row('bvSetDine', '⚙️', 'Приём заказов', 'Что принимаете, расписание, зоны зала', function () { D.settings(p); }); row('bvSetLink', '🔗', 'Ссылка и QR для Instagram', 'Клиенты приходят к вам без звонка', function () { D.link(p); }); }
+    if (window.APP_STAFF) { row('bvSetStaff', '👥', 'Сотрудники', 'Кто ещё принимает заказы и ведёт страницу', function () { window.APP_STAFF.open(p); }); }
+    if (window.APP_LOGO) { row('bvSetLogo', '🏷️', 'Логотип', 'Знак рядом с названием и на ваших фото', function () { window.APP_LOGO.open(p, true); }); }
+    box.hidden = !box.children.length;
+  }
   $('bvSetBtn').addEventListener('click', function () { $('bvSet').hidden = false; });
   $('bvSetX').addEventListener('click', function () { $('bvSet').hidden = true; });
   $('bvSet').addEventListener('click', function (e) { if (e.target === this || (e.target.closest && e.target.closest('#bvGetNum, #bvMyNums'))) { this.hidden = true; } });

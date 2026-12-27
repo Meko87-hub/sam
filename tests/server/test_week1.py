@@ -41,13 +41,13 @@ try:
     def own(pg,sid):
         pg.evaluate("window.APP_BIZ.hide()"); pg.evaluate("document.getElementById('meBtn').click()"); pg.wait_for_timeout(500); pg.evaluate("s=>window.APP_BIZ.view(window.APP_BIZ.pages().filter(function(p){return p.id===s})[0])",sid); pg.wait_for_timeout(1400)
     # ---- 1. длительность услуги
-    own(B,'shop-s'); B.click('#bvDineBtn'); B.wait_for_timeout(900)
+    own(B,'shop-s'); B.evaluate("window.APP_DINE.settings()"); B.wait_for_timeout(500)
     B.click('#dnSchedEdit'); B.wait_for_timeout(300)
     ok('в расписании — своя длительность для каждой услуги', B.locator('#dnSchedDur select').count()==2 and B.locator('#dnSchedDur select').nth(1).input_value()=='0')
     B.locator('#dnSchedDur select').nth(0).select_option('30'); B.locator('#dnSchedDur select').nth(1).select_option('120'); B.screenshot(path='wip/w1_dur_edit.png'); B.click('#dnSchedSave'); B.wait_for_timeout(700)
     sc=D(B)['dine_sched']['shop-s']
     ok('длительность сохранена и видна в расписании', sc['dur']=={'Стрижка':30,'Окрашивание':120} and 'Окрашивание — 2 ч' in B.inner_text('#dnSchedBox') and 'Стрижка — 30 мин' in B.inner_text('#dnSchedBox'), B.inner_text('#dnSchedBox')[:200])
-    B.click('#dnNav [data-sec=cal]'); B.wait_for_timeout(400)
+    B.evaluate("window.APP_DINE.pult()"); B.wait_for_timeout(600); B.click('#dnNav [data-sec=cal]'); B.wait_for_timeout(400)
     ok('календарь мастера: запись с временем окончания', 'до 12:00' in B.inner_text('#dnCal') and 'Окрашивание' in B.inner_text('#dnCal'), B.inner_text('#dnCal')[:120])
     setdb(A,D(B)); view(A,'shop-s'); A.click('#bvVisit'); A.wait_for_timeout(900)
     ok('гость видит длительность у услуг', '30 мин' in A.inner_text('#dnVsList') and '2 ч' in A.inner_text('#dnVsList'), A.inner_text('#dnVsList'))
@@ -67,7 +67,8 @@ try:
     o=[x for x in D(A)['dine_orders'] if x['buyer']==aid][0]
     ok('запись отправлена с длительностью 120 минут', o['ev']['dur']==120 and o['ev']['title']=='Окрашивание', str(o['ev']))
     # ---- 2. ссылка и QR
-    setdb(B,D(A)); own(B,'shop-s'); B.click('#bvDineBtn'); B.wait_for_timeout(900)
+    setdb(B,D(A)); own(B,'shop-s'); B.evaluate("document.getElementById('bvSetBtn').click()"); B.wait_for_timeout(300)
+    ok('под шестерёнкой: приём заказов, ссылка и QR, логотип', B.locator('#bvSetList .bz-setrow').count()>=3 and B.is_visible('#bvSetDine') and B.is_visible('#bvSetLink')); B.screenshot(path='wip/set_gear.png'); B.click('#bvSetDine'); B.wait_for_timeout(600)
     ok('в кабинете кнопка «Ссылка и QR для Instagram»', B.is_visible('#dnLinkBtn') and 'Instagram' in B.inner_text('#dnLinkBtn'))
     B.click('#dnLinkBtn'); B.wait_for_timeout(1500)
     url=B.input_value('#dnLinkUrl')
@@ -102,7 +103,7 @@ try:
     ok('на свободный день предупреждения нет', not A.is_visible('#dnEvBusy'))
     A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(200)
     # ---- 4. скрытая страница и передача владельцу
-    B.click('#dnNav [data-sec=orders]'); B.wait_for_timeout(600)
+    B.evaluate("window.APP_DINE.settings()"); B.wait_for_timeout(500)
     ok('в кабинете карточка «Передача страницы владельцу»', B.is_visible('#dnHandBox') and 'открыта всем' in B.inner_text('#dnDraftSw'))
     B.click('#dnDraftSw'); B.wait_for_timeout(700)
     ok('страница скрыта', [x for x in D(B)['shops'] if x['id']=='shop-v'][0].get('draft') is True and 'скрыта' in B.inner_text('#dnDraftSw'))

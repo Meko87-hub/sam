@@ -33,11 +33,12 @@ try:
     def openA():
         A.reload(); A.wait_for_timeout(700); A.evaluate("window.APP_BIZ.view(window.APP_BIZ.pages()[0])"); A.wait_for_timeout(900)
     openA()
-    ok('салон (не еда): у хозяина кнопка «Записи», кнопки «Меню» нет', A.is_visible('#bvDineBtn') and 'Кабинет' in A.inner_text('#bvDineBtn') and A.is_hidden('#bvMenuBtn'), A.inner_text('#bvManage'))
+    ok('салон (не еда): у хозяина кнопка «Записи», кнопки «Меню» нет', A.is_visible('#bvDineBtn') and 'Пульт' in A.inner_text('#bvDineBtn') and A.is_hidden('#bvMenuBtn'), A.inner_text('#bvManage'))
     A.click('#bvDineBtn'); A.wait_for_timeout(500)
-    ok('страница «Записи»: один переключатель — запись; переключателей еды нет', A.is_visible('#dnApptSw') and A.locator('#dnAccept').count()==0 and A.locator('#dnBookSw').count()==0 and A.locator('#dnEvtSw').count()==0 and 'Бизнес-кабинет' in A.inner_text('#dnShop .ppl-title') and 'Включите запись' in A.inner_text('#dnShop'), A.inner_text('#dnShop')[:300])
-    A.click('#dnApptSw'); A.wait_for_timeout(600)
-    ok('запись включена', fdb(A)['dine_appt'][sid] is True and 'Принимаем записи' in A.inner_text('#dnApptSw') and 'Новых записей нет' in A.inner_text('#dnShop'))
+    ok('пульт: приём выключен — одна кнопка ведёт в настройки', A.is_visible('#dnOff') and 'Пульт заказов' in A.inner_text('#dnShop .ppl-title')); A.click('#dnOffGo'); A.wait_for_timeout(500)
+    ok('страница «Записи»: один переключатель — запись; переключателей еды нет', A.is_visible('#dnApptSw') and A.locator('#dnAccept').count()==0 and A.locator('#dnBookSw').count()==0 and A.locator('#dnEvtSw').count()==0 and 'Приём заказов' in A.inner_text('#dnShop .ppl-title'), A.inner_text('#dnShop')[:300])
+    A.click('#dnApptSw'); A.wait_for_timeout(600); sw_txt=A.inner_text('#dnApptSw'); A.evaluate("window.APP_DINE.pult()"); A.wait_for_timeout(600)
+    ok('запись включена', fdb(A)['dine_appt'][sid] is True and 'Принимаем записи' in sw_txt and 'Новых записей нет' in A.inner_text('#dnShop'))
     B=user(390,844,'Айна','aina_guest'); sync(A,B); B.evaluate("(a)=>{var m=JSON.parse(localStorage.getItem('fake.db')), all=JSON.parse(a); m.dine_appt=all.dine_appt; localStorage.setItem('fake.db',JSON.stringify(m));}",A.evaluate("localStorage.getItem('fake.db')")); B.reload(); B.wait_for_timeout(700)
     shop=[x for x in fdb(A)['shops'] if x['id']==sid][0]; SH={k:shop.get(k) for k in ('id','name','kind','items','city','area','mode','about','hours','photo','country','places')}
     def openB():
@@ -80,7 +81,7 @@ try:
     ok('услуга оказана → клиент может оценить', fdb(A)['dine_orders'][0]['status']=='done' and 'оказана' in B.inner_text('#dnStTitle').lower() and B.is_visible('#dnRate'))
     # ---- расписание и занятые окошки
     KEYS.append('dine_sched')
-    A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(200); openA(); A.click('#bvDineBtn'); A.wait_for_timeout(900)
+    A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(200); openA(); A.evaluate("window.APP_DINE.settings()"); A.wait_for_timeout(500)
     ok('у хозяина блок «Расписание записи»: расписания пока нет', A.is_visible('#dnSchedBox') and 'Расписания нет' in A.inner_text('#dnSchedBox') and A.is_visible('#dnSchedEdit'))
     A.click('#dnSchedEdit'); A.wait_for_timeout(300)
     ok('редактор: по умолчанию Пн–Сб, 09:00–19:00, приём час, один клиент', A.locator('#dnSchedDays .mf-chip.on').count()==6 and A.input_value('#dnSchedFrom')=='09:00' and A.input_value('#dnSchedTo')=='19:00' and A.locator('#dnSchedStep .mf-chip.on').inner_text()=='1 час' and A.inner_text('#dnSchedCap')=='1')

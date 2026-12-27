@@ -3810,3 +3810,19 @@ html, body { touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; text-siz
 /* ---------- точка маршрута: страна, регион, город ---------- */
 .pt-list { margin-top: 6px; } .pt-crumb { align-self: flex-start; margin: 0 0 8px; padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(125,211,252,0.4); background: rgba(56,189,248,0.08); color: #7DD3FC; font: inherit; font-size: 14px; font-weight: 600; }
 .lg-tip { font-size: 12px; color: #94A3B8; }
+
+/* ---------- нет интернета: полоса сверху ---------- */
+.net-bar { position: fixed; left: 50%; top: calc(8px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); z-index: 2000; display: flex; align-items: center; gap: 8px; max-width: calc(100vw - 24px); padding: 9px 16px; border-radius: 999px; background: rgba(127,29,29,0.96); border: 1px solid rgba(252,165,165,0.55); color: #FEE2E2; font-size: 14px; font-weight: 600; box-shadow: 0 10px 30px rgba(0,0,0,0.5); white-space: nowrap; }
+.net-bar[hidden] { display: none; } .net-bar span { overflow: hidden; text-overflow: ellipsis; }
+.net-bar i { flex: 0 0 auto; width: 9px; height: 9px; border-radius: 50%; background: #FCA5A5; animation: netPulse 1.2s ease-in-out infinite; }
+.net-bar.ok { background: rgba(6,78,59,0.96); border-color: rgba(110,231,183,0.6); color: #D1FAE5; } .net-bar.ok i { background: #6EE7B7; animation: none; }
+@keyframes netPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+@media (prefers-reduced-motion: reduce) { .net-bar i { animation: none; } }
+/* ---------- шестерёнка страницы: список разделов; пульт без настроек ---------- */
+.bz-setlist { display: flex; flex-direction: column; gap: 8px; margin: 2px 0 14px; } .bz-setlist[hidden] { display: none; }
+.bz-setrow { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 8px 14px; border-radius: 16px; border: 1px solid rgba(148,163,184,0.22); background: rgba(15,23,52,0.6); color: inherit; font: inherit; text-align: left; }
+.bz-setrow > i { flex: 0 0 auto; font-style: normal; font-size: 21px; width: 28px; text-align: center; } .bz-setrow > span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.bz-setrow b { font-size: 15.5px; color: #F1F5F9; } .bz-setrow small { font-size: 12.5px; color: #94A3B8; } .bz-setrow em { font-style: normal; font-size: 22px; color: #7DD3FC; }
+.dn-setlead { margin: 0 0 12px; font-size: 14px; line-height: 1.4; color: #94A3B8; }
+.dn-offcard { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; padding: 18px; border-radius: 20px; border: 1px solid rgba(125,211,252,0.3); background: rgba(15,23,52,0.6); text-align: center; }
+.dn-offcard b { font-size: 18px; color: #F1F5F9; } .dn-offcard span { font-size: 14px; line-height: 1.4; color: #94A3B8; } .dn-offcard .pf-main { margin-top: 6px; }

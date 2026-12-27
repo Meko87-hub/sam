@@ -40,7 +40,7 @@ try:
     def openA():
         A.reload(); A.wait_for_timeout(700); A.evaluate(PICS); A.evaluate("window.APP_BIZ.view(window.APP_BIZ.pages()[0])"); A.wait_for_timeout(900)
     openA()
-    A.click('#bvDineBtn'); A.wait_for_timeout(500); A.click('#dnAccept'); A.wait_for_timeout(600); A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(300)
+    A.evaluate("window.APP_DINE.settings()"); A.wait_for_timeout(500); A.click('#dnAccept'); A.wait_for_timeout(600); A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(300)
     A.click('#bvMenuBtn'); A.wait_for_timeout(400)
     ok('в редакторе меню кнопка «QR-меню на стол»', A.is_visible('#meQr'))
     A.click('#meQr'); A.wait_for_timeout(1500)
