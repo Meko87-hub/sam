@@ -75,7 +75,7 @@
     opts = opts || {}; put('auth.seen', true);
     var inv = get('invite.from', null);
     $('auInv').hidden = !inv; if (inv) { $('auInv').textContent = 'Вас пригласил(а) @' + inv.h + '. Зарегистрируйтесь — и вы будете на связи.'; }
-    $('auTitle').textContent = reg ? 'Номер и место' : 'Добро пожаловать в СЭМ';
+    $('auTitle').textContent = reg ? 'Номер и место' : 'Добро пожаловать в ДайФу';
     /* Повседневный экран — вход по почте и паролю. Регистрация: по кнопке «Создать страницу», по приглашению друга,
        и когда человек уже вошёл и добавляет номер. */
     var join = !!opts.join || reg || (!!inv && !get('auth.mail', ''));
@@ -347,7 +347,7 @@
     $('auPermGo').disabled = true; $('auPermSkip').hidden = true; $('auPermNote').textContent = 'Отвечайте на вопросы телефона…';
     media().then(notif).then(function () {
       var off = ['mic', 'cam', 'push'].filter(function (k) { return PST[k] === 'denied'; }).length;
-      $('auPermNote').textContent = off ? 'Часть разрешений выключена. Включить их можно в настройках телефона: Приложения → СЭМ → Разрешения.' : 'Всё готово.';
+      $('auPermNote').textContent = off ? 'Часть разрешений выключена. Включить их можно в настройках телефона: Приложения → ДайФу → Разрешения.' : 'Всё готово.';
       $('auPermGo').disabled = false; $('auPermGo').textContent = 'Готово';
     });
   });
@@ -371,7 +371,7 @@
     var me = window.APP_ME ? window.APP_ME.card() : {}; var base = window.location.origin + window.location.pathname;
     return base + '?invite=' + encodeURIComponent(me.handle || '') + (via ? '&via=' + via : '');
   }
-  function inviteText() { var me = window.APP_ME ? window.APP_ME.card() : {}; return 'Привет! Я в СЭМ — тут всё, что есть в городе, и мы на связи. Заходи по моей ссылке: '; }
+  function inviteText() { var me = window.APP_ME ? window.APP_ME.card() : {}; return 'Привет! Я в ДайФу — тут всё, что есть в городе, и мы на связи. Заходи по моей ссылке: '; }
   var qrLib = null;
   function loadScript(src) { return new Promise(function (ok, bad) { var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = bad; document.head.appendChild(s); }); }
   function needQr() { return window.qrcode ? Promise.resolve() : (qrLib || (qrLib = loadScript('js/vendor/qrcode.js'))); }
@@ -456,7 +456,7 @@
     if (navigator.vibrate) { try { navigator.vibrate(30); } catch (e) { /* без вибрации */ } }
     var m = /[?&]invite=([a-z0-9_]{4,20})/i.exec(text);
     stopScan();
-    if (!m) { if (/^https?:\/\//i.test(text)) { toast('Это не код СЭМ. Ссылка: ' + text.slice(0, 80)); } else { toast('Код прочитан: ' + text.slice(0, 80)); } return; }
+    if (!m) { if (/^https?:\/\//i.test(text)) { toast('Это не код ДайФу. Ссылка: ' + text.slice(0, 80)); } else { toast('Код прочитан: ' + text.slice(0, 80)); } return; }
     var h = m[1].toLowerCase();
     SRV.findPeople(h).then(function (list) {
       var p = (list || []).filter(function (x) { return x.handle === h; })[0];
@@ -525,7 +525,7 @@
     if (!ONLINE) { toast('В режиме показа выход не нужен.'); return; }
     SRV.contact().then(function (ct) {
       var known = reg && ct && (ct.phone || ct.email);
-      $('outTitle').textContent = known ? 'Выйти из СЭМ?' : 'Сначала сохраните страницу';
+      $('outTitle').textContent = known ? 'Выйти из ДайФу?' : 'Сначала сохраните страницу';
       $('outText').textContent = known ? 'Чтобы вернуться, войдите снова по ' + mask(ct) + '. Страница, переписки и купоны сохранятся.'
         : 'Вы вошли без номера и почты. После выхода эту страницу, переписки и купоны вернуть будет нельзя. Привяжите номер — это минута.';
       $('outLink').hidden = !!known; $('outYes').textContent = known ? 'Выйти' : 'Всё равно выйти';
@@ -612,7 +612,7 @@
   $('invX').addEventListener('click', closeInvite);
   $('invShare').addEventListener('click', function () {
     var url = link('share'), text = inviteText();
-    if (navigator.share) { navigator.share({ title: 'СЭМ', text: text, url: url }).catch(function () { /* передумал */ }); } else { copy(text + url, 'Приглашение скопировано. Вставьте его другу.'); }
+    if (navigator.share) { navigator.share({ title: 'ДайФу', text: text, url: url }).catch(function () { /* передумал */ }); } else { copy(text + url, 'Приглашение скопировано. Вставьте его другу.'); }
   });
   $('invCopy').addEventListener('click', function () { copy(link('share'), 'Ссылка скопирована.'); });
   $('invSms').addEventListener('click', function () { window.location.href = 'sms:?body=' + encodeURIComponent(inviteText() + link('sms')); });
@@ -628,7 +628,7 @@
       var p = get('auth.pending', null);
       /* Первое открытие: предлагаем войти. Автотесты окно сами не видят — у них свой вызов. */
       /* Без входа приложением пользоваться нельзя. Автотесты проверяют это отдельно (auth.test). */
-      if (get('auth.force', false)) { put('auth.force', null); open(); if (get('auth.deleted', false)) { put('auth.deleted', null); toast('Учётная запись удалена. Спасибо, что были с СЭМ.'); } }
+      if (get('auth.force', false)) { put('auth.force', null); open(); if (get('auth.deleted', false)) { put('auth.deleted', null); toast('Учётная запись удалена. Спасибо, что были с ДайФу.'); } }
       else if (!navigator.webdriver || get('auth.test', false)) { gate(r); }
       else { unwait(); }
       /* пришли по ссылке друга: сразу показываем его страницу (один раз) */

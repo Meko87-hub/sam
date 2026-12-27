@@ -1,4 +1,4 @@
-# СЭМ: сборка приложения для Android (APK).
+# DAIFU (раньше СЭМ): сборка приложения для Android (APK).
 # Запускается сама, когда меняется папка android/. Готовый файл кладётся на сайт: download/sam.apk
 name: Android APK
 on:

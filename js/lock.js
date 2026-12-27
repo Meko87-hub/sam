@@ -82,7 +82,7 @@
       var uid = r[0], mail = (r[1] && r[1].email) || 'Моя страница';
       if (!uid) { throw new Error('Сначала войдите на свою страницу.'); }
       return navigator.credentials.create({ publicKey: {
-        challenge: rnd(32), rp: { name: 'СЭМ' },
+        challenge: rnd(32), rp: { name: 'ДайФу' },
         user: { id: rnd(16), name: mail, displayName: mail },
         pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
         authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' },

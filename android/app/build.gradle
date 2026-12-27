@@ -24,8 +24,8 @@ def twaManifest = [
     applicationId: 'tm.sam.app',
     hostName: 'meko87-hub.github.io', // The domain being opened in the TWA.
     launchUrl: '/sam/', // The start path for the TWA. Must be relative to the domain.
-    name: 'СЭМ', // The application name.
-    launcherName: 'СЭМ', // The name shown on the Android Launcher.
+    name: 'DAIFU', // The application name.
+    launcherName: 'DAIFU', // The name shown on the Android Launcher.
     themeColor: '#01020A', // The color used for the status bar.
     themeColorDark: '#01020A', // The color used for the dark status bar.
     navigationColor: '#01020A', // The color used for the navigation bar.

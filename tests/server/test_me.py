@@ -55,7 +55,7 @@ with sync_playwright() as p:
         (pg.click('#meClose') if pg.is_visible('#meClose') else pg.evaluate('window.APP_NAV.back()')); pg.wait_for_timeout(200); ok(name+' из примера назад к своей', pg.is_visible('#me') and pg.inner_text('#pfName')=='Мерет')
         (pg.click('#meClose') if pg.is_visible('#meClose') else pg.evaluate('window.APP_NAV.back()')); pg.wait_for_timeout(200); ok(name+' закрылась', pg.is_hidden('#me'))
         pg.evaluate("document.getElementById('dockPeople').click()"); pg.wait_for_timeout(300); ok(name+' «Люди» открывают пример', pg.is_visible('#pfDemo')); (pg.click('#meClose') if pg.is_visible('#meClose') else pg.evaluate('window.APP_NAV.back()')); ok(name+' из «Людей» закрывается сразу', pg.is_hidden('#me'))
-        pg.evaluate("document.getElementById('openAssistant').click()"); pg.fill('#q','моя страница'); pg.press('#q','Enter'); pg.wait_for_timeout(300); ok(name+' команда СЭМу', pg.is_visible('#me') and pg.is_hidden('#assistant'))
+        pg.evaluate("document.getElementById('openAssistant').click()"); pg.fill('#q','моя страница'); pg.press('#q','Enter'); pg.wait_for_timeout(300); ok(name+' команда ДайФу', pg.is_visible('#me') and pg.is_hidden('#assistant'))
         ctx.close()
     b.close()
 print('bad:',bad,'errors:',errs)

@@ -116,7 +116,7 @@ try:
     ok('буквы-заголовки и номера у контактов', [x.strip() for x in A.locator('.dl-h').all_inner_texts()]==['А','Б','К'] and '101 11 267 9898' in A.locator('.dl-crow').first.inner_text() and '391 6284' in A.locator('.dl-crow').nth(2).inner_text(), A.locator('.dl-h').all_inner_texts())
     A.screenshot(path='wip/dial_book.png')
     A.fill('#dlQ','зох'); A.wait_for_timeout(1300)
-    ok('поиск незнакомого: в контактах нет, ниже — «Другие люди в СЭМ»', 'Среди ваших контактов такого нет' in A.inner_text('#dlBList') and A.locator('#dlOthers .dl-crow').count()==1 and 'Зохра' in A.inner_text('#dlOthers') and 'Подпишитесь' in A.inner_text('#dlOthers'), A.inner_text('#dlBList'))
+    ok('поиск незнакомого: в контактах нет, ниже — «Другие люди в ДайФу»', 'Среди ваших контактов такого нет' in A.inner_text('#dlBList') and A.locator('#dlOthers .dl-crow').count()==1 and 'Зохра' in A.inner_text('#dlOthers') and 'Подпишитесь' in A.inner_text('#dlOthers'), A.inner_text('#dlBList'))
     A.screenshot(path='wip/dial_book_find.png')
     A.fill('#dlQ','бат'); A.wait_for_timeout(1300); ok('поиск по контактам: свой находится сразу, в «других» не дублируется', A.locator('.dl-card .dl-crow .dl-wt b').first.inner_text().strip()=='Батыр' and A.locator('#dlOthers .dl-crow').count()==0)
     A.fill('#dlQ','2679'); A.wait_for_timeout(700); ok('поиск контакта по цифрам номера', A.locator('.dl-crow').count()>=1 and 'Айка' in A.locator('.dl-crow').first.inner_text())
@@ -161,7 +161,7 @@ try:
     # 8. номер в переписке — кнопка
     home(B); B.evaluate("document.getElementById('dockPeople').click()"); B.wait_for_timeout(500); B.fill('#peQ','meret'); B.wait_for_timeout(800); B.click('.pe-row'); B.wait_for_timeout(800); B.click('.pf-go[data-act=write]'); B.wait_for_timeout(800)
     B.fill('#chText','Мой рабочий номер 391 6284, цена 150 000, телефон +993 65 123 4567'); B.click('#chSend'); B.wait_for_timeout(600)
-    nb=B.locator('.ch-msg .ch-num'); ok('в сообщении кнопкой стал только номер СЭМ, цена и обычный телефон — нет', nb.count()==1 and nb.first.inner_text()=='391 6284', nb.all_inner_texts())
+    nb=B.locator('.ch-msg .ch-num'); ok('в сообщении кнопкой стал только номер ДайФу, цена и обычный телефон — нет', nb.count()==1 and nb.first.inner_text()=='391 6284', nb.all_inner_texts())
     B.screenshot(path='wip/dial_chat.png')
     nb.first.click(); B.wait_for_timeout(1100); ok('нажатие на номер в переписке открывает набор с этим номером', B.is_visible('#dialPage') and numtxt(B)=='101 11 391 6284')
     B.evaluate("window.APP_NAV.back()"); B.wait_for_timeout(200); ok('«назад» закрывает набор', B.is_hidden('#dialPage'))

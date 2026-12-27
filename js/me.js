@@ -474,8 +474,8 @@
     return b;
   }
   function share(p) {
-    var text = (p.name || 'Я') + ' в приложении СЭМ' + (p.handle ? ': @' + p.handle : ''), url = window.location.origin + window.location.pathname;
-    if (navigator.share) { navigator.share({ title: 'СЭМ', text: text, url: url }).catch(function () { /* человек передумал */ }); return; }
+    var text = (p.name || 'Я') + ' в приложении ДайФу' + (p.handle ? ': @' + p.handle : ''), url = window.location.origin + window.location.pathname;
+    if (navigator.share) { navigator.share({ title: 'ДайФу', text: text, url: url }).catch(function () { /* человек передумал */ }); return; }
     var line = text + ' ' + url;
     if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(line).then(soon('Ссылка скопирована.'), soon(line)); } else { soon(line)(); }
   }

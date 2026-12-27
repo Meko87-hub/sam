@@ -729,7 +729,7 @@ html:not([data-cover]) .cosmos { display: none; }
 
 
 /* ================= фишки окон ================= */
-/* Помощник: живая волна голоса. Голубая, пока СЭМ слушает; золотая, пока говорит. */
+/* Помощник: живая волна голоса. Голубая, пока ДайФу слушает; золотая, пока говорит. */
 .a-wave { flex: 0 0 auto; display: flex; align-items: center; gap: 3px; height: 30px; margin-right: 4px; opacity: 0; transition: opacity 0.25s; }
 .a-wave i { display: block; width: 3px; height: 5px; border-radius: 2px; background: #7DD3FC; }
 html[data-voice] .a-wave { opacity: 1; }
@@ -936,7 +936,7 @@ textarea.bz-in { resize: none; line-height: 1.4; }
 .bz-owner .pf-main { flex: 1 1 auto; }
 .bz-owner .pf-ghost { flex: 0 0 auto; padding: 0 16px; border: 1px solid rgba(248,113,113,0.45); background: transparent; color: #FCA5A5; }
 
-/* ================= главный экран: лента и сфера СЭМа ================= */
+/* ================= главный экран: лента и сфера ДайФу ================= */
 /* прежний главный экран (Земля, вопрос, нижняя панель) больше не показывается: его место заняла лента */
 .app > .top, .app > .globe-wrap, .app > .hero, .app > .dock { display: none; }
 .wake-line { position: absolute; left: 16px; right: 16px; bottom: 104px; z-index: 22; margin: 0; padding: 6px 10px; border-radius: 12px; background: rgba(5,8,20,0.75); }
@@ -1681,7 +1681,7 @@ html.in-call .orb { display: none; }
 .wl-in { width: 100%; min-height: 46px; margin-top: 8px; padding: 0 14px; border-radius: 14px; border: 1px solid rgba(148,163,184,0.3); background: #111833; color: #F8FAFC; font-size: 16px; }
 .wl-pay { margin: 8px 0; }
 
-/* ---------- «Расскажи СЭМу» ---------- */
+/* ---------- «Расскажи ДайФу» ---------- */
 .po-tile.po-tell { grid-column: 1 / -1; min-height: 84px; padding: 10px 14px 10px 10px; --c: #7DD3FC; border-color: rgba(125,211,252,0.6); background: radial-gradient(120% 160% at 0% 0%, rgba(56,189,248,0.28), transparent 60%), linear-gradient(135deg, rgba(99,102,241,0.22), rgba(14,165,233,0.12)); box-shadow: 0 0 24px rgba(56,189,248,0.18); }
 .po-tell .cm-ic { flex-basis: 54px; width: 54px; height: 54px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #BAE6FD, #38BDF8 55%, #6366F1); color: #0B1024; }
 .po-tell-t { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
@@ -1823,7 +1823,7 @@ html[data-cover] .globe-map > div::before { animation-play-state: paused; }
   .push-x { order: 2; align-self: flex-start; }
   .push-on { order: 3; flex: 1 1 100%; margin-left: 52px; min-height: 40px; }
 }
-/* строка «СЭМ слушает» не налезает на открытую шторку настроек */
+/* строка «ДайФу слушает» не налезает на открытую шторку настроек */
 body:has(.sheet:not([hidden])) .wake-line { display: none; }
 
 /* ================= чёткое звёздное небо (рисуется кодом, см. js/stars.js) ================= */
@@ -3103,7 +3103,7 @@ html[data-hand="left"] .pf-rail.main.side { right: auto; left: 8px; }
 .nsh-hold p { margin: 12px 2px; font-size: 14.5px; line-height: 1.45; color: #CBD5E1; text-align: center; }
 .nsh-hrow { display: flex; flex-direction: column; gap: 2px; }
 
-/* орбита открыта: строка «СЭМ слушает» стоит над разделами, там, где раньше была подсказка */
+/* орбита открыта: строка «ДайФу слушает» стоит над разделами, там, где раньше была подсказка */
 html.orb-open .wake-line { bottom: 292px; z-index: 31; background: transparent; font-size: 14px; }
 @media (min-width: 700px) { html.orb-open .wake-line { bottom: 304px; } }
 
@@ -3494,7 +3494,7 @@ button.fd-cm-ava { position: relative; overflow: visible; } button.fd-cm-ava img
 .bz-set .mn-card { padding: 16px 18px max(22px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 12px; }
 .bz-set .bz-secret, .bz-set .bz-nonum { background: rgba(15,23,52,0.6); }
 .bz-set .bz-owner { justify-content: center; margin-top: 4px; }
-.bz-set .mn-card { padding-bottom: calc(118px + env(safe-area-inset-bottom)); }   /* нижняя кнопка не прячется под сферой СЭМ */
+.bz-set .mn-card { padding-bottom: calc(118px + env(safe-area-inset-bottom)); }   /* нижняя кнопка не прячется под сферой ДайФу */
 @media (min-width: 700px) { .bz-set .mn-card { padding-bottom: 24px; } }
 
 /* ---------- «О заведении»: анкета ---------- */

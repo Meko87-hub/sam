@@ -1,4 +1,4 @@
-/* Уведомления: звонки и сообщения доходят, даже когда СЭМ закрыт.
+/* Уведомления: звонки и сообщения доходят, даже когда ДайФу закрыт.
    Телефон подписывается один раз (с разрешения человека), сервер шлёт короткий сигнал, фоновый помощник sw.js показывает его. */
 (function () {
   'use strict';
@@ -33,12 +33,12 @@
     }).catch(paint);
   }
   function enable() {
-    if (!SUP) { toast('Этот браузер не умеет присылать уведомления. Откройте СЭМ в Chrome.'); return Promise.resolve(false); }
+    if (!SUP) { toast('Этот браузер не умеет присылать уведомления. Откройте ДайФу в Chrome.'); return Promise.resolve(false); }
     return Notification.requestPermission().then(function (p) {
       if (p !== 'granted') { throw new Error(p === 'denied' ? 'denied' : 'later'); }
       return (reg ? Promise.resolve(reg) : navigator.serviceWorker.ready).then(function (r) { reg = r; return SRV.pushKey(); });
     }).then(function (key) { return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes(key) }); })
-      .then(save).then(function () { on = true; paint(); toast('Уведомления включены. Звонки и сообщения дойдут, даже когда СЭМ закрыт.'); return true; })
+      .then(save).then(function () { on = true; paint(); toast('Уведомления включены. Звонки и сообщения дойдут, даже когда ДайФу закрыт.'); return true; })
       .catch(function (e) {
         paint();
         var m = String(e && e.message || '');
@@ -115,7 +115,7 @@
     $('pushLater').addEventListener('click', function () { put('push.later', Date.now()); paint(); });
   }
   paint();
-  /* открыли СЭМ — уведомления прочитаны: убираем их из шторки и число со значка */
+  /* открыли ДайФу — уведомления прочитаны: убираем их из шторки и число со значка */
   function seen() {
     if (document.visibilityState !== 'visible') { return; }
     try { if (navigator.clearAppBadge) { navigator.clearAppBadge().catch(function () {}); } } catch (e) { /* не умеет */ }

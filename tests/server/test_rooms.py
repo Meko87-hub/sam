@@ -91,7 +91,7 @@ try:
     pg.evaluate("localStorage.setItem('fake.noreply','1')"); pg.click('#rrFeed .rm-post:not(.me) p'); pg.wait_for_timeout(300); pg.click('#rrReply'); pg.fill('#rrText','без файла 32'); pg.click('#rrSend'); pg.wait_for_timeout(900)
     ok('до файла 32 сообщение всё равно уходит (без цитаты)', 'без файла 32' in pg.inner_text('#rrFeed')); pg.evaluate("localStorage.removeItem('fake.noreply')")
     pg.screenshot(path='shots/rooms_group.png')
-    ok('сфера СЭМа спрятана, чтобы не мешать писать', pg.evaluate("document.getElementById('orb').hidden"))
+    ok('сфера ДайФу спрятана, чтобы не мешать писать', pg.evaluate("document.getElementById('orb').hidden"))
     pg.evaluate("APP_NAV.back()"); pg.wait_for_timeout(600); ok('назад → список', not pg.is_visible('#room') and pg.is_visible('#groups'))
     pg.click('#rmClear'); pg.wait_for_timeout(600); ok('«Мои группы» показывает вступленную', titles()==['Соседи Парахат'], titles())
     # канал: читатель
@@ -172,15 +172,15 @@ try:
     pg.goto(U+'?room='+code); pg.wait_for_timeout(3200)
     ok('ссылка-приглашение: вступил в закрытую группу', pg.is_visible('#room') and pg.inner_text('#rrTitle')=='Закрытый клуб' and S()['role']=='member', S())
     ok('адрес очищен от кода', 'room=' not in pg.url)
-    # голосом через СЭМа
+    # голосом через ДайФу
     def say(q):
         pg.evaluate("APP_FEED.go('feed'); document.getElementById('openAssistant').click()"); pg.wait_for_timeout(300); pg.fill('#q',q); pg.press('#q','Enter'); pg.wait_for_timeout(1500)
-    say('Сэм, найди канал про футбол')
-    ok('СЭМ: «найди канал про футбол» → результаты', pg.is_visible('#groups') and pg.is_hidden('#assistant') and titles()[:1]==['Футбол Ашхабад'] and S()['tab']=='channel', (titles(),S()))
+    say('ДайФу, найди канал про футбол')
+    ok('ДайФу: «найди канал про футбол» → результаты', pg.is_visible('#groups') and pg.is_hidden('#assistant') and titles()[:1]==['Футбол Ашхабад'] and S()['tab']=='channel', (titles(),S()))
     say('подпиши')
-    ok('СЭМ: «подпиши» → вступил в первый', pg.is_visible('#room') and pg.inner_text('#rrTitle')=='Футбол Ашхабад' and S()['role']=='member', S())
-    say('найди группу соседи'); ok('СЭМ: «найди группу соседи»', S()['tab']=='group' and titles()==['Соседи Парахат'], (titles(),S()))
-    say('открой каналы'); ok('СЭМ: «открой каналы»', pg.is_visible('#groups') and S()['tab']=='channel' and S()['q']=='', S())
+    ok('ДайФу: «подпиши» → вступил в первый', pg.is_visible('#room') and pg.inner_text('#rrTitle')=='Футбол Ашхабад' and S()['role']=='member', S())
+    say('найди группу соседи'); ok('ДайФу: «найди группу соседи»', S()['tab']=='group' and titles()==['Соседи Парахат'], (titles(),S()))
+    say('открой каналы'); ok('ДайФу: «открой каналы»', pg.is_visible('#groups') and S()['tab']=='channel' and S()['q']=='', S())
     say('нужен сантехник'); ok('мастер по-прежнему запрос, не канал', pg.is_visible('#assistant') and 'Сантехник' in pg.inner_text('#log'))
     say('отмена'); pg.evaluate("document.getElementById('closeAssistant') && document.getElementById('closeAssistant').click()")
     ok('телефон: левой колонки и её кнопок нет', not pg.is_visible('#rrSide') and not pg.is_visible('#rrSideShow'))

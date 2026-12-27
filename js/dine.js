@@ -700,12 +700,12 @@
     if (qr.t && qr.mode === 'table') { var tw = 360, th = 104, tx = (W - tw) / 2; var pg = g.createLinearGradient(tx, y - 70, tx + tw, y + 34); pg.addColorStop(0, '#FBBF24'); pg.addColorStop(1, '#F97316'); g.fillStyle = pg; rr(g, tx, y - 70, tw, th, 52); g.fill(); g.fillStyle = '#1C1002'; g.font = '800 60px ' + F; g.fillText('СТОЛ ' + qr.t, W / 2, y + 4); y += 130; }
     g.fillStyle = L ? '#0B1026' : '#F8FAFC'; g.font = '700 52px ' + F; g.fillText('Наведите камеру телефона', W / 2, y);
     g.fillStyle = L ? '#475569' : '#CBD5E1'; g.font = '400 38px ' + F; g.fillText(qr.mode === 'claim' ? 'Посмотрите и заберите страницу себе' : qr.mode === 'link' ? (qr.food ? 'Меню, бронь столика и заявка на банкет' : 'Выберите услугу и удобное время') : qr.t ? 'Выберите блюда — и заказ принесут к столу' : 'Смотрите меню с фото и заказывайте', W / 2, y + 66);
-    g.fillStyle = L ? '#94A3B8' : '#7C8799'; g.font = '500 30px ' + F; g.fillText('приложение СЭМ', W / 2, H - 84);
+    g.fillStyle = L ? '#94A3B8' : '#7C8799'; g.font = '500 30px ' + F; g.fillText('приложение ДайФу', W / 2, H - 84);
   }
   function drawQr() {
     var c = qrS.firstChild; c.textContent = ''; qr.blob = null;
     var tbl0 = qr.mode === 'table', claim = qr.mode === 'claim', url = qrLink(), fname = (tbl0 ? 'QR-меню' + (qr.t ? ' стол ' + qr.t : '') : claim ? 'QR - передача страницы' : 'QR - ' + (qr.shop.name || 'страница')).replace(/[\\/:*?"<>|]/g, '') + '.png';
-    var text = tbl0 ? 'Меню «' + qr.shop.name + '» в приложении СЭМ' : claim ? 'Здравствуйте! Для «' + qr.shop.name + '» подготовлена страница в приложении СЭМ: ' + (qr.food ? 'меню, бронь столиков и заявки на банкеты' : 'услуги с ценами и запись клиентов на удобное время') + '. Посмотрите и заберите её себе — это бесплатно.' : (qr.food ? 'Меню и бронь столика' : 'Запись онлайн') + ' — «' + qr.shop.name + '»';
+    var text = tbl0 ? 'Меню «' + qr.shop.name + '» в приложении ДайФу' : claim ? 'Здравствуйте! Для «' + qr.shop.name + '» подготовлена страница в приложении ДайФу: ' + (qr.food ? 'меню, бронь столиков и заявки на банкеты' : 'услуги с ценами и запись клиентов на удобное время') + '. Посмотрите и заберите её себе — это бесплатно.' : (qr.food ? 'Меню и бронь столика' : 'Запись онлайн') + ' — «' + qr.shop.name + '»';
     head(c, tbl0 ? 'QR-меню на стол' : claim ? 'Ссылка для владельца' : 'Ссылка и QR', qr.shop.name, function () { qrS.hidden = true; });
     c.appendChild(el('p', 'dn-fine left', tbl0 ? 'Распечатайте и поставьте на столы. Гость наводит камеру — и сразу видит ваше меню. С номером стола заказ придёт к вам с пометкой «Стол 5».' : claim ? 'Отправьте эту ссылку владельцу заведения. Он откроет её, посмотрит страницу и нажмёт «Забрать страницу» — после этого хозяин он. Ссылка одноразовая и действует 30 дней.' : 'Поставьте ссылку в профиль Instagram или TikTok, отправьте клиентам в сообщении. Человек нажимает — и сразу попадает на ' + (qr.food ? 'ваше меню и бронь столика' : 'запись к вам') + '. Без звонков и переписки.'));
     if (!tbl0) {
@@ -740,7 +740,7 @@
   function claimOpen() {
     if (!claim) { return; } if (!claimS) { claimS = sheet('dnClaim'); }
     var c = claimS.firstChild, kn = window.APP_BIZ && window.APP_BIZ.kindName ? window.APP_BIZ.kindName(claim.kind) : ''; c.textContent = '';
-    head(c, 'Вам передают страницу', 'приложение СЭМ', function () { claimS.hidden = true; claimBar(); });
+    head(c, 'Вам передают страницу', 'приложение ДайФу', function () { claimS.hidden = true; claimBar(); });
     var card = el('div', 'dn-claimcard'); card.appendChild(el('b', '', claim.name)); card.appendChild(el('span', '', [kn, claim.city, claim.area].filter(Boolean).join(' · '))); c.appendChild(card);
     c.appendChild(el('p', 'dn-fine left', 'Для вашего заведения подготовили страницу. Заберите её — и хозяином станете вы: сможете менять название, меню и цены, принимать заказы, брони и записи. Это бесплатно.'));
     c.appendChild(el('p', 'dn-fine left', 'Если это не ваше заведение, просто закройте окно.'));

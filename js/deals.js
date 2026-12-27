@@ -131,7 +131,7 @@
   }
   function byRating(a, b) { return (parseFloat(String(b.rating).replace(',', '.')) || 0) - (parseFloat(String(a.rating).replace(',', '.')) || 0) || a.price - b.price; }
   function byPrice(a, b) { return a.price - b.price || byRating(a, b); }
-  var WISH = { rating: ['хороший рейтинг', 'СЭМ советует: лучший рейтинг, как вы просили'], cheap: ['подешевле', 'СЭМ советует: самая низкая цена, как вы просили'] };
+  var WISH = { rating: ['хороший рейтинг', 'ДайФу советует: лучший рейтинг, как вы просили'], cheap: ['подешевле', 'ДайФу советует: самая низкая цена, как вы просили'] };
   function stats(o) { return (o.rating ? '★ ' + o.rating + ' · ' : '') + (o.jobs ? plural(o.jobs, 'работа', 'работы', 'работ') : 'новый мастер'); }
   var syncing = false;
   /* Сверка с сервером: досылаем неотправленное и забираем новые статусы. */
@@ -247,7 +247,7 @@
       var c = el('article', 'offer' + (i === 0 && r.offers.length > 1 ? ' best' : ''));
       c.style.animationDelay = (i * 0.14) + 's';
       c.classList.add(i === 0 ? 'fly-mid' : (i % 2 ? 'fly-l' : 'fly-r'));
-      if (i === 0 && r.offers.length > 1) { c.appendChild(el('span', 'offer-best', r.wish ? WISH[r.wish][1] : (demo ? 'СЭМ советует: лучший рейтинг и опыт' : 'СЭМ советует: лучший рейтинг'))); }
+      if (i === 0 && r.offers.length > 1) { c.appendChild(el('span', 'offer-best', r.wish ? WISH[r.wish][1] : (demo ? 'ДайФу советует: лучший рейтинг и опыт' : 'ДайФу советует: лучший рейтинг'))); }
       var top = el('div', 'offer-top');
       top.appendChild(el('div', 'ava', o.name.charAt(0)));
       var nm = el('div', 'offer-name'); nm.appendChild(el('strong', '', o.name)); nm.appendChild(el('span', '', stats(o) + ' · ' + (o.check || 'личность проверена')));
@@ -349,7 +349,7 @@
       phone = el('input'); phone.type = 'tel'; phone.id = 'fPhone'; phone.autocomplete = 'tel'; phone.inputMode = 'tel'; phone.maxLength = 20; phone.placeholder = 'Номер с кодом страны';
       try { phone.value = window.localStorage.getItem('sam.phone') || ''; } catch (e) { /* хранилище закрыто */ }
       lab.appendChild(phone); body.appendChild(lab);
-      body.appendChild(el('small', '', 'Телефон увидят только оператор СЭМа и выбранный мастер, и только после подтверждения.'));
+      body.appendChild(el('small', '', 'Телефон увидят только оператор ДайФу и выбранный мастер, и только после подтверждения.'));
     } else { body.appendChild(el('small', '', 'После подтверждения специалист увидит ваш телефон и адрес. До этого их не видит никто.')); }
     mainBtn('Подтвердить заказ', function () {
       var tel = phone ? phone.value.replace(/[^\d+]/g, '') : '';
@@ -491,7 +491,7 @@
     showOffers(item.id, true);
   }
 
-  /* Запрос, собранный СЭМом в разговоре: форма не нужна. */
+  /* Запрос, собранный ДайФу в разговоре: форма не нужна. */
   /* quiet: запрос создан в разговоре, окно ожидания не открываем, о предложениях сообщим сами. */
   function create(data, quiet) {
     var list = load();

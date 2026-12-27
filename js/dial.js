@@ -1,5 +1,5 @@
 /* Номер в деле: набор номера, журнал звонков, меню номера, визитка с QR-кодом и номера-кнопки в переписке.
-   Номер действует внутри СЭМ: по нему находят и звонят здесь же. С обычного телефона по нему не дозвониться —
+   Номер действует внутри ДайФу: по нему находят и звонят здесь же. С обычного телефона по нему не дозвониться —
    об этом честно сказано на экране набора. */
 (function () {
   'use strict';
@@ -74,7 +74,7 @@
     var bc = el('button', 'dl-call'); bc.type = 'button'; bc.id = 'dlCall'; bc.setAttribute('aria-label', 'Позвонить'); bc.innerHTML = svg(IC.call);
     var bw = el('button', 'dl-act write'); bw.type = 'button'; bw.id = 'dlWrite'; bw.setAttribute('aria-label', 'Написать'); bw.innerHTML = svg(IC.write);
     acts.appendChild(bv); acts.appendChild(bc); acts.appendChild(bw); pad.appendChild(acts);
-    pad.appendChild(el('p', 'dl-note', 'Номер действует внутри СЭМ. С обычного телефона по нему не дозвониться.'));
+    pad.appendChild(el('p', 'dl-note', 'Номер действует внутри ДайФу. С обычного телефона по нему не дозвониться.'));
     page.appendChild(pad);
     /* журнал */
     var log = el('div', 'dl-log'); log.id = 'dlLog'; log.hidden = true; page.appendChild(log);
@@ -293,7 +293,7 @@
         if (($('dlQ').value || '').trim() !== asked) { return; }
         var known = {}; book.forEach(function (c) { known[c.id] = 1; });
         var rest = (found || []).filter(function (p) { return !known[p.id]; }); if (!rest.length) { return; }
-        mark.appendChild(el('h4', 'dl-h', 'Другие люди в СЭМ')); var oc = el('div', 'dl-card');
+        mark.appendChild(el('h4', 'dl-h', 'Другие люди в ДайФу')); var oc = el('div', 'dl-card');
         rest.forEach(function (p) { oc.appendChild(bookRow({ id: p.id, shop: false, name: p.name, handle: p.handle, city: p.city, photo: p.photo, num: p.num || '' }, true)); });
         mark.appendChild(oc); mark.appendChild(el('p', 'dl-hint', 'Подпишитесь или добавьте в друзья — и человек появится в контактах.'));
       }).catch(function () {});
@@ -333,12 +333,12 @@
     }
     if (o.own) { tile('nsDial', '', IC.pad, 'Набрать номер', function () { open(); }); if (NUM() && NUM().mine) { tile('nsMine', '', IC.list, 'Мои номера', function () { NUM().mine(); }); } }
     card.appendChild(grid);
-    if (o.num && !o.own) { card.appendChild(el('p', 'ns-note', 'Звонок идёт внутри СЭМ: настоящий телефон никто не видит.')); }
+    if (o.num && !o.own) { card.appendChild(el('p', 'ns-note', 'Звонок идёт внутри ДайФу: настоящий телефон никто не видит.')); }
     var x = el('button', 'ns-x', 'Закрыть'); x.type = 'button'; x.addEventListener('click', function () { sheet.hidden = true; }); card.appendChild(x);
     sheet.hidden = false;
   }
   function shareNum(o, name) {
-    var url = linkOf(o.num), text = (o.own ? 'Мой номер в СЭМ: ' : 'Номер в СЭМ: ') + fmt(o.num) + (name && !(o.own && !o.shop) ? ' — ' + name : '') + '. Откройте ссылку, чтобы позвонить:';
+    var url = linkOf(o.num), text = (o.own ? 'Мой номер в ДайФу: ' : 'Номер в ДайФу: ') + fmt(o.num) + (name && !(o.own && !o.shop) ? ' — ' + name : '') + '. Откройте ссылку, чтобы позвонить:';
     if (navigator.share) { navigator.share({ text: text, url: url }).catch(function () { /* передумал */ }); } else { copy(text + ' ' + url, 'Номер и ссылка скопированы.'); }
   }
 
@@ -353,7 +353,7 @@
     var glow = g.createRadialGradient(W * 0.5, H * 0.2, 10, W * 0.5, H * 0.2, W * 0.75); glow.addColorStop(0, 'rgba(56,189,248,0.34)'); glow.addColorStop(1, 'rgba(56,189,248,0)'); g.fillStyle = glow; g.fillRect(0, 0, W, H);
     var seed = 7; var rnd = function () { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
     for (var i = 0; i < 150; i += 1) { g.fillStyle = 'rgba(255,255,255,' + (0.25 + rnd() * 0.65) + ')'; g.beginPath(); g.arc(rnd() * W, rnd() * H, 0.8 + rnd() * 2.2, 0, 6.3); g.fill(); }
-    g.textAlign = 'center'; g.fillStyle = '#7DD3FC'; g.font = '600 34px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'; g.fillText(o.shop ? 'РАБОЧИЙ НОМЕР В СЭМ' : 'МОЙ НОМЕР В СЭМ', W / 2, 108);
+    g.textAlign = 'center'; g.fillStyle = '#7DD3FC'; g.font = '600 34px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'; g.fillText(o.shop ? 'РАБОЧИЙ НОМЕР В ДайФу' : 'МОЙ НОМЕР В ДайФу', W / 2, 108);
     /* фото или буква */
     var cx = W / 2, cy = 268, R = 104; g.save(); g.beginPath(); g.arc(cx, cy, R, 0, 6.3); g.closePath(); g.clip();
     if (photo) { var s = Math.max(2 * R / photo.width, 2 * R / photo.height); g.drawImage(photo, cx - photo.width * s / 2, cy - photo.height * s / 2, photo.width * s, photo.height * s); }
@@ -370,7 +370,7 @@
     var Q = 420, qx = (W - Q) / 2, qy = 748; g.fillStyle = '#F8FBFF'; rr(g, qx, qy, Q, Q, 44); g.fill();
     var q = window.qrcode(0, 'M'); q.addData(linkOf(o.num)); q.make(); var n = q.getModuleCount(), cell = (Q - 56) / n, ox = qx + 28, oy = qy + 28;
     g.fillStyle = '#0A1640'; for (var r = 0; r < n; r += 1) { for (var c = 0; c < n; c += 1) { if (q.isDark(r, c)) { rr(g, ox + c * cell + cell * 0.05, oy + r * cell + cell * 0.05, cell * 0.92, cell * 0.92, cell * 0.28); g.fill(); } } }
-    g.fillStyle = '#E2E8F0'; g.font = '500 34px system-ui, sans-serif'; g.fillText('Наведите камеру — и позвоните мне в СЭМ', W / 2, qy + Q + 66);
+    g.fillStyle = '#E2E8F0'; g.font = '500 34px system-ui, sans-serif'; g.fillText('Наведите камеру — и позвоните мне в ДайФу', W / 2, qy + Q + 66);
     g.fillStyle = '#64748B'; g.font = '400 26px system-ui, sans-serif'; g.fillText('Звонок идёт внутри приложения. Настоящий телефон скрыт.', W / 2, qy + Q + 112);
   }
   function card2(o) {
@@ -389,14 +389,14 @@
       try { cv2.toBlob(function (b) { cardBlob = b; }, 'image/png'); } catch (e) { paintCard(cv2, o, name, sub, null); try { cv2.toBlob(function (b) { cardBlob = b; }, 'image/png'); } catch (e2) { cardBlob = null; } }
       cardBox.classList.remove('wait');
     }).catch(function () { cardBox.hidden = true; toast('Визитка не собралась: не загрузился QR-код. Проверьте связь.'); });
-    var file = function () { return cardBlob ? new File([cardBlob], 'Мой номер в СЭМ.png', { type: 'image/png' }) : null; };
+    var file = function () { return cardBlob ? new File([cardBlob], 'Мой номер в ДайФу.png', { type: 'image/png' }) : null; };
     $('ncShare').onclick = function () {
-      var f = file(), text = 'Мой номер в СЭМ: ' + fmt(o.num), url = linkOf(o.num);
+      var f = file(), text = 'Мой номер в ДайФу: ' + fmt(o.num), url = linkOf(o.num);
       if (f && navigator.canShare && navigator.canShare({ files: [f] })) { navigator.share({ files: [f], text: text + '. ' + url }).catch(function () { /* передумал */ }); }
       else if (navigator.share) { navigator.share({ text: text, url: url }).catch(function () { /* передумал */ }); }
       else { copy(text + ' ' + url, 'Номер и ссылка скопированы.'); }
     };
-    $('ncSave').onclick = function () { if (!cardBlob) { toast('Картинка ещё готовится.'); return; } var a = document.createElement('a'); a.href = URL.createObjectURL(cardBlob); a.download = 'Мой номер в СЭМ.png'; document.body.appendChild(a); a.click(); a.remove(); window.setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000); toast('Визитка сохранена в загрузки.'); };
+    $('ncSave').onclick = function () { if (!cardBlob) { toast('Картинка ещё готовится.'); return; } var a = document.createElement('a'); a.href = URL.createObjectURL(cardBlob); a.download = 'Мой номер в ДайФу.png'; document.body.appendChild(a); a.click(); a.remove(); window.setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000); toast('Визитка сохранена в загрузки.'); };
     $('ncLink').onclick = function () { copy(linkOf(o.num), 'Ссылка скопирована. По ней сразу открывается набор вашего номера.'); };
   }
 

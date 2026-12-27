@@ -633,7 +633,7 @@
         player.addEventListener('error', function () { if (playing) { stopPlay(); toast('Не получилось проиграть запись на этом устройстве.'); } });
       }
       playing = box; box.classList.add('on');
-      /* пока играет запись, фоновое «Привет, Сэм» молчит: на Android оно забирает звук и запись прерывается */
+      /* пока играет запись, фоновое «Привет, ДайФу» молчит: на Android оно забирает звук и запись прерывается */
       if (window.APP_SAM) { window.APP_SAM.stop(); if (!playBusy) { playBusy = true; window.APP_SAM.busy(true); } }
       (m.local ? Promise.resolve(m.local) : fileUrl(m.file)).then(function (u) { if (playing !== box) { return; } player.src = u; return player.play(); })
         .catch(function () { if (playing === box) { stopPlay(); toast('Запись не загрузилась: проверьте связь.'); } });
@@ -747,7 +747,7 @@
       toast(e && e.code === 1 ? 'Нет разрешения на геопозицию. Разрешите её в настройках браузера.' : 'Не получилось определить место. Выйдите на открытое место и попробуйте снова.');
     }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 });
   }
-  /* Контакт: человек из моих чатов или закреплённых. Передаётся только страница в СЭМ, не номер. */
+  /* Контакт: человек из моих чатов или закреплённых. Передаётся только страница в ДайФу, не номер. */
   function pickContact() {
     var seen = {}, list = [];
     chats.forEach(function (c) { if (c.other && c.other.handle && !seen[c.other.id] && (!cur || c.other.id !== cur.other.id)) { seen[c.other.id] = true; list.push(c.other); } });
@@ -893,7 +893,7 @@
     if (rec || !cur || cur.blocked) { return; }
     stopPlay(); if (window.APP_SAM) { window.APP_SAM.stop(); window.APP_SAM.busy(true); }
     var id = cur.id;
-    /* если включено «Привет, Сэм», даём ему отпустить микрофон: иначе начало записи рвётся */
+    /* если включено «Привет, ДайФу», даём ему отпустить микрофон: иначе начало записи рвётся */
     var wait = 0; try { wait = /true/.test(String(window.localStorage.getItem('sam.wake'))) ? 350 : 0; } catch (e) { wait = 0; }
     new Promise(function (go) { window.setTimeout(go, wait); }).then(function () {
       return navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: false, noiseSuppression: true, autoGainControl: true } });

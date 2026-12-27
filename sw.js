@@ -1,4 +1,4 @@
-/* СЭМ: фоновый помощник телефона. Уведомления и мгновенный запуск: приложение хранится в памяти телефона и обновляется само. */
+/* ДайФу: фоновый помощник телефона. Уведомления и мгновенный запуск: приложение хранится в памяти телефона и обновляется само. */
 self.addEventListener('install', function () { self.skipWaiting(); });
 self.addEventListener('activate', function (e) { e.waitUntil(self.clients.claim()); });
 
@@ -59,7 +59,7 @@ self.addEventListener('fetch', function (e) {
 
 self.addEventListener('push', function (e) {
   var d = {};
-  try { d = e.data ? e.data.json() : {}; } catch (x) { d = { title: 'СЭМ', body: e.data ? e.data.text() : '' }; }
+  try { d = e.data ? e.data.json() : {}; } catch (x) { d = { title: 'DAIFU', body: e.data ? e.data.text() : '' }; }
   var call = d.type === 'call';
   /* Проверка уведомлений: записываем, когда сигнал дошёл до телефона, и показываем его всегда, даже при открытом приложении. */
   if (d.type === 'test') {
@@ -70,7 +70,7 @@ self.addEventListener('push', function (e) {
           return c.put('/__pushlog', new Response(JSON.stringify(log), { headers: { 'Content-Type': 'application/json' } }));
         });
       }).catch(function () {}),
-      self.registration.showNotification(d.title || 'СЭМ', { body: d.body || '', tag: 'test', renotify: true, icon: 'assets/icon-192.png', badge: 'assets/badge-96.png', data: { url: d.url || './' }, vibrate: [120, 60, 120] })
+      self.registration.showNotification(d.title || 'DAIFU', { body: d.body || '', tag: 'test', renotify: true, icon: 'assets/icon-192.png', badge: 'assets/badge-96.png', data: { url: d.url || './' }, vibrate: [120, 60, 120] })
     ]));
     return;
   }
@@ -79,8 +79,8 @@ self.addEventListener('push', function (e) {
     if (list.some(function (c) { return c.visibilityState === 'visible' && c.focused; })) { return null; }
     /* Звонок: спокойный текст без значков и без «Нажмите…». Фильтр спама в Chrome читает заголовок, текст и кнопки
        и прячет уведомления, похожие на приманку; имя звонящего берём из того, что прислал сервер. */
-    var title = d.title || 'СЭМ', text = d.body || '';
-    if (call) { var who = String(d.title || '').split(' — ').slice(1).join(' — ').trim(); title = who || 'СЭМ'; text = d.video ? 'Входящий видеозвонок' : 'Входящий звонок'; }
+    var title = d.title || 'DAIFU', text = d.body || '';
+    if (call) { var who = String(d.title || '').split(' — ').slice(1).join(' — ').trim(); title = who || 'DAIFU'; text = d.video ? 'Входящий видеозвонок' : 'Входящий звонок'; }
     return self.registration.showNotification(title, {
       body: text, tag: d.tag || undefined, renotify: true,
       icon: 'assets/icon-192.png', badge: 'assets/badge-96.png',

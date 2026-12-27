@@ -1,4 +1,4 @@
-/* Этап 1. Экран и голосовой помощник СЭМ. */
+/* Этап 1. Экран и голосовой помощник ДайФу. */
 (function () {
   'use strict';
   var data = window.APP_FAQ, matcher = window.APP_MATCHER;
@@ -21,7 +21,7 @@
   }
   var soundOn = load('assistant.sound', true);
 
-  /* ---------- голос СЭМа ----------
+  /* ---------- голос ДайФу ----------
      Голоса берём у самого устройства. Пользователь выбирает женский или мужской,
      скорость речи и при желании конкретный голос из списка. */
   var synth = window.speechSynthesis || null;
@@ -29,7 +29,7 @@
   var prefs = load('sam.voice', { kind: '', uri: '', rate: 'normal' });
   var RATES = { calm: 0.86, normal: 0.96, fast: 1.1 };
   var RATE_NAMES = { calm: 'Спокойно', normal: 'Обычно', fast: 'Быстро' };
-  var SAMPLE = 'Здравствуйте. Я СЭМ. Скажите, что вам нужно, и я помогу это найти.';
+  var SAMPLE = 'Здравствуйте. Я ДайФу. Скажите, что вам нужно, и я помогу это найти.';
   var FEMALE = /(irina|svetlana|milena|dariya|daria|darya|katya|ekaterina|elena|alena|alyona|anna|tatyana|tatiana|oksana|marina|natalia|polina|yelena|female|женск|x-ruc|x-rue|x-dfc)/i;
   var MALE = /(pavel|dmitry|dmitri|dmitrii|yuri|yury|maxim|maksim|aleksandr|alexander|mikhail|ivan|sergey|sergei|anton|nikolai|\bmale|мужск|x-rud|x-ruf)/i;
   var GOOD = /(natural|neural|online|premium|enhanced|siri|google|wavenet)/i;
@@ -62,7 +62,7 @@
   function currentVoice() {
     return (prefs.uri && byUri(prefs.uri)) || (prefs.kind && bestOf(prefs.kind)) || voices[0] || null;
   }
-  /* Волна в шапке помощника: голубая, пока СЭМ слушает, золотая, пока говорит. */
+  /* Волна в шапке помощника: голубая, пока ДайФу слушает, золотая, пока говорит. */
   function voiceMark() {
     var v = speakingNow ? 'speak' : (listening ? 'listen' : '');
     if (v) { document.documentElement.setAttribute('data-voice', v); } else { document.documentElement.removeAttribute('data-voice'); }
@@ -91,6 +91,7 @@
   function say(text, v, rateKey) {
     stopSpeaking();
     if (!synth || !text) { return; }
+    text = String(text).replace(/ДайФу/g, 'Дайфу');   // так голос читает имя одним словом
     var list = phrases(text), left = list.length;
     list.forEach(function (p, i) {
       var u = new window.SpeechSynthesisUtterance(p);
@@ -167,7 +168,7 @@
       listen.addEventListener('click', function () { say(SAMPLE, one, prefs.rate); });
       row.appendChild(listen); card.appendChild(row); kinds.appendChild(card);
     }
-    if (!synth) { msg = 'На этом устройстве нет встроенного голоса. СЭМ отвечает текстом.'; }
+    if (!synth) { msg = 'На этом устройстве нет встроенного голоса. ДайФу отвечает текстом.'; }
     else if (!voices.length) { msg = 'На устройстве не найден русский голос. Установите его в настройках устройства: раздел «Язык и речь» или «Синтез речи».'; }
     else if (!hasF && !hasM && voices.length === 1) { msg = 'Чтобы поменять голос: Настройки устройства, поиск по словам «Синтез речи», затем значок настроек рядом с синтезатором и выбор голоса для русского языка.'; }
     else if (!hasF && !hasM) { msg = 'Устройство не сообщает, какой голос женский, а какой мужской. Откройте список ниже, послушайте и выберите тот, что нравится.'; }
@@ -268,7 +269,7 @@
     };
     return pick(app, 3).concat(pick(life, 3));
   }
-  /* Вопрос, на который СЭМ не ответил, уходит в общий журнал: только текст, без привязки к человеку.
+  /* Вопрос, на который ДайФу не ответил, уходит в общий журнал: только текст, без привязки к человеку.
      По этому журналу решается, какие ответы писать следующими. Длинные числа (телефоны) вырезаются. */
   function remember(text, kind) {
     var list = load('assistant.unanswered', []);
@@ -334,7 +335,7 @@
   }
 
   /* ---------- контрольные вопросы ----------
-     СЭМ сам доспрашивает то, чего не хватает для запроса: что сделать, когда, где.
+     ДайФу сам доспрашивает то, чего не хватает для запроса: что сделать, когда, где.
      Спрашивает только недостающее и не больше одного вопроса за раз. */
   var dlg = null, viaVoice = false, afterSave = 0;
   /* Новый запрос всегда начинается с разговора: голосом или текстом, без формы. */
@@ -360,7 +361,7 @@
   function sayAndListen(text, free) {
     reply(text, true);
     if (!viaVoice || !Rec) { return; }
-    /* Ждём, пока СЭМ договорит и пока закроется прошлое прослушивание: на части устройств оно закрывается с задержкой. */
+    /* Ждём, пока ДайФу договорит и пока закроется прошлое прослушивание: на части устройств оно закрывается с задержкой. */
     var tries = 0;
     window.setTimeout(function wait() {
       if ((!dlg && !free) || panel.hidden) { return; }
@@ -394,7 +395,7 @@
     if (h > 23 || +min > 59) { return ''; }
     return (word === 'на' ? 'в' : word) + ' ' + h + ':' + min;
   }
-  /* Пожелания к мастеру: по ним СЭМ выбирает, кого советовать. */
+  /* Пожелания к мастеру: по ним ДайФу выбирает, кого советовать. */
   function wishOf(t) {
     if (/(хорош\S* рейтинг|высок\S* рейтинг|лучш\S* рейтинг|отличн\S* рейтинг|с рейтингом|хорош\S* отзыв|лучш\S* мастер|самого лучшего|самый лучший|проверенн)/.test(t)) { return 'rating'; }
     if (/(недорог|подешевле|дешевле|дешев|бюджетн|эконом)/.test(t)) { return 'cheap'; }
@@ -426,7 +427,7 @@
     var d = dlg; dlg = null; stopSpeaking(); panel.hidden = true; setSuggestions(defaultSuggestions(''));
     window.APP_DEALS.openRequest(d.text, { cat: d.cat, when: d.when, time: d.time, wish: d.wish, place: d.place || '', geo: d.geo });
   }
-  /* Ответ человека на вопрос СЭМа. */
+  /* Ответ человека на вопрос ДайФу. */
   function dlgAnswer(t, raw) {
     if (/^(закрой|закрыть|закройся|выход|выйти)$/.test(t)) { closePanel(); return; }
     if (NO.test(t)) { dlgEnd('Хорошо, запрос отменён.'); return; }
@@ -517,9 +518,9 @@
     var said = text;
     addUser(text);
     if (!known) {
-      /* Обращение по имени убираем: «Сэм, найди мастера» и «найди мастера» равны.
+      /* Обращение по имени убираем: «ДайФу, найди мастера» и «найди мастера» равны.
          Распознавание часто пишет имя как «сам» или «сем», поэтому в начале и в конце фразы считаем это именем. */
-      var NAME = '(?:сэм|сем|сам|сэмм|sam)';
+      var NAME = '(?:дай ?фу|дайву|тайфу|дайфуу|daifu)';
       var t = plain(text);
       var HELLO = /^(привет|приветик|здравствуйте|здравствуй|здрасте|добрый день|добрый вечер|доброе утро|салам алейкум|салам|хай|хей|хэй|окей|океи|о кей|ок|алло|эй)(?=\s|$)\s*/;
       var hello = HELLO.test(t);
@@ -533,7 +534,7 @@
         }
         setSuggestions(defaultSuggestions(''));
       }
-      if (dlg) { dlgAnswer(t, said.replace(/^\s*((сэм|сем|сам)[\s,!.]+)?/i, '').trim()); return; }
+      if (dlg) { dlgAnswer(t, said.replace(/^\s*((дай\s?фу|дайву|тайфу)[\s,!.]+)?/i, '').trim()); return; }
       if (/^(помоги|помоги мне|помоги пожалуйста|найди|найди мне|мне нужна помощь|нужна помощь)$/.test(t)) { reply('Скажите, что нужно. Например: «течёт кран на кухне» или «как найти мастера».', true); return; }
       if (/^(ты меня слышишь|слышишь меня|ты здесь|ты тут|ты слышишь)$/.test(t)) { reply('Да, слушаю вас.', true); return; }
       if (/^(как дела|как ты|как поживаешь|как жизнь|что нового)$/.test(t)) { reply('Всё хорошо, спасибо. Расскажите, что вам нужно.', true); return; }
@@ -552,7 +553,7 @@
       /* «ресторан на 200 мест для свадьбы с парковкой»: сразу подбор заведения с готовыми условиями */
       var vq = !(r.entry && r.score >= 99) && window.APP_VENUE && window.APP_VENUE.voice && CAT.direction(text) !== 'offer' ? window.APP_VENUE.voice(text) : null;
       if (vq) { reply(vq.say, true); window.setTimeout(function () { panel.hidden = true; window.APP_VENUE.find(vq); }, 350); return; }
-      /* Товар, еда, место: СЭМ открывает нужную полку. Точный ответ из справки важнее («как подать объявление»). */
+      /* Товар, еда, место: ДайФу открывает нужную полку. Точный ответ из справки важнее («как подать объявление»). */
       var shelfHit = !(r.entry && r.score >= 99) && window.APP_FIND ? window.APP_FIND.find(text, prof) : null;
       if (shelfHit) { openShelf(shelfHit, said, CAT.direction(text) === 'offer'); return; }
       if (CAT.direction(text) === 'offer') {
@@ -567,7 +568,7 @@
     }
     /* Если фраза дословно совпала с известным вопросом, это вопрос, даже когда в ней есть слово из справочника профессий. */
     if (!known && !r.crisis && !(r.entry && r.score >= 99) && isTask(text)) {
-      var raw = said.replace(/^\s*((привет|здравствуйте|здравствуй|эй|хей|окей|ок)[\s,!.]+)?((сэм|сем|сам)[\s,!.]+)?/i, '').trim() || text;
+      var raw = said.replace(/^\s*((привет|здравствуйте|здравствуй|эй|хей|окей|ок)[\s,!.]+)?((дай\s?фу|дайву|тайфу)[\s,!.]+)?/i, '').trim() || text;
       dlgStart(text, raw.charAt(0).toUpperCase() + raw.slice(1));
       return;
     }
@@ -597,7 +598,7 @@
     }
   }
 
-  /* ---------- микрофон: СЭМ слушает ----------
+  /* ---------- микрофон: ДайФу слушает ----------
      Нажали кнопку, сказали, отпускать не нужно: запись сама закончится на паузе.
      Доступ к микрофону браузер спрашивает при первом нажатии. */
   var Rec = window.SpeechRecognition || window.webkitSpeechRecognition || null, rec = null;
@@ -623,7 +624,7 @@
     if (!Rec) { reply('Этот браузер не умеет распознавать речь. Откройте приложение в Edge или Chrome, либо напишите вопрос текстом.', false); return; }
     if (listening) { try { rec.stop(); } catch (e) { /* уже остановлено */ } return; }
     wakeHold = true; wakeSync();          // дежурное прослушивание уступает место вопросу
-    stopSpeaking();                       // чтобы СЭМ не услышал сам себя
+    stopSpeaking();                       // чтобы ДайФу не услышал сам себя
     var heard = '', failed = '';
     rec = new Rec();
     rec.lang = 'ru-RU'; rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 1;
@@ -651,16 +652,18 @@
     try { rec.start(); } catch (e) { listening = false; wakeHold = false; micDraw(); reply('Не получилось включить микрофон. Попробуйте ещё раз.', false); }
   }
 
-  /* ---------- режим «Привет, Сэм» ----------
+  /* ---------- режим «Привет, ДайФу» ----------
      Работает только пока приложение открыто на экране и только если человек сам включил режим.
-     Пока СЭМ говорит или уже слушает вопрос, дежурное прослушивание стоит на паузе. */
+     Пока ДайФу говорит или уже слушает вопрос, дежурное прослушивание стоит на паузе. */
   var wakeOn = load('sam.wake', false), wakeRec = null, wakeRunning = false, wakeHold = false, wakeBusy = 0, wakeTimer = null;
-  /* Распознавание часто пишет «Сэм» иначе: «Сань», «всем», «сем», «семь». Чёткие варианты зовут СЭМа и без приветствия,
-     похожие — только после «привет», «эй», «окей». Плюс слова, которым СЭМ научился под голос этого человека. */
+  /* Распознавание часто пишет «ДайФу» иначе: «дай фу», «дайву», «тайфу», «тайфун». Чёткие варианты зовут ДайФу и без приветствия,
+     похожие — только после «привет», «эй», «окей». Плюс слова, которым ДайФу научился под голос этого человека. */
   var HELLO_W = ['привет', 'приветик', 'хей', 'хэй', 'эй', 'окей', 'океи', 'ок', 'ok', 'okay', 'hey', 'hi', 'здравствуй', 'здравствуйте', 'салам', 'алло'];
-  var NAME_STRONG = ['сэм', 'сем', 'сэмм', 'sam', 'sem', 'сэма', 'сэму', 'сэмчик', 'сэмик', 'сэмми', 'сэми'];
-  var NAME_WEAK = ['сам', 'сань', 'саня', 'сан', 'сэн', 'сен', 'сень', 'сэнь', 'сейм', 'сэйм', 'сим', 'семь', '7', 'всем', 'всэм', 'зэм', 'зем', 'шэм', 'шем', 'сама', 'сэмо', 'same', 'some', 'sum', 'сенм', 'сэмэ', 'сема', 'сэр', 'сер'];
-  var wakeLearn = load('sam.wakeLearn', []);
+  var NAME_STRONG = ['дайфу', 'дайфуу', 'дайву', 'дайпу', 'дайху', 'дайфо', 'дайфук', 'дайфуку', 'тайфу', 'байфу', 'найфу', 'daifu', 'daifuku', 'dyfu'];
+  var NAME_WEAK = ['тайфун', 'дайв', 'дайвер', 'дафу', 'дайфи', 'дайф', 'тайф', 'дайсу', 'дайфун', 'тофу', 'дайку', 'typhoon', 'tofu'];   // без «дай» и «давай»: это обычные слова
+  /* имя часто слышится двумя словами: «дай фу», «дай ву» — склеиваем */
+  var NAME_TAIL = ['фу', 'фуу', 'ву', 'пу', 'ху', 'фо', 'фук', 'фью', 'фуф', 'fu', 'foo'];
+  var wakeLearn = load('daifu.wakeLearn', []);
   if (!Array.isArray(wakeLearn)) { wakeLearn = []; }
   function wakeMatch(text) {
     var t = plain(text), w = t.split(' '), i = 0, hello = '';
@@ -669,6 +672,7 @@
     }
     if (HELLO_W.indexOf(w[0]) >= 0) { hello = w[0]; i = 1; } else if (w[0] === 'о' && w[1] === 'кей') { hello = 'окей'; i = 2; }
     var name = w[i] || '';
+    if ((name === 'дай' || name === 'тай' || name === 'dai') && NAME_TAIL.indexOf(w[i + 1] || '') >= 0) { name = 'дайфу'; i += 1; }
     if (NAME_STRONG.indexOf(name) >= 0 || (hello && NAME_WEAK.indexOf(name) >= 0)) { return { hello: hello, name: name, rest: w.slice(i + 1).join(' ') }; }
     /* «сам» без приветствия считаем именем только перед явной просьбой: иначе будут ложные срабатывания. */
     if (name === 'сам' && /^(ты меня слыш|найди|помоги|открой|покажи|скажи|повтори|новый запрос|мои дела)/.test(w.slice(i + 1).join(' '))) { return { hello: '', name: name, rest: w.slice(i + 1).join(' ') }; }
@@ -685,10 +689,10 @@
     line.hidden = !wakeOn;
     var text = wakeMsg, warn = false;
     if (!text) {
-      if (wakeBlocked) { text = 'Коснитесь экрана, чтобы СЭМ начал слушать.'; warn = true; }
-      else if (wakeNet) { text = 'Нет связи с распознаванием речи: СЭМ сейчас не слышит.'; warn = true; }
-      else if (wakeRunning) { text = 'СЭМ слушает. Скажите: «Привет, Сэм».'; }
-      else { text = 'СЭМ сейчас не слушает.'; }
+      if (wakeBlocked) { text = 'Коснитесь экрана, чтобы ДайФу начал слушать.'; warn = true; }
+      else if (wakeNet) { text = 'Нет связи с распознаванием речи: ДайФу сейчас не слышит.'; warn = true; }
+      else if (wakeRunning) { text = 'ДайФу слушает. Скажите: «Привет, ДайФу».'; }
+      else { text = 'ДайФу сейчас не слушает.'; }
     }
     line.textContent = text; line.classList.toggle('warn', warn);
     var b = $('wakeBtn');
@@ -697,30 +701,30 @@
     $('dockMic').classList.toggle('armed', wakeOn && wakeRunning);
     if (!Rec) { $('wakeNote').textContent = 'Этот браузер не умеет распознавать речь, поэтому режим недоступен.'; }
   }
-  /* alts — все варианты, которые предложило распознавание: часто «Сэм» есть во втором или третьем. */
+  /* alts — все варианты, которые предложило распознавание: часто «ДайФу» есть во втором или третьем. */
   function wakeHeard(text, alts) {
     var m = null, list = [text].concat(alts || []);
     for (var a = 0; a < list.length && !m; a++) { m = wakeMatch(list[a]); if (m) { text = list[a]; } }
     wakeNet = false;
-    if (!m) { wakeSay('Слышу: «' + String(list[0]).trim().slice(0, 60) + '». Чтобы позвать меня, скажите: «Привет, Сэм».', 5000); return; }
+    if (!m) { wakeSay('Слышу: «' + String(list[0]).trim().slice(0, 60) + '». Чтобы позвать меня, скажите: «Привет, ДайФу».', 5000); return; }
     var rest = m.rest;
-    /* СЭМ отзывается из любого раздела. Не трогаем только форму: в ней человек может править текст. */
+    /* ДайФу отзывается из любого раздела. Не трогаем только форму: в ней человек может править текст. */
     if (panel.hidden && !$('request').hidden) { wakeSay('Закройте форму запроса, и я отвечу.', 5000); return; }
     if (panel.hidden) { $('deals').hidden = true; $('flow').hidden = true; if (window.APP_ME) { window.APP_ME.hide(); } if (window.APP_CHAT) { window.APP_CHAT.hide(); } panel.hidden = false; greet(null, true, true); }
     if (!rest || /^(ты меня слышишь|ты здесь|ты тут|слышишь меня|ты слышишь)$/.test(rest)) {
-      addUser('Привет, Сэм'); reply('Да, слушаю вас.', true);
+      addUser('Привет, ДайФу'); reply('Да, слушаю вас.', true);
       window.setTimeout(function waitThenListen() { if (speakingNow) { window.setTimeout(waitThenListen, 250); } else if (!listening) { listen(true); } }, 600);
     } else { viaVoice = true; ask(rest); }
   }
-  /* Подсказка распознаванию, что «Сэм» — ожидаемое слово (новые версии Chrome это умеют; старые просто пропустят). */
+  /* Подсказка распознаванию, что «ДайФу» — ожидаемое слово (новые версии Chrome это умеют; старые просто пропустят). */
   function wakeBias(r) {
-    try { if (window.SpeechRecognitionPhrase) { r.phrases = [new window.SpeechRecognitionPhrase('Сэм', 10), new window.SpeechRecognitionPhrase('привет Сэм', 10)]; } } catch (e) { /* не поддерживается */ }
+    try { if (window.SpeechRecognitionPhrase) { r.phrases = [new window.SpeechRecognitionPhrase('ДайФу', 10), new window.SpeechRecognitionPhrase('привет ДайФу', 10)]; } } catch (e) { /* не поддерживается */ }
   }
-  /* ---------- «Научить СЭМа своему голосу»: три раза «Привет, Сэм», и СЭМ запоминает, как его слышит этот телефон ---------- */
+  /* ---------- «Научить ДайФу своему голосу»: три раза «Привет, ДайФу», и ДайФу запоминает, как его слышит этот телефон ---------- */
   var teach = null;
   function teachDraw() {
     var box = $('wakeLearned'); if (!box) { return; }
-    box.textContent = wakeLearn.length ? 'СЭМ отзывается и на: ' + wakeLearn.map(function (x) { return '«' + x + '»'; }).join(', ') : '';
+    box.textContent = wakeLearn.length ? 'ДайФу отзывается и на: ' + wakeLearn.map(function (x) { return '«' + x + '»'; }).join(', ') : '';
     $('wakeForget').hidden = !wakeLearn.length;
   }
   function teachSay(text, warn) { var n = $('wakeTeachMsg'); n.hidden = !text; n.textContent = text || ''; n.classList.toggle('warn', !!warn); }
@@ -728,20 +732,22 @@
     if (!teach) { return; }
     if (teach.round >= 3) {
       var added = teach.got.filter(function (x) { return wakeLearn.indexOf(x) < 0; });
-      wakeLearn = added.concat(wakeLearn).slice(0, 12); save('sam.wakeLearn', wakeLearn);
-      teachSay(added.length ? 'Готово. Теперь СЭМ узнаёт ваш голос лучше.' : 'Готово. Ваш телефон слышит «Сэм» правильно.');
+      wakeLearn = added.concat(wakeLearn).slice(0, 12); save('daifu.wakeLearn', wakeLearn);
+      teachSay(added.length ? 'Готово. Теперь ДайФу узнаёт ваш голос лучше.' : 'Готово. Ваш телефон слышит «ДайФу» правильно.');
       teach = null; $('wakeTeach').disabled = false; wakeHold = false; teachDraw(); window.setTimeout(wakeSync, 300); return;
     }
-    teachSay('Скажите: «Привет, Сэм» (' + (teach.round + 1) + ' из 3)');
+    teachSay('Скажите: «Привет, ДайФу» (' + (teach.round + 1) + ' из 3)');
     var r = new Rec(); r.lang = 'ru-RU'; r.continuous = false; r.interimResults = false; r.maxAlternatives = 5; wakeBias(r);
     var heard = false;
     r.onresult = function (ev) {
       heard = true;
       var res = ev.results[0], alts = []; for (var j = 0; j < res.length; j++) { alts.push(plain(res[j].transcript)); }
-      /* запоминаем то, как телефон услышал: первые два слова («привет сань»), если «Сэма» там ещё не узнать */
+      /* запоминаем то, как телефон услышал: первые слова («привет дайку»), если «ДайФу» там ещё не узнать */
       var known = alts.some(function (x) { var m = wakeMatch(x); return m && m.hello !== 'learned' && NAME_STRONG.indexOf(m.name) >= 0; });
-      var first = alts[0].split(' ').slice(0, 2).join(' ');
-      if (!known && first.split(' ').length === 2 && HELLO_W.indexOf(first.split(' ')[0]) >= 0 && teach.got.indexOf(first) < 0) { teach.got.push(first); }
+      /* «ДайФу» телефон может услышать двумя словами («привет дай ку») — тогда берём три слова, а не «привет дай» */
+      var fw = alts[0].split(' '), first = fw.slice(0, (['дай', 'тай', 'да', 'дои', 'dai'].indexOf(fw[1]) >= 0 && fw[2]) ? 3 : 2).join(' ');
+      if (['дай', 'тай', 'да', 'дои', 'dai'].indexOf(fw[1]) >= 0 && !fw[2]) { first = ''; }
+      if (!known && first.split(' ').length >= 2 && HELLO_W.indexOf(first.split(' ')[0]) >= 0 && teach.got.indexOf(first) < 0) { teach.got.push(first); }
       teachSay('Услышал: «' + alts[0] + '»');
     };
     r.onerror = function (ev) { if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') { teachSay('Нет доступа к микрофону.', true); teach = null; $('wakeTeach').disabled = false; wakeHold = false; wakeSync(); } };
@@ -767,23 +773,23 @@
         if (!wakeTried) { wakeBlocked = true; }
         else {
           wakeOn = false; save('sam.wake', false);
-          showToast('Режим «Привет, Сэм» выключился: браузер закрыл микрофон. Включите его снова в настройках голоса.');
+          showToast('Режим «Привет, ДайФу» выключился: браузер закрыл микрофон. Включите его снова в настройках голоса.');
           $('wakeNote').textContent = 'Микрофон закрыт, поэтому режим выключен. Разрешите доступ к микрофону и включите снова.';
         }
       } else if (ev.error === 'audio-capture') { wakeSay('Микрофон занят другим приложением.', 6000); }
       else if (ev.error === 'network') { wakeNet = true; }
     };
     /* Телефон сам завершает слушание после паузы и издаёт звук при каждом включении микрофона.
-       Поэтому без дела включаем его всё реже (1, 3, 8, 20, 40 секунд), а через 3 минуты тишины СЭМ засыпает до касания экрана. */
+       Поэтому без дела включаем его всё реже (1, 3, 8, 20, 40 секунд), а через 3 минуты тишины ДайФу засыпает до касания экрана. */
     mine.onend = function () {
       wakeRunning = false; wakeDraw(); window.clearTimeout(wakeTimer);
-      if (Date.now() - wakeAlive > 180000) { wakeAsleep = true; wakeSay('СЭМ уснул, чтобы не шуметь микрофоном. Коснитесь экрана, и он снова услышит «Привет, Сэм».', 6000); return; }
+      if (Date.now() - wakeAlive > 180000) { wakeAsleep = true; wakeSay('ДайФу уснул, чтобы не шуметь микрофоном. Коснитесь экрана, и он снова услышит «Привет, ДайФу».', 6000); return; }
       var steps = [1000, 3000, 8000, 20000, 40000]; wakeTimer = window.setTimeout(wakeSync, steps[Math.min(wakeIdle, steps.length - 1)]); wakeIdle += 1;
     };
     try { mine.start(); } catch (e) { wakeRunning = false; window.clearTimeout(wakeTimer); wakeTimer = window.setTimeout(wakeSync, 1200); }
   }
   var wakeIdle = 0, wakeAlive = Date.now(), wakeAsleep = false;
-  /* любое касание будит СЭМа и возвращает быстрый отклик */
+  /* любое касание будит ДайФу и возвращает быстрый отклик */
   window.addEventListener('pointerdown', function () { wakeAlive = Date.now(); wakeIdle = 0; if (wakeAsleep) { wakeAsleep = false; window.clearTimeout(wakeTimer); wakeTimer = window.setTimeout(wakeSync, 300); } }, { capture: true, passive: true });
   /* приложение свернули или закрыли: микрофон выключаем сразу и ничего не перезапускаем */
   function wakeQuiet() { window.clearTimeout(wakeTimer); if (wakeRec) { try { wakeRec.abort(); } catch (e) { /* уже остановлено */ } } }
@@ -806,7 +812,7 @@
   function greet(firstQuestion, byVoice, quiet) {
     if (!greeted) {
       greeted = true;
-      var hello = 'Здравствуйте. Я СЭМ. Отвечаю на вопросы о приложении и о том, что вас беспокоит. Выберите вопрос или напишите свой.';
+      var hello = 'Здравствуйте. Я ДайФу. Отвечаю на вопросы о приложении и о том, что вас беспокоит. Выберите вопрос или напишите свой.';
       addBot(hello, '', synth ? '' : 'На этом устройстве нет встроенного голоса, поэтому я отвечаю текстом.', false);
       setSuggestions(defaultSuggestions(''));
       if (!firstQuestion && !byVoice) { speak(hello); }
@@ -890,14 +896,14 @@
   }, 1000);
   $('wakeBtn').addEventListener('click', function () {
     wakeOn = !wakeOn; save('sam.wake', wakeOn); wakeTried = true; wakeBlocked = false; wakeNet = false;
-    if (wakeOn) { $('wakeNote').textContent = 'Включено. Скажите «Привет, Сэм», когда приложение открыто на экране.'; }
+    if (wakeOn) { $('wakeNote').textContent = 'Включено. Скажите «Привет, ДайФу», когда приложение открыто на экране.'; }
     wakeSync();
   });
   $('wakeTeach').addEventListener('click', function () {
     if (!Rec) { teachSay('Этот браузер не умеет распознавать речь.', true); return; }
     teach = { round: 0, got: [] }; $('wakeTeach').disabled = true; wakeHold = true; wakeSync(); window.setTimeout(teachStep, 350);
   });
-  $('wakeForget').addEventListener('click', function () { wakeLearn = []; save('sam.wakeLearn', wakeLearn); teachSay('Выученные варианты удалены.'); teachDraw(); });
+  $('wakeForget').addEventListener('click', function () { wakeLearn = []; save('daifu.wakeLearn', wakeLearn); teachSay('Выученные варианты удалены.'); teachDraw(); });
   teachDraw();
   document.addEventListener('visibilitychange', wakeSync);
   document.addEventListener('pointerdown', function () { if (wakeBlocked) { wakeBlocked = false; wakeTried = true; window.setTimeout(wakeSync, 50); } }, true);

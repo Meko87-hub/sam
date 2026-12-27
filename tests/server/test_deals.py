@@ -27,7 +27,7 @@ with sync_playwright() as p:
         size_kb=pg.evaluate("Math.round(localStorage.getItem('deals.requests').length/1024)")
         pg.reload(); pg.evaluate("document.getElementById('dockDeals').click()"); pg.wait_for_timeout(300); print('after reload cards:',pg.locator('.d-card').count(),'storage KB:',size_kb,'overflow:',over)
         pg.click('#dClose'); pg.evaluate("document.getElementById('openAssistant').click()"); pg.click('#vsDone'); pg.wait_for_timeout(200)
-        pg.evaluate("()=>{window.__next={text:'Сэм, новый запрос',hold:60}}"); pg.click('#micBtn'); pg.wait_for_timeout(350); print('voice cmd -> request visible:',pg.is_visible('#request'), 'assistant hidden:',pg.is_hidden('#assistant'))
+        pg.evaluate("()=>{window.__next={text:'ДайФу, новый запрос',hold:60}}"); pg.click('#micBtn'); pg.wait_for_timeout(350); print('voice cmd -> request visible:',pg.is_visible('#request'), 'assistant hidden:',pg.is_hidden('#assistant'))
         pg.click('#rClose'); pg.wait_for_timeout(200); print('back to list:',pg.is_visible('#deals'))
         pg.click('.d-del >> nth=0'); pg.click('.d-del >> nth=0'); pg.wait_for_timeout(200); print('after delete:',pg.locator('.d-card').count())
         pg.click('#dClose'); pg.evaluate("document.getElementById('openAssistant').click()"); pg.wait_for_timeout(200); pg.fill('#q','как найти мастера'); pg.press('#q','Enter'); pg.wait_for_timeout(300)

@@ -38,7 +38,7 @@
   function opt(text, on, fn, extra) { var b = el('button', 'po-opt' + (on ? ' on' : '') + (extra ? ' ' + extra : ''), text); b.type = 'button'; b.addEventListener('click', fn); return b; }
   function go(ph, qi) { st.ph = ph; st.qi = qi || 0; info(''); draw(); $('poBody').scrollTop = 0; }
   function answered(q) { return q.t === 'price' ? (st.deal || typeof st.price === 'number') : !!st.ans[q.k]; }
-  /* после «Расскажи СЭМу» уже понятые ответы не переспрашиваем: они видны вверху и правятся касанием */
+  /* после «Расскажи ДайФу» уже понятые ответы не переспрашиваем: они видны вверху и правятся касанием */
   function nextQ() { var i = st.qi + 1; if (st.voice) { while (i < qs().length && answered(qs()[i])) { i += 1; } } if (i < qs().length) { go('q', i); } else { go('final'); } }
   function answer(k, v) { if (v === '' || v === null || v === undefined) { delete st.ans[k]; } else { st.ans[k] = String(v); } }
   function head(ic, q, hint) { $('poIc').innerHTML = icon(ic); $('poQ').textContent = q; $('poHint').textContent = hint || ''; $('poHint').hidden = !hint; }
@@ -70,7 +70,7 @@
       }
       if (!st.promo) {
         var tt = el('button', 'po-tile po-tell'); tt.type = 'button'; tt.id = 'poTell'; var tic = el('span', 'cm-ic'); tic.innerHTML = icon('mic'); tt.appendChild(tic);
-        var ttx = el('span', 'po-tell-t'); ttx.appendChild(el('strong', '', 'Расскажи СЭМу')); ttx.appendChild(el('span', '', 'Скажите одной фразой — СЭМ сам найдёт полку и заполнит ответы')); tt.appendChild(ttx);
+        var ttx = el('span', 'po-tell-t'); ttx.appendChild(el('strong', '', 'Расскажи ДайФу')); ttx.appendChild(el('span', '', 'Скажите одной фразой — ДайФу сам найдёт полку и заполнит ответы')); tt.appendChild(ttx);
         tt.addEventListener('click', function () { go('tell'); }); A.appendChild(tt);
       }
       groups().forEach(function (g) { var b = el('button', 'po-tile'); b.type = 'button'; b.style.setProperty('--c', g.c); var ic = el('span', 'cm-ic'); ic.innerHTML = g.i; b.appendChild(ic); b.appendChild(el('strong', '', g.n)); b.addEventListener('click', function () { st.topic = g; st.comm = st.sub = st.form = null; st.plain = false; st.ans = {}; go('comm'); }); A.appendChild(b); });
@@ -200,7 +200,7 @@
     }
     typed();
   }
-  /* ---------- «Расскажи СЭМу»: голосом или текстом, одной фразой ---------- */
+  /* ---------- «Расскажи ДайФу»: голосом или текстом, одной фразой ---------- */
   var Rec = window.SpeechRecognition || window.webkitSpeechRecognition || null, rec = null, hearing = false;
   var MIC_ERR = { 'not-allowed': 'Микрофон закрыт. Разрешите доступ к микрофону в настройках браузера или напишите текстом.', 'service-not-allowed': 'Микрофон закрыт. Разрешите доступ к микрофону или напишите текстом.', 'audio-capture': 'Микрофон не найден. Напишите текстом.', network: 'Для распознавания речи нужен интернет. Напишите текстом.', 'no-speech': 'Ничего не слышно. Нажмите микрофон и скажите ещё раз.', 'language-not-supported': 'Браузер не распознаёт русскую речь. Напишите текстом.' };
   function micStop() { if (rec && hearing) { try { rec.stop(); } catch (e) { /* уже остановлено */ } } }
@@ -232,7 +232,7 @@
   function heard() {
     var T = window.APP_TELL, v = st.voice; st.text = v.charAt(0).toUpperCase() + v.slice(1);
     var g = T ? T.shelf(v, groups()) : null;
-    if (!g) { st.topic = null; go('topic'); info('Не понял, в какой раздел. Выберите его, остальное СЭМ заполнит сам.'); return; }
+    if (!g) { st.topic = null; go('topic'); info('Не понял, в какой раздел. Выберите его, остальное ДайФу заполнит сам.'); return; }
     st.topic = g.g; st.comm = g.c; st.plain = false; st.promo = false;
     if (!g.u) { st.sub = null; go('sub'); info('Раздел: ' + g.c.n + '. Выберите полку.'); return; }
     st.sub = g.u; st.form = F.pick(g.g.id, g.c.n, g.u.n); useVoice();
@@ -244,7 +244,7 @@
     st.guess = r.guess;
     var first = -1; qs().forEach(function (q, i) { if (first < 0 && !answered(q)) { first = i; } });
     if (first < 0) { go('final'); } else { go('q', first); }
-    info(r.n ? 'СЭМ понял: ' + st.comm.n + ' › ' + st.sub.n + '. Заполнено ответов: ' + r.n + ' — проверьте их вверху.' : 'Полка: ' + st.sub.n + '. Ответьте на пару вопросов.');
+    info(r.n ? 'ДайФу понял: ' + st.comm.n + ' › ' + st.sub.n + '. Заполнено ответов: ' + r.n + ' — проверьте их вверху.' : 'Полка: ' + st.sub.n + '. Ответьте на пару вопросов.');
   }
   function final(A) {
     var ad = !st.plain;
@@ -479,8 +479,8 @@
       if (c) { st.topic = g; st.comm = c; st.pre = true; if (u) { st.sub = u; st.form = F.pick(g.id, c.n, u.n); st.ph = 'q'; } else { st.ph = 'sub'; } }
     }
     info(''); draw(); under = !$('comm').hidden; if (under) { $('comm').hidden = true; } $('post').hidden = false; $('poBody').scrollTop = 0;
-    /* фраза из разговора со СЭМом: «продам кроссовки 42 размер, 300 манат» — ответы заполняются сами */
-    if (pre && pre.voice) { st.voice = String(pre.voice).replace(/^\s*((сэм|сем|сам)[\s,!.]+)/i, '').trim(); st.text = st.voice.charAt(0).toUpperCase() + st.voice.slice(1); if (st.sub) { useVoice(); } else if (!st.comm) { heard(); } }
+    /* фраза из разговора со ДайФу: «продам кроссовки 42 размер, 300 манат» — ответы заполняются сами */
+    if (pre && pre.voice) { st.voice = String(pre.voice).replace(/^\s*((дай\s?фу|дайву|тайфу)[\s,!.]+)/i, '').trim(); st.text = st.voice.charAt(0).toUpperCase() + st.voice.slice(1); if (st.sub) { useVoice(); } else if (!st.comm) { heard(); } }
   }
   window.APP_ADS = { open: open };
 }());

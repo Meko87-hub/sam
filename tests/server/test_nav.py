@@ -25,7 +25,7 @@ try:
     A.evaluate("document.getElementById('meBtn').click()"); A.wait_for_timeout(300); A.tap('.pf-main'); A.wait_for_timeout(300); ok('настройка открыта', vis('meEdit'))
     back(); ok('назад из настройки: страница', vis('me') and not vis('meEdit')); back(); ok('ещё назад: главный экран', home() and A.url.startswith(U))
     # чат
-    A.evaluate("""()=>{const d={requests:[],offers:[],profiles:[],professions:[],people:[{id:'u2',handle:'sam_ai',name:'Сэм',about:'',city:'',photo:'',tags:[],seen_at:new Date().toISOString()}]};localStorage.setItem('fake.db',JSON.stringify(d))}""")
+    A.evaluate("""()=>{const d={requests:[],offers:[],profiles:[],professions:[],people:[{id:'u2',handle:'sam_ai',name:'ДайФу',about:'',city:'',photo:'',tags:[],seen_at:new Date().toISOString()}]};localStorage.setItem('fake.db',JSON.stringify(d))}""")
     A.evaluate("APP_ME.edit()"); A.fill('#meName','Меко'); A.fill('#meHandle','meko'); A.wait_for_timeout(2200); back(); back(); ok('после настройки на главном', home())
     A.evaluate("document.getElementById('dockPeople').click()"); A.wait_for_timeout(300); A.fill('#peQ','sam'); A.wait_for_timeout(700); A.tap('.pe-row'); A.wait_for_timeout(300); A.tap('.pf-go[data-act=write]'); A.wait_for_timeout(700)
     ok('чат открыт', vis('chat')); A.wait_for_timeout(1000); ok('подсказка про жесты один раз', 'Проведите пальцем вправо' in A.inner_text('#toast'))
@@ -33,8 +33,8 @@ try:
     back(); ok('назад из чата: список чатов', vis('people') and not vis('chat')); back(); ok('назад из списка: главный экран', home() and A.url.startswith(U))
     # жесты
     A.evaluate("document.getElementById('dockPeople').click()"); A.wait_for_timeout(400); A.tap('.pe-row'); A.wait_for_timeout(700); ok('чат снова открыт', vis('chat'))
-    mid=A.evaluate(SWIPE,['#chLog',300,300,-150,10]); A.wait_for_timeout(400); ok('влево в чате: страница собеседника', vis('me') and A.inner_text('#pfName')=='Сэм' and 'fwd' in mid and 'go' in mid, mid)
-    mid=A.evaluate(SWIPE,['#pfBody',60,400,160,-8]); A.wait_for_timeout(600); ok('вправо со страницы: обратно в тот же чат', vis('chat') and A.inner_text('#chName')=='Сэм' and 'go' in mid and 'fwd' not in mid, mid)
+    mid=A.evaluate(SWIPE,['#chLog',300,300,-150,10]); A.wait_for_timeout(400); ok('влево в чате: страница собеседника', vis('me') and A.inner_text('#pfName')=='ДайФу' and 'fwd' in mid and 'go' in mid, mid)
+    mid=A.evaluate(SWIPE,['#pfBody',60,400,160,-8]); A.wait_for_timeout(600); ok('вправо со страницы: обратно в тот же чат', vis('chat') and A.inner_text('#chName')=='ДайФу' and 'go' in mid and 'fwd' not in mid, mid)
     A.evaluate(SWIPE,['#chLog',200,300,10,200]); A.wait_for_timeout(300); ok('движение вниз не считается жестом', vis('chat'))
     A.evaluate(SWIPE,['#chLog',200,300,40,4]); A.wait_for_timeout(300); ok('короткое движение не считается', vis('chat'))
     A.evaluate(SWIPE,['#chText',60,700,200,0]); A.wait_for_timeout(300); ok('в поле ввода жест не работает', vis('chat'))

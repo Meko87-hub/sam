@@ -50,7 +50,7 @@ try:
         ov=op.evaluate("document.documentElement.scrollWidth>innerWidth+1"); ok(name+' оператор: вёрстка', not ov)
         # заказчик сам получает предложения
         app.wait_for_timeout(15800)
-        ok(name+' СЭМ сам сообщил', app.is_visible('#toast.tap') and 'Сантехник' in app.inner_text('#toast') and app.evaluate("document.getElementById('dockDeals').classList.contains('news')"), app.inner_text('#toast'))
+        ok(name+' ДайФу сам сообщил', app.is_visible('#toast.tap') and 'Сантехник' in app.inner_text('#toast') and app.evaluate("document.getElementById('dockDeals').classList.contains('news')"), app.inner_text('#toast'))
         app.screenshot(path=f'shots/s_{name}_toast.png'); app.click('#toast'); app.wait_for_timeout(600)
         names=app.locator('.offer strong').all_inner_texts()
         ok(name+' предложения пришли', names==['Виктор','Аман'], str(names))

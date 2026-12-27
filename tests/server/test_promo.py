@@ -57,7 +57,7 @@ try:
     A.fill('#cpCode',k['code'].lower()); A.click('#fdPopBody button[type=submit]'); A.wait_for_timeout(700); ok('купон погашен, скидка 60', 'погашен' in A.inner_text('.cp-res') and '60' in A.inner_text('.cp-res'), A.inner_text('.cp-res')); A.screenshot(path='shots/promo_redeem.png')
     A.fill('#cpCode',k['code']); A.click('#fdPopBody button[type=submit]'); A.wait_for_timeout(600); ok('повторно не гасится', 'уже использован' in A.inner_text('.cp-res'))
     d=D(A); rw=[x for x in d['coupons'] if x['reward']]; ok('Сельби получила −10% за друга', len(rw)==1 and rw[0]['who']==sel and rw[0]['pct']==10)
-    sync(A,B); B.reload(); B.wait_for_timeout(1500); B.evaluate("window.APP_FEED.coupons()"); B.wait_for_timeout(800); ok('копилка покупателя: 60', 'Вы сэкономили с СЭМом' in B.inner_text('#fdPopBody') and '60 TMT' in B.inner_text('#fdPopBody'), B.inner_text('#fdPopBody')[:120])
+    sync(A,B); B.reload(); B.wait_for_timeout(1500); B.evaluate("window.APP_FEED.coupons()"); B.wait_for_timeout(800); ok('копилка покупателя: 60', 'Вы сэкономили с ДайФу' in B.inner_text('#fdPopBody') and '60 TMT' in B.inner_text('#fdPopBody'), B.inner_text('#fdPopBody')[:120])
     B.click('#fdPopClose')
     # продвижение
     A.click('#fdPopClose'); A.evaluate("window.APP_FEED.go('feed')"); A.wait_for_timeout(500)

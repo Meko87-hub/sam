@@ -23,17 +23,17 @@ try:
     pg=ctx.new_page(); pg.on('pageerror',lambda e:errs.append(str(e))); pg.add_init_script(REC)
     pg.goto(U); pg.wait_for_timeout(200); pg.evaluate("localStorage.setItem('orb.told','true'); localStorage.setItem('sam.wake','true')"); pg.reload(); pg.wait_for_timeout(1200)
     W=lambda t: pg.evaluate("t=>APP_SAM._wake(t)",t)
-    for t in ['Привет, Сэм','привет сань','привет всем','эй сем','окей семь','Сэм найди пиццу','привет саня открой чаты','hey sam']:
+    for t in ['Привет, ДайФу','привет дай фу','привет тайфун','эй дайву','окей тофу','ДайФу найди пиццу','привет дай фу открой чаты','hey daifu','дай фу найди пиццу']:
         ok('зовёт: '+t, W(t) is not None, W(t))
-    for t in ['спасибо всем','сань привет','семь часов','сам сделаю','привет как дела','всем привет']:
+    for t in ['спасибо всем','дай мне воды','тайфун идёт','привет давай встретимся','привет как дела','дай пять','фу как некрасиво']:
         ok('не зовёт: '+t, W(t) is None, W(t))
     pg.mouse.click(200,400); pg.wait_for_timeout(300)
     ok('дежурный слушатель запущен', pg.evaluate("window.__recs.length")>=1)
-    pg.evaluate("window.__say(['привет всех','привет сэм'])"); pg.wait_for_timeout(800)
-    ok('«Сэм» во втором варианте → открылся', pg.is_visible('#assistant') and 'слушаю' in pg.inner_text('#log'))
+    pg.evaluate("window.__say(['привет всех','привет дайфу'])"); pg.wait_for_timeout(800)
+    ok('«ДайФу» во втором варианте → открылся', pg.is_visible('#assistant') and 'слушаю' in pg.inner_text('#log'))
     pg.evaluate("document.getElementById('closeAssistant').click()"); pg.wait_for_timeout(800)
-    pg.evaluate("window.__say(['привет сань найди пиццу'])"); pg.wait_for_timeout(1200)
-    ok('«привет сань найди пиццу» → полка', pg.is_visible('#comm') and pg.inner_text('#cmTitle')=='Пицца и бургеры', pg.inner_text('#cmTitle') if pg.is_visible('#comm') else '')
+    pg.evaluate("window.__say(['привет тайфун найди пиццу'])"); pg.wait_for_timeout(1200)
+    ok('«привет тайфун найди пиццу» → полка', pg.is_visible('#comm') and pg.inner_text('#cmTitle')=='Пицца и бургеры', pg.inner_text('#cmTitle') if pg.is_visible('#comm') else '')
     # обучение
     pg.evaluate("APP_FEED.go('feed'); APP_SAM.voice()"); pg.wait_for_timeout(500)
     ok('кнопка обучения видна', pg.is_visible('#wakeTeach')); pg.screenshot(path='shots/wake_teach.png')

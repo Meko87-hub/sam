@@ -57,7 +57,7 @@
     return navigator.mediaDevices.getUserMedia(k === 'mic' ? { audio: true } : { video: true })
       .then(function (s) { s.getTracks().forEach(function (t) { t.stop(); }); return 'granted'; }, function () { return 'denied'; });
   }
-  var HOW = 'Включите в настройках телефона: Приложения → СЭМ (или Chrome) → Разрешения.';
+  var HOW = 'Включите в настройках телефона: Приложения → ДайФу (или Chrome) → Разрешения.';
   function permRow(k, title, icon, color) {
     var r = row({ title: title, icon: icon, color: color, id: 'st-' + k, click: function () {
       permState(k).then(function (st) {
@@ -99,7 +99,7 @@
     ]));
 
     rows.push = row({ title: 'Уведомления', sub: 'Звонки и сообщения в фоне', icon: 'bell', color: '#EF4444', toggle: true, id: 'stPush', click: togglePush });
-    rows.voice = row({ title: 'Голос СЭМа', sub: '', icon: 'voice', color: '#8B5CF6', id: 'stVoice', click: function () { close(); if (window.APP_SAM && window.APP_SAM.voice) { window.APP_SAM.voice(); } } });
+    rows.voice = row({ title: 'Голос ДайФу', sub: '', icon: 'voice', color: '#8B5CF6', id: 'stVoice', click: function () { close(); if (window.APP_SAM && window.APP_SAM.voice) { window.APP_SAM.voice(); } } });
     rows.intro = row({ title: 'Открытия при запуске', sub: 'Каждый раз новая карточка об одном из разделов', icon: 'info', color: '#6366F1', toggle: true, id: 'stIntro', click: function () { var on = introOff(); try { if (on) { window.localStorage.removeItem('intro.off'); } else { window.localStorage.setItem('intro.off', '1'); } } catch (e) { /* хранилище закрыто */ } rows.intro.on(on); } });
     rows.intro.on(!introOff());
     rows.pushTest = row({ title: 'Проверить уведомления', sub: 'Если звонки и сообщения приходят с опозданием', icon: 'bell', color: '#F59E0B', id: 'stPushTest', click: function () { if (window.APP_PUSHTEST) { window.APP_PUSHTEST.open(); } } });
@@ -122,7 +122,7 @@
       row({ title: 'Удалить учётную запись', icon: 'trash', color: '#DC2626', danger: true, id: 'stDelete', click: function () { if (window.APP_AUTH) { window.APP_AUTH.del(); } } })
     ]));
     var ver = document.getElementById('ver'), vt = el('p', 'st-ver'); vt.id = 'stVer';
-    vt.textContent = 'СЭМ' + (/Android/i.test(navigator.userAgent) ? ' для Android' : '') + ' · версия ' + (ver ? ver.textContent.replace(/^версия\s*/, '') : '');
+    vt.textContent = 'ДайФу' + (/Android/i.test(navigator.userAgent) ? ' для Android' : '') + ' · версия ' + (ver ? ver.textContent.replace(/^версия\s*/, '') : '');
     body.appendChild(vt);
     paint();
   }
@@ -137,7 +137,7 @@
     rows.push.on(st === 'on'); rows.push.sub(st === 'denied' ? 'Запрещены в настройках телефона' : (st === 'unsupported' ? 'Этот браузер не умеет' : 'Звонки и сообщения в фоне'), st === 'denied' ? 'bad' : '');
     var vk = ''; try { var v = JSON.parse(window.localStorage.getItem('sam.voice') || 'null'); vk = v && v.kind === 'm' ? 'Мужской' : (v && v.kind === 'f' ? 'Женский' : ''); } catch (e) { /* нет */ }
     var wake = false; try { wake = JSON.parse(window.localStorage.getItem('sam.wake') || 'false') === true; } catch (e) { /* нет */ }
-    rows.voice.sub([vk ? vk + ' голос' : 'Выбрать голос', wake ? '«Привет, Сэм»' : ''].filter(Boolean).join(' · '));
+    rows.voice.sub([vk ? vk + ' голос' : 'Выбрать голос', wake ? '«Привет, ДайФу»' : ''].filter(Boolean).join(' · '));
     ['mic', 'cam', 'geo'].forEach(function (k) { permState(k).then(function (s) { paintPerm(rows[k], k, s); }); });
   }
   /* замок по отпечатку или лицу: включить можно только на своей странице с паролем — он запасной путь */
@@ -156,7 +156,7 @@
   function togglePush() {
     var P = window.APP_PUSH; if (!P) { return; }
     var st = P.state();
-    if (st === 'unsupported') { toast('Этот браузер не присылает уведомления. Откройте СЭМ в Chrome или установите приложение.'); return; }
+    if (st === 'unsupported') { toast('Этот браузер не присылает уведомления. Откройте ДайФу в Chrome или установите приложение.'); return; }
     if (st === 'denied') { toast('Уведомления запрещены. ' + HOW); return; }
     rows.push.classList.add('busy');
     (st === 'on' ? P.off().then(function () { toast('Уведомления выключены.'); }) : P.enable()).then(function () { rows.push.classList.remove('busy'); paint(); }, function () { rows.push.classList.remove('busy'); paint(); });

@@ -1,4 +1,4 @@
-// СЭМ: серверная функция уведомлений «notify».
+// ДайФу: серверная функция уведомлений «notify».
 // Работает внутри Supabase. Ключ доступа к базе (service_role) Supabase подставляет сюда сам —
 // он никогда не попадает ни в приложение, ни в чат.
 // Ключи для уведомлений функция создаёт при первом запуске и хранит в закрытой таблице push_keys.
@@ -72,7 +72,7 @@ Deno.serve(async (req) => {
           let host = ''; try { host = new URL(s.endpoint).host; } catch (_) { host = '?'; }
           try {
             const r = await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
-              JSON.stringify({ type: 'test', id, title: 'СЭМ: проверка уведомлений', body: 'Уведомление дошло до телефона.', tag: 'test', url: SITE }), { TTL: 600, urgency: 'high' });
+              JSON.stringify({ type: 'test', id, title: 'ДайФу: проверка уведомлений', body: 'Уведомление дошло до телефона.', tag: 'test', url: SITE }), { TTL: 600, urgency: 'high' });
             out.push({ host, code: r.statusCode || 201 });
           } catch (e) {
             const code = (e as { statusCode?: number }).statusCode || 0;

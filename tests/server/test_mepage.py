@@ -50,7 +50,7 @@ try:
     if A.locator('#auCity .au-chip').count(): A.click('#auCity .au-chip >> nth=0')
     A.click('#auDone'); A.wait_for_timeout(600)
     A.evaluate("document.getElementById('meBtn').click()"); A.wait_for_timeout(400); A.click('#pfSettings'); A.wait_for_timeout(400); A.click('#stLogout'); A.wait_for_timeout(400)
-    ok('зарегистрирован: «Выйти из СЭМ?» с подсказкой номера', A.inner_text('#outTitle')=='Выйти из СЭМ?' and '+993' in A.inner_text('#outText') and '56' in A.inner_text('#outText') and A.is_hidden('#outLink'), A.inner_text('#outText'))
+    ok('зарегистрирован: «Выйти из ДайФу?» с подсказкой номера', A.inner_text('#outTitle')=='Выйти из ДайФу?' and '+993' in A.inner_text('#outText') and '56' in A.inner_text('#outText') and A.is_hidden('#outLink'), A.inner_text('#outText'))
     A.screenshot(path='shots/me_out.png')
     oldid=lst(A,'sam.session')['id']
     A.click('#outYes'); A.wait_for_timeout(2500)
