@@ -62,7 +62,7 @@
       { n: 'Уборка и быт', k: 'klining,himchistka,dezinsek,prach,shveya,obuv,chasy,yuvelir', u: ['Уборка|klining', 'Химчистка мебели и ковров|himchistka', 'Стирка и глажка|prach', 'От насекомых|dezinsek', 'Ателье|shveya', 'Ремонт обуви|obuv', 'Часы и украшения|chasy,yuvelir'] } ] },
     { id: 'auto', n: 'Авто и транспорт', c: '#9FD3E8', i: I('<path d="M4 15l1.500-5a2 2 0 012-1.500h9a2 2 0 012 1.500L20 15v3h-2.500v-1.500h-11V18H4z"/><circle cx="7.500" cy="14" r="1"/><circle cx="16.500" cy="14" r="1"/>'), s: [
       { n: 'Такси', k: 'taxi,voditel', u: ['По городу|taxi', 'Межгород|taxi', 'В аэропорт и на вокзал|taxi', 'Водитель на день|voditel'] },
-      { n: 'Попутчики', p: 1, u: ['Ашхабад ⇄ Мары', 'Ашхабад ⇄ Туркменабат', 'Ашхабад ⇄ Дашогуз', 'Ашхабад ⇄ Балканабат и Туркменбаши', 'Ашхабад ⇄ Аваза', 'Другие направления'] },
+      { n: 'Попутчики', p: 1, u: ['Между городами', 'Регулярные поездки', 'В аэропорт и на вокзал', 'К морю и на отдых'] },
       { n: 'Грузоперевозки', k: 'gruz,spectech,kurier,logist,evak', u: ['По городу|gruz', 'Межгород|gruz,logist', 'Грузчики и переезды|gruz', 'Спецтехника|spectech', 'Курьеры|kurier', 'Эвакуатор|evak'] },
       { n: 'Автосервис', k: 'avtomeh,avtoel,shiny,kuzov,moyka,avtosteklo,podbor', u: ['Ремонт|avtomeh', 'Автоэлектрика|avtoel', 'Шиномонтаж|shiny', 'Кузов и покраска|kuzov', 'Мойка и химчистка|moyka', 'Стёкла и тонировка|avtosteklo', 'Проверка перед покупкой|podbor'] },
       { n: 'Запчасти и шины', k: 'avtozap,shiny_shop,masla', u: ['Запчасти|avtozap', 'Шины и диски|shiny_shop', 'Масла и автохимия|masla', 'Аксессуары|avtozap'] },
@@ -331,10 +331,11 @@
     /* объявления людей на этой полке */
     var shelf = com.n + ' › ', mineAds = (ads[grp.id] || { list: [] }).list.filter(function (p) { return sb ? p.sub === shelf + sb.n : String(p.sub).indexOf(shelf) === 0; });
     var LGS = window.APP_LOGIST;
-    if (LGS && com.n === LGS.shelf && !(sb && /Экспедиторы/.test(sb.n))) {
+    var lgMode = LGS ? LGS.mode(com.n) : '';
+    if (lgMode && !(sb && /Экспедиторы/.test(sb.n))) {
       /* логистика: отбор по стороне, маршруту и «только собственники»; список под ним обновляется без перерисовки страницы */
-      var lgBox = el('div', 'lg-list'), lgAll = mineAds, lgFill = function () { lgBox.textContent = ''; var l = LGS.filter(lgAll); l.forEach(function (p) { lgBox.appendChild(adRow(p)); }); if (!l.length && lgAll.length) { lgBox.appendChild(el('p', 'lg-none', 'По этим условиям ничего нет. Уберите одно из условий.')); } };
-      if (lgAll.length || LGS.active()) { list.appendChild(LGS.bar(lgFill)); } list.appendChild(lgBox); lgFill();
+      var lgBox = el('div', 'lg-list'), lgAll = mineAds, lgFill = function () { lgBox.textContent = ''; var l = LGS.filter(lgAll, lgMode); l.forEach(function (p) { lgBox.appendChild(adRow(p)); }); if (!l.length && lgAll.length) { lgBox.appendChild(el('p', 'lg-none', 'По этим условиям ничего нет. Уберите одно из условий.')); } };
+      if (lgAll.length || LGS.active(lgMode)) { list.appendChild(LGS.bar(lgFill, lgMode)); } list.appendChild(lgBox); lgFill();
     } else { mineAds.forEach(function (p) { list.appendChild(adRow(p)); }); }
     loadAds(grp.id);
     if (!found.length && !mineAds.length) {
@@ -357,7 +358,7 @@
     var pic = el('span', 'cm-pic'); if (p.url) { var im = el('img'); im.src = p.url; im.alt = ''; im.loading = 'lazy'; pic.appendChild(im); } else { pic.innerHTML = gr.i; pic.classList.add('ic'); pic.style.setProperty('--c', gr.c); } b.appendChild(pic);
     var t = el('span', 'cm-shop-t'); t.appendChild(el('strong', '', p.title || 'Объявление'));
     var pr = window.APP_FEED.price(p); if (pr) { t.appendChild(el('span', 'cm-price', pr)); }
-    var LGA = window.APP_LOGIST, isLg = LGA && LGA.isLog(p);
+    var LGA = window.APP_LOGIST, isLg = LGA && (LGA.isLog(p) || LGA.isRide(p));
     if (isLg) { var bg = el('span', 'lg-badges'); LGA.badges(p).forEach(function (x) { bg.appendChild(el('i', 'lg-b ' + x[1], x[0])); }); if (bg.firstChild) { t.appendChild(bg); } }
     var f = isLg ? LGA.line(p) : (p.facts || []).filter(function (x) { return x && x[0] && x[0].charAt(0) !== '_' && x[1]; }).slice(0, 3).map(function (x) { return x[1]; }).join(' · '); if (f) { t.appendChild(el('span', '', f)); }
     t.appendChild(el('span', wide ? 'cm-where' : '', [wide ? gr.n + ' › ' + String(p.sub).split(' › ').pop() : String(p.sub).split(' › ').pop(), window.APP_FEED.place(p), window.APP_FEED.ago(p.created_at)].filter(Boolean).join(' · ')));

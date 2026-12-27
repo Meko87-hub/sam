@@ -153,6 +153,34 @@
       st.read = function () { var v = mi.value.replace(/[^0-9]/g, ''); if (!v || +v <= 0) { info('Напишите сумму цифрами.', true); return false; } if (q.k === 'Стало' && +v >= +String(st.ans['Было'] || '0').replace(/\s/g, '')) { info('Цена по акции должна быть ниже обычной.', true); return false; } answer(q.k, String(+v)); return true; };
       window.setTimeout(function () { mi.focus(); }, 60); return;
     }
+    if (q.t === 'point' && window.APP_PLACE) {
+      /* страна → регион → город. Быстрый путь: начать писать город — и выбрать готовую точку одним касанием */
+      var PL = window.APP_PLACE, pt = (st.pt && st.pt.k === q.k) ? st.pt : (st.pt = { k: q.k, c: '', r: '' });
+      var fin = function (c, r, city) { st.pt = null; answer(q.k, PL.point(c, r, city)); nextQ(); };
+      var crumb = function (text, back) { var b = el('button', 'pt-crumb', '‹ ' + text); b.type = 'button'; b.addEventListener('click', back); A.appendChild(b); };
+      if (!pt.c) {
+        var si = typed('Начните писать город или страну'), sg = el('div', 'bz-sug lg-sug'); si.value = ''; A.appendChild(sg);
+        var psug = function () { sg.textContent = ''; PL.search(si.value, 6).forEach(function (x) { var b = el('button', '', PL.point(x.country, x.region, x.city)); b.type = 'button'; b.addEventListener('click', function () { fin(x.country, x.region, x.city); }); sg.appendChild(b); }); };
+        si.addEventListener('input', psug);
+        A.appendChild(el('small', 'lg-src', 'Или выберите страну:')); var cl = el('div', 'po-opts tight pt-list');
+        PL.countries().forEach(function (n) { cl.appendChild(opt(n, false, function () { pt.c = n; pt.r = ''; draw(); })); }); A.appendChild(cl);
+        if (cur) { A.appendChild(el('small', 'lg-src', 'Сейчас: ' + cur)); }
+        /* написал сам: известный город дополняем страной и регионом, незнакомое место берём как есть */
+        st.read = function () { var v = si.value.trim().replace(/\s+/g, ' '), f = v && PL.find(v); if (f) { st.pt = null; answer(q.k, PL.point(f.country, f.region, f.city)); } else if (v) { st.pt = null; answer(q.k, v); } return true; };
+        return;
+      }
+      var rs = PL.regions(pt.c);
+      if (rs.length && !pt.r) {
+        A.className = 'po-opts'; foot(true, false); crumb(pt.c, function () { pt.c = ''; draw(); });
+        rs.forEach(function (n) { A.appendChild(opt(n, false, function () { var cs1 = PL.cities(pt.c, n); if (cs1.length === 1) { fin(pt.c, n, cs1[0]); } else { pt.r = n; draw(); } })); });
+        return;
+      }
+      A.className = ''; crumb([pt.c, pt.r].filter(Boolean).join(' › '), function () { if (pt.r) { pt.r = ''; } else { pt.c = ''; } draw(); });
+      var cb = el('div', 'po-opts tight pt-list'); PL.cities(pt.c, pt.r).forEach(function (n) { cb.appendChild(opt(n, false, function () { fin(pt.c, pt.r, n); })); }); A.appendChild(cb);
+      var ci = input('Другой город или посёлок', '', null, 40); A.appendChild(ci); foot(true, true, 'Дальше');
+      st.read = function () { var v = ci.value.trim().replace(/\s+/g, ' '); if (v) { var c0 = pt.c, r0 = pt.r; st.pt = null; answer(q.k, PL.point(c0, r0, v)); } return true; };
+      return;
+    }
     if (q.t === 'geo' && window.APP_LOGIST) {
       /* город, аэропорт или железнодорожная станция: пишем — приложение подсказывает; свой вариант тоже принимается */
       var gi = typed(q.ph || 'Город и страна'), gs = el('div', 'bz-sug lg-sug'), gseq = 0, LG = window.APP_LOGIST;

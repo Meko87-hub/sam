@@ -39,6 +39,17 @@
     regions: function (c) { var k = country(c); return k && k.r ? k.r.map(function (x) { return x.n; }) : []; },
     cities: function (c, r) { var k = country(c); if (!k) { return []; } if (!k.r) { return k.c.slice(); } var g = k.r.filter(function (x) { return x.n === r; })[0]; return g ? g.c.slice() : []; },
     find: find,
+    /* поиск места по первым буквам: город, регион или страна. Ответ — готовые точки «страна, регион, город» */
+    search: function (text, n) {
+      var q = low(text), a = [], b = []; n = n || 6; if (!q) { return a; }
+      C.forEach(function (k) {
+        var put = function (r, c) { var i = low(c).indexOf(q), o = { country: k.n, region: r, city: c }; if (i === 0) { a.push(o); } else if (i > 0 || low(r).indexOf(q) === 0 || low(k.n).indexOf(q) === 0) { b.push(o); } };
+        if (k.r) { k.r.forEach(function (r) { r.c.forEach(function (c) { put(r.n, c); }); }); } else { k.c.forEach(function (c) { put('', c); }); }
+      });
+      return a.concat(b).slice(0, n);
+    },
+    /* точка одной строкой: «Туркменистан, Марыйский велаят, Мары»; регион не повторяет город */
+    point: function (c, r, city) { var lr = low(r), lc = low(city); return [c, r && lr !== lc && lr !== 'город ' + lc ? r : '', city].filter(Boolean).join(', '); },
     line: function (p) { return [p.country, p.region && p.region.indexOf(p.city) < 0 ? p.region : '', p.city].filter(Boolean).join(' › '); }
   };
 }());
