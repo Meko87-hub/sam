@@ -133,14 +133,24 @@
   function vsTz() { return vsSl && vsSl.sched ? vsSl.sched.tz : -new Date().getTimezoneOffset(); }
   function vsDay(n) { var s = new Date(Date.now() + vsTz() * 60000 + n * 864e5), sc = vsSl && vsSl.sched; return { y: s.getUTCFullYear(), m: s.getUTCMonth(), d: s.getUTCDate(), dow: s.getUTCDay(), off: !!(sc && sc.days.indexOf(s.getUTCDay()) < 0) }; }
   function vsDate(n, hhmm) { var m = /^(\d\d):(\d\d)$/.exec(hhmm), di = vsDay(n); return m ? new Date(Date.UTC(di.y, di.m, di.d, +m[1], +m[2]) - vsTz() * 60000) : null; }
+  function durText(m) { m = Number(m) || 0; var h = Math.floor(m / 60), r = m % 60; return (h ? h + ' ч' : '') + (h && r ? ' ' : '') + (r ? r + ' мин' : ''); }
+  /* сколько длится выбранная услуга: своя длительность из расписания мастера, иначе обычный приём */
+  function vsDur(title) { var sc = vsSl && vsSl.sched; return sc ? ((sc.dur && title && sc.dur[title]) || sc.step) : 0; }
+  function vsGrid(sc) { var d = sc.dur || {}, ks = Object.keys(d); if (!ks.length) { return sc.step; } return sc.step % 60 === 0 && ks.every(function (k) { return d[k] % 60 === 0; }) ? 60 : 30; }
   function vsSlots(n) {
-    var sc = vsSl && vsSl.sched, out = [], di = vsDay(n), lim = Date.now() + 30 * 60000, from = 480, to = 1320, step = 30, cap = 0, mins, t0, at;
-    if (di.off) { return out; } if (sc) { from = +sc.from.slice(0, 2) * 60 + +sc.from.slice(3); to = +sc.to.slice(0, 2) * 60 + +sc.to.slice(3); step = sc.step; cap = sc.cap; }
-    for (mins = from; (sc ? mins + step <= to : mins < to); mins += step) { t0 = ('0' + Math.floor(mins / 60)).slice(-2) + ':' + ('0' + (mins % 60)).slice(-2); at = vsDate(n, t0); if (at.getTime() < lim) { continue; } out.push({ t: t0, busy: !!(cap && vsSl.busy[at.toISOString()] >= cap) }); }
+    var sc = vsSl && vsSl.sched, out = [], di = vsDay(n), lim = Date.now() + 30 * 60000, from = 480, to = 1320, step = 30, cap = 0, dur = 30, mins, t0, at, a0, a1, k;
+    if (di.off) { return out; } if (sc) { from = +sc.from.slice(0, 2) * 60 + +sc.from.slice(3); to = +sc.to.slice(0, 2) * 60 + +sc.to.slice(3); step = vsGrid(sc); cap = sc.cap; dur = vsDur(vq.title); }
+    for (mins = from; (sc ? mins + dur <= to : mins < to); mins += step) {
+      t0 = ('0' + Math.floor(mins / 60)).slice(-2) + ':' + ('0' + (mins % 60)).slice(-2); at = vsDate(n, t0); if (at.getTime() < lim) { continue; }
+      k = 0; if (cap) { a0 = at.getTime(); a1 = a0 + dur * 60000; vsSl.busy.forEach(function (b) { if (b.t < a1 && b.t + b.dur * 60000 > a0) { k += b.n; } }); }
+      out.push({ t: t0, busy: !!(cap && k >= cap) });
+    }
     return out;
   }
-  function vsLoad(p) { return SRV.dineSlots ? SRV.dineSlots(p.id).then(function (r) { var b = {}; ((r && r.busy) || []).forEach(function (x) { b[new Date(x.at).toISOString()] = Number(x.n); }); return { sched: (r && r.sched) || null, busy: b }; }).catch(function () { return null; }) : Promise.resolve(null); }
+  function vsLoad(p) { return SRV.dineSlots ? SRV.dineSlots(p.id).then(function (r) { var sc = (r && r.sched) || null, b = ((r && r.busy) || []).map(function (x) { return { t: new Date(x.at).getTime(), n: Number(x.n) || 1, dur: Number(x.dur) || (sc ? sc.step : 60) }; }); return { sched: sc, busy: b }; }).catch(function () { return null; }) : Promise.resolve(null); }
   function vsFirst() { var n; for (n = 0; n < 14; n += 1) { if (vsSlots(n).some(function (x) { return !x.busy; })) { return n; } } return 0; }
+  /* сменили услугу — длительность другая: выбранное время могло перестать подходить */
+  function vsFix() { if (vq.time && !vsSlots(vq.day).some(function (x) { return x.t === vq.time && !x.busy; })) { vq.time = ''; } }
   function vsAt() { return vq.time ? vsDate(vq.day, vq.time) : null; }
   function openVisit() {
     if (!page || own || !info) { return; } if (info.visit) { openStatus(info.visit); return; } if (!info.appt) { return; }
@@ -154,8 +164,8 @@
     head(c, 'Запись', page.name, function () { vsS.hidden = true; });
     c.appendChild(el('p', 'mf-l', 'Услуга'));
     var list = el('div', 'dn-lines dn-svc'); list.id = 'dnVsList';
-    its.forEach(function (x) { var r = el('button', 'dn-line dn-pick' + (vq.title === x.t ? ' on' : '')); r.type = 'button'; r.setAttribute('aria-pressed', vq.title === x.t ? 'true' : 'false'); r.appendChild(el('i', 'dn-radio')); var tt = el('span', 'dn-lt'); tt.appendChild(el('b', '', x.t)); r.appendChild(tt); if (x.p && window.APP_BIZ && window.APP_BIZ.price) { r.appendChild(el('strong', '', window.APP_BIZ.price(x))); } r.addEventListener('click', function () { vq.title = x.t; drawVisitSheet(); }); list.appendChild(r); });
-    var ro = el('button', 'dn-line dn-pick' + (!vq.title ? ' on' : '')); ro.type = 'button'; ro.id = 'dnVsOther'; ro.appendChild(el('i', 'dn-radio')); var ot = el('span', 'dn-lt'); ot.appendChild(el('b', '', its.length ? 'Другое — напишу сам' : 'Напишу, что нужно')); ro.appendChild(ot); ro.addEventListener('click', function () { vq.title = ''; drawVisitSheet(); }); list.appendChild(ro);
+    its.forEach(function (x) { var r = el('button', 'dn-line dn-pick' + (vq.title === x.t ? ' on' : '')); r.type = 'button'; r.setAttribute('aria-pressed', vq.title === x.t ? 'true' : 'false'); r.appendChild(el('i', 'dn-radio')); var tt = el('span', 'dn-lt'); tt.appendChild(el('b', '', x.t)); if (vsSl && vsSl.sched) { var dm = el('i', 'dn-dur', durText(vsDur(x.t))); tt.appendChild(dm); } r.appendChild(tt); if (x.p && window.APP_BIZ && window.APP_BIZ.price) { r.appendChild(el('strong', '', window.APP_BIZ.price(x))); } r.addEventListener('click', function () { vq.title = x.t; vsFix(); drawVisitSheet(); }); list.appendChild(r); });
+    var ro = el('button', 'dn-line dn-pick' + (!vq.title ? ' on' : '')); ro.type = 'button'; ro.id = 'dnVsOther'; ro.appendChild(el('i', 'dn-radio')); var ot = el('span', 'dn-lt'); ot.appendChild(el('b', '', its.length ? 'Другое — напишу сам' : 'Напишу, что нужно')); ro.appendChild(ot); ro.addEventListener('click', function () { vq.title = ''; vsFix(); drawVisitSheet(); }); list.appendChild(ro);
     c.appendChild(list);
     if (!vq.title) { var oi = el('input'); oi.type = 'text'; oi.id = 'dnVsOwn'; oi.maxLength = 60; oi.placeholder = 'Что нужно сделать'; oi.value = vq.own; oi.setAttribute('aria-label', 'Услуга своими словами'); oi.addEventListener('input', function () { vq.own = oi.value; }); c.appendChild(oi); }
     c.appendChild(el('p', 'mf-l', 'День'));
@@ -172,7 +182,7 @@
     var ta = el('textarea'); ta.id = 'dnVsNote'; ta.maxLength = 200; ta.rows = 2; ta.placeholder = 'Марка машины, длина волос, что болит…'; ta.value = vq.note; ta.addEventListener('input', function () { vq.note = ta.value; }); c.appendChild(ta);
     var nt = el('p', 'mf-note'); nt.id = 'dnVsErr'; nt.hidden = true; c.appendChild(nt);
     c.appendChild(el('p', 'dn-fine', 'Запись подтвердят в течение часа — вы увидите это здесь. Передумаете — запись можно отменить. Оплата — напрямую мастеру.'));
-    var at = vsAt(), go = el('button', 'pf-main', at ? 'Записаться · ' + dayFull(at) + ', ' + hm(at) : 'Выберите время'); go.type = 'button'; go.id = 'dnVsSend'; go.disabled = !at; go.addEventListener('click', sendVisit); c.appendChild(go);
+    var at = vsAt(), vd = vsDur(vq.title), go = el('button', 'pf-main', at ? 'Записаться · ' + dayFull(at) + ', ' + hm(at) + (vd ? '–' + hm(new Date(at.getTime() + vd * 60000)) : '') : 'Выберите время'); go.type = 'button'; go.id = 'dnVsSend'; go.disabled = !at; go.addEventListener('click', sendVisit); c.appendChild(go);
     c.scrollTop = y;
   }
   function sendVisit() {
@@ -183,7 +193,7 @@
     SRV.dineAppt(p.id, { want: at.toISOString(), note: vq.note, title: title, outside: vq.outside, addr: vq.outside ? vq.addr : '' }).then(function (o) {
       busy = false; clock(o); vq.note = ''; vq.time = ''; vq.own = ''; if (info) { info.visit = o; } vsS.hidden = true; if (seen) { seen[o.id] = o.status; }
       if (SRV.dineNotify) { SRV.dineNotify(o.id); } drawVisit(); openStatus(o);
-    }, function (e) { busy = false; go.disabled = false; go.textContent = 'Записаться'; var msg = err(e); if (/заняли|выходной|вне рабочих|из списка/.test(msg)) { vsLoad(p).then(function (r) { if (r && vsS && !vsS.hidden) { vsSl = r; vq.time = ''; drawVisitSheet(); var n2 = $('dnVsErr'); if (n2) { n2.textContent = msg; n2.hidden = false; } } }); } nt.textContent = msg; nt.hidden = false; });
+    }, function (e) { busy = false; go.disabled = false; go.textContent = 'Записаться'; var msg = err(e); if (/заняли|выходной|вне рабочих|из списка|не успеет/.test(msg)) { vsLoad(p).then(function (r) { if (r && vsS && !vsS.hidden) { vsSl = r; vq.time = ''; drawVisitSheet(); var n2 = $('dnVsErr'); if (n2) { n2.textContent = msg; n2.hidden = false; } } }); } nt.textContent = msg; nt.hidden = false; });
   }
 
   /* ---------- заявка на мероприятие: кнопка на странице и окно ---------- */
@@ -198,10 +208,13 @@
   function ymd(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
   function openEvent() {
     if (!page || own || !info) { return; } if (info.event) { openStatus(info.event); return; } if (!info.evt) { return; }
-    if (!evS) { evS = sheet('dnEvent'); } evVenue = null; if (!evq.date) { evq.date = ymd(new Date(Date.now() + 7 * 864e5)); } try { evq.cur = window.localStorage.getItem('biz.cur') || 'TMT'; } catch (e) { evq.cur = 'TMT'; }
+    if (!evS) { evS = sheet('dnEvent'); } evVenue = null; evBusy = []; if (!evq.date) { evq.date = ymd(new Date(Date.now() + 7 * 864e5)); } try { evq.cur = window.localStorage.getItem('biz.cur') || 'TMT'; } catch (e) { evq.cur = 'TMT'; }
     drawEventSheet(); evS.hidden = false; evS.firstChild.scrollTop = 0;
-    var p = page; if (SRV.shopVenue) { SRV.shopVenue(p.id).then(function (v) { if (page === p && evS && !evS.hidden) { evVenue = v || {}; if (!(evVenue.extra || []).length || evVenue.extra.indexOf('outside') < 0) { evq.outside = false; } drawEventSheet(); } }).catch(function () { /* без сведений — общий список событий */ }); }
+    var p = page; if (SRV.shopBusyList) { SRV.shopBusyList(p.id).then(function (l) { if (page === p && evS && !evS.hidden) { evBusy = l || []; evBusyNote(); } }).catch(function () { /* без файла 73 — без предупреждения */ }); }
+    if (SRV.shopVenue) { SRV.shopVenue(p.id).then(function (v) { if (page === p && evS && !evS.hidden) { evVenue = v || {}; if (!(evVenue.extra || []).length || evVenue.extra.indexOf('outside') < 0) { evq.outside = false; } drawEventSheet(); } }).catch(function () { /* без сведений — общий список событий */ }); }
   }
+  var evBusy = [];
+  function evBusyNote() { var n = $('dnEvBusy'); if (!n) { return; } var on = evBusy.indexOf(evq.date) >= 0; n.hidden = !on; n.textContent = on ? 'Заведение отметило этот день занятым. Заявку отправить можно, но лучше выберите другой день.' : ''; }
   function drawEventSheet() {
     var c = evS.firstChild, y = c.scrollTop; c.textContent = '';
     head(c, 'Заявка на мероприятие', page.name, function () { evS.hidden = true; });
@@ -209,9 +222,10 @@
     c.appendChild(el('p', 'mf-l', 'Событие'));
     var er = seg(own0.concat([['', 'Другое']]), evq.event, function (v) { evq.event = v; drawEventSheet(); }); er.id = 'dnEvKinds'; c.appendChild(er);
     var two = el('div', 'mf-two'), d1 = el('div', ''), d2 = el('div', '');
-    var l1 = el('label', 'mf-l', 'День'); l1.setAttribute('for', 'dnEvDate'); var di = el('input'); di.type = 'date'; di.id = 'dnEvDate'; di.min = ymd(new Date()); di.max = ymd(new Date(Date.now() + 365 * 864e5)); di.value = evq.date; di.addEventListener('input', function () { evq.date = di.value; evBtn(); }); d1.appendChild(l1); d1.appendChild(di);
+    var l1 = el('label', 'mf-l', 'День'); l1.setAttribute('for', 'dnEvDate'); var di = el('input'); di.type = 'date'; di.id = 'dnEvDate'; di.min = ymd(new Date()); di.max = ymd(new Date(Date.now() + 365 * 864e5)); di.value = evq.date; di.addEventListener('input', function () { evq.date = di.value; evBtn(); evBusyNote(); }); d1.appendChild(l1); d1.appendChild(di);
     var l2 = el('label', 'mf-l', 'Время'); l2.setAttribute('for', 'dnEvTime'); var ti = el('input'); ti.type = 'time'; ti.id = 'dnEvTime'; ti.value = evq.time; ti.addEventListener('input', function () { evq.time = ti.value; evBtn(); }); d2.appendChild(l2); d2.appendChild(ti);
     two.appendChild(d1); two.appendChild(d2); c.appendChild(two);
+    var bn = el('p', 'dn-hint warn'); bn.id = 'dnEvBusy'; bn.hidden = true; c.appendChild(bn); evBusyNote();
     var l3 = el('label', 'mf-l', 'Сколько гостей'); l3.setAttribute('for', 'dnEvGuests'); c.appendChild(l3);
     var gi = el('input'); gi.type = 'text'; gi.id = 'dnEvGuests'; gi.inputMode = 'numeric'; gi.maxLength = 4; gi.placeholder = '150'; gi.value = evq.guests; gi.addEventListener('input', function () { var v = gi.value.replace(/[^0-9]/g, '').slice(0, 4); if (v !== gi.value) { gi.value = v; } evq.guests = v; evBtn(); if ($('dnEvErr')) { $('dnEvErr').hidden = true; } }); c.appendChild(gi);
     var cap = evVenue ? Math.max(evVenue.seats || 0, evVenue.banquet || 0) : 0; if (cap) { var ch = el('p', 'dn-hint'); ch.id = 'dnEvCap'; ch.textContent = 'Заведение принимает до ' + cap + ' гостей.'; c.appendChild(ch); }
@@ -486,16 +500,52 @@
     if (sec === 'cal') { b.appendChild(drawCal(L, isFoodPg)); b.scrollTop = y; return; }
     if (sec === 'clients') { b.appendChild(drawClients()); b.scrollTop = y; return; }
     if (!anyOn) { b.appendChild(setBox); }
+    if (anyOn) { var lk = el('button', 'dn-tool'); lk.type = 'button'; lk.id = 'dnLinkBtn'; lk.appendChild(el('i', '', '🔗')); var lkt = el('span'); lkt.appendChild(el('b', '', 'Ссылка и QR для Instagram')); lkt.appendChild(el('small', '', isFoodPg ? 'Гости бронируют и смотрят меню без звонка' : 'Клиенты записываются сами, без звонка')); lk.appendChild(lkt); lk.appendChild(el('em', '', '›')); lk.addEventListener('click', function () { qrShow(shopState.shop, 'link', isFoodPg); }); b.appendChild(lk); }
     var tabs = el('div', 'dn-tabs'); [['new', 'Новые'], ['work', 'В работе'], ['past', 'История']].forEach(function (t) { var n = groups[t[0]].length, x = el('button', 'dn-tab' + (shopState.tab === t[0] ? ' on' : '')); x.type = 'button'; x.setAttribute('data-tab', t[0]); x.appendChild(document.createTextNode(t[1])); if (n && t[0] !== 'past') { x.appendChild(el('i', t[0] === 'new' ? 'hot' : '', String(n))); } if (t[0] === 'past' && unseen.length && shopState.tab !== 'past') { var ub = el('i', 'hot', String(unseen.length)); ub.id = 'dnPastN'; x.appendChild(ub); } x.addEventListener('click', function () { shopState.tab = t[0]; shopState.touched = true; shopState.decl = null; drawShop(); }); tabs.appendChild(x); }); b.appendChild(tabs);
     var list = groups[shopState.tab];
     if (!list.length) { b.appendChild(el('p', 'ppl-wait', shopState.tab === 'new' ? (d.appt && !d.accept && !d.book && !d.evt ? 'Новых записей нет. Когда клиент запишется, запись появится здесь, и у вас будет час на ответ.' : d.accept || d.book || d.evt ? 'Новых заказов и броней нет. Когда гость отправит заказ или бронь, они появятся здесь, и у вас будет 10 минут на ответ.' : (showAppt && !isFoodPg ? 'Включите запись — и клиенты смогут записываться к вам прямо со страницы.' : 'Включите приём заказов или бронь столиков — и гости смогут обращаться к вам прямо со страницы.')) : (shopState.tab === 'work' ? 'В работе заказов нет.' : 'История пока пуста.'))); }
     list.forEach(function (o) { b.appendChild(card(o)); });
     if (anyOn) { b.appendChild(el('h3', 'dn-seth', 'Настройки приёма')); b.appendChild(setBox); }
+    if (SRV.shopHandoverState) { var hb = drawHand(isFoodPg); if (hb) { b.appendChild(hb); } }
     b.scrollTop = y; tickShop();
   }
   /* ---------- кабинет: календарь ---------- */
+  /* ---------- скрытая страница и передача владельцу ---------- */
+  function claimUrl(tk) { return window.location.origin + window.location.pathname + '?claim=' + tk; }
+  function drawHand(isFoodPg) {
+    var sp = shopState.shop, bx = el('div', 'dn-zbox dn-hand'); bx.id = 'dnHandBox';
+    if (shopState.hand === undefined) { shopState.hand = null; SRV.shopHandoverState(sp.id).then(function (r) { if (shopState.shop !== sp) { return; } shopState.hand = r || false; drawShop(); }, function () { if (shopState.shop === sp) { shopState.hand = false; } }); }
+    var h = shopState.hand; if (!h) { return null; }   /* без файла 74 карточки нет */
+    bx.appendChild(el('b', '', 'Передача страницы владельцу'));
+    bx.appendChild(el('span', '', 'Подготовили страницу для чужого заведения? Скройте её, покажите владельцу и передайте по ссылке — хозяином станет он.'));
+    var sw = el('button', 'vn-nohall' + (h.draft ? ' on' : '')); sw.type = 'button'; sw.id = 'dnDraftSw'; sw.setAttribute('role', 'switch'); sw.setAttribute('aria-checked', h.draft ? 'true' : 'false'); sw.appendChild(el('span', '', h.draft ? 'Страница скрыта: её видите только вы и тот, кому дадите ссылку' : 'Страница открыта всем')); sw.appendChild(el('i', 'pv-sw'));
+    sw.addEventListener('click', function () { sw.disabled = true; SRV.shopDraftSet(sp.id, !h.draft).then(function (v) { h.draft = !!v; toast(v ? 'Страница скрыта. Заказы и брони она пока не принимает.' : 'Страница открыта всем.'); drawShop(); }, function (e) { sw.disabled = false; toast(err(e)); }); }); bx.appendChild(sw);
+    var link = function (on) { return SRV.shopHandoverLink(sp.id, on).then(function (r) { shopState.hand = r; drawShop(); return r; }); };
+    if (h.token) {
+      var ex = new Date(h.expires); bx.appendChild(el('span', 'dn-handinfo', 'Ссылка действует до ' + ex.getDate() + ' ' + MON[ex.getMonth()] + '. ' + (Number(h.seen) ? 'Её уже открывали: ' + h.seen + '.' : 'Её ещё никто не открывал.')));
+      var show = el('button', 'pf-main', 'Показать ссылку и QR'); show.type = 'button'; show.id = 'dnHandShow'; show.addEventListener('click', function () { qrShow(sp, 'claim', isFoodPg, claimUrl(h.token)); }); bx.appendChild(show);
+      var off = el('button', 'pf-ghost', 'Отозвать ссылку'); off.type = 'button'; off.id = 'dnHandOff'; off.addEventListener('click', function () { if (off.getAttribute('data-sure') !== '1') { off.setAttribute('data-sure', '1'); off.textContent = 'Нажмите ещё раз — ссылка перестанет работать'; return; } off.disabled = true; link(false).then(function () { toast('Ссылка отозвана.'); }, function (e) { off.disabled = false; toast(err(e)); }); }); bx.appendChild(off);
+    } else {
+      var mk = el('button', 'me-ok', 'Создать ссылку для владельца'); mk.type = 'button'; mk.id = 'dnHandMake'; mk.addEventListener('click', function () { mk.disabled = true; link(true).then(function (r) { if (r && r.token) { qrShow(sp, 'claim', isFoodPg, claimUrl(r.token)); } }, function (e) { mk.disabled = false; toast(err(e)); }); }); bx.appendChild(mk);
+    }
+    bx.appendChild(el('span', 'dn-handinfo', 'После передачи страница пропадёт из ваших: заказы, брони и заявки будут приходить новому хозяину. Объявления, выложенные от имени страницы, останутся вашими.'));
+    return bx;
+  }
+  /* даты, когда зал занят: гость видит это в подборе и в заявке на мероприятие */
+  function drawBusy() {
+    var bx = el('div', 'dn-zbox dn-busy'); bx.id = 'dnBusyBox'; bx.appendChild(el('b', '', 'Занятые даты зала'));
+    if (shopState.busy === undefined) { shopState.busy = null; var sp = shopState.shop; SRV.shopBusyList(sp.id).then(function (l) { if (shopState.shop !== sp) { return; } shopState.busy = l || []; drawShop(); }, function (e) { if (shopState.shop !== sp) { return; } shopState.busy = e && e.noFn ? false : []; drawShop(); }); }
+    if (shopState.busy === null) { bx.appendChild(el('span', '', 'Загружаю…')); return bx; }
+    if (shopState.busy === false) { bx.appendChild(el('span', '', 'Появится после обновления базы: нужен файл «73 - банкеты: даты и цена».')); return bx; }
+    bx.appendChild(el('span', '', 'Отметьте дни, когда зал уже занят под свадьбу или банкет. Гости увидят это до заявки и не будут зря писать.'));
+    var row = el('div', 'dn-busyadd'), di = el('input'); di.type = 'date'; di.id = 'dnBusyDate'; di.min = ymd(new Date()); di.max = ymd(new Date(Date.now() + 540 * 864e5)); di.setAttribute('aria-label', 'Дата'); row.appendChild(di);
+    var ad = el('button', 'me-ok', 'Отметить занятой'); ad.type = 'button'; ad.id = 'dnBusyAdd'; ad.addEventListener('click', function () { if (!di.value) { toast('Выберите дату.'); di.focus(); return; } ad.disabled = true; SRV.shopBusySet(shopState.shop.id, di.value, true).then(function (l) { shopState.busy = l || []; drawShop(); }, function (e) { ad.disabled = false; toast(err(e)); }); }); row.appendChild(ad); bx.appendChild(row);
+    if (shopState.busy.length) { var ch = el('div', 'mf-chips'); ch.id = 'dnBusyList'; shopState.busy.forEach(function (d0) { var q = d0.split('-'), dt = new Date(+q[0], +q[1] - 1, +q[2]), c2 = el('button', 'mf-chip on', dt.getDate() + ' ' + MON[dt.getMonth()] + (dt.getFullYear() !== new Date().getFullYear() ? ' ' + dt.getFullYear() : '') + '  ×'); c2.type = 'button'; c2.setAttribute('data-d', d0); c2.setAttribute('aria-label', 'Снять отметку: ' + d0); c2.addEventListener('click', function () { c2.disabled = true; SRV.shopBusySet(shopState.shop.id, d0, false).then(function (l) { shopState.busy = l || []; drawShop(); }, function (e) { c2.disabled = false; toast(err(e)); }); }); ch.appendChild(c2); }); bx.appendChild(ch); }
+    return bx;
+  }
   function drawCal(L, isFoodPg) {
     var box = el('div', 'dn-cal'); box.id = 'dnCal';
+    if (isFoodPg && SRV.shopBusyList) { box.appendChild(drawBusy()); }
     var live = L.filter(function (o) { return (o.status === 'new' || o.status === 'accepted' || o.status === 'ready') && o.want_at; }).sort(function (a, c) { return String(a.want_at).localeCompare(String(c.want_at)); });
     if (!live.length) { box.appendChild(el('p', 'ppl-wait', isFoodPg ? 'Впереди пусто: подтверждённых броней, мероприятий и заказов ко времени нет. Когда появятся, они встанут здесь по дням и часам.' : 'Впереди пусто: записей нет. Когда клиент запишется, запись встанет здесь по дням и часам.')); return box; }
     var days = {}, order = []; live.forEach(function (o) { var k = new Date(o.want_at).toDateString(); if (!days[k]) { days[k] = []; order.push(k); } days[k].push(o); });
@@ -506,7 +556,7 @@
       var g = 0; days[k].forEach(function (o) { g += isT(o) || isE(o) ? (Number(o.guests) || 0) : 0; }); h.appendChild(el('span', '', many(days[k].length, 'событие', 'события', 'событий') + (g ? ' · ' + many(g, 'гость', 'гостя', 'гостей') : ''))); sec.appendChild(h);
       days[k].forEach(function (o) {
         var r = el('button', 'dn-crow st-' + o.status); r.type = 'button'; r.setAttribute('data-id', o.id);
-        r.appendChild(el('time', '', hm(o.want_at)));
+        var tmE = el('time', '', hm(o.want_at)); if (isV(o) && o.ev && Number(o.ev.dur)) { tmE.appendChild(el('small', '', 'до ' + hm(new Date(new Date(o.want_at).getTime() + Number(o.ev.dur) * 60000)))); } r.appendChild(tmE);
         var m = el('span', 'dn-cmid'); m.appendChild(el('b', '', (isV(o) ? ((o.ev && o.ev.title) || 'Запись') : isE(o) ? evName(o) : isT(o) ? 'Столик' : 'Заказ № ' + o.num) + (isT(o) || isE(o) ? ' · ' + many(o.guests, 'гость', 'гостя', 'гостей') : '') + (o.zone ? ' · ' + o.zone : '')));
         m.appendChild(el('span', '', (o.buyer ? o.buyer.name : 'Гость') + (o.note ? ' · «' + o.note + '»' : ''))); r.appendChild(m);
         r.appendChild(el('em', o.status === 'new' ? 'wait' : '', o.status === 'new' ? 'ждёт ответа' : 'подтверждено'));
@@ -563,14 +613,14 @@
   }
   /* расписание записи: рабочие дни, часы, длительность приёма, сколько клиентов одновременно */
   var DAYS = [[1, 'Пн'], [2, 'Вт'], [3, 'Ср'], [4, 'Чт'], [5, 'Пт'], [6, 'Сб'], [0, 'Вс']], STEPS_M = [[30, '30 минут'], [60, '1 час'], [90, '1,5 часа'], [120, '2 часа']];
-  function schedText(s) { var names = DAYS.filter(function (x) { return s.days.indexOf(x[0]) >= 0; }).map(function (x) { return x[1]; }); return (names.length === 7 ? 'Каждый день' : names.join(', ')) + ' · ' + s.from + '–' + s.to + ' · приём ' + STEPS_M.filter(function (x) { return x[0] === s.step; })[0][1] + ' · ' + many(s.cap, 'клиент', 'клиента', 'клиентов') + ' одновременно'; }
+  function schedText(s) { var names = DAYS.filter(function (x) { return s.days.indexOf(x[0]) >= 0; }).map(function (x) { return x[1]; }); return (names.length === 7 ? 'Каждый день' : names.join(', ')) + ' · ' + s.from + '–' + s.to + ' · приём ' + STEPS_M.filter(function (x) { return x[0] === s.step; })[0][1] + ' · ' + many(s.cap, 'клиент', 'клиента', 'клиентов') + ' одновременно' + (s.dur && Object.keys(s.dur).length ? ' · своя длительность: ' + Object.keys(s.dur).map(function (k) { return k + ' — ' + durText(s.dur[k]); }).join(', ') : ''); }
   function drawSched() {
     var box = el('div', 'dn-zbox dn-sched'); box.id = 'dnSchedBox'; box.appendChild(el('b', '', 'Расписание записи'));
     if (shopState.sched === undefined) { shopState.sched = null; var sp = shopState.shop; SRV.dineSlots(sp.id).then(function (r) { if (shopState.shop !== sp) { return; } shopState.sched = (r && r.sched) || false; shopState.sd = null; drawShop(); }).catch(function () { shopState.sched = false; }); box.appendChild(el('span', '', 'Загружаю…')); return box; }
     var cur0 = shopState.sched;
     if (!shopState.sd) {
       box.appendChild(el('span', '', cur0 ? schedText(cur0) : 'Расписания нет: клиент может выбрать любое время с 8:00 до 22:00 в любой день. Задайте расписание — и он увидит только ваши рабочие часы и свободные окошки.'));
-      var eb = el('button', 'me-ok', cur0 ? 'Изменить расписание' : 'Задать расписание'); eb.type = 'button'; eb.id = 'dnSchedEdit'; eb.addEventListener('click', function () { shopState.sd = cur0 ? JSON.parse(JSON.stringify(cur0)) : { days: [1, 2, 3, 4, 5, 6], from: '09:00', to: '19:00', step: 60, cap: 1 }; drawShop(); }); box.appendChild(eb);
+      var eb = el('button', 'me-ok', cur0 ? 'Изменить расписание' : 'Задать расписание'); eb.type = 'button'; eb.id = 'dnSchedEdit'; eb.addEventListener('click', function () { shopState.sd = cur0 ? JSON.parse(JSON.stringify(cur0)) : { days: [1, 2, 3, 4, 5, 6], from: '09:00', to: '19:00', step: 60, cap: 1, dur: {} }; if (!shopState.sd.dur) { shopState.sd.dur = {}; } drawShop(); }); box.appendChild(eb);
       return box;
     }
     var sd = shopState.sd;
@@ -582,11 +632,23 @@
     hr.appendChild(el('i', '', 'с')); hr.appendChild(sf); hr.appendChild(el('i', '', 'до')); hr.appendChild(st2); box.appendChild(hr);
     box.appendChild(el('span', '', 'Сколько длится один приём'));
     var sr = el('div', 'mf-chips'); sr.id = 'dnSchedStep'; STEPS_M.forEach(function (x) { var c3 = el('button', 'mf-chip' + (sd.step === x[0] ? ' on' : ''), x[1]); c3.type = 'button'; c3.setAttribute('data-s', x[0]); c3.addEventListener('click', function () { sd.step = x[0]; drawShop(); }); sr.appendChild(c3); }); box.appendChild(sr);
+    /* своя длительность у отдельных услуг: стрижка — полчаса, окрашивание — два часа */
+    var its = (shopState.shop.items || []).slice(0, 12);
+    if (its.length) {
+      box.appendChild(el('span', '', 'Своя длительность услуг'));
+      var dl = el('div', 'dn-durs'); dl.id = 'dnSchedDur';
+      its.forEach(function (it) {
+        var rw = el('label', 'dn-durrow'); rw.appendChild(el('span', '', it.t)); var ds = el('select'); ds.setAttribute('data-t', it.t); ds.setAttribute('aria-label', 'Длительность: ' + it.t);
+        [[0, 'как обычный приём']].concat([30, 60, 90, 120, 150, 180, 240, 300, 360, 480].map(function (m) { return [m, durText(m)]; })).forEach(function (x) { var o = document.createElement('option'); o.value = String(x[0]); o.textContent = x[1]; ds.appendChild(o); });
+        ds.value = String(sd.dur[it.t] || 0); ds.addEventListener('change', function () { var v = +ds.value; if (v) { sd.dur[it.t] = v; } else { delete sd.dur[it.t]; } }); rw.appendChild(ds); dl.appendChild(rw);
+      });
+      box.appendChild(dl);
+    }
     var g = el('div', 'dn-guests'); g.appendChild(el('span', '', 'Клиентов одновременно')); var stp = el('span', 'dn-step on');
     var mi = el('button', 'dn-b', '−'); mi.type = 'button'; mi.setAttribute('aria-label', 'Меньше'); mi.addEventListener('click', function () { sd.cap = Math.max(1, sd.cap - 1); drawShop(); });
     var pl = el('button', 'dn-b plus', '+'); pl.type = 'button'; pl.setAttribute('aria-label', 'Больше'); pl.addEventListener('click', function () { sd.cap = Math.min(20, sd.cap + 1); drawShop(); });
     stp.appendChild(mi); var cb = el('b', '', String(sd.cap)); cb.id = 'dnSchedCap'; stp.appendChild(cb); stp.appendChild(pl); g.appendChild(stp); box.appendChild(g);
-    var sv = el('button', 'pf-main', 'Сохранить расписание'); sv.type = 'button'; sv.id = 'dnSchedSave'; sv.addEventListener('click', function () { sv.disabled = true; var d2 = { days: sd.days, from: sd.from, to: sd.to, step: sd.step, cap: sd.cap, tz: -new Date().getTimezoneOffset() }; SRV.dineSchedSet(shopState.shop.id, d2).then(function (r) { shopState.sched = r || false; shopState.sd = null; toast('Расписание сохранено'); drawShop(); }, function (e) { sv.disabled = false; toast(err(e)); }); }); box.appendChild(sv);
+    var sv = el('button', 'pf-main', 'Сохранить расписание'); sv.type = 'button'; sv.id = 'dnSchedSave'; sv.addEventListener('click', function () { sv.disabled = true; var dd = {}; Object.keys(sd.dur || {}).forEach(function (k) { if ((shopState.shop.items || []).some(function (it) { return it.t === k; })) { dd[k] = sd.dur[k]; } }); var d2 = { days: sd.days, from: sd.from, to: sd.to, step: sd.step, cap: sd.cap, tz: -new Date().getTimezoneOffset(), dur: dd }; SRV.dineSchedSet(shopState.shop.id, d2).then(function (r) { shopState.sched = r || false; shopState.sd = null; toast(Object.keys(dd).length && !(r && r.dur) ? 'Расписание сохранено. Своя длительность услуг заработает после обновления базы (файл 72).' : 'Расписание сохранено'); drawShop(); }, function (e) { sv.disabled = false; toast(err(e)); }); }); box.appendChild(sv);
     var row = el('div', 'dn-sched-row'); var cn = el('button', 'dn-link', 'Не менять'); cn.type = 'button'; cn.addEventListener('click', function () { shopState.sd = null; drawShop(); }); row.appendChild(cn);
     if (cur0) { var rm = el('button', 'dn-link red', 'Убрать расписание'); rm.type = 'button'; rm.id = 'dnSchedOff'; rm.addEventListener('click', function () { rm.disabled = true; SRV.dineSchedSet(shopState.shop.id, null).then(function () { shopState.sched = false; shopState.sd = null; toast('Расписание убрано'); drawShop(); }, function (e) { rm.disabled = false; toast(err(e)); }); }); row.appendChild(rm); }
     box.appendChild(row);
@@ -597,9 +659,11 @@
   function syncBtn(d) { var b = $('bvDineBtn'); if (!b || !page || !own) { return; } var fresh = d ? (d.list ? d.list.filter(function (o) { return o.status === 'new'; }).length : Number(d.fresh || 0)) : 0, on = d && (d.accept || d.book || d.evt || d.appt); $('bvDineV').textContent = !on ? 'выключены' : (fresh ? many(fresh, 'новый', 'новых', 'новых') : 'новых нет'); b.classList.toggle('hot', !!(on && fresh)); }
 
   /* ---------- QR-меню на стол: картинка для печати ---------- */
-  var qrS = null, qrLib = null, qr = { shop: null, t: 0, light: false, blob: null };
+  var qrS = null, qrLib = null, qr = { shop: null, t: 0, light: false, blob: null, mode: 'table', food: true, url: '' };
   function needQr() { return window.qrcode ? Promise.resolve() : (qrLib || (qrLib = new Promise(function (ok, bad) { var s = document.createElement('script'); s.src = 'js/vendor/qrcode.js'; s.onload = ok; s.onerror = function () { qrLib = null; bad(); }; document.head.appendChild(s); }))); }
-  function linkOf(shop, t) { return window.location.origin + window.location.pathname + '?m=' + shop + (t ? '&t=' + t : ''); }
+  function linkOf(shop, t, go) { return window.location.origin + window.location.pathname + '?m=' + shop + (t ? '&t=' + t : '') + (go ? '&a=1' : ''); }
+  /* что зашито в код: стол (QR-меню), ссылка для профиля (сразу на запись или бронь) или ссылка передачи страницы */
+  function qrLink() { return qr.mode === 'claim' ? qr.url : linkOf(qr.shop.id, qr.mode === 'link' ? 0 : qr.t, qr.mode === 'link'); }
   function rr(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
   function paintQr(cv) {
     var g = cv.getContext('2d'), W = cv.width, H = cv.height, L = qr.light, F = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif', name = qr.shop.name || '', i;
@@ -611,38 +675,92 @@
       for (i = 0; i < 170; i += 1) { g.fillStyle = 'rgba(255,255,255,' + (0.2 + rnd() * 0.6) + ')'; g.beginPath(); g.arc(rnd() * W, rnd() * H, 0.8 + rnd() * 2.1, 0, 6.3); g.fill(); }
       g.lineWidth = 3; g.strokeStyle = 'rgba(251,191,36,0.55)'; rr(g, 36, 36, W - 72, H - 72, 60); g.stroke();
     }
-    g.textAlign = 'center'; g.fillStyle = L ? '#B45309' : '#FBBF24'; g.font = '700 40px ' + F; g.fillText('М Е Н Ю   И   З А К А З', W / 2, 150);
+    g.textAlign = 'center'; g.fillStyle = L ? '#B45309' : '#FBBF24'; g.font = '700 40px ' + F; g.fillText(qr.mode === 'claim' ? 'В А Ш А   С Т Р А Н И Ц А' : qr.mode === 'link' ? (qr.food ? 'Б Р О Н Ь   И   М Е Н Ю' : 'З А П И С Ь   О Н Л А Й Н') : 'М Е Н Ю   И   З А К А З', W / 2, 150);
     g.fillStyle = L ? '#0B1026' : '#FFFFFF'; var fs = 92; g.font = '800 ' + fs + 'px ' + F; while (fs > 48 && g.measureText(name).width > W - 160) { fs -= 4; g.font = '800 ' + fs + 'px ' + F; } var nm = name; while (nm.length > 3 && g.measureText(nm).width > W - 160) { nm = nm.slice(0, -2); } g.fillText(nm === name ? nm : nm + '…', W / 2, 270);
     var Q = 640, qx = (W - Q) / 2, qy = 350;
     if (!L) { g.save(); g.shadowColor = 'rgba(251,191,36,0.55)'; g.shadowBlur = 70; g.fillStyle = '#FFFDF5'; rr(g, qx, qy, Q, Q, 56); g.fill(); g.restore(); } else { g.fillStyle = '#FFFFFF'; rr(g, qx, qy, Q, Q, 56); g.fill(); g.lineWidth = 4; g.strokeStyle = '#0B1026'; rr(g, qx, qy, Q, Q, 56); g.stroke(); }
-    var q = window.qrcode(0, 'M'); q.addData(linkOf(qr.shop.id, qr.t)); q.make(); var n = q.getModuleCount(), cell = Q / (n + 8), ox = qx + cell * 4, oy = qy + cell * 4, r, c;   /* поля в 4 клетки: так код читает любая камера */
+    var q = window.qrcode(0, 'M'); q.addData(qrLink()); q.make(); var n = q.getModuleCount(), cell = Q / (n + 8), ox = qx + cell * 4, oy = qy + cell * 4, r, c;   /* поля в 4 клетки: так код читает любая камера */
     g.fillStyle = '#0B1026'; for (r = 0; r < n; r += 1) { for (c = 0; c < n; c += 1) { if (q.isDark(r, c)) { g.fillRect(ox + c * cell, oy + r * cell, cell + 0.6, cell + 0.6); } } }
     var y = qy + Q + 96;
-    if (qr.t) { var tw = 360, th = 104, tx = (W - tw) / 2; var pg = g.createLinearGradient(tx, y - 70, tx + tw, y + 34); pg.addColorStop(0, '#FBBF24'); pg.addColorStop(1, '#F97316'); g.fillStyle = pg; rr(g, tx, y - 70, tw, th, 52); g.fill(); g.fillStyle = '#1C1002'; g.font = '800 60px ' + F; g.fillText('СТОЛ ' + qr.t, W / 2, y + 4); y += 130; }
+    if (qr.t && qr.mode === 'table') { var tw = 360, th = 104, tx = (W - tw) / 2; var pg = g.createLinearGradient(tx, y - 70, tx + tw, y + 34); pg.addColorStop(0, '#FBBF24'); pg.addColorStop(1, '#F97316'); g.fillStyle = pg; rr(g, tx, y - 70, tw, th, 52); g.fill(); g.fillStyle = '#1C1002'; g.font = '800 60px ' + F; g.fillText('СТОЛ ' + qr.t, W / 2, y + 4); y += 130; }
     g.fillStyle = L ? '#0B1026' : '#F8FAFC'; g.font = '700 52px ' + F; g.fillText('Наведите камеру телефона', W / 2, y);
-    g.fillStyle = L ? '#475569' : '#CBD5E1'; g.font = '400 38px ' + F; g.fillText(qr.t ? 'Выберите блюда — и заказ принесут к столу' : 'Смотрите меню с фото и заказывайте', W / 2, y + 66);
+    g.fillStyle = L ? '#475569' : '#CBD5E1'; g.font = '400 38px ' + F; g.fillText(qr.mode === 'claim' ? 'Посмотрите и заберите страницу себе' : qr.mode === 'link' ? (qr.food ? 'Меню, бронь столика и заявка на банкет' : 'Выберите услугу и удобное время') : qr.t ? 'Выберите блюда — и заказ принесут к столу' : 'Смотрите меню с фото и заказывайте', W / 2, y + 66);
     g.fillStyle = L ? '#94A3B8' : '#7C8799'; g.font = '500 30px ' + F; g.fillText('приложение СЭМ', W / 2, H - 84);
   }
   function drawQr() {
     var c = qrS.firstChild; c.textContent = ''; qr.blob = null;
-    head(c, 'QR-меню на стол', qr.shop.name, function () { qrS.hidden = true; });
-    c.appendChild(el('p', 'dn-fine left', 'Распечатайте и поставьте на столы. Гость наводит камеру — и сразу видит ваше меню. С номером стола заказ придёт к вам с пометкой «Стол 5».'));
+    var tbl0 = qr.mode === 'table', claim = qr.mode === 'claim', url = qrLink(), fname = (tbl0 ? 'QR-меню' + (qr.t ? ' стол ' + qr.t : '') : claim ? 'QR - передача страницы' : 'QR - ' + (qr.shop.name || 'страница')).replace(/[\\/:*?"<>|]/g, '') + '.png';
+    var text = tbl0 ? 'Меню «' + qr.shop.name + '» в приложении СЭМ' : claim ? 'Здравствуйте! Для «' + qr.shop.name + '» подготовлена страница в приложении СЭМ: ' + (qr.food ? 'меню, бронь столиков и заявки на банкеты' : 'услуги с ценами и запись клиентов на удобное время') + '. Посмотрите и заберите её себе — это бесплатно.' : (qr.food ? 'Меню и бронь столика' : 'Запись онлайн') + ' — «' + qr.shop.name + '»';
+    head(c, tbl0 ? 'QR-меню на стол' : claim ? 'Ссылка для владельца' : 'Ссылка и QR', qr.shop.name, function () { qrS.hidden = true; });
+    c.appendChild(el('p', 'dn-fine left', tbl0 ? 'Распечатайте и поставьте на столы. Гость наводит камеру — и сразу видит ваше меню. С номером стола заказ придёт к вам с пометкой «Стол 5».' : claim ? 'Отправьте эту ссылку владельцу заведения. Он откроет её, посмотрит страницу и нажмёт «Забрать страницу» — после этого хозяин он. Ссылка одноразовая и действует 30 дней.' : 'Поставьте ссылку в профиль Instagram или TikTok, отправьте клиентам в сообщении. Человек нажимает — и сразу попадает на ' + (qr.food ? 'ваше меню и бронь столика' : 'запись к вам') + '. Без звонков и переписки.'));
+    if (!tbl0) {
+      var lb = el('div', 'dn-linkbox'), li = el('input'); li.type = 'text'; li.readOnly = true; li.id = 'dnLinkUrl'; li.value = url; li.setAttribute('aria-label', 'Ссылка'); li.addEventListener('focus', function () { li.select(); }); lb.appendChild(li);
+      var cp = el('button', 'pf-main', 'Скопировать ссылку'); cp.type = 'button'; cp.id = 'dnLinkCopy'; cp.addEventListener('click', function () { var done = function () { cp.textContent = 'Скопировано ✓'; toast('Ссылка скопирована.'); window.setTimeout(function () { cp.textContent = 'Скопировать ссылку'; }, 2500); }; if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(claim ? text + ' ' + url : url).then(done, function () { li.focus(); li.select(); toast('Выделил ссылку — скопируйте её.'); }); } else { li.focus(); li.select(); try { document.execCommand('copy'); done(); } catch (e) { toast('Выделил ссылку — скопируйте её.'); } } }); lb.appendChild(cp); c.appendChild(lb);
+      if (!claim) { var how = el('ol', 'dn-how'); ['Скопируйте ссылку.', 'Instagram → «Редактировать профиль» → «Ссылки» → «Добавить внешнюю ссылку».', 'Вставьте ссылку и сохраните. Картинку с QR-кодом можно выложить в сторис или распечатать у входа.'].forEach(function (x) { how.appendChild(el('li', '', x)); }); c.appendChild(how); }
+    }
     var cv = el('canvas', 'dn-qrcv'); cv.id = 'dnQrCanvas'; cv.width = 1080; cv.height = 1500; c.appendChild(cv);
-    var g = el('div', 'dn-guests'); g.appendChild(el('span', '', qr.t ? 'Номер стола' : 'Общий код, без стола')); var st = el('span', 'dn-step on');
-    var mi = el('button', 'dn-b', '−'); mi.type = 'button'; mi.setAttribute('aria-label', 'Меньше'); mi.addEventListener('click', function () { qr.t = Math.max(0, qr.t - 1); drawQr(); });
-    var pl = el('button', 'dn-b plus', '+'); pl.type = 'button'; pl.setAttribute('aria-label', 'Больше'); pl.addEventListener('click', function () { qr.t = Math.min(99, qr.t + 1); drawQr(); });
-    st.appendChild(mi); var tb = el('b', '', qr.t ? String(qr.t) : '—'); tb.id = 'dnQrT'; st.appendChild(tb); st.appendChild(pl); g.appendChild(st); c.appendChild(g);
+    if (tbl0) {
+      var g = el('div', 'dn-guests'); g.appendChild(el('span', '', qr.t ? 'Номер стола' : 'Общий код, без стола')); var st = el('span', 'dn-step on');
+      var mi = el('button', 'dn-b', '−'); mi.type = 'button'; mi.setAttribute('aria-label', 'Меньше'); mi.addEventListener('click', function () { qr.t = Math.max(0, qr.t - 1); drawQr(); });
+      var pl = el('button', 'dn-b plus', '+'); pl.type = 'button'; pl.setAttribute('aria-label', 'Больше'); pl.addEventListener('click', function () { qr.t = Math.min(99, qr.t + 1); drawQr(); });
+      st.appendChild(mi); var tb = el('b', '', qr.t ? String(qr.t) : '—'); tb.id = 'dnQrT'; st.appendChild(tb); st.appendChild(pl); g.appendChild(st); c.appendChild(g);
+    }
     c.appendChild(seg([['dark', 'Тёмная'], ['light', 'Светлая — для печати']], qr.light ? 'light' : 'dark', function (v) { qr.light = v === 'light'; drawQr(); }, 'two'));
-    var file = function () { return qr.blob ? new File([qr.blob], 'QR-меню' + (qr.t ? ' стол ' + qr.t : '') + '.png', { type: 'image/png' }) : null; };
-    var save = el('button', 'pf-main', 'Сохранить картинку'); save.type = 'button'; save.id = 'dnQrSave'; save.addEventListener('click', function () { if (!qr.blob) { return; } var a = document.createElement('a'), u = URL.createObjectURL(qr.blob); a.href = u; a.download = 'QR-меню' + (qr.t ? ' стол ' + qr.t : '') + '.png'; document.body.appendChild(a); a.click(); a.remove(); window.setTimeout(function () { URL.revokeObjectURL(u); }, 4000); toast('Картинка сохранена в загрузки'); }); c.appendChild(save);
-    var sh = el('button', 'pf-ghost', 'Поделиться'); sh.type = 'button'; sh.id = 'dnQrShare'; sh.addEventListener('click', function () { var f = file(), url = linkOf(qr.shop.id, qr.t), text = 'Меню «' + qr.shop.name + '» в приложении СЭМ'; if (f && navigator.canShare && navigator.canShare({ files: [f] })) { navigator.share({ files: [f], text: text + ' ' + url }).catch(function () { /* передумал */ }); } else if (navigator.share) { navigator.share({ title: qr.shop.name, text: text, url: url }).catch(function () { /* передумал */ }); } else if (navigator.clipboard) { navigator.clipboard.writeText(text + ' ' + url).then(function () { toast('Ссылка скопирована.'); }, function () { toast('Не получилось скопировать.'); }); } }); c.appendChild(sh);
-    needQr().then(function () { paintQr(cv); cv.setAttribute('data-link', linkOf(qr.shop.id, qr.t)); try { cv.toBlob(function (b) { qr.blob = b; }, 'image/png'); } catch (e) { qr.blob = null; } }, function () { toast('QR-код не загрузился. Проверьте связь.'); });
+    var file = function () { return qr.blob ? new File([qr.blob], fname, { type: 'image/png' }) : null; };
+    var save = el('button', tbl0 ? 'pf-main' : 'pf-ghost', 'Сохранить картинку'); save.type = 'button'; save.id = 'dnQrSave'; save.addEventListener('click', function () { if (!qr.blob) { return; } var a = document.createElement('a'), u = URL.createObjectURL(qr.blob); a.href = u; a.download = fname; document.body.appendChild(a); a.click(); a.remove(); window.setTimeout(function () { URL.revokeObjectURL(u); }, 4000); toast('Картинка сохранена в загрузки'); }); c.appendChild(save);
+    var sh = el('button', 'pf-ghost', 'Поделиться'); sh.type = 'button'; sh.id = 'dnQrShare'; sh.addEventListener('click', function () { var f = file(); if (!claim && f && navigator.canShare && navigator.canShare({ files: [f] })) { navigator.share({ files: [f], text: text + ' ' + url }).catch(function () { /* передумал */ }); } else if (navigator.share) { navigator.share({ title: qr.shop.name, text: text, url: url }).catch(function () { /* передумал */ }); } else if (navigator.clipboard) { navigator.clipboard.writeText(text + ' ' + url).then(function () { toast('Текст и ссылка скопированы.'); }, function () { toast('Не получилось скопировать.'); }); } }); c.appendChild(sh);
+    needQr().then(function () { paintQr(cv); cv.setAttribute('data-link', url); try { cv.toBlob(function (b) { qr.blob = b; }, 'image/png'); } catch (e) { qr.blob = null; } }, function () { toast('QR-код не загрузился. Проверьте связь.'); });
   }
-  function openQr(p) { if (!p || !p.id) { return; } if (!qrS) { qrS = sheet('dnQr'); } qr.shop = p; drawQr(); qrS.hidden = false; qrS.firstChild.scrollTop = 0; }
+  function qrShow(p, mode, isFood, url) { if (!p || !p.id) { return; } if (!qrS) { qrS = sheet('dnQr'); } qr.shop = p; qr.mode = mode; qr.food = !!isFood; qr.url = url || ''; drawQr(); qrS.hidden = false; qrS.firstChild.scrollTop = 0; }
+  function openQr(p) { qrShow(p, 'table', true); }
+  /* ---------- человек открыл ссылку передачи: ?claim=метка ---------- */
+  var claim = null, claimS = null, claimB = null;
+  function claimBar() {
+    var on = !!(claim && page && page.id === claim.id && !(claimS && !claimS.hidden));
+    if (!on) { if (claimB) { claimB.hidden = true; } return; }
+    if (!claimB) { claimB = el('div', 'dn-claimbar'); claimB.id = 'dnClaimBar'; claimB.appendChild(el('span', '', 'Это ваше заведение?')); var b0 = el('button', 'pf-main', 'Забрать страницу'); b0.type = 'button'; b0.id = 'dnClaimBarGo'; b0.addEventListener('click', function () { claimOpen(); }); claimB.appendChild(b0); ($('bizView') || document.body).appendChild(claimB); }
+    claimB.hidden = false;
+  }
+  function claimDrop() { claim = null; try { window.sessionStorage.removeItem('shop.claim'); } catch (e) { /* закрыто */ } claimBar(); }
+  function claimOpen() {
+    if (!claim) { return; } if (!claimS) { claimS = sheet('dnClaim'); }
+    var c = claimS.firstChild, kn = window.APP_BIZ && window.APP_BIZ.kindName ? window.APP_BIZ.kindName(claim.kind) : ''; c.textContent = '';
+    head(c, 'Вам передают страницу', 'приложение СЭМ', function () { claimS.hidden = true; claimBar(); });
+    var card = el('div', 'dn-claimcard'); card.appendChild(el('b', '', claim.name)); card.appendChild(el('span', '', [kn, claim.city, claim.area].filter(Boolean).join(' · '))); c.appendChild(card);
+    c.appendChild(el('p', 'dn-fine left', 'Для вашего заведения подготовили страницу. Заберите её — и хозяином станете вы: сможете менять название, меню и цены, принимать заказы, брони и записи. Это бесплатно.'));
+    c.appendChild(el('p', 'dn-fine left', 'Если это не ваше заведение, просто закройте окно.'));
+    var nt = el('p', 'mf-note'); nt.id = 'dnClaimErr'; nt.hidden = true; c.appendChild(nt);
+    if (claim.full) { nt.textContent = 'У вас уже три страницы. Удалите или скройте одну, чтобы забрать эту.'; nt.hidden = false; }
+    var go = el('button', 'pf-main', 'Забрать страницу'); go.type = 'button'; go.id = 'dnClaimGo'; go.disabled = !!claim.full;
+    go.addEventListener('click', function () {
+      go.disabled = true; go.textContent = 'Передаю…'; nt.hidden = true; var tk = claim.token;
+      SRV.shopHandoverTake(tk).then(function (id) {
+        claimS.hidden = true; claimDrop(); toast('Страница теперь ваша. Откройте «Кабинет», чтобы принимать заказы.');
+        var after = function () { var mine = window.APP_BIZ ? window.APP_BIZ.pages().filter(function (x) { return x.id === id; })[0] : null; if (mine) { window.APP_BIZ.hide(); window.APP_BIZ.view(mine); return null; } return SRV.shopById(id).then(function (s) { if (s && window.APP_BIZ) { window.APP_BIZ.hide(); window.APP_BIZ.view(s); } }); };
+        (window.APP_BIZ && window.APP_BIZ.refresh ? Promise.resolve(window.APP_BIZ.refresh()).catch(function () {}) : Promise.resolve()).then(after, after);
+      }, function (e) { go.disabled = false; go.textContent = 'Забрать страницу'; nt.textContent = err(e); nt.hidden = false; });
+    }); c.appendChild(go);
+    var see = el('button', 'pf-ghost', 'Сначала посмотреть страницу'); see.type = 'button'; see.id = 'dnClaimSee'; see.addEventListener('click', function () { claimS.hidden = true; if (page && page.id === claim.id) { claimBar(); return; } see.disabled = true; SRV.shopById(claim.id).then(function (s) { see.disabled = false; if (s && window.APP_BIZ) { window.APP_BIZ.view(s); } else { toast('Не получилось открыть страницу.'); } claimBar(); }, function () { see.disabled = false; toast('Не получилось открыть. Проверьте связь.'); }); }); c.appendChild(see);
+    claimS.hidden = false; c.scrollTop = 0; claimBar();
+  }
+  (function () {
+    var m = /[?&]claim=([a-z0-9]{16,40})(?:&|$)/.exec(window.location.search), tk = '';
+    try { if (m) { tk = m[1]; window.sessionStorage.setItem('shop.claim', tk); var u = new URL(window.location.href); u.searchParams.delete('claim'); window.history.replaceState(null, '', u.pathname + (u.search || '') + u.hash); } else { tk = window.sessionStorage.getItem('shop.claim') || ''; } } catch (e) { /* адрес не трогаем */ }
+    if (!tk || !SRV || !SRV.shopHandoverInfo || !SRV.available || !SRV.available()) { return; }
+    var tries = 0, go = function () {
+      tries += 1;
+      SRV.myId().then(function () { return SRV.shopHandoverInfo(tk); }).then(function (r) {
+        if (!r) { claimDrop(); toast('Ссылка передачи больше не действует. Попросите прислать новую.'); return; }
+        if (r.mine) { claimDrop(); return; }
+        claim = r; claim.token = tk; claimOpen();
+      }, function (e) { if (e && e.noFn) { claimDrop(); return; } if (tries < 400) { window.setTimeout(go, 1500); } });
+    };
+    window.setTimeout(go, 1200);
+  }());
   /* ссылка из QR-кода: открываем страницу заведения сразу на меню */
   (function () {
-    var m = /[?&]m=([A-Za-z0-9-]{6,40})(?:&|$)/.exec(window.location.search), t = /[?&]t=(\d{1,2})(?:&|$)/.exec(window.location.search), want = null;
-    try { if (m) { want = { shop: m[1], t: t ? +t[1] : 0 }; window.sessionStorage.setItem('dine.open', JSON.stringify(want)); var u = new URL(window.location.href); u.searchParams.delete('m'); u.searchParams.delete('t'); window.history.replaceState(null, '', u.pathname + (u.search || '') + u.hash); } else { want = JSON.parse(window.sessionStorage.getItem('dine.open') || 'null'); } } catch (e) { /* адрес не трогаем */ }
+    var m = /[?&]m=([A-Za-z0-9-]{6,40})(?:&|$)/.exec(window.location.search), t = /[?&]t=(\d{1,2})(?:&|$)/.exec(window.location.search), act = /[?&]a=1(?:&|$)/.test(window.location.search), want = null;
+    try { if (m) { want = { shop: m[1], t: t ? +t[1] : 0, a: act ? 1 : 0 }; window.sessionStorage.setItem('dine.open', JSON.stringify(want)); var u = new URL(window.location.href); u.searchParams.delete('m'); u.searchParams.delete('t'); u.searchParams.delete('a'); window.history.replaceState(null, '', u.pathname + (u.search || '') + u.hash); } else { want = JSON.parse(window.sessionStorage.getItem('dine.open') || 'null'); } } catch (e) { /* адрес не трогаем */ }
     if (!want || !SRV || !SRV.shopById || !SRV.available || !SRV.available()) { return; }
     var tries = 0, go = function () {
       tries += 1;
@@ -651,7 +769,9 @@
         if (!s) { toast('Страница заведения не найдена.'); return; }
         if (want.t) { tbl = { shop: s.id, t: want.t }; try { window.sessionStorage.setItem('dine.tbl', JSON.stringify(tbl)); } catch (e2) { /* закрыто */ } }
         if (window.APP_BIZ && window.APP_BIZ.view) { window.APP_BIZ.view(s); }
-      }, function () { if (tries < 40) { window.setTimeout(go, 1500); } });
+        /* ссылка из профиля: сразу открываем запись или бронь, как только страница узнала, что она принимает */
+        if (want.a) { var n3 = 0, act3 = function () { n3 += 1; if (page && page.id === s.id && info) { if (!own) { if (info.appt || info.visit) { openVisit(); } else if (info.book || info.booking) { openBook(); } } return; } if (n3 < 30) { window.setTimeout(act3, 400); } }; window.setTimeout(act3, 600); }
+      }, function () { if (tries < 400) { window.setTimeout(go, 1500); } });
     };
     window.setTimeout(go, 1200);
   }());
@@ -681,7 +801,7 @@
 
   /* ---------- страницу дела открыли ---------- */
   function mount(p, isOwn, real, list, isFood) {
-    page = p; own = !!isOwn; items = list || []; info = null; cart = {}; food = !!isFood; drawBar(); drawBook(); drawEvent(); drawVisit();
+    page = p; own = !!isOwn; items = list || []; info = null; cart = {}; food = !!isFood; drawBar(); drawBook(); drawEvent(); drawVisit(); claimBar();
     var ob = $('bvDineBtn'); if (ob) { ob.hidden = true; }
     if (!OK || !real || !p || !p.id) { return; }
     readCart();
@@ -699,10 +819,10 @@
     mount: mount, ctl: ctl, items: function (list) { items = list || []; prune(); saveCart(); drawBar(); }, mine: openMine, rows: mineRows, shops: shopRows, shop: openShop,
     note: function () { return page && !own && info && info.active ? 'У вас уже есть заказ здесь — он в полосе внизу.' : (can() && tableNo() ? 'Вы за столом ' + tableNo() + '. Выберите блюда — заказ принесут к столу.' : ''); },
     back: function () { if (shopP && !shopP.hidden && !(statS && !statS.hidden) && !(qrS && !qrS.hidden)) { if (shopState.client) { shopState.client = null; shopState.cldirty = true; drawShop(); return true; } if (shopState.sec && shopState.sec !== 'orders') { shopState.sec = 'orders'; drawShop(); return true; } }
-      var a = [qrS, cartS, bookS, evS, vsS, statS, shopP], i; for (i = 0; i < a.length; i += 1) { if (a[i] && !a[i].hidden) { a[i].hidden = true; return true; } } return false; },
+      var a = [claimS, qrS, cartS, bookS, evS, vsS, statS, shopP], i; for (i = 0; i < a.length; i += 1) { if (a[i] && !a[i].hidden) { a[i].hidden = true; return true; } } return false; },
     qr: openQr, table: tableNo,
     /* принимает ли страница заказы по меню: true, false или null, пока не знаем */
     accepting: function () { return page && info ? !!info.accept : null; }, manage: function () { if (page && own) { openShop(page); } },
-    hide: function () { [qrS, cartS, bookS, evS, vsS, statS, shopP].forEach(function (x) { if (x) { x.hidden = true; } }); page = null; drawBar(); drawBook(); drawEvent(); drawVisit(); }
+    hide: function () { [qrS, cartS, bookS, evS, vsS, statS, shopP, claimS].forEach(function (x) { if (x) { x.hidden = true; } }); page = null; drawBar(); drawBook(); drawEvent(); drawVisit(); claimBar(); }
   };
 }());

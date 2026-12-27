@@ -3744,3 +3744,33 @@ html, body { touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; text-siz
 .cdp-nav .cdp-other:disabled { opacity: 0.35; }
 .cdp-nav .cdp-cnt { margin: 0 4px; min-width: 62px; text-align: center; font-size: 13px; color: #CBD5E1; opacity: 1; font-variant-numeric: tabular-nums; }
 .cdp-morepics { grid-column: 1 / -1; min-height: 42px; border-radius: 12px; border: 1px dashed rgba(125,211,252,0.5); background: rgba(56,189,248,0.06); color: #7DD3FC; font: inherit; font-size: 14px; font-weight: 600; }
+
+/* ---------- запись: длительность услуги ---------- */
+.dn-lt .dn-dur { display: block; margin-top: 2px; font-style: normal; font-size: 12.5px; color: #94A3B8; }
+.dn-durs { display: flex; flex-direction: column; gap: 8px; }
+.dn-durrow { display: flex; align-items: center; gap: 10px; } .dn-durrow > span { flex: 1; min-width: 0; font-size: 14.5px; color: #E2E8F0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dn-durrow select { flex: 0 0 168px; height: 42px; padding: 0 8px; border-radius: 12px; border: 1px solid rgba(148,163,184,0.28); background: rgba(15,23,52,0.8); color: #F1F5F9; font: inherit; font-size: 14.5px; color-scheme: dark; }
+.dn-crow time small { display: block; margin-top: 1px; font-size: 11px; font-weight: 600; color: #94A3B8; }
+
+/* ---------- кабинет: ссылка и QR, инструменты ---------- */
+.dn-tool { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 58px; margin: 10px 0 2px; padding: 8px 14px; border-radius: 16px; border: 1px solid rgba(125,211,252,0.35); background: linear-gradient(135deg, rgba(56,189,248,0.12), rgba(99,102,241,0.12)); color: inherit; font: inherit; text-align: left; }
+.dn-tool > i { flex: 0 0 auto; font-style: normal; font-size: 22px; } .dn-tool > span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.dn-tool b { font-size: 15px; color: #F1F5F9; } .dn-tool small { font-size: 12.5px; color: #94A3B8; } .dn-tool em { font-style: normal; font-size: 22px; color: #7DD3FC; }
+.dn-linkbox { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 10px; }
+.dn-linkbox input { width: 100%; height: 46px; padding: 0 12px; border-radius: 12px; border: 1px solid rgba(148,163,184,0.28); background: rgba(15,23,52,0.8); color: #BAE6FD; font: inherit; font-size: 14px; box-sizing: border-box; }
+.dn-how { margin: 0 0 12px; padding-left: 22px; display: flex; flex-direction: column; gap: 5px; font-size: 13.5px; line-height: 1.35; color: #CBD5E1; }
+
+/* ---------- подбор заведения: дата и цена; занятые даты в кабинете ---------- */
+.vf-date { display: flex; align-items: center; gap: 8px; } .vf-date input { flex: 1; min-width: 0; height: 44px; padding: 0 12px; border-radius: 14px; border: 1px solid rgba(251,191,36,0.35); background: rgba(15,23,52,0.8); color: #F1F5F9; font: inherit; font-size: 16px; color-scheme: dark; }
+.vf-t u { align-self: flex-start; text-decoration: none; font-size: 12.5px; font-weight: 700; padding: 3px 9px; border-radius: 10px; }
+.vf-t u.vf-free { background: rgba(52,211,153,0.14); color: #6EE7B7; } .vf-t u.vf-busy { background: rgba(248,113,113,0.16); color: #FCA5A5; }
+.vf-card.busy { opacity: 0.72; } .vf-old { margin: 0 0 8px; font-size: 13px; color: #FCD34D; }
+.dn-busyadd { display: flex; gap: 8px; } .dn-busyadd input { flex: 1; min-width: 0; height: 44px; padding: 0 10px; border-radius: 12px; border: 1px solid rgba(148,163,184,0.28); background: rgba(15,23,52,0.8); color: #F1F5F9; font: inherit; font-size: 16px; color-scheme: dark; }
+.dn-busyadd .me-ok { flex: 0 0 auto; margin: 0; } .dn-hint.warn { color: #FCA5A5; }
+
+/* ---------- передача страницы владельцу ---------- */
+.dn-hand { margin-top: 16px; } .dn-handinfo { font-size: 12.5px !important; }
+.dn-claimcard { display: flex; flex-direction: column; gap: 4px; margin: 4px 0 12px; padding: 16px; border-radius: 18px; border: 1px solid rgba(251,191,36,0.4); background: linear-gradient(150deg, rgba(30,22,8,0.7), rgba(6,10,30,0.85) 60%); }
+.dn-claimcard b { font-size: 21px; color: #FDE68A; overflow-wrap: anywhere; } .dn-claimcard span { font-size: 14px; color: #CBD5E1; }
+.dn-claimbar { position: absolute; left: 12px; right: 12px; top: calc(64px + env(safe-area-inset-top, 0px)); z-index: 7; display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 16px; border-radius: 20px; border: 1px solid rgba(251,191,36,0.5); background: rgba(8,12,34,0.94); box-shadow: 0 12px 40px rgba(0,0,0,0.55); max-width: 596px; margin: 0 auto; }
+.dn-claimbar[hidden] { display: none; } .dn-claimbar span { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; color: #F8FAFC; } .dn-claimbar .pf-main { flex: 0 0 auto; width: auto; margin: 0; padding: 0 16px; min-height: 44px; }

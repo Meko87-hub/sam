@@ -1,0 +1,139 @@
+-- СЭМ: готовая страница для владельца — «скрытая страница» и передача по ссылке.
+-- Зачем: страницу заведения можно подготовить заранее (название, меню, сведения), показать владельцу и передать ему.
+-- 1. Скрытая страница. Пока хозяин не откроет её, страницу не видит никто: её нет в каталоге, в поиске и в подборе.
+--    Видят только хозяин и тот, кто открыл ссылку передачи. Заказы и брони на скрытую страницу не принимаются.
+-- 2. Ссылка передачи. Хозяин получает одноразовую ссылку (живёт 30 дней). Человек открывает её, смотрит страницу
+--    и нажимает «Забрать страницу» — с этой минуты хозяин он: заказы, брони и заявки приходят ему.
+--    Прежний хозяин доступ теряет. Ссылку можно отозвать, пока её не приняли.
+-- 3. Скрытые страницы не входят в «не больше трёх страниц на человека»: их можно держать до 20.
+-- Выполнять после файла 73. Можно запускать повторно.
+
+alter table public.shops add column if not exists draft boolean not null default false;
+
+create table if not exists public.shop_claims (
+  shop uuid primary key references public.shops (id) on delete cascade,
+  token text not null unique check (token ~ '^[a-z0-9]{16,40}$'),
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null default now() + interval '30 days'
+);
+create table if not exists public.shop_claim_seen (
+  shop uuid not null references public.shops (id) on delete cascade,
+  person uuid not null references auth.users (id) on delete cascade,
+  primary key (shop, person)
+);
+alter table public.shop_claims enable row level security;
+alter table public.shop_claim_seen enable row level security;
+revoke all on public.shop_claims, public.shop_claim_seen from anon, authenticated;
+
+-- кто видит скрытую страницу: хозяин и тот, кто открыл действующую ссылку передачи
+create or replace function public.shop_can_see(s uuid, o uuid, d boolean) returns boolean
+language sql stable security definer set search_path = public as $$
+  select not coalesce(d, false) or o = auth.uid() or exists (select 1 from public.shop_claim_seen c where c.shop = s and c.person = auth.uid());
+$$;
+revoke all on function public.shop_can_see(uuid, uuid, boolean) from public, anon;
+grant execute on function public.shop_can_see(uuid, uuid, boolean) to authenticated;
+drop policy if exists shops_read on public.shops;
+create policy shops_read on public.shops for select to authenticated using (public.shop_can_see(id, owner, draft));
+
+-- лимит страниц: три открытых и до двадцати скрытых
+create or replace function public.shops_limit() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if (select count(*) from public.shops where owner = new.owner and not draft) >= 3 then
+    raise exception 'shops_limit' using errcode = 'P0001';
+  end if;
+  return new;
+end $$;
+
+-- Хозяин скрывает страницу (v = true) или открывает её всем (v = false)
+create or replace function public.shop_draft_set(s uuid, v boolean) returns boolean
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); on_ boolean := coalesce(v, false);
+begin
+  if not exists (select 1 from public.shops where id = s and owner = me) then raise exception 'Страница не найдена.'; end if;
+  if on_ then
+    if (select count(*) from public.shops where owner = me and draft and id <> s) >= 20 then raise exception 'Скрытых страниц уже двадцать. Передайте или удалите лишние.'; end if;
+    if exists (select 1 from public.dine_orders where shop = s and status in ('new', 'accepted', 'ready')) then raise exception 'На странице есть незакрытые заказы или брони. Сначала закройте их.'; end if;
+  else
+    if (select count(*) from public.shops where owner = me and not draft and id <> s) >= 3 then raise exception 'Открытых страниц уже три. Скройте или удалите одну из них.'; end if;
+  end if;
+  update public.shops set draft = on_ where id = s;
+  return on_;
+end $$;
+
+-- скрытая страница заказы не принимает
+create or replace function public.dine_draft_check() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if exists (select 1 from public.shops where id = new.shop and draft) then raise exception 'Страница ещё не открыта: заказы и брони она пока не принимает.'; end if;
+  return new;
+end $$;
+drop trigger if exists dine_draft_check on public.dine_orders;
+create trigger dine_draft_check before insert on public.dine_orders for each row execute function public.dine_draft_check();
+
+-- Состояние для хозяина: скрыта ли страница и есть ли действующая ссылка
+create or replace function public.shop_handover_state(s uuid) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare d boolean; c public.shop_claims;
+begin
+  select draft into d from public.shops where id = s and owner = auth.uid();
+  if d is null then raise exception 'Страница не найдена.'; end if;
+  delete from public.shop_claims where shop = s and expires_at < now();
+  select * into c from public.shop_claims where shop = s;
+  return jsonb_build_object('draft', d, 'token', c.token, 'expires', c.expires_at,
+    'seen', (select count(*) from public.shop_claim_seen where shop = s));
+end $$;
+
+-- Хозяин получает ссылку передачи (v = true; прежняя перестаёт работать) или отзывает её (v = false)
+create or replace function public.shop_handover_link(s uuid, v boolean) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare t text;
+begin
+  if not exists (select 1 from public.shops where id = s and owner = auth.uid()) then raise exception 'Страница не найдена.'; end if;
+  delete from public.shop_claims where shop = s;
+  delete from public.shop_claim_seen where shop = s;
+  if coalesce(v, false) then
+    t := substr(md5(random()::text || clock_timestamp()::text || s::text) || md5(random()::text || auth.uid()::text), 1, 24);
+    insert into public.shop_claims (shop, token) values (s, t);
+  end if;
+  return public.shop_handover_state(s);
+end $$;
+
+-- Человек открыл ссылку: что ему передают. С этой минуты он видит страницу, даже если она скрыта.
+create or replace function public.shop_handover_info(t text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); c public.shop_claims; sh public.shops;
+begin
+  if me is null then raise exception 'нужен вход'; end if;
+  select * into c from public.shop_claims where token = lower(btrim(coalesce(t, ''))) and expires_at > now();
+  if c.shop is null then return null; end if;
+  select * into sh from public.shops where id = c.shop;
+  if sh.owner <> me then insert into public.shop_claim_seen (shop, person) values (sh.id, me) on conflict do nothing; end if;
+  return jsonb_build_object('id', sh.id, 'name', sh.name, 'kind', sh.kind, 'city', sh.city, 'area', sh.area,
+    'photo', case when sh.photo ~ '^https?:' then sh.photo else '' end, 'mine', sh.owner = me, 'draft', sh.draft, 'expires', c.expires_at,
+    'full', (select count(*) from public.shops where owner = me and not draft) >= 3);
+end $$;
+
+-- Человек забирает страницу: он становится хозяином, страница открывается всем
+create or replace function public.shop_handover_take(t text) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); c public.shop_claims; sh public.shops;
+begin
+  if me is null then raise exception 'нужен вход'; end if;
+  if not public.is_registered() then raise exception 'Сначала завершите регистрацию: укажите имя и подтвердите почту.'; end if;
+  select * into c from public.shop_claims where token = lower(btrim(coalesce(t, ''))) and expires_at > now() for update;
+  if c.shop is null then raise exception 'Ссылка больше не действует. Попросите прислать новую.'; end if;
+  select * into sh from public.shops where id = c.shop for update;
+  if sh.owner = me then raise exception 'Это уже ваша страница.'; end if;
+  if (select count(*) from public.shops where owner = me and not draft) >= 3 then raise exception 'У вас уже три страницы. Удалите или скройте одну, чтобы забрать эту.'; end if;
+  update public.shops set owner = me, draft = false where id = sh.id;
+  delete from public.shop_claims where shop = sh.id;
+  delete from public.shop_claim_seen where shop = sh.id;
+  delete from public.dine_client where shop = sh.id;   -- личные заметки прежнего хозяина новому не достаются
+  return sh.id;
+end $$;
+
+revoke all on function public.shop_draft_set(uuid, boolean), public.dine_draft_check(), public.shop_handover_state(uuid), public.shop_handover_link(uuid, boolean), public.shop_handover_info(text), public.shop_handover_take(text) from public, anon, authenticated;
+grant execute on function public.shop_draft_set(uuid, boolean), public.shop_handover_state(uuid), public.shop_handover_link(uuid, boolean), public.shop_handover_info(text), public.shop_handover_take(text) to authenticated;
+
+notify pgrst, 'reload schema';

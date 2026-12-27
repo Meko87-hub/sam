@@ -652,7 +652,19 @@
     dineNotify: function (id) { if (make() && id) { ready().then(function () { return client.functions.invoke('notify', { body: { dine: id } }); }).catch(function () {}); } },
     /* «О заведении» (файл 62) */
     shopVenue: function (shop) { return rpcN('shop_venue_get', { s: shop }); },
-    shopVenueFind: function (city, guests, chk, want) { return rpcN('shop_venue_find', { pcity: city || '', pcountry: '', pguests: guests || 0, pchk: chk || 0, pwant: want || {} }); },
+    /* подбор заведения; day — дата события 'ГГГГ-ММ-ДД', max — не дороже за гостя. Без файла 73 работает по-старому, без даты и цены */
+    shopVenueFind: function (city, guests, chk, want, day, max, cur) {
+      var old = function () { return rpcN('shop_venue_find', { pcity: city || '', pcountry: '', pguests: guests || 0, pchk: chk || 0, pwant: want || {} }); };
+      return rpcN('shop_venue_find2', { pcity: city || '', pcountry: '', pguests: guests || 0, pchk: chk || 0, pwant: want || {}, pday: day || null, pmax: max || 0, pcur: cur || 'TMT' }).catch(function (e) { if (e && e.noFn) { return old().then(function (l) { if (l) { l.old = true; } return l; }); } throw e; });
+    },
+    shopBusyList: function (shop) { return rpcN('shop_busy_list', { s: shop }); },
+    shopBusySet: function (shop, day, on) { return rpcN('shop_busy_set', { s: shop, d: day, v: !!on }); },
+    /* скрытая страница и передача владельцу (файл 74) */
+    shopDraftSet: function (shop, on) { return rpcN('shop_draft_set', { s: shop, v: !!on }); },
+    shopHandoverState: function (shop) { return rpcN('shop_handover_state', { s: shop }); },
+    shopHandoverLink: function (shop, on) { return rpcN('shop_handover_link', { s: shop, v: !!on }); },
+    shopHandoverInfo: function (token) { return rpcN('shop_handover_info', { t: token }); },
+    shopHandoverTake: function (token) { return rpcN('shop_handover_take', { t: token }); },
     shopVenueSet: function (shop, d) { return rpcN('shop_venue_set', { s: shop, d: d }); },
     shopMediaUrl: function (path) { return path ? client.storage.from('shops').getPublicUrl(path).data.publicUrl : ''; },
     roomSet: function (id, d) { return rpcN('room_set', { r: id, re: 'reacts' in d ? d.reacts : null, wa: 'write_all' in d ? d.write_all : null, ma: 'media_all' in d ? d.media_all : null, sg: 'sign' in d ? d.sign : null }); },

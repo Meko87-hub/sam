@@ -1,0 +1,69 @@
+-- СЭМ: банкеты — занятые даты и цена на гостя в подборе заведения.
+-- 1. Хозяин зала отмечает в «Бизнес-кабинете» даты, когда зал уже занят (свадьба, банкет).
+--    Гость видит это до заявки: в подборе у заведения стоит пометка «занято на эту дату», а в заявке — предупреждение.
+-- 2. В подборе можно задать дату события и сколько гость готов платить за одного гостя.
+--    Заведения со свободной датой идут первыми. Цена сравнивается только в той же валюте, что указало заведение.
+-- Даты отмечает само заведение — приложение их не проверяет.
+-- Выполнять после файла 72. Можно запускать повторно.
+
+create table if not exists public.shop_busy (
+  shop uuid not null references public.shops (id) on delete cascade,
+  day date not null,
+  primary key (shop, day)
+);
+alter table public.shop_busy enable row level security;
+revoke all on public.shop_busy from anon, authenticated;
+
+-- Хозяин отмечает дату занятой (v = true) или снова свободной (v = false). Возвращает все будущие занятые даты.
+create or replace function public.shop_busy_set(s uuid, d date, v boolean) returns jsonb
+language plpgsql security definer set search_path = public as $$
+begin
+  if not exists (select 1 from public.shops where id = s and owner = auth.uid()) then raise exception 'Страница не найдена.'; end if;
+  if d is null or d < current_date - 1 or d > current_date + 550 then raise exception 'Выберите дату: от сегодня и не дальше чем на полтора года.'; end if;
+  delete from public.shop_busy where shop = s and day < current_date - 1;
+  if coalesce(v, false) then
+    if (select count(*) from public.shop_busy where shop = s) >= 200 then raise exception 'Отмечено слишком много дат: не больше 200.'; end if;
+    insert into public.shop_busy (shop, day) values (s, d) on conflict do nothing;
+  else
+    delete from public.shop_busy where shop = s and day = d;
+  end if;
+  return public.shop_busy_list(s);
+end $$;
+
+-- Занятые даты заведения: видят все, кто вошёл
+create or replace function public.shop_busy_list(s uuid) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(to_char(day, 'YYYY-MM-DD') order by day), '[]'::jsonb) from public.shop_busy where shop = s and day >= current_date - 1;
+$$;
+
+-- Подбор заведения с датой и ценой на гостя. pday — дата события (или null), pmax — не дороже этой цены банкета на гостя (0 — любая), pcur — валюта цены.
+create or replace function public.shop_venue_find2(pcity text, pcountry text, pguests integer, pchk integer, pwant jsonb, pday date, pmax integer, pcur text) returns jsonb
+language sql stable security definer set search_path = public as $$
+  with w as (
+    select public.venue_codes(pwant->'events') ev, public.venue_codes(pwant->'feats') fe, public.venue_codes(pwant->'cuisine') cu, public.venue_codes(pwant->'extra') ex,
+      btrim(coalesce(pcity, '')) ci, btrim(coalesce(pcountry, '')) co, coalesce(pguests, 0) g, coalesce(pchk, 0) ck,
+      coalesce(pmax, 0) mx, upper(coalesce(nullif(btrim(pcur), ''), 'TMT')) cr
+  ), hit as (
+    select s.id, s.name, s.kind, s.city, s.area, s.photo, v, s.created_at,
+      (pday is not null and exists (select 1 from public.shop_busy b where b.shop = s.id and b.day = pday)) busy
+    from public.shop_venue v join public.shops s on s.id = v.shop, w
+    where (w.ci = '' or lower(s.city) = lower(w.ci))
+      and (w.co = '' or coalesce(to_jsonb(s)->>'country', '') = w.co)
+      and not coalesce((to_jsonb(s)->>'draft')::boolean, false)
+      and (w.g = 0 or greatest(v.seats, v.banquet) >= w.g)
+      and (w.ck = 0 or v.chk = w.ck)
+      and (w.mx = 0 or (v.bprice > 0 and v.bprice <= w.mx and v.bcur = w.cr))
+      and v.events @> w.ev and v.feats @> w.fe and v.extra @> w.ex
+      and (coalesce(array_length(w.cu, 1), 0) = 0 or v.cuisine && w.cu)
+    order by busy, greatest(v.seats, v.banquet) desc, s.created_at
+    limit 60
+  )
+  select coalesce(jsonb_agg(jsonb_build_object('id', h.id, 'name', h.name, 'kind', h.kind, 'city', h.city, 'area', h.area,
+    'photo', case when h.photo ~ '^https?:' then h.photo else '' end, 'venue', public.shop_venue_json(h.v), 'busy', h.busy)
+    order by h.busy, greatest((h.v).seats, (h.v).banquet) desc, h.created_at), '[]'::jsonb) from hit h;
+$$;
+
+revoke all on function public.shop_busy_set(uuid, date, boolean), public.shop_busy_list(uuid), public.shop_venue_find2(text, text, integer, integer, jsonb, date, integer, text) from public, anon, authenticated;
+grant execute on function public.shop_busy_set(uuid, date, boolean), public.shop_busy_list(uuid), public.shop_venue_find2(text, text, integer, integer, jsonb, date, integer, text) to authenticated;
+
+notify pgrst, 'reload schema';

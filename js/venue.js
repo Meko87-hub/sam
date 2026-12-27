@@ -104,7 +104,7 @@
   }
   /* ---------- подбор заведения: гости, событие, удобства, кухня ---------- */
   var fp = null, fq = { guests: 0, event: '', need: [], cuisine: [], chk: 0, all: false }, ft = null, fseq = 0, fmore = false, fcu = false;
-  var GUESTS = [0, 10, 30, 50, 100, 200, 300, 500];
+  var GUESTS = [0, 10, 30, 50, 100, 200, 300, 500], PRICES = [0, 150, 250, 400, 600];
   /* «Нужно»: удобства и выезд вместе — так гостю проще */
   var NEED = [['feats', 'parking'], ['feats', 'cabins'], ['feats', 'kidsroom'], ['feats', 'terrace'], ['feats', 'music'], ['feats', 'stage'], ['feats', 'prayer'], ['feats', 'smoking'], ['extra', 'halal'], ['extra', 'outside'], ['extra', 'fieldkitchen'], ['extra', 'officelunch'], ['extra', 'officedinner'], ['extra', 'buffet'], ['extra', 'allday'], ['extra', 'delivery']];
   function anyLabel(code) { var out = ''; Object.keys(SETS).forEach(function (k) { var l = label(k, code); if (l) { out = l; } }); return out; }
@@ -122,13 +122,17 @@
       var box = el('div', 'vf-filters');
       box.appendChild(el('b', 'vf-l', 'Сколько гостей')); box.appendChild(chipRow('vfGuests', 'gold'));
       box.appendChild(el('b', 'vf-l', 'Событие')); box.appendChild(chipRow('vfEvent', 'gold'));
+      box.appendChild(el('b', 'vf-l', 'Дата события'));
+      var dr = el('div', 'vf-date'), di = el('input'); di.type = 'date'; di.id = 'vfDay'; di.setAttribute('aria-label', 'Дата события'); di.addEventListener('input', function () { fq.day = di.value; paintFind(); run(); }); dr.appendChild(di);
+      var dx = el('button', 'vn-chip', 'Любая'); dx.type = 'button'; dx.id = 'vfDayAny'; dx.addEventListener('click', function () { fq.day = ''; paintFind(); run(); }); dr.appendChild(dx); box.appendChild(dr);
+      box.appendChild(el('b', 'vf-l', 'Цена банкета на гостя')); box.appendChild(chipRow('vfPrice', 'gold'));
       box.appendChild(el('b', 'vf-l', 'Что нужно')); box.appendChild(chipRow('vfNeed', 'blue'));
       box.appendChild(el('b', 'vf-l', 'Кухня')); box.appendChild(chipRow('vfCuisine', 'warm'));
       var city = el('button', 'vn-nohall'); city.type = 'button'; city.id = 'vfCity'; city.setAttribute('role', 'switch'); city.appendChild(el('span', '')); city.appendChild(el('i', 'pv-sw')); city.addEventListener('click', function () { fq.all = !fq.all; paintFind(); run(); }); box.appendChild(city);
       body.appendChild(box);
       var res = el('div', 'vf-res'); res.id = 'vfRes'; body.appendChild(res);
     }
-    fq = { guests: 0, event: '', need: [], cuisine: [], chk: 0, all: false }; fmore = false; fcu = false;
+    fq = { guests: 0, event: '', need: [], cuisine: [], chk: 0, all: false, day: '', max: 0 }; fmore = false; fcu = false;
     if (preset) { fq.guests = preset.guests || 0; fq.event = preset.event || ''; fq.need = (preset.need || []).slice(); fq.cuisine = (preset.cuisine || []).slice(); }
     fmore = fq.need.some(function (k) { return NEED.slice(8).some(function (x) { return x[0] + ':' + x[1] === k; }); }); fcu = fq.cuisine.length > 0;
     paintFind(); fp.hidden = false; $('vfBody').scrollTop = 0; run();
@@ -138,6 +142,8 @@
     var g = $('vfGuests'); g.textContent = ''; var list = GUESTS.slice(); if (fq.guests && list.indexOf(fq.guests) < 0) { list.push(fq.guests); list.sort(function (a, b) { return a - b; }); }
     list.forEach(function (n) { chip(g, n ? 'от ' + n : 'Любое', fq.guests === n, function () { fq.guests = n; }, n); });
     var e = $('vfEvent'); e.textContent = ''; chip(e, 'Любое', !fq.event, function () { fq.event = ''; }, ''); SETS.events.list.forEach(function (x) { chip(e, x[1], fq.event === x[0], function () { fq.event = fq.event === x[0] ? '' : x[0]; }, x[0]); });
+    var dd = $('vfDay'), td = new Date(); dd.min = td.getFullYear() + '-' + ('0' + (td.getMonth() + 1)).slice(-2) + '-' + ('0' + td.getDate()).slice(-2); if (dd.value !== fq.day) { dd.value = fq.day; } $('vfDayAny').classList.toggle('on', !fq.day); $('vfDayAny').setAttribute('aria-pressed', fq.day ? 'false' : 'true');
+    var pr = $('vfPrice'); pr.textContent = ''; PRICES.forEach(function (n) { chip(pr, n ? 'до ' + n + ' ман.' : 'Любая', fq.max === n, function () { fq.max = n; }, n); });
     var nd = $('vfNeed'); nd.textContent = ''; (fmore ? NEED : NEED.slice(0, 8)).forEach(function (x) { var key = x[0] + ':' + x[1]; chip(nd, anyLabel(x[1]), fq.need.indexOf(key) >= 0, function () { var i = fq.need.indexOf(key); if (i >= 0) { fq.need.splice(i, 1); } else { fq.need.push(key); } }, x[1]); });
     if (!fmore) { var mb = el('button', 'vn-chip more', 'Ещё: выезд, кейтеринг…'); mb.type = 'button'; mb.id = 'vfMore'; mb.addEventListener('click', function () { fmore = true; paintFind(); }); nd.appendChild(mb); }
     var c = $('vfCuisine'); c.textContent = ''; if (!fcu) { var cb = el('button', 'vn-chip more', 'Любая — выбрать'); cb.type = 'button'; cb.id = 'vfCuMore'; cb.addEventListener('click', function () { fcu = true; paintFind(); }); c.appendChild(cb); } else SETS.cuisine.list.forEach(function (x) { chip(c, x[1], fq.cuisine.indexOf(x[0]) >= 0, function () { var i = fq.cuisine.indexOf(x[0]); if (i >= 0) { fq.cuisine.splice(i, 1); } else { fq.cuisine.push(x[0]); } }, x[0]); });
@@ -147,17 +153,19 @@
     window.clearTimeout(ft); var res = $('vfRes'), seq = (fseq += 1);
     ft = window.setTimeout(function () {
       var want = { events: fq.event ? [fq.event] : [], feats: [], extra: [], cuisine: fq.cuisine.slice() }; fq.need.forEach(function (k) { var p = k.split(':'); want[p[0]].push(p[1]); });
-      SRV.shopVenueFind(fq.all ? '' : myCity(), fq.guests, fq.chk, want).then(function (list) {
+      SRV.shopVenueFind(fq.all ? '' : myCity(), fq.guests, fq.chk, want, fq.day, fq.max, 'TMT').then(function (list) {
         if (seq !== fseq) { return; } res.textContent = ''; list = list || [];
+        if (list.old && (fq.day || fq.max)) { var on0 = el('p', 'vf-old', 'Дата и цена пока не учитываются: нужно обновление базы.'); on0.id = 'vfOld'; res.appendChild(on0); }
         var cnt = el('p', 'vf-count', list.length ? 'Подходит: ' + many(list.length, 'заведение', 'заведения', 'заведений') : ''); cnt.id = 'vfCount'; res.appendChild(cnt);
         var tp = $('vfTop'); tp.textContent = list.length ? 'Подходит: ' + many(list.length, 'заведение', 'заведения', 'заведений') + '  ↓' : 'Ничего не подошло — уберите условие'; tp.classList.toggle('none', !list.length);
         if (!list.length) { var em = el('div', 'ppl-empty'); em.id = 'vfEmpty'; em.appendChild(el('i', '', '🍽')); em.appendChild(document.createTextNode('Таких заведений пока нет. Уберите одно из условий' + (!fq.all && myCity() ? ' или включите поиск во всех городах' : '') + '.')); res.appendChild(em); return; }
         list.forEach(function (s, i) {
-          var v = s.venue || {}, r = el('button', 'vf-card'); r.type = 'button'; r.setAttribute('data-id', s.id); r.style.animationDelay = Math.min(i * 0.04, 0.4) + 's';
+          var v = s.venue || {}, r = el('button', 'vf-card' + (s.busy ? ' busy' : '')); r.type = 'button'; r.setAttribute('data-id', s.id); r.style.animationDelay = Math.min(i * 0.04, 0.4) + 's';
           var pic = el('span', 'vf-pic'); if (s.photo) { var im = el('img'); im.alt = ''; im.loading = 'lazy'; im.src = s.photo; im.onerror = function () { pic.textContent = (s.name || 'З').charAt(0).toUpperCase(); }; pic.appendChild(im); } else { pic.textContent = (s.name || 'З').charAt(0).toUpperCase(); } r.appendChild(pic);
           var t = el('span', 'vf-t'); t.appendChild(el('b', '', s.name)); t.appendChild(el('span', '', [s.city, s.area].filter(Boolean).join(' · ')));
           var facts = []; if (v.seats) { facts.push(num(v.seats) + ' мест'); } if (v.banquet) { facts.push('банкет до ' + num(v.banquet)); } if (v.bprice) { facts.push('от ' + num(v.bprice) + ' ' + cur(v.bcur) + ' на гостя'); } if (v.chk) { facts.push(CHK[v.chk].toLowerCase()); }
           if (facts.length) { t.appendChild(el('strong', '', facts.join(' · '))); }
+          if (fq.day && !list.old) { t.appendChild(el('u', s.busy ? 'vf-busy' : 'vf-free', s.busy ? 'занято на эту дату' : 'дата свободна')); }
           var tags = []; if (fq.event) { tags.push(label('events', fq.event)); } fq.need.forEach(function (k) { tags.push(anyLabel(k.split(':')[1])); }); (v.cuisine || []).slice(0, 2).forEach(function (c2) { var l = label('cuisine', c2); if (l && tags.indexOf(l) < 0) { tags.push(l); } });
           if (tags.length) { var tr = el('span', 'vf-tags'); tags.slice(0, 5).forEach(function (x) { tr.appendChild(el('i', '', x)); }); t.appendChild(tr); }
           r.appendChild(t); r.appendChild(el('em', '', '›'));

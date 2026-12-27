@@ -1767,9 +1767,90 @@ await db.exec(fs.readFileSync('71-biz-cabinet.txt','utf8'));
   ok('история клиента: все его обращения, новые сверху', !ho.error && ho.rows[0].v.length >= 2 && ho.rows[0].v.every(o => o.buyer.id === sh.buyer) && ho.rows[0].v[0].created_at >= ho.rows[0].v[1].created_at, ho.error || '');
 }
 
+// ---- файл 72: длительность услуги
+{
+  const m72 = fs.readFileSync('72-service-duration.txt','utf8').replace(/notify[^;]*;/,'');
+  await db.exec(m72); await db.exec(m72);
+  const free = (await db.query(`select p.id from public.people p where (select count(*) from public.shops s where s.owner = p.id) = 0 and public.is_registered_id(p.id) limit 4`).catch(() => db.query(`select p.id from public.people p where (select count(*) from public.shops s where s.owner = p.id) = 0 limit 4`))).rows.map(r => r.id);
+  const O = free[0], G = free[1], G2 = free[2], G3 = free[3];
+  const S = (await q(O,`insert into public.shops (name, kind, city, mode, items) values ('Салон 72','barber','Ашхабад','place',$1::jsonb) returning id`,[JSON.stringify([{t:'Стрижка',p:'80'},{t:'Окрашивание',p:'300'}])])).rows[0].id;
+  await q(O,`select public.dine_appt_accept($1,true)`,[S]);
+  const TZ = 300, base = new Date(Date.now() + TZ * 60000 + 2 * 864e5), dow = base.getUTCDay();
+  const at = (hh, mm) => new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth(), base.getUTCDate(), hh, mm) - TZ * 60000).toISOString();
+  const ap = (u, w, title) => q(u,`select public.dine_appt($1,$2,'',$3::jsonb) v`,[S,w,JSON.stringify({ title })]);
+  const set = d => q(O,`select public.dine_appt_sched_set($1,$2::jsonb) v`,[S,JSON.stringify(d)]);
+  const sch = { days: [dow], from: '09:00', to: '18:00', step: 60, cap: 1, tz: TZ };
+  ok('длительность: плохие значения не принимаются', /с шагом в полчаса/.test((await set({ ...sch, dur: { 'Стрижка': 45 } })).error || '') && /не помещается в рабочие часы/.test((await set({ ...sch, to: '12:00', dur: { 'Окрашивание': 240 } })).error || ''));
+  const sc = await set({ ...sch, dur: { ' Стрижка ': 30, 'Окрашивание': 120, '': 60 } });
+  ok('длительность: записана по названиям услуг', !sc.error && sc.rows[0].v.dur['Стрижка'] === 30 && sc.rows[0].v.dur['Окрашивание'] === 120 && Object.keys(sc.rows[0].v.dur).length === 2, sc.error || JSON.stringify(sc.rows[0].v));
+  const a1 = await ap(G, at(10, 0), 'Окрашивание');
+  ok('окрашивание на 10:00 записано, длительность 120 минут', !a1.error && a1.rows[0].v.ev.dur === 120, a1.error || '');
+  ok('на 10:30 и 11:30 — занято (идёт окрашивание); на 9:30 часовая услуга не встаёт', /уже заняли/.test((await ap(G2, at(10, 30), 'Стрижка')).error || '') && /уже заняли/.test((await ap(G2, at(11, 30), 'Стрижка')).error || '') && /уже заняли/.test((await ap(G2, at(9, 30), 'Другое')).error || ''));
+  const a2 = await ap(G2, at(9, 30), 'Стрижка');
+  ok('получасовая стрижка на 9:30 — встаёт впритык перед окрашиванием', !a2.error && a2.rows[0].v.ev.dur === 30, a2.error || '');
+  ok('в 12:00 мастер свободен; длинная услуга на 17:00 не успеет до конца дня', !(await ap(G3, at(12, 0), 'Стрижка')).error && /не успеет закончиться/.test((await ap(O === G ? G2 : (await db.query(`select id from public.people where id not in ($1,$2,$3,$4) limit 1`,[O,G,G2,G3])).rows[0].id, at(17, 0), 'Окрашивание')).error || ''));
+  const sl = (await q(G,`select public.dine_appt_slots($1) v`,[S])).rows[0].v;
+  ok('в сведениях у занятого времени есть длительность', sl.busy.length === 3 && sl.busy.find(x => new Date(x.at).toISOString() === at(10, 0)).dur === 120 && sl.busy.find(x => new Date(x.at).toISOString() === at(9, 30)).dur === 30, JSON.stringify(sl.busy));
+  await q(O,`delete from public.shops where id=$1`,[S]);
+}
+
+// ---- файл 73: занятые даты и цена на гостя в подборе
+{
+  const m73 = fs.readFileSync('73-banquet-date-price.txt','utf8').replace(/notify[^;]*;/,'');
+  await db.exec(m73); await db.exec(m73);
+  const free = (await db.query(`select p.id from public.people p where (select count(*) from public.shops s where s.owner = p.id) = 0 limit 3`)).rows.map(r => r.id);
+  const O = free[0], O2 = free[1], G = free[2];
+  const mk = async (o, name, bp) => { const s = (await q(o,`insert into public.shops (name, kind, city) values ($1,'restaurant','Город73') returning id`,[name])).rows[0].id; await q(o,`select public.shop_venue_set($1,$2::jsonb)`,[s,JSON.stringify({ seats: 300, banquet: 300, events: ['wedding'], bprice: bp, bcur: 'TMT' })]); return s; };
+  const A = await mk(O, 'Зал А', 200), B = await mk(O2, 'Зал Б', 350);
+  const day = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10);
+  const find = async (d, mx, cur) => (await q(G,`select public.shop_venue_find2('Город73','',100,0,$1::jsonb,$2::date,$3,$4) v`,[JSON.stringify({ events: ['wedding'] }), d, mx, cur])).rows[0].v;
+  ok('занятая дата: отмечает только хозяин; дата из прошлого не проходит', /не найдена/.test((await q(G,`select public.shop_busy_set($1,$2::date,true)`,[A,day])).error || '') && /Выберите дату/.test((await q(O,`select public.shop_busy_set($1,'2020-01-01'::date,true)`,[A])).error || ''));
+  const bs = await q(O,`select public.shop_busy_set($1,$2::date,true) v`,[A,day]);
+  ok('дата отмечена занятой; список видят все', !bs.error && bs.rows[0].v.includes(day) && (await q(G,`select public.shop_busy_list($1) v`,[A])).rows[0].v.includes(day), bs.error || '');
+  const r1 = await find(day, 0, 'TMT');
+  ok('подбор с датой: оба зала, свободный первым, у занятого пометка', r1.length === 2 && r1[0].id === B && r1[0].busy === false && r1[1].id === A && r1[1].busy === true, JSON.stringify(r1.map(x => [x.name, x.busy])));
+  const r2 = await find(null, 250, 'TMT');
+  ok('подбор с ценой: до 250 на гостя — только зал А; без даты пометки нет', r2.length === 1 && r2[0].id === A && r2[0].busy === false);
+  ok('цена в другой валюте не сравнивается', (await find(null, 250, 'USD')).length === 0);
+  await q(O,`select public.shop_busy_set($1,$2::date,false)`,[A,day]);
+  ok('дату можно снова освободить', (await find(day, 0, 'TMT')).every(x => x.busy === false));
+  await q(O,`delete from public.shops where id=$1`,[A]); await q(O2,`delete from public.shops where id=$1`,[B]);
+}
+
+// ---- файл 74: скрытая страница и передача владельцу
+{
+  const m74 = fs.readFileSync('74-page-handover.txt','utf8').replace(/notify[^;]*;/,'');
+  await db.exec(m74); await db.exec(m74);
+  const free = []; for (const r of (await db.query(`select p.id from public.people p where (select count(*) from public.shops s where s.owner = p.id) = 0 limit 30`)).rows) { if ((await q(r.id,`select public.is_registered() v`)).rows[0].v) { free.push(r.id); } if (free.length === 3) break; }
+  const O = free[0], N = free[1], X = free[2];
+  const S = (await q(O,`insert into public.shops (name, kind, city) values ('Кафе 74','cafe','Ашхабад') returning id`)).rows[0].id;
+  await q(O,`select public.dine_book_accept($1,true)`,[S]);
+  const sees = async u => (await q(u,`select id from public.shops where id=$1`,[S])).rows.length === 1;
+  ok('скрыть страницу может только хозяин', /не найдена/.test((await q(N,`select public.shop_draft_set($1,true)`,[S])).error || '') && (await q(O,`select public.shop_draft_set($1,true) v`,[S])).rows[0].v === true);
+  ok('скрытую страницу видит только хозяин', await sees(O) && !(await sees(N)) && !(await sees(X)));
+  const when = new Date(Date.now() + 26 * 3600e3).toISOString();
+  ok('скрытая страница брони не принимает', /ещё не открыта/.test((await q(N,`select public.dine_book($1,$2,2,'','') v`,[S, when])).error || ''));
+  ok('скрытые страницы не входят в лимит трёх', await (async () => { const ids = []; for (let i = 0; i < 3; i++) { const r = await q(O,`insert into public.shops (name, kind, city) values ($1,'cafe','Ашхабад') returning id`,['Лимит ' + i]); if (r.error) return false; ids.push(r.rows[0].id); } const r4 = await q(O,`insert into public.shops (name, kind, city) values ('Лимит 4','cafe','Ашхабад') returning id`); const back = await q(O,`select public.shop_draft_set($1,false)`,[S]); for (const i of ids) await q(O,`delete from public.shops where id=$1`,[i]); return /shops_limit/.test(r4.error || '') && /уже три/.test(back.error || ''); })());
+  ok('ссылку делает только хозяин', /не найдена/.test((await q(N,`select public.shop_handover_link($1,true)`,[S])).error || ''));
+  const st = (await q(O,`select public.shop_handover_link($1,true) v`,[S])).rows[0].v;
+  ok('ссылка передачи создана', st.draft === true && /^[a-z0-9]{24}$/.test(st.token) && Number(st.seen) === 0, JSON.stringify(st));
+  ok('неверная ссылка — пусто', (await q(N,`select public.shop_handover_info('abcdefabcdefabcdefabcdef') v`)).rows[0].v === null);
+  const inf = (await q(N,`select public.shop_handover_info($1) v`,[st.token])).rows[0].v;
+  ok('по ссылке видно, что передают; после этого страница открывается только ему', inf.name === 'Кафе 74' && inf.mine === false && inf.full === false && await sees(N) && !(await sees(X)), JSON.stringify(inf));
+  const st2 = (await q(O,`select public.shop_handover_link($1,true) v`,[S])).rows[0].v;
+  ok('новая ссылка отменяет прежнюю и её просмотр', st2.token !== st.token && !(await sees(N)) && /не действует/.test((await q(N,`select public.shop_handover_take($1)`,[st.token])).error || ''));
+  ok('хозяин не может забрать сам у себя', /уже ваша/.test((await q(O,`select public.shop_handover_take($1)`,[st2.token])).error || ''));
+  const tk = await q(N,`select public.shop_handover_take($1) v`,[st2.token]);
+  ok('страница передана: новый хозяин, открыта всем, ссылка погашена', !tk.error && tk.rows[0].v === S && (await db.query(`select owner, draft from public.shops where id=$1`,[S])).rows[0].owner === N && (await db.query(`select draft from public.shops where id=$1`,[S])).rows[0].draft === false && await sees(X) && /не действует/.test((await q(X,`select public.shop_handover_take($1)`,[st2.token])).error || ''), tk.error || '');
+  ok('прежний хозяин доступа не имеет, новый — управляет', /не найдена/.test((await q(O,`select public.shop_handover_state($1)`,[S])).error || '') && (await q(N,`select public.shop_handover_state($1) v`,[S])).rows[0].v.token === null && (await q(N,`select public.dine_list($1) v`,[S])).error === undefined);
+  ok('после передачи бронь снова принимается', !(await q(X,`select public.dine_book($1,$2,2,'','') v`,[S, when])).error);
+  ok('подбор заведений скрытые страницы не показывает', await (async () => { await q(N,`select public.shop_venue_set($1,$2::jsonb)`,[S,JSON.stringify({ seats: 50, events: ['wedding'] })]); const f = async () => (await q(X,`select public.shop_venue_find2('','',0,0,'{}'::jsonb,null,0,'TMT') v`)).rows[0].v.some(x => x.id === S); const a = await f(); await db.query(`update public.dine_orders set status='done' where shop=$1`,[S]); const h = await q(N,`select public.shop_draft_set($1,true)`,[S]); const b = await f(); return a && !h.error && !b; })());
+  await q(N,`delete from public.shops where id=$1`,[S]);
+}
+
 const chkSql = fs.readFileSync('00-check.txt','utf8');
 const c1 = (await db.query(chkSql)).rows;
-ok('проверка: 71 файлов, все выполнены', c1.length === 71 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
+ok('проверка: 74 файла, все выполнены', c1.length === 74 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
 await db.exec(`drop function public.terms_mine(); drop function public.wallet_me(); drop function public.wallet_move(uuid,numeric,text,text); drop function public.topup_request(numeric,text); drop function public.topup_cancel(bigint); drop function public.topup_paid(bigint,boolean); drop function public.boost_pay_wallet(uuid); drop function public.wallet_total(); drop table public.topups, public.wallet_tx, public.wallets cascade;`);
 const c2 = (await db.query(chkSql)).rows;
 ok('проверка видит пропуски: 21 не полностью, 20 не выполнен', c2.find(r => r['файл'] === 'файл 21')['итог'].startsWith('⚠️') && c2.find(r => r['файл'] === 'файл 21')['чего не хватает'] === 'terms_mine' && c2.find(r => r['файл'] === 'файл 20')['итог'].startsWith('❌'), JSON.stringify(c2.slice(-2)));
