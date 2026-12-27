@@ -392,17 +392,22 @@
     return SRV.dineMine().then(function (list) { var any = false, out = (list || []).map(function (o) { var r = mineRow(o); any = any || !!LIVE[o.status]; return { at: o.created_at, live: !!LIVE[o.status], kind: isT(o) || isE(o) || isV(o) ? 'book' : 'food', node: r }; }); if (any) { watch(); } return out; }, function () { return []; });
   }
   /* входящие по моим страницам дела: строка на страницу, с числом новых */
+  function LIVE_NEW(o) { return o.status === 'new'; }
   function shopRows() {
-    var pgs = window.APP_BIZ && window.APP_BIZ.pages ? window.APP_BIZ.pages().filter(function (p) { return p.id; }) : []; if (!OK || !pgs.length) { return Promise.resolve([]); }
-    return (SRV.dineBadge ? SRV.dineBadge().then(function (d) { return (d && d.shops) || []; }, function () { return []; }) : Promise.resolve([])).then(function (sh) {
-      return pgs.map(function (p) { var n = 0; sh.forEach(function (s) { if (s.shop === p.id) { n = Number(s.fresh) || 0; } });
-        var r = el('button', 'dn-row' + (n ? ' live' : '')); r.type = 'button'; r.setAttribute('data-shop', p.id); var ic = el('i', 'dn-row-i', '🏪'); ic.setAttribute('aria-hidden', 'true'); r.appendChild(ic);
-        var t = el('span', 'dn-row-t'); t.appendChild(el('b', '', p.name || 'Страница дела')); t.appendChild(el('span', '', 'Заказы, брони и записи по странице')); r.appendChild(t);
-        r.appendChild(el('em', 'dn-badge', n ? many(n, 'новый', 'новых', 'новых') : 'открыть')); r.addEventListener('click', function () { openShop(p); }); return { fresh: n, node: r }; });
+    var pgs = window.APP_BIZ && window.APP_BIZ.pages ? window.APP_BIZ.pages().filter(function (p) { return p.id; }) : []; if (!OK) { return Promise.resolve([]); }
+    /* свои страницы и страницы, где человек — сотрудник: у тех и других отсюда открывается «Пульт заказов» */
+    var staff = SRV.myStaffShops ? SRV.myStaffShops().then(function (l) { return l || []; }, function () { return []; }) : Promise.resolve([]);
+    return staff.then(function (st) {
+      if (!pgs.length && !st.length) { return []; }
+      return (SRV.dineBadge ? SRV.dineBadge().then(function (d) { return (d && d.shops) || []; }, function () { return []; }) : Promise.resolve([])).then(function (sh) {
+        var mk = function (p, isStaff, n0) { var n = n0 || 0; sh.forEach(function (s) { if (s.shop === p.id) { n = Number(s.fresh) || 0; } });
+          var r = el('button', 'dn-row' + (n ? ' live' : '')); r.type = 'button'; r.setAttribute('data-shop', p.id); var ic = el('i', 'dn-row-i', isStaff ? '🎧' : '🏪'); ic.setAttribute('aria-hidden', 'true'); r.appendChild(ic);
+          var t = el('span', 'dn-row-t'); t.appendChild(el('b', '', p.name || 'Страница дела')); t.appendChild(el('span', '', isStaff ? 'Вы сотрудник · Пульт заказов' : 'Пульт заказов: заказы, брони и записи')); r.appendChild(t);
+          r.appendChild(el('em', 'dn-badge', n ? many(n, 'новый', 'новых', 'новых') : 'открыть')); r.addEventListener('click', function () { openShop(p); }); return { fresh: n, node: r }; };
+        return pgs.map(function (p) { return mk(p, false); }).concat(st.filter(function (s) { return !pgs.some(function (p) { return p.id === s.id; }); }).map(function (s) { return mk({ id: s.id, name: s.name, kind: s.kind, items: [] }, true, Number(s.fresh) || 0); }));
+      });
     });
   }
-
-  /* ---------- заведение: страница заказов ---------- */
   var REASONS = ['Не успеем к этому времени', 'Блюдо закончилось', 'Мы закрыты', 'Нет свободных мест'];
   function openShop(p, view) { if (!OK || !p) { return; } if (!shopP) { shopP = fullPage('dnShop', 'Заказы'); } shopState = { shop: p, view: view === 'set' ? 'set' : 'pult', tab: 'new', data: null, decl: null, sched: undefined, sd: null, sec: 'orders', client: null, ids: null }; shopP._body.textContent = ''; shopP._body.appendChild(el('p', 'ppl-wait', 'Загружаю…')); shopP.hidden = false; hideAlert(); loadShop(); watch(); }
   /* короткий двойной сигнал о новом заказе. Звук разрешён после первого касания экрана — на пульте оно всегда было */
@@ -424,7 +429,7 @@
     if (V) { var pl = el('p', 'dn-zone-line'); pl.appendChild(el('i', 'dn-zone', o.ev && o.ev.outside ? 'Выезд: ' + (o.ev.addr || '') : 'Клиент придёт сам')); if (o.ev && Number(o.ev.price)) { pl.appendChild(el('i', 'dn-zone gold', 'от ' + num(Number(o.ev.price)) + ' ' + cur(o.ev.cur))); } }
     else if (E) { pl = el('p', 'dn-zone-line'); pl.appendChild(el('i', 'dn-zone', o.ev && o.ev.outside ? 'Выезд: ' + (o.ev.addr || '') : 'В заведении')); if (o.ev && o.ev.budget) { pl.appendChild(document.createTextNode(' ')); pl.appendChild(el('i', 'dn-zone gold', 'до ' + num(o.ev.budget) + ' ' + cur(o.ev.cur) + ' на гостя')); } }
     c.appendChild(el('p', 'dn-when' + (T ? ' big' : ''), T ? 'На ' + whenText(o) : (o.want_at ? 'Нужен ' + whenText(o) : 'Нужен как можно скорее') + ' · заказан в ' + hm(o.created_at)));
-    var by = el('button', 'dn-by'); by.type = 'button'; by.appendChild(el('b', '', o.buyer.name)); var bd = Number(o.buyer.done), bn = Number(o.buyer.noshow); var bc = Number(o.buyer.cancel) || 0; by.appendChild(el('span', bn || bc >= 3 ? 'warn' : '', bd || bn || bc ? 'выполнено: ' + bd + (bc ? ' · отмен: ' + bc : '') + (bn ? ' · не пришёл: ' + bn : '') : 'первый заказ в приложении')); if (o.buyer.blocked) { by.appendChild(el('i', 'dn-blk', 'не принимаем')); }
+    var by = el('button', 'dn-by'); by.type = 'button'; by.appendChild(el('b', '', o.buyer.name)); var bd = Number(o.buyer.done), bn = Number(o.buyer.noshow); var bc = Number(o.buyer.cancel) || 0; by.appendChild(el('span', bn || bc >= 3 ? 'warn' : '', bd || bn || bc ? 'выполнено: ' + bd + (bc ? ' · отмен: ' + bc : '') + (bn ? ' · не пришёл: ' + bn : '') : 'первый заказ в приложении')); if (o.buyer.blocked) { by.appendChild(el('i', 'dn-blk', 'не принимаем')); } if (o.buyer.by && !LIVE_NEW(o)) { by.appendChild(el('small', 'dn-byname', 'Ответил: ' + o.buyer.by)); }
     by.addEventListener('click', function () { if (window.APP_ME && window.APP_ME.show && o.buyer.handle) { shopP.hidden = true; if (window.APP_BIZ) { window.APP_BIZ.hide(); } window.APP_ME.show({ id: o.buyer.id, name: o.buyer.name, handle: o.buyer.handle }); } }); c.appendChild(by);
     var box = el('div', 'dn-lines flat'); box.hidden = T; o.lines.forEach(function (l) { var r = el('div', 'dn-line'); r.appendChild(el('span', 'dn-q', l.qty + ' ×')); var t = el('span', 'dn-lt'); t.appendChild(el('b', '', l.title)); if (l.portion) { t.appendChild(el('span', '', l.portion)); } r.appendChild(t); if (l.price) { r.appendChild(el('strong', '', num(l.price * l.qty) + ' ' + cur(l.cur))); } box.appendChild(r); }); c.appendChild(box);
     var tt = el('div', 'dn-total'); tt.hidden = T; tt.appendChild(el('span', '', 'Итого')); tt.appendChild(el('strong', '', total(o.lines) || '—')); c.appendChild(tt);

@@ -1867,9 +1867,40 @@ await db.exec(fs.readFileSync('71-biz-cabinet.txt','utf8'));
   await q(O,`delete from public.shops where id=$1`,[S]);
 }
 
+// ---- файл 76: сотрудники страницы
+{
+  const m76 = fs.readFileSync('76-shop-staff.txt','utf8').replace(/notify[^;]*;/,'');
+  await db.exec(m76); await db.exec(m76);
+  const free = []; for (const r of (await db.query(`select p.id, p.handle from public.people p where (select count(*) from public.shops s where s.owner = p.id) = 0 and coalesce(p.handle,'') <> '' limit 40`)).rows) { if ((await q(r.id,`select public.is_registered() v`)).rows[0].v) { free.push(r); } if (free.length === 4) break; }
+  const O = free[0].id, W = free[1].id, WH = free[1].handle, G = free[2].id, X = free[3].id;
+  const S = (await q(O,`insert into public.shops (name, kind, city) values ('Кафе 76','cafe','Ашхабад') returning id`)).rows[0].id;
+  await q(O,`select public.dine_book_accept($1,true)`,[S]);
+  const when = new Date(Date.now() + 26 * 3600e3).toISOString();
+  const bk = await q(G,`select public.dine_book($1,$2,2,'','') v`,[S, when]); const oid = bk.rows[0].v.id;
+  ok('посторонний заказов страницы не видит', /не найдена/.test((await q(W,`select public.dine_list($1)`,[S])).error || ''));
+  ok('сотрудника добавляет только хозяин; неизвестное @имя и сам себя — нельзя', /не найдена/.test((await q(W,`select public.shop_staff_add($1,$2)`,[S,WH])).error || '') && /такого|таким/.test((await q(O,`select public.shop_staff_add($1,'net_takogo_imeni_76')`,[S])).error || '') && /хозяин/.test((await q(O,`select public.shop_staff_add($1,$2)`,[S,free[0].handle])).error || ''));
+  const ad = await q(O,`select public.shop_staff_add($1,$2) v`,[S,'@' + WH.toUpperCase()]);
+  ok('сотрудник добавлен по @имени', !ad.error && ad.rows[0].v.length === 1 && ad.rows[0].v[0].id === W, ad.error || '');
+  const ms = (await q(W,`select public.my_staff_shops() v`)).rows[0].v;
+  ok('сотрудник видит страницу среди своих рабочих, с числом новых', ms.length === 1 && ms[0].id === S && Number(ms[0].fresh) === 1 && (await q(X,`select public.my_staff_shops() v`)).rows[0].v.length === 0);
+  const ls = await q(W,`select public.dine_list($1) v`,[S]);
+  ok('сотрудник видит заказы и значок новых', !ls.error && ls.rows[0].v.list.length === 1 && (await q(W,`select public.dine_badge() v`)).rows[0].v.shops.some(x => x.shop === S));
+  const ac = await q(W,`select public.dine_set($1,'accepted','') v`,[oid]);
+  ok('сотрудник принимает бронь; записано, кто ответил', !ac.error && ac.rows[0].v.status === 'accepted' && (await q(O,`select public.dine_list($1) v`,[S])).rows[0].v.list[0].by === free[1].name || (await db.query(`select by from public.dine_orders where id=$1`,[oid])).rows[0].by === W, ac.error || '');
+  ok('сотрудник ведёт клиентов и занятые даты', !(await q(W,`select public.dine_clients($1,'',0) v`,[S])).error && !(await q(W,`select public.dine_client_set($1,$2,'Постоянный гость',true) v`,[S,G])).error && !(await q(W,`select public.shop_busy_set($1,$2::date,true) v`,[S,new Date(Date.now()+9*864e5).toISOString().slice(0,10)])).error);
+  ok('сотрудник НЕ может: выключить приём, менять зоны, удалить или изменить страницу, звать сотрудников, передать страницу', /не найдена/.test((await q(W,`select public.dine_book_accept($1,false)`,[S])).error || '') && /не найдена/.test((await q(W,`select public.dine_zones_set($1,array['A'])`,[S])).error || '') && (await q(W,`delete from public.shops where id=$1 returning id`,[S])).rows.length === 0 && (await q(W,`update public.shops set name='Взлом' where id=$1 returning id`,[S])).rows.length === 0 && /не найдена/.test((await q(W,`select public.shop_staff_list($1)`,[S])).error || '') && /не найдена/.test((await q(W,`select public.shop_handover_link($1,true)`,[S])).error || ''));
+  ok('чужого сотрудника убрать нельзя; хозяин убирает — доступ пропадает сразу', /не найдена/.test((await q(X,`select public.shop_staff_del($1,$2)`,[S,W])).error || '') && !(await q(O,`select public.shop_staff_del($1,$2)`,[S,W])).error && /не найдена/.test((await q(W,`select public.dine_list($1)`,[S])).error || '') && (await q(W,`select public.my_staff_shops() v`)).rows[0].v.length === 0);
+  await q(O,`select public.shop_staff_add($1,$2)`,[S,WH]);
+  ok('сотрудник может уйти сам', !(await q(W,`select public.shop_staff_del($1,$2)`,[S,W])).error && (await q(O,`select public.shop_staff_list($1) v`,[S])).rows[0].v.length === 0);
+  await q(O,`select public.shop_staff_add($1,$2)`,[S,WH]); await db.query(`update public.dine_orders set status='done' where shop=$1`,[S]);
+  const tk = (await q(O,`select public.shop_handover_link($1,true) v`,[S])).rows[0].v.token; await q(X,`select public.shop_handover_info($1)`,[tk]); const tr = await q(X,`select public.shop_handover_take($1) v`,[tk]);
+  ok('при передаче страницы сотрудники прежнего хозяина убираются', !tr.error && (await db.query(`select count(*)::int n from public.shop_staff where shop=$1`,[S])).rows[0].n === 0, tr.error || '');
+  await q(X,`delete from public.shops where id=$1`,[S]);
+}
+
 const chkSql = fs.readFileSync('00-check.txt','utf8');
 const c1 = (await db.query(chkSql)).rows;
-ok('проверка: 75 файлов, все выполнены', c1.length === 75 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
+ok('проверка: 76 файлов, все выполнены', c1.length === 76 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
 await db.exec(`drop function public.terms_mine(); drop function public.wallet_me(); drop function public.wallet_move(uuid,numeric,text,text); drop function public.topup_request(numeric,text); drop function public.topup_cancel(bigint); drop function public.topup_paid(bigint,boolean); drop function public.boost_pay_wallet(uuid); drop function public.wallet_total(); drop table public.topups, public.wallet_tx, public.wallets cascade;`);
 const c2 = (await db.query(chkSql)).rows;
 ok('проверка видит пропуски: 21 не полностью, 20 не выполнен', c2.find(r => r['файл'] === 'файл 21')['итог'].startsWith('⚠️') && c2.find(r => r['файл'] === 'файл 21')['чего не хватает'] === 'terms_mine' && c2.find(r => r['файл'] === 'файл 20')['итог'].startsWith('❌'), JSON.stringify(c2.slice(-2)));

@@ -1,0 +1,247 @@
+-- СЭМ: сотрудники страницы дела.
+-- Хозяин добавляет сотрудника по его @имени. Сотрудник входит под своим аккаунтом — пароль хозяина никому не нужен.
+-- Сотрудник работает на «Пульте заказов»: видит заказы, брони, заявки и записи, принимает их и отклоняет,
+-- отмечает «выдан» и «не пришёл», ведёт список клиентов и заметки, отмечает занятые даты зала.
+-- Сотрудник НЕ может: менять и удалять страницу, включать и выключать приём, менять расписание и зоны,
+-- передавать страницу, добавлять и убирать сотрудников. Хозяин убирает сотрудника одним касанием — доступ пропадает сразу.
+-- В заказе записывается, кто на него ответил.
+-- Выполнять после файла 75. Можно запускать повторно.
+
+create table if not exists public.shop_staff (
+  shop uuid not null references public.shops (id) on delete cascade,
+  person uuid not null references auth.users (id) on delete cascade,
+  added_at timestamptz not null default now(),
+  primary key (shop, person)
+);
+create index if not exists shop_staff_person on public.shop_staff (person);
+alter table public.shop_staff enable row level security;
+revoke all on public.shop_staff from anon, authenticated;
+
+alter table public.dine_orders add column if not exists by uuid;
+
+-- может ли человек работать с заказами страницы: хозяин или сотрудник
+create or replace function public.shop_can(sid uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.shops x where x.id = sid and (x.owner = auth.uid()
+    or exists (select 1 from public.shop_staff t where t.shop = sid and t.person = auth.uid())));
+$$;
+
+-- кто ответил на заказ: записывается само, когда статус меняет не гость
+create or replace function public.dine_by_mark() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.status is distinct from old.status and auth.uid() is not null and auth.uid() <> new.buyer then new.by := auth.uid(); end if;
+  return new;
+end $$;
+drop trigger if exists dine_by_mark on public.dine_orders;
+create trigger dine_by_mark before update on public.dine_orders for each row execute function public.dine_by_mark();
+
+-- Сотрудники страницы: видит хозяин
+create or replace function public.shop_staff_list(s uuid) returns jsonb
+language plpgsql security definer set search_path = public as $$
+begin
+  if not exists (select 1 from public.shops where id = s and owner = auth.uid()) then raise exception 'Страница не найдена.'; end if;
+  return coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'handle', p.handle,
+      'photo', case when p.photo ~ '^https?:' then p.photo else '' end, 'added', t.added_at) order by t.added_at)
+    from public.shop_staff t join public.people p on p.id = t.person where t.shop = s), '[]'::jsonb);
+end $$;
+
+-- Хозяин добавляет сотрудника по @имени
+create or replace function public.shop_staff_add(s uuid, h text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); v text := lower(regexp_replace(btrim(coalesce(h, '')), '^@', '')); pid uuid;
+begin
+  if not exists (select 1 from public.shops where id = s and owner = me) then raise exception 'Страница не найдена.'; end if;
+  if v = '' then raise exception 'Напишите @имя сотрудника.'; end if;
+  select id into pid from public.people where lower(handle) = v;
+  if pid is null then raise exception 'Человека с таким @именем нет. Проверьте, как оно написано у него в профиле.'; end if;
+  if pid = me then raise exception 'Вы хозяин страницы: добавлять себя не нужно.'; end if;
+  if (select count(*) from public.shop_staff where shop = s) >= 10 then raise exception 'Сотрудников уже десять. Сначала уберите лишнего.'; end if;
+  insert into public.shop_staff (shop, person) values (s, pid) on conflict do nothing;
+  return public.shop_staff_list(s);
+end $$;
+
+-- Хозяин убирает сотрудника; сотрудник может уйти сам (p — он сам)
+create or replace function public.shop_staff_del(s uuid, p uuid) returns boolean
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid();
+begin
+  if not (exists (select 1 from public.shops where id = s and owner = me) or p = me) then raise exception 'Страница не найдена.'; end if;
+  delete from public.shop_staff where shop = s and person = p;
+  return true;
+end $$;
+
+-- Страницы, где я сотрудник
+create or replace function public.my_staff_shops() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'name', x.name, 'kind', x.kind, 'city', x.city,
+      'photo', case when x.photo ~ '^https?:' then x.photo else '' end,
+      'fresh', (select count(*) from public.dine_orders o where o.shop = x.id and o.status = 'new')) order by t.added_at), '[]'::jsonb)
+  from public.shop_staff t join public.shops x on x.id = t.shop where t.person = auth.uid();
+$$;
+
+-- новому хозяину сотрудники прежнего не достаются
+create or replace function public.shop_staff_owner_change() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.owner is distinct from old.owner then delete from public.shop_staff where shop = new.id; end if;
+  return new;
+end $$;
+drop trigger if exists shop_staff_owner_change on public.shops;
+create trigger shop_staff_owner_change after update of owner on public.shops for each row execute function public.shop_staff_owner_change();
+
+-- ===== Работа с заказами: то же, что было, но вместо «хозяин» — «хозяин или сотрудник» =====
+
+-- dine_list (было в файле 65): хозяин или сотрудник
+create or replace function public.dine_list(s uuid) returns jsonb
+language plpgsql security definer set search_path = public as $$
+begin
+  if not exists (select 1 from public.shops where id = s and public.shop_can(id)) then raise exception 'Страница не найдена.'; end if;
+  perform public.dine_tick();
+  return jsonb_build_object('accept', coalesce((select accept from public.dine_cfg where shop = s), false), 'book', coalesce((select book from public.dine_cfg where shop = s), false),
+    'evt', coalesce((select evt from public.dine_cfg where shop = s), false), 'appt', coalesce((select appt from public.dine_cfg where shop = s), false),
+    'zones', coalesce((select to_jsonb(zones) from public.dine_cfg where shop = s), '[]'::jsonb),
+    'list', coalesce((select jsonb_agg(public.dine_json(o, true) order by o.id desc) from (
+      (select * from public.dine_orders where shop = s and status in ('new', 'accepted', 'ready') order by id desc limit 100)
+      union all (select * from public.dine_orders where shop = s and status not in ('new', 'accepted', 'ready') order by id desc limit 40)) o), '[]'::jsonb));
+end $$;
+
+-- dine_clients (было в файле 71): хозяин или сотрудник
+create or replace function public.dine_clients(s uuid, q text default '', off integer default 0) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare t text := lower(btrim(coalesce(q, ''))); r jsonb; total integer;
+begin
+  if not exists (select 1 from public.shops where id = s and public.shop_can(id)) then raise exception 'Страница не найдена.'; end if;
+  select count(distinct o.buyer) into total from public.dine_orders o where o.shop = s;
+  select coalesce(jsonb_agg(to_jsonb(y) order by y.star desc, y.last desc), '[]'::jsonb) into r from (
+    select x.buyer as id, coalesce(pe.name, 'Гость') as name, coalesce(pe.handle, '') as handle, coalesce(pe.photo, '') as photo,
+           x.n, x.done, x.cancel, x.noshow, x.live, x.last, coalesce(c.note, '') as note, coalesce(c.star, false) as star,
+           exists (select 1 from public.dine_block b where b.shop = s and b.person = x.buyer) as blocked
+    from (select o.buyer, count(*) as n,
+                 count(*) filter (where o.status = 'done') as done,
+                 count(*) filter (where o.status = 'cancelled') as cancel,
+                 count(*) filter (where o.status = 'noshow') as noshow,
+                 count(*) filter (where o.status in ('new', 'accepted', 'ready')) as live,
+                 max(o.created_at) as last
+          from public.dine_orders o where o.shop = s group by o.buyer) x
+    left join public.people pe on pe.id = x.buyer
+    left join public.dine_client c on c.shop = s and c.person = x.buyer
+    where t = '' or lower(coalesce(pe.name, '')) like '%' || t || '%' or lower(coalesce(pe.handle, '')) like '%' || replace(t, '@', '') || '%' or lower(coalesce(c.note, '')) like '%' || t || '%'
+    order by coalesce(c.star, false) desc, x.last desc limit 40 offset greatest(coalesce(off, 0), 0)) y;
+  return jsonb_build_object('total', total, 'list', r);
+end $$;
+
+-- dine_client_set (было в файле 71): хозяин или сотрудник
+create or replace function public.dine_client_set(s uuid, p uuid, n text, st boolean) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare v text := btrim(regexp_replace(coalesce(n, ''), '\s+', ' ', 'g'));
+begin
+  if not exists (select 1 from public.shops where id = s and public.shop_can(id)) then raise exception 'Страница не найдена.'; end if;
+  if not exists (select 1 from public.dine_orders where shop = s and buyer = p) then raise exception 'Это не ваш клиент: у него нет заказов на этой странице.'; end if;
+  if char_length(v) > 300 then raise exception 'Заметка слишком длинная: до 300 знаков.'; end if;
+  insert into public.dine_client (shop, person, note, star) values (s, p, v, coalesce(st, false))
+    on conflict (shop, person) do update set note = excluded.note, star = excluded.star, updated_at = now();
+  return jsonb_build_object('note', v, 'star', coalesce(st, false));
+end $$;
+
+-- dine_client_orders (было в файле 71): хозяин или сотрудник
+create or replace function public.dine_client_orders(s uuid, p uuid) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not exists (select 1 from public.shops where id = s and public.shop_can(id)) then raise exception 'Страница не найдена.'; end if;
+  return coalesce((select jsonb_agg(public.dine_json(o, true) order by o.created_at desc)
+    from (select * from public.dine_orders where shop = s and buyer = p order by created_at desc limit 40) o), '[]'::jsonb);
+end $$;
+
+-- dine_block_set (было в файле 70): хозяин или сотрудник
+create or replace function public.dine_block_set(s uuid, p uuid, v boolean) returns boolean
+language plpgsql security definer set search_path = public as $$
+begin
+  if not exists (select 1 from public.shops where id = s and public.shop_can(id)) then raise exception 'Страница не найдена.'; end if;
+  if p = auth.uid() then raise exception 'Себя закрыть нельзя.'; end if;
+  if coalesce(v, false) then
+    if not exists (select 1 from public.dine_orders where shop = s and buyer = p) then raise exception 'Закрыть можно только того, кто уже делал у вас заказ или бронь.'; end if;
+    insert into public.dine_block (shop, person) values (s, p) on conflict do nothing;
+  else
+    delete from public.dine_block where shop = s and person = p;
+  end if;
+  return coalesce(v, false);
+end $$;
+
+-- dine_blocked (было в файле 70): хозяин или сотрудник
+create or replace function public.dine_blocked(s uuid) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not exists (select 1 from public.shops where id = s and public.shop_can(id)) then raise exception 'Страница не найдена.'; end if;
+  return coalesce((select jsonb_agg(jsonb_build_object('id', b.person, 'name', coalesce(pe.name, 'Гость'), 'at', b.at) order by b.at desc)
+    from public.dine_block b left join public.people pe on pe.id = b.person where b.shop = s), '[]'::jsonb);
+end $$;
+
+-- shop_busy_set (было в файле 73): хозяин или сотрудник
+create or replace function public.shop_busy_set(s uuid, d date, v boolean) returns jsonb
+language plpgsql security definer set search_path = public as $$
+begin
+  if not exists (select 1 from public.shops where id = s and public.shop_can(id)) then raise exception 'Страница не найдена.'; end if;
+  if d is null or d < current_date - 1 or d > current_date + 550 then raise exception 'Выберите дату: от сегодня и не дальше чем на полтора года.'; end if;
+  delete from public.shop_busy where shop = s and day < current_date - 1;
+  if coalesce(v, false) then
+    if (select count(*) from public.shop_busy where shop = s) >= 200 then raise exception 'Отмечено слишком много дат: не больше 200.'; end if;
+    insert into public.shop_busy (shop, day) values (s, d) on conflict do nothing;
+  else
+    delete from public.shop_busy where shop = s and day = d;
+  end if;
+  return public.shop_busy_list(s);
+end $$;
+
+-- dine_set (было в файле 65): хозяин или сотрудник
+create or replace function public.dine_set(i bigint, st text, w text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare o public.dine_orders; vw text := left(btrim(coalesce(w, '')), 200); ok boolean;
+begin
+  perform public.dine_tick();
+  select x.* into o from public.dine_orders x join public.shops s on s.id = x.shop where x.id = i and public.shop_can(s.id);
+  if o.id is null then raise exception 'Заказ не найден.'; end if;
+  if o.kind in ('table', 'event', 'appt') then ok := (o.status = 'new' and st in ('accepted', 'declined')) or (o.status = 'accepted' and st in ('done', 'noshow', 'declined'));
+  else ok := (o.status = 'new' and st in ('accepted', 'declined')) or (o.status = 'accepted' and st in ('ready', 'declined')) or (o.status = 'ready' and st in ('done', 'noshow')); end if;
+  if not coalesce(ok, false) then
+    raise exception '%', case o.status when 'expired' then 'Время ответа вышло: заказ уже отменён.' when 'cancelled' then 'Гость уже отменил.' else 'Так изменить нельзя. Обновите список.' end;
+  end if;
+  update public.dine_orders set status = st, status_at = now(),
+    why = case when st = 'declined' then vw when st = 'accepted' and o.kind in ('event', 'appt') then vw when o.kind in ('event', 'appt') then why else '' end where id = i returning * into o;
+  return public.dine_json(o, true);
+end $$;
+
+-- dine_badge (было в файле 65): хозяин или сотрудник
+create or replace function public.dine_badge() returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid();
+begin
+  perform public.dine_tick();
+  return jsonb_build_object(
+    'mine', coalesce((select jsonb_agg(jsonb_build_object('id', o.id, 'shop', o.shop, 'num', o.num, 'kind', o.kind, 'status', o.status, 'status_at', o.status_at) order by o.id desc)
+      from (select * from public.dine_orders where buyer = me order by id desc limit 12) o), '[]'::jsonb),
+    'shops', coalesce((select jsonb_agg(jsonb_build_object('shop', s.id, 'name', s.name, 'fresh', (select count(*) from public.dine_orders o where o.shop = s.id and o.status = 'new')))
+      from public.shops s where public.shop_can(s.id) and exists (select 1 from public.dine_cfg c where c.shop = s.id and (c.accept or c.book or c.evt or c.appt))), '[]'::jsonb));
+end $$;
+
+-- dine_json (было в файле 70): хозяин или сотрудник
+create or replace function public.dine_json(o public.dine_orders, owner_view boolean) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('id', o.id, 'num', o.num, 'shop', o.shop, 'created_at', o.created_at, 'kind', o.kind, 'want_at', o.want_at, 'guests', o.guests,
+    'note', o.note, 'lines', o.lines, 'status', o.status, 'status_at', o.status_at, 'expires_at', o.expires_at, 'why', o.why, 'now', now(),
+    'stars', o.stars, 'rate_note', o.rate_note, 'rated_at', o.rated_at, 'zone', o.zone, 'ev', o.ev)
+  || case when owner_view then jsonb_build_object('buyer', jsonb_build_object('id', o.buyer,
+        'name', coalesce((select p.name from public.people p where p.id = o.buyer), 'Гость'),
+        'handle', coalesce((select p.handle from public.people p where p.id = o.buyer), ''),
+        'done', (select count(*) from public.dine_orders x where x.buyer = o.buyer and x.status = 'done'),
+        'noshow', (select count(*) from public.dine_orders x where x.buyer = o.buyer and x.status = 'noshow'),
+        'cancel', (select count(*) from public.dine_orders x where x.buyer = o.buyer and x.status = 'cancelled'),
+        'blocked', exists (select 1 from public.dine_block b where b.shop = o.shop and b.person = o.buyer)),
+      'by', coalesce((select p.name from public.people p where p.id = o.by), ''))
+     else jsonb_build_object('shop_name', coalesce((select s.name from public.shops s where s.id = o.shop), '')) end;
+$$;
+
+revoke all on function public.shop_can(uuid), public.dine_by_mark(), public.shop_staff_list(uuid), public.shop_staff_add(uuid, text), public.shop_staff_del(uuid, uuid), public.my_staff_shops(), public.shop_staff_owner_change() from public, anon, authenticated;
+grant execute on function public.shop_can(uuid), public.shop_staff_list(uuid), public.shop_staff_add(uuid, text), public.shop_staff_del(uuid, uuid), public.my_staff_shops() to authenticated;
+
+notify pgrst, 'reload schema';
