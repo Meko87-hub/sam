@@ -668,3 +668,18 @@ pets-2-8	папка 13/Gemini_Generated_Image (23).jpeg
 neighbors-1-6	папка 13/Gemini_Generated_Image (24).jpeg
 neighbors-1-7	папка 13/Gemini_Generated_Image (25).jpeg
 neighbors-2-6	папка 13/Gemini_Generated_Image (26).jpeg
+auto-9-0	логистика/Логистика — общая плитка.jpeg
+auto-9-1	логистика/Малотоннажные до 5 т.jpeg
+auto-9-2	логистика/Тент и фура.jpeg
+auto-9-3	логистика/№ 339 · Рефрижератор.jpeg
+auto-9-4	логистика/Контейнеровоз.jpeg
+auto-9-5	логистика/· Негабарит и трал.jpeg
+auto-9-6	логистика/· Автовоз.jpeg
+auto-9-7	логистика/· Крытый вагон.jpeg
+auto-9-8	логистика/· Полувагон.jpeg
+auto-9-9	логистика/· Цистерна.jpeg
+auto-9-10	логистика/Платформа и контейнер.jpeg
+auto-9-11	логистика/Вагон-автомобилевоз.jpeg
+auto-9-12	логистика/Авиаперевозки.jpeg
+auto-9-13	логистика/Море и паром.jpeg
+auto-9-14	логистика/Экспедиторы и таможня.jpeg
