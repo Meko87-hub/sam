@@ -1981,9 +1981,25 @@ await db.exec(fs.readFileSync('71-biz-cabinet.txt','utf8'));
   await q(O,`delete from public.shops where id=$1`,[S]);
 }
 
+// ---- файл 79: название, фото, описание и часы — только хозяин; остальное сотрудник с правом «меню» меняет
+{
+  const fr = []; for (const r of (await db.query(`select p.id, p.handle from public.people p where (select count(*) from public.shops s where s.owner = p.id) = 0 and coalesce(p.handle,'') <> '' limit 60`)).rows) { if ((await q(r.id,`select public.is_registered() v`)).rows[0].v) { fr.push(r); } if (fr.length === 2) break; }
+  const O = fr[0].id, W = fr[1].id;
+  const S = (await q(O,`insert into public.shops (name, kind, city, about, hours, area) values ('Кафе 79','cafe','Ашхабад','Было','9-18','Центр') returning id`)).rows[0].id;
+  await q(O,`select public.shop_staff_add($1,$2,2)`,[S,fr[1].handle]); await q(W,`select public.shop_staff_answer($1,true)`,[S]);
+  const m79 = fs.readFileSync('79-staff-page-guard.txt','utf8').replace(/notify[^;]*;/,'');
+  await db.exec(m79); await db.exec(m79);
+  const up = await q(W,`update public.shops set name='Взлом', about='Чужое', hours='0-24', photo='x', area='Мир 2', kind='restaurant', items='[{"t":"Плов","p":50}]'::jsonb where id=$1 returning name, about, hours, photo, area, kind, items`,[S]);
+  const r = up.rows?.[0] || {};
+  ok('79: сотрудник не меняет название, фото, описание и часы; район, вид дела и услуги — меняет', !up.error && r.name === 'Кафе 79' && r.about === 'Было' && r.hours === '9-18' && r.photo === '' && r.area === 'Мир 2' && r.kind === 'restaurant' && r.items.length === 1, up.error || JSON.stringify(r));
+  const uo = await q(O,`update public.shops set name='Кафе 79 новое', hours='10-22', about='Новое' where id=$1 returning name, hours, about`,[S]);
+  ok('79: хозяин меняет всё, как раньше', !uo.error && uo.rows[0].name === 'Кафе 79 новое' && uo.rows[0].hours === '10-22' && uo.rows[0].about === 'Новое', uo.error || '');
+  await q(O,`delete from public.shops where id=$1`,[S]);
+}
+
 const chkSql = fs.readFileSync('00-check.txt','utf8');
 const c1 = (await db.query(chkSql)).rows;
-ok('проверка: 78 файлов, все выполнены', c1.length === 78 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
+ok('проверка: 79 файлов, все выполнены', c1.length === 79 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
 await db.exec(`drop function public.terms_mine(); drop function public.wallet_me(); drop function public.wallet_move(uuid,numeric,text,text); drop function public.topup_request(numeric,text); drop function public.topup_cancel(bigint); drop function public.topup_paid(bigint,boolean); drop function public.boost_pay_wallet(uuid); drop function public.wallet_total(); drop table public.topups, public.wallet_tx, public.wallets cascade;`);
 const c2 = (await db.query(chkSql)).rows;
 ok('проверка видит пропуски: 21 не полностью, 20 не выполнен', c2.find(r => r['файл'] === 'файл 21')['итог'].startsWith('⚠️') && c2.find(r => r['файл'] === 'файл 21')['чего не хватает'] === 'terms_mine' && c2.find(r => r['файл'] === 'файл 20')['итог'].startsWith('❌'), JSON.stringify(c2.slice(-2)));

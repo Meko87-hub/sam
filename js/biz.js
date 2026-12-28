@@ -103,8 +103,14 @@
   }
 
   /* ---------- мастер из четырёх шагов ---------- */
+  /* сотрудник в анкете страницы: блок «Название и фото» (название, логотип, описание, часы) закрыт — это меняет только хозяин */
+  function staffLock(on) {
+    $('biz').classList.toggle('staff', on); var n = document.getElementById('bizStaffNote');
+    if (on && !n) { n = el('p', 'bz-stafflock', 'Название, фото, описание и часы работы меняет только хозяин страницы. Вам доступно остальное: вид дела, место в каталоге, услуги и цены, адрес, фото и видео.'); n.id = 'bizStaffNote'; $('bzName').parentNode.insertBefore(n, $('bzName')); }
+    if (n) { n.hidden = !on; }
+  }
   function start(page) {
-    cur = page; step = 0; group = null; info(''); choosing = !page; media = []; queue.forEach(function (x) { URL.revokeObjectURL(x.url); }); queue = []; gone = []; unmark();
+    cur = page; step = 0; group = null; info(''); staffLock(!!page && staff.indexOf(page) >= 0); choosing = !page; media = []; queue.forEach(function (x) { URL.revokeObjectURL(x.url); }); queue = []; gone = []; unmark();
     if (page && page.id) { var pid = page.id; SRV.shopMediaList(pid).then(function (l) { if (cur && cur.id === pid) { media = l; drawMedia(); } }, function () { /* до файла 37 блок просто пуст */ }); }
     draft = page ? JSON.parse(JSON.stringify(page)) : { name: '', kind: '', items: [], places: [], country: '', city: '', area: '', street: '', mark: '', lat: null, lng: null, mode: 'place', about: '', hours: '', photo: '' };
     if (!page) { try { draft.city = (JSON.parse(window.localStorage.getItem('me.profile') || '{}') || {}).city || ''; } catch (e) { draft.city = ''; } }
@@ -350,7 +356,7 @@
     var d = { name: draft.name.trim(), kind: draft.kind, items: draft.items, places: (draft.places || []).slice(0, PMAX), country: draft.country || '', city: draft.city.trim(), area: draft.area.trim(), street: (draft.street || '').trim(), mark: (draft.mark || '').trim(), lat: draft.lat, lng: draft.lng, mode: draft.mode, about: draft.about.trim(), hours: draft.hours.trim(), photo: draft.photo };
     SRV.saveShop(cur ? cur.id : null, d).then(function (id) {
       d.id = id; d.created_at = cur ? cur.created_at : new Date().toISOString();
-      if (cur && staff.indexOf(cur) >= 0) { ['name', 'kind', 'places', 'country', 'city', 'area', 'street', 'mark', 'lat', 'lng', 'mode', 'photo'].forEach(function (k) { d[k] = cur[k]; }); d.staff = cur.staff; staff[staff.indexOf(cur)] = d; }   /* сотрудник меняет только услуги, описание и часы — остальное сервер оставляет как было */
+      if (cur && staff.indexOf(cur) >= 0) { ['name', 'photo', 'about', 'hours'].forEach(function (k) { d[k] = cur[k]; }); d.staff = cur.staff; staff[staff.indexOf(cur)] = d; }   /* название, фото, описание и часы сотрудник не меняет — сервер оставляет их как было */
       else if (cur) { pages[pages.indexOf(cur)] = d; } else { pages.push(d); }
       var lost = SRV.hasAddress && !SRV.hasAddress() && (d.street || d.mark || typeof d.lat === 'number');
       var fresh = !cur; keep(); if (window.APP_COMM && window.APP_COMM.fresh) { window.APP_COMM.fresh(); }
@@ -698,7 +704,7 @@
     if (fresh) { toast('Страница создана. Заполните её до конца, чтобы вас выбирали чаще.'); }
   }
   $('bizViewClose').addEventListener('click', function () { $('bizView').hidden = true; $('bvSet').hidden = true; if (socS) { socS.hidden = true; } $('bvZoom').hidden = true; globeBack(); if (window.APP_MENU) { window.APP_MENU.hide(); } if (window.APP_DINE) { window.APP_DINE.hide(); } if (window.APP_ROOMS && window.APP_ROOMS.claim && window.APP_ROOMS.claim()) { return; } if (window.APP_COMM && window.APP_COMM.claim()) { return; } if (window.APP_FEED && window.APP_FEED.claim()) { return; } if (window.APP_ME) { window.APP_ME.open(); } });
-  ['bvEdit', 'bvEditP', 'bvPower'].forEach(function (id) { $(id).addEventListener('click', function () { if (viewing) { if (!boss(viewing)) { toast('Вы сотрудник: сохранятся услуги и цены, описание и часы работы. Название, адрес и фото меняет хозяин.'); } start(viewing); } }); });
+  ['bvEdit', 'bvEditP', 'bvPower'].forEach(function (id) { $(id).addEventListener('click', function () { if (viewing) { if (!boss(viewing)) { } start(viewing); } }); });
   /* сотруднику — честная строка: чья это страница и что он на ней делает */
   function staffBar(p, on) {
     var b = document.getElementById('bvStaffBar'); if (!on) { if (b) { b.hidden = true; } return; }

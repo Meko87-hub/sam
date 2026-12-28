@@ -1,0 +1,22 @@
+-- ДайФу: что сотрудник может менять на странице работодателя.
+-- Название, фото (логотип), описание и часы работы меняет только хозяин: это лицо бизнеса.
+-- Сотрудник с правом «меню и цены» меняет остальное: услуги и цены, вид дела, место в каталоге, город и адрес.
+-- Номера, правила звонков и скрытие страницы — по-прежнему только у хозяина.
+-- Выполнять после файла 78. Можно запускать повторно.
+
+create or replace function public.shop_staff_guard() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is not null and auth.uid() is distinct from old.owner and new.owner is not distinct from old.owner
+     and exists (select 1 from public.shop_staff t where t.shop = old.id and t.person = auth.uid() and t.ok) then
+    new.name := old.name; new.photo := old.photo; new.about := old.about; new.hours := old.hours;
+    new.calls := old.calls; new.num := old.num; new.draft := old.draft;
+    new.call_from := old.call_from; new.call_to := old.call_to; new.call_days := old.call_days; new.call_tz := old.call_tz;
+  end if;
+  return new;
+end $$;
+drop trigger if exists shop_staff_guard on public.shops;
+create trigger shop_staff_guard before update on public.shops for each row execute function public.shop_staff_guard();
+revoke all on function public.shop_staff_guard() from public, anon, authenticated;
+
+notify pgrst, 'reload schema';

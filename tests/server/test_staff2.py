@@ -87,6 +87,9 @@ try:
     setdb(A,D(B)); A.reload(); A.wait_for_timeout(1800); A.evaluate("document.getElementById('meBtn').click()"); A.wait_for_timeout(1200)
     A.click('#pfBiz .pf-biz-chip.staff'); A.wait_for_timeout(1600)
     ok('право «меню»: страница открыта, можно править; в «От кого?» страницы нет; под шестерёнкой нет приёма заказов', A.is_visible('#bizView') and A.is_visible('#bvEditP') and 'меню и цены' in A.inner_text('#bvStaffBar') and 'заказы' not in A.inner_text('#bvStaffBar') and not any(x['id']=='shop-v' for x in A.evaluate("window.APP_BIZ.work()")) and A.locator('#bvSetDine').count()==0 and not A.is_visible('#bvDineBtn'))
+    A.click('#bvEditP'); A.wait_for_timeout(700)
+    ok('анкета у сотрудника: блок «Название и фото» закрыт, есть пояснение; услуги и место в каталоге открыты', A.is_visible('#biz') and not A.is_visible('#bzName') and not A.is_visible('#bizName') and A.is_visible('#bizStaffNote') and 'только хозяин' in A.inner_text('#bizStaffNote') and A.is_visible('#bzItems') and A.is_visible('#bzKind'))
+    A.screenshot(path='wip/st5_form.png'); ok('анкета не шире экрана', side(A)<=0); A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(400)
     # настройки: блок «Аккаунты»
     A.evaluate("window.APP_BIZ.hide()"); A.evaluate("window.APP_SETTINGS.open()"); A.wait_for_timeout(1500)
     ok('в настройках блок «Аккаунты»: страница работодателя с подписью «Вы сотрудник»', A.is_visible('#stAcc') and 'Аккаунты' in A.inner_text('#stAcc') and A.locator('#stAcc .st-acc').count()==1 and 'Вы сотрудник' in A.inner_text('#stAcc .st-acc') and 'Ресторан «Айна»' in A.inner_text('#stAcc .st-acc'))

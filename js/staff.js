@@ -7,7 +7,7 @@
   if (!OK) { return; }
   var sheet = null, cur = null, box = null, newLvl = 1, tune = '';
   /* права по отдельности — как у администраторов в Telegram: хозяин включает только нужное */
-  var RT = [['orders', 'Заказы', 'Принимать и выдавать заказы, брони, записи; вести клиентов'], ['posts', 'Публикации и товары', 'Новости, объявления, товары, фото и видео в альбоме'], ['menu', 'Меню и цены', 'Блюда, услуги, цены, описание и часы работы'], ['setup', 'Настройки приёма', 'Что принимаете, расписание, зоны зала'], ['coupons', 'Купоны', 'Гасить купоны клиентов']];
+  var RT = [['orders', 'Заказы', 'Принимать и выдавать заказы, брони, записи; вести клиентов'], ['posts', 'Публикации и товары', 'Новости, объявления, товары, фото и видео в альбоме'], ['menu', 'Меню и цены', 'Блюда, услуги и цены, место в каталоге, адрес'], ['setup', 'Настройки приёма', 'Что принимаете, расписание, зоны зала'], ['coupons', 'Купоны', 'Гасить купоны клиентов']];
   var PRE = { 1: ['orders', 'coupons'], 2: ['orders', 'posts', 'menu', 'setup', 'coupons'] };
   function rightsOf(m) { return Array.isArray(m.rights) ? m.rights : PRE[m.lvl === 2 ? 2 : 1].slice(); }
   function preset(m) { var r = rightsOf(m).filter(function (x) { return x !== 'chat'; }).sort().join(); return r === PRE[1].slice().sort().join() ? 1 : (r === PRE[2].slice().sort().join() ? 2 : 0); }
@@ -34,7 +34,8 @@
       var r = el('div', 'st-card' + (m.ok ? '' : ' wait')), top = el('div', 'st-row'), av = el('span', 'st-ava'); if (m.photo) { var im = el('img'); im.alt = ''; im.src = m.photo; av.appendChild(im); } else { av.textContent = (m.name || '?').charAt(0).toUpperCase(); } top.appendChild(av);
       var tx = el('span', 'st-tx'); tx.appendChild(el('b', '', m.name || 'Без имени')); tx.appendChild(el('small', m.ok ? '' : 'st-wait', m.ok ? '@' + m.handle : 'Ждём ответа · @' + m.handle)); top.appendChild(tx);
       var rm = el('button', 'st-del', m.ok ? 'Убрать' : 'Отменить'); rm.type = 'button'; rm.setAttribute('data-id', m.id);
-      rm.addEventListener('click', function () { if (rm.getAttribute('data-sure') !== '1') { rm.setAttribute('data-sure', '1'); rm.textContent = m.ok ? 'Точно убрать?' : 'Точно?'; rm.classList.add('sure'); return; } rm.disabled = true; SRV.shopStaffDel(p.id, m.id).then(function () { box.list = box.list.filter(function (q) { return q.id !== m.id; }); toast(m.ok ? (m.name || 'Сотрудник') + ' больше не сотрудник. Доступ закрыт.' : 'Приглашение отменено.'); draw(); }, function (e) { rm.disabled = false; toast(err(e)); }); });
+      var back = null;
+      rm.addEventListener('click', function () { if (rm.getAttribute('data-sure') !== '1') { rm.setAttribute('data-sure', '1'); rm.textContent = m.ok ? 'Да, убрать' : 'Да, отменить'; rm.classList.add('sure'); back = el('button', 'st-keep', m.ok ? 'Оставить' : 'Не отменять'); back.type = 'button'; back.addEventListener('click', function () { rm.removeAttribute('data-sure'); rm.classList.remove('sure'); rm.textContent = m.ok ? 'Убрать' : 'Отменить'; back.remove(); back = null; }); top.insertBefore(back, rm); return; } rm.disabled = true; if (back) { back.disabled = true; } SRV.shopStaffDel(p.id, m.id).then(function () { box.list = box.list.filter(function (q) { return q.id !== m.id; }); toast(m.ok ? (m.name || 'Сотрудник') + ' больше не сотрудник. Доступ закрыт.' : 'Приглашение отменено.'); draw(); }, function (e) { rm.disabled = false; toast(err(e)); }); });
       top.appendChild(rm); r.appendChild(top);
       if (!box.old) {
         var cur0 = preset(m), mine = rightsOf(m);
@@ -73,7 +74,7 @@
       var send = function () { var v = i.value.trim(); if (!v) { i.focus(); return; } go.disabled = true; nt.hidden = true; SRV.shopStaffAdd(p.id, v, newLvl).then(function (d) { box = d; toast(d.old ? 'Сотрудник добавлен.' : 'Приглашение отправлено.'); draw(); }, function (e) { go.disabled = false; nt.textContent = err(e); nt.hidden = false; }); };
       go.addEventListener('click', send); i.addEventListener('keydown', function (e) { if (e.key === 'Enter') { send(); } });
     }
-    var no = el('p', 'st-never'); no.appendChild(el('b', '', 'Только вы, хозяин: ')); no.appendChild(document.createTextNode('удалить, скрыть или передать страницу, менять название, адрес и логотип, звать сотрудников, вносить клиентов в чёрный список.')); c.appendChild(no);
+    var no = el('p', 'st-never'); no.appendChild(el('b', '', 'Только вы, хозяин: ')); no.appendChild(document.createTextNode('удалить, скрыть или передать страницу, менять название, фото, логотип, описание и часы работы, звать сотрудников, вносить клиентов в чёрный список.')); c.appendChild(no);
   }
   function open(p) {
     if (!p || !p.id) { return; }

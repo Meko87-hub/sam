@@ -606,6 +606,7 @@ with want(f, kind, name, tbl) as (values
 ('78','P','shops_update','shops'),
 ('78','P','posts_insert','posts'),
 ('78','P','posts_delete','posts'),
+('79','F','shop_staff_guard',''),
 ('17','Q','messages_read (новая версия)','messages'),
 ('18','K','виды сообщений (файл, место, контакт, звонок)','messages'),
 ('22','G','сторож на сообщениях','messages'),

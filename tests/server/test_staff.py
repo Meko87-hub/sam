@@ -69,7 +69,7 @@ try:
     ok('настроек страницы сотруднику не дают', A.evaluate("window.APP_SERVER.dineBookAccept('shop-v', false).then(function(){return 'ok'}, function(e){return e.message})")=='Страница не найдена.' and A.evaluate("window.APP_SERVER.shopStaffList('shop-v').then(function(){return 'ok'}, function(e){return e.message})")=='Страница не найдена.')
     # хозяин убирает
     setdb(B,D(A)); B.reload(); B.wait_for_timeout(1500); own(B,'shop-v'); B.evaluate("document.getElementById('bvSetBtn').click()"); B.wait_for_timeout(300); B.click('#bvSetStaff'); B.wait_for_timeout(700)
-    B.click('#stList .st-del'); B.wait_for_timeout(200); ok('убрать — в два касания', 'Точно убрать?' in B.inner_text('#stList .st-del')); B.click('#stList .st-del'); B.wait_for_timeout(700)
+    B.click('#stList .st-del'); B.wait_for_timeout(200); ok('убрать — в два касания, рядом отдельная кнопка «Оставить»', 'Да, убрать' in B.inner_text('#stList .st-del') and B.is_visible('#stList .st-keep')); B.click('#stList .st-keep'); B.wait_for_timeout(200); ok('«Оставить» возвращает как было, сотрудник на месте', B.inner_text('#stList .st-del')=='Убрать' and B.locator('#stList .st-keep').count()==0 and len(D(B)['shop_staff']['shop-v'])==1); B.click('#stList .st-del'); B.wait_for_timeout(200); B.screenshot(path='wip/st5_sure.png'); B.click('#stList .st-del'); B.wait_for_timeout(700)
     ok('сотрудник убран', D(B)['shop_staff']['shop-v']==[] and 'пока нет' in B.inner_text('#stList'))
     setdb(A,D(B)); ok('доступ закрыт сразу', A.evaluate("window.APP_SERVER.dineList('shop-v').then(function(){return 'ok'}, function(e){return e.message})")=='Страница не найдена.')
     B.evaluate("window.APP_NAV.back()"); B.wait_for_timeout(200); ok('«Назад» закрывает окно', not B.is_visible('#stSheet'))
