@@ -6,7 +6,7 @@
   'use strict';
   var SRV = window.APP_SERVER;
   var TABS = [['posts', 'Публикации'], ['followers', 'Подписчики'], ['following', 'Подписки'], ['friends', 'Друзья']];
-  var meId = '', box = null, tabsEl = null, noteEl = null, findEl = null, listEl = null, who = null, own = false, tab = 'followers', stats = {}, hide = [], seq = 0, done = null, timer = 0, changed = false;
+  var meId = '', box = null, tabsEl = null, noteEl = null, findEl = null, listEl = null, who = null, own = false, tab = 'followers', part = 'people', subEl = null, stats = {}, hide = [], seq = 0, done = null, timer = 0, changed = false;
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) { e.className = cls; } if (text !== undefined) { e.textContent = text; } return e; }
   function toast(t) { if (window.APP_SAM && window.APP_SAM.toast) { window.APP_SAM.toast(t); } }
   function num(n) { n = +n || 0; return n >= 1000000 ? (Math.round(n / 100000) / 10) + ' млн' : (n >= 10000 ? Math.round(n / 1000) + ' тыс.' : String(n)); }
@@ -23,15 +23,28 @@
     findEl.addEventListener('input', function () { window.clearTimeout(timer); timer = window.setTimeout(load, 350); }); body.appendChild(findEl);
     listEl = el('div', 'ppl-list'); listEl.id = 'pplList'; body.appendChild(listEl); box.appendChild(body); document.body.appendChild(box);
   }
+  /* «Подписки» делятся на людей и бизнес: списки и числа раздельные (файл базы 82; до него список общий, как раньше) */
+  function split() { return tab === 'following' && stats && stats.following_biz !== undefined; }
+  function drawSub() {
+    if (!subEl) { subEl = el('div', 'ppl-sub'); subEl.id = 'pplSub'; subEl.setAttribute('role', 'tablist'); findEl.parentNode.insertBefore(subEl, findEl); }
+    subEl.textContent = ''; subEl.hidden = !split(); if (subEl.hidden) { return; }
+    [['people', 'Люди', stats.following], ['biz', 'Бизнес', stats.following_biz]].forEach(function (x) {
+      var b = el('button', x[0] === part ? 'on' : ''); b.type = 'button'; b.setAttribute('data-sub', x[0]); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', x[0] === part ? 'true' : 'false');
+      b.appendChild(el('span', '', x[1])); b.appendChild(el('strong', '', num(x[2])));
+      b.addEventListener('click', function () { if (part === x[0]) { return; } part = x[0]; findEl.value = ''; drawSub(); load(); });
+      subEl.appendChild(b);
+    });
+  }
   function drawTabs() {
     tabsEl.textContent = '';
     TABS.forEach(function (x) {
       var b = el('button', 'ppl-tab' + (x[0] === tab ? ' on' : '')); b.type = 'button'; b.id = 'pplTab-' + x[0]; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', x[0] === tab ? 'true' : 'false');
       b.appendChild(el('span', '', x[1])); b.appendChild(el('strong', '', num(stats[x[0]])));
       if (x[0] === 'friends' && own && stats.asks > 0) { b.appendChild(el('i', 'ppl-ask', String(stats.asks))); }
-      b.addEventListener('click', function () { if (tab === x[0]) { return; } tab = x[0]; findEl.value = ''; drawTabs(); load(); });
+      b.addEventListener('click', function () { if (tab === x[0]) { return; } tab = x[0]; part = 'people'; findEl.value = ''; drawTabs(); load(); });
       tabsEl.appendChild(b);
     });
+    drawSub();
     var on = tabsEl.querySelector('.on'); if (on && on.scrollIntoView) { try { on.scrollIntoView({ inline: 'center', block: 'nearest' }); } catch (e) { /* старый браузер */ } }
   }
   function empty(text, lock) { var e = el('div', 'ppl-empty' + (lock ? ' lock' : '')); if (lock) { e.appendChild(el('i', '', '🔒')); } e.appendChild(el('span', '', text)); listEl.appendChild(e); }
@@ -85,7 +98,7 @@
     var put = !r.i_follow;
     SRV.follow(r.what === 'shop' ? 'shop' : 'person', r.id, put).then(function () {
       r.i_follow = put; changed = true; paint(b, r);
-      if (own) { stats.following = Math.max(0, (+stats.following || 0) + (put ? 1 : -1)); drawTabs(); }
+      if (own) { var fk = r.what === 'shop' && stats.following_biz !== undefined ? 'following_biz' : 'following'; stats[fk] = Math.max(0, (+stats[fk] || 0) + (put ? 1 : -1)); drawTabs(); }
     }).catch(function (e) { b.disabled = false; toast(e && e.message ? e.message : 'Не получилось. Проверьте связь.'); });
   }
   function sub(r) {
@@ -127,12 +140,13 @@
     findEl.hidden = false;
     if (!own && hidden(tab)) { findEl.hidden = true; empty((who.name || 'Человек') + ' не показывает ' + (tab === 'followers' ? 'своих подписчиков' : (tab === 'following' ? 'свои подписки' : 'своих друзей')) + '.', true); return; }
     var wait = el('div', 'ppl-wait', 'Загружаю…'); listEl.appendChild(wait);
-    SRV.peopleList(who.id, tab, findEl.value.trim(), off).then(function (rows) {
+    var biz = split() && part === 'biz';
+    SRV.peopleList(who.id, biz ? 'biz' : tab, findEl.value.trim(), off).then(function (rows) {
       if (my !== seq) { return; } wait.remove();
       var more = listEl.querySelector('.ppl-more'); if (more) { more.remove(); }
       if (!rows.length && !off) {
         var q = findEl.value.trim();
-        empty(q ? 'Никого не нашлось по запросу «' + q + '».' : (tab === 'followers' ? (own ? 'На вас пока никто не подписан.' : 'Подписчиков пока нет.') : (tab === 'following' ? (own ? 'Вы пока ни на кого не подписаны.' : 'Подписок пока нет.') : (own ? 'Друзей пока нет. Позвать в друзья можно со страницы человека.' : 'Друзей пока нет.'))));
+        empty(q ? 'Никого не нашлось по запросу «' + q + '».' : (tab === 'followers' ? (own ? 'На вас пока никто не подписан.' : 'Подписчиков пока нет.') : (tab === 'following' ? (biz ? (own ? 'Вы пока не подписаны ни на одну страницу дела.' : 'Подписок на бизнес пока нет.') : (own ? 'Вы пока ни на кого не подписаны.' : 'Подписок пока нет.')) : (own ? 'Друзей пока нет. Позвать в друзья можно со страницы человека.' : 'Друзей пока нет.'))));
         return;
       }
       rows.forEach(function (r) { listEl.appendChild(row(r)); });
@@ -149,7 +163,7 @@
   function open(person, isOwn, kind, st, onClose) {
     if (!box) { build(); }
     who = person; own = !!isOwn; stats = {}; var k; for (k in (st || {})) { if (Object.prototype.hasOwnProperty.call(st, k)) { stats[k] = st[k]; } }
-    hide = (st && st.hide) || []; tab = kind || 'followers'; done = onClose || null; changed = false;
+    hide = (st && st.hide) || []; tab = kind || 'followers'; part = 'people'; done = onClose || null; changed = false;
     document.getElementById('pplTitle').textContent = own ? 'Моя страница' : (person.name || 'Страница');
     findEl.value = ''; listEl.textContent = ''; box.hidden = false; drawTabs();
     SRV.myId().then(function (id) { meId = id; if (own) { who = { id: id, name: person.name, handle: person.handle }; } if (!box.hidden) { load(); } }).catch(function () { listEl.textContent = ''; empty('Не получилось загрузить. Проверьте связь.'); });

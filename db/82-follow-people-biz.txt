@@ -1,0 +1,58 @@
+-- ДайФу: подписки на людей и на бизнес — раздельно.
+-- В счётчике «Подписки» теперь только люди; подписки на страницы дел считаются отдельно (following_biz)
+-- и отдаются отдельным списком (kind = 'biz'). В «Друзьях» и «Подписчиках» по-прежнему только люди.
+-- Выполнять после файла 81. Можно запускать повторно.
+
+create or replace function public.person_stats(p uuid) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object(
+    'posts', (select count(*) from public.posts where person = p),
+    'followers', (select count(*) from public.follows where person = p),
+    'following', (select count(*) from public.follows where who = p and person is not null),
+    'following_biz', (select count(*) from public.follows where who = p and shop is not null),
+    'friends', (select count(*) from public.friends f where f.ok and (f.who = p or f.whom = p)),
+    'asks', case when p = auth.uid() then (select count(*) from public.friends f where f.whom = p and not f.ok) else 0 end,
+    'i_follow', exists (select 1 from public.follows where who = auth.uid() and person = p),
+    'friend', coalesce((select case when f.ok then 'ok' when f.who = auth.uid() then 'out' else 'in' end from public.friends f
+                where (f.who = auth.uid() and f.whom = p) or (f.who = p and f.whom = auth.uid()) limit 1), ''),
+    'hide', coalesce((select to_jsonb(pe.hide) from public.people pe where pe.id = p), '[]'::jsonb));
+$$;
+
+create or replace function public.people_list(p uuid, kind text, q text default '', off integer default 0)
+returns table (what text, id uuid, name text, handle text, city text, photo text, i_follow boolean, follows_me boolean, friend text)
+language plpgsql stable security definer set search_path = public as $$
+#variable_conflict use_variable
+declare me uuid := auth.uid(); s text := lower(btrim(coalesce(q, ''))); o integer := greatest(coalesce(off, 0), 0);
+begin
+  if me is null then raise exception 'нужен вход'; end if;
+  if kind not in ('followers', 'following', 'biz', 'friends') then raise exception 'неизвестный список'; end if;
+  if p <> me and exists (select 1 from public.people pe where pe.id = p and (case when kind = 'biz' then 'following' else kind end) = any (pe.hide)) then raise exception 'Этот список скрыт владельцем страницы.'; end if;
+  return query
+  with src as (
+    select 'person'::text as what, f.who as pid, null::uuid as sid, f.created_at as t, ''::text as st from public.follows f where kind = 'followers' and f.person = p
+    union all
+    select 'person', f.person, null::uuid, f.created_at, '' from public.follows f where kind = 'following' and f.who = p and f.person is not null
+    union all
+    select 'shop', null::uuid, f.shop, f.created_at, '' from public.follows f where kind = 'biz' and f.who = p and f.shop is not null
+    union all
+    select 'person', case when fr.who = p then fr.whom else fr.who end, null::uuid, fr.created_at,
+           case when fr.ok then 'ok' when fr.who = p then 'out' else 'in' end
+    from public.friends fr where kind = 'friends' and (fr.who = p or fr.whom = p) and (fr.ok or p = me)
+  )
+  select x.what, coalesce(x.pid, x.sid), coalesce(pe.name, sh.name, 'Без имени'), coalesce(pe.handle, ''), coalesce(pe.city, sh.city, ''), coalesce(pe.photo, case when sh.photo ~ '^(https?:|data:)' then sh.photo else '' end, ''),
+         case when x.what = 'person' then exists (select 1 from public.follows f where f.who = me and f.person = x.pid)
+              else exists (select 1 from public.follows f where f.who = me and f.shop = x.sid) end,
+         x.what = 'person' and exists (select 1 from public.follows f where f.who = x.pid and f.person = me),
+         case when kind = 'friends' and p = me then x.st
+              when x.what = 'person' then coalesce((select case when fr.ok then 'ok' when fr.who = me then 'out' else 'in' end from public.friends fr
+                   where (fr.who = me and fr.whom = x.pid) or (fr.who = x.pid and fr.whom = me) limit 1), '')
+              else '' end
+  from src x left join public.people pe on pe.id = x.pid left join public.shops sh on sh.id = x.sid
+  where (pe.id is not null or sh.id is not null)
+    and (s = '' or lower(coalesce(pe.name, sh.name, '')) like '%' || s || '%' or lower(coalesce(pe.handle, '')) like '%' || replace(s, '@', '') || '%')
+    and (x.pid is null or not exists (select 1 from public.blocks b where (b.blocker = x.pid and b.blocked = me) or (b.blocker = me and b.blocked = x.pid)))
+  order by (x.st = 'in') desc, x.t desc
+  limit 30 offset o;
+end $$;
+
+notify pgrst, 'reload schema';

@@ -620,6 +620,8 @@ with want(f, kind, name, tbl) as (values
 ('81','C','client','chats'),
 ('81','P','chats_read','chats'),
 ('81','P','messages_mark','messages'),
+('82','F','person_stats',''),
+('82','F','people_list',''),
 ('17','Q','messages_read (новая версия)','messages'),
 ('18','K','виды сообщений (файл, место, контакт, звонок)','messages'),
 ('22','G','сторож на сообщениях','messages'),

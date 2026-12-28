@@ -3893,3 +3893,8 @@ html, body { touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; text-siz
 .ib-count { margin: 4px 6px 8px; font-size: 13px; color: #94A3B8; } .ib-count.hot { color: #7DD3FC; font-weight: 700; }
 .ib-empty { margin: 40px 18px; display: flex; flex-direction: column; gap: 8px; text-align: center; } .ib-empty b { font-size: 17px; color: #F1F5F9; } .ib-empty span, .ib-none { font-size: 14px; line-height: 1.45; color: #94A3B8; } .ib-none { margin: 30px 18px; text-align: center; }
 .ib-row { width: 100%; }
+/* «Подписки»: люди и бизнес раздельно */
+.ppl-sub { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 0 0 10px; padding: 3px; border-radius: 14px; background: rgba(2,6,23,0.55); border: 1px solid rgba(148,163,184,0.18); }
+.ppl-sub button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; border: 0; border-radius: 11px; background: transparent; color: #94A3B8; font: inherit; font-size: 15px; font-weight: 600; }
+.ppl-sub button strong { font-size: 13.5px; font-weight: 700; opacity: 0.85; }
+.ppl-sub button.on { background: linear-gradient(135deg, #38BDF8, #6366F1); color: #fff; }

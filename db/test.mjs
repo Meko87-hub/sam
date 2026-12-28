@@ -2066,9 +2066,27 @@ await db.exec(fs.readFileSync('71-biz-cabinet.txt','utf8'));
   ok('81: удалили страницу — чаты страницы удалены, личный остался', (await db.query(`select count(*)::int n from public.chats where id = any($1)`,[[pg,pg2]])).rows[0].n === 0 && (await db.query(`select count(*)::int n from public.chats where id=$1`,[pc0])).rows[0].n === 1);
 }
 
+// ---- файл 82: подписки на людей и на бизнес — раздельно
+{
+  const fr = []; for (const r of (await db.query(`select p.id, p.handle from public.people p where (select count(*) from public.shops s where s.owner = p.id) = 0 and coalesce(p.handle,'') <> '' limit 60`)).rows) { if ((await q(r.id,`select public.is_registered() v`)).rows[0].v) { fr.push(r); } if (fr.length === 3) break; }
+  const U = fr[0].id, P = fr[1].id, O = fr[2].id;
+  const S = (await q(O,`insert into public.shops (name, kind, city) values ('Кафе 82','cafe','Ашхабад') returning id`)).rows[0].id;
+  await db.query(`delete from public.follows where who=$1`,[U]);
+  await db.query(`insert into public.follows (who, person) values ($1,$2)`,[U,P]); await db.query(`insert into public.follows (who, shop) values ($1,$2)`,[U,S]);
+  const m82 = fs.readFileSync('82-follow-people-biz.txt','utf8').replace(/notify[^;]*;/,'');
+  await db.exec(m82); await db.exec(m82);
+  const st = (await q(U,`select public.person_stats($1) v`,[U])).rows[0].v;
+  ok('82: счётчики: подписки на людей — 1, на бизнес — 1', Number(st.following) === 1 && Number(st.following_biz) === 1, JSON.stringify(st));
+  const lp = (await q(U,`select * from public.people_list($1,'following','',0)`,[U])).rows, lb = (await q(U,`select * from public.people_list($1,'biz','',0)`,[U])).rows;
+  ok('82: в «Подписках» только люди, в «Бизнес» только страницы дел', lp.length === 1 && lp[0].what === 'person' && lp[0].id === P && lb.length === 1 && lb[0].what === 'shop' && lb[0].id === S && lb[0].name === 'Кафе 82');
+  await db.query(`update public.people set hide = array['following'] where id=$1`,[U]);
+  ok('82: скрыл подписки — чужому закрыты оба списка', /скрыт/.test((await q(P,`select * from public.people_list($1,'biz','',0)`,[U])).error || '') && /скрыт/.test((await q(P,`select * from public.people_list($1,'following','',0)`,[U])).error || ''));
+  await db.query(`update public.people set hide = '{}' where id=$1`,[U]); await q(O,`delete from public.shops where id=$1`,[S]);
+}
+
 const chkSql = fs.readFileSync('00-check.txt','utf8');
 const c1 = (await db.query(chkSql)).rows;
-ok('проверка: 81 файлов, все выполнены', c1.length === 81 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
+ok('проверка: 82 файлов, все выполнены', c1.length === 82 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
 await db.exec(`drop function public.terms_mine(); drop function public.wallet_me(); drop function public.wallet_move(uuid,numeric,text,text); drop function public.topup_request(numeric,text); drop function public.topup_cancel(bigint); drop function public.topup_paid(bigint,boolean); drop function public.boost_pay_wallet(uuid); drop function public.wallet_total(); drop table public.topups, public.wallet_tx, public.wallets cascade;`);
 const c2 = (await db.query(chkSql)).rows;
 ok('проверка видит пропуски: 21 не полностью, 20 не выполнен', c2.find(r => r['файл'] === 'файл 21')['итог'].startsWith('⚠️') && c2.find(r => r['файл'] === 'файл 21')['чего не хватает'] === 'terms_mine' && c2.find(r => r['файл'] === 'файл 20')['итог'].startsWith('❌'), JSON.stringify(c2.slice(-2)));
