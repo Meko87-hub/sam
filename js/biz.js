@@ -35,7 +35,7 @@
   /* страницы, где человек — сотрудник (staff: 1 — только заказы, 2 — вся страница), и приглашения, на которые он ещё не ответил */
   var staff = [], invites = [];
   function boss(p) { return pages.indexOf(p) >= 0; }
-  function can(p) { return boss(p) || (staff.indexOf(p) >= 0 && p.staff === 2); }
+  function can(p) { return boss(p) || staff.indexOf(p) >= 0; }   /* сотрудник всегда видит полную страницу работодателя; что на ней можно делать — решают права */
   /* право сотрудника: orders — заказы, posts — публикации и альбом, menu — меню, услуги и цены, setup — настройки приёма, coupons — купоны */
   function has(p, r) { if (!p) { return false; } if (boss(p) || (p.id && pages.some(function (x) { return x.id === p.id; }))) { return true; } var s = staff.indexOf(p) >= 0 ? p : (p.id ? staff.filter(function (x) { return x.id === p.id; })[0] : null); return !!s && (s.rights || []).indexOf(r) >= 0; }
   function loadStaff() {
@@ -93,10 +93,8 @@
     }
     if (!loaded) { refresh(); }
   }
-  /* рабочая страница сотрудника: есть что вести — открываем страницу; только заказы — сразу пульт; только купоны — гашение */
-  function openWork(p) {
-    if (p.staff === 2) { openView(p); } else if (has(p, 'orders') && window.APP_DINE && window.APP_DINE.pult) { window.APP_DINE.pult(p); } else if (has(p, 'coupons') && window.APP_FEED && window.APP_FEED.redeem) { window.APP_FEED.redeem(); } else { openView(p); }
-  }
+  /* рабочая страница сотрудника: всегда полная страница работодателя */
+  function openWork(p) { openView(p); }
   function refresh() {
     if (!ONLINE) { return Promise.resolve(); }
     loaded = true;

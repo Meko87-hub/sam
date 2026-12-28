@@ -105,7 +105,9 @@ try:
     # сотрудник первого уровня: значок ведёт на пульт
     setdb(A,D(B)); A.reload(); A.wait_for_timeout(1800); A.evaluate("document.getElementById('meBtn').click()"); A.wait_for_timeout(1200)
     A.click('#pfBiz .pf-biz-chip.staff'); A.wait_for_timeout(1300)
-    ok('уровень «Заказы»: значок открывает сразу пульт', A.is_visible('#dnShop') and 'Пульт заказов' in A.inner_text('#dnShop .ppl-title') and not any(x['id']=='shop-v' for x in A.evaluate("window.APP_BIZ.work()")) and any(x['id']=='shop-v' for x in A.evaluate("window.APP_BIZ.work(true)")))
+    ok('уровень «Заказы»: значок открывает полную страницу работодателя с кнопкой «Пульт», без правки и без гостевых кнопок', A.is_visible('#bizView') and A.inner_text('#bvName')=='Ресторан «Айна»' and A.is_visible('#bvDineBtn') and not A.is_visible('#bvEditP') and not A.is_visible('#bvMain') and 'заказы' in A.inner_text('#bvStaffBar'))
+    A.screenshot(path='wip/st4_orders_page.png'); A.click('#bvDineBtn'); A.wait_for_timeout(1200)
+    ok('кнопка «Пульт» открывает пульт заказов', A.is_visible('#dnShop') and 'Пульт заказов' in A.inner_text('#dnShop .ppl-title') and not any(x['id']=='shop-v' for x in A.evaluate("window.APP_BIZ.work()")) and any(x['id']=='shop-v' for x in A.evaluate("window.APP_BIZ.work(true)")))
     # сотрудник выключает уведомления страницы для себя
     A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(300)
     d=D(A); d['shop_staff_rt']['shop-v'][aid]=['orders','menu','coupons']; d['shop_staff_lvl']['shop-v'][aid]=2; setdb(A,d); A.reload(); A.wait_for_timeout(1800); A.evaluate("document.getElementById('meBtn').click()"); A.wait_for_timeout(1200)
