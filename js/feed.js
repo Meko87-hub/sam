@@ -656,7 +656,7 @@
     }).catch(function () { b.textContent = ''; b.appendChild(el('p', 'fd-sheet-empty', 'Нет связи. Купоны появятся, когда связь вернётся.')); });
   }
   function redeem() {
-    var shops = window.APP_BIZ ? window.APP_BIZ.pages() : [], b = pop('Погасить купон'), shop = shops[0] ? shops[0].id : null;
+    var shops = window.APP_BIZ ? window.APP_BIZ.work(true) : [], b = pop('Погасить купон'), shop = shops[0] ? shops[0].id : null;
     if (!shops.length) { b.appendChild(el('p', 'fd-sheet-empty', 'Гасить купоны может владелец страницы для работы.')); return; }
     if (shops.length > 1) { var w = el('div', 'po-opts tight'); shops.forEach(function (x) { var o = el('button', 'po-opt' + (x.id === shop ? ' on' : ''), x.name); o.type = 'button'; o.addEventListener('click', function () { shop = x.id; Array.prototype.forEach.call(w.children, function (n) { n.classList.toggle('on', n === o); }); }); w.appendChild(o); }); b.appendChild(w); }
     var f = el('form', 'fd-sheet-form'), i = el('input'); i.id = 'cpCode'; i.maxLength = 6; i.autocomplete = 'off'; i.placeholder = 'Код купона, 6 знаков'; i.style.textTransform = 'uppercase'; var go2 = el('button', '', 'OK'); go2.type = 'submit'; f.appendChild(i); f.appendChild(go2); b.appendChild(f);

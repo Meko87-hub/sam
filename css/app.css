@@ -3840,3 +3840,31 @@ html, body { touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; text-siz
 .st-del { flex: 0 0 auto; min-height: 38px; padding: 0 12px; border-radius: 12px; border: 1px solid rgba(248,113,113,0.4); background: transparent; color: #FCA5A5; font: inherit; font-size: 13.5px; font-weight: 600; } .st-del.sure { background: rgba(248,113,113,0.18); color: #FEE2E2; }
 .st-add { display: flex; gap: 8px; margin-bottom: 8px; } .st-add input { flex: 1; min-width: 0; height: 46px; padding: 0 12px; border-radius: 12px; border: 1px solid rgba(148,163,184,0.28); background: rgba(15,23,52,0.8); color: #F1F5F9; font: inherit; font-size: 16px; } .st-add .me-ok { flex: 0 0 auto; margin: 0; }
 .dn-byname { display: block; margin-top: 2px; font-size: 12px; color: #7DD3FC; }
+
+/* сотрудники: карточка человека, уровень прав, приглашение */
+.st-card { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 16px; background: rgba(15,23,52,0.72); border: 1px solid rgba(148,163,184,0.16); }
+.st-card.wait { border-style: dashed; border-color: rgba(251,191,36,0.45); }
+.st-card .st-row { min-height: 0; padding: 0; gap: 10px; display: flex; align-items: center; }
+.st-card .st-row::before { display: none; }
+.st-wait { color: #FCD34D !important; }
+.st-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 3px; border-radius: 12px; background: rgba(2,6,23,0.55); border: 1px solid rgba(148,163,184,0.18); }
+.st-seg button { min-height: 38px; border: 0; border-radius: 9px; background: transparent; color: #94A3B8; font: inherit; font-size: 14px; font-weight: 600; }
+.st-seg button.on { background: linear-gradient(135deg, #38BDF8, #6366F1); color: #fff; }
+.st-hint { display: block; font-size: 12.5px; line-height: 1.35; color: #94A3B8; }
+.st-cnt { margin: 0 0 10px; font-size: 13px; color: #94A3B8; }
+.st-h { margin: 6px 0 8px; font-size: 15px; font-weight: 700; color: #F1F5F9; }
+.st-full { margin: 0 0 10px; padding: 10px 12px; border-radius: 12px; font-size: 13.5px; line-height: 1.4; color: #FDE68A; background: rgba(251,191,36,0.08); border: 1px solid rgba(251,191,36,0.3); }
+.st-never { margin: 12px 0 0; padding: 10px 12px; border-radius: 12px; font-size: 13px; line-height: 1.4; color: #CBD5E1; background: rgba(248,113,113,0.06); border: 1px solid rgba(248,113,113,0.24); } .st-never b { color: #FCA5A5; }
+#stNewLvl { margin-bottom: 6px; } #stNewHint { margin-bottom: 8px; }
+/* личная страница: значки рабочих страниц и приглашения */
+.pf-biz-chip.staff { position: relative; } .pf-biz-chip .pf-biz-role { margin-left: 4px; padding: 1px 6px; border-radius: 8px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.02em; color: #BAE6FD; background: rgba(56,189,248,0.16); border: 1px solid rgba(56,189,248,0.35); flex: 0 0 auto; }
+.pf-invbox { width: 100%; max-width: 420px; margin: 4px auto 10px; display: flex; flex-direction: column; gap: 8px; }
+.pf-inv { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border-radius: 18px; text-align: left; background: rgba(15,23,52,0.86); border: 1px solid rgba(251,191,36,0.5); box-shadow: 0 8px 24px rgba(2,6,23,0.4); }
+.pf-inv-t { display: flex; flex-direction: column; gap: 2px; font-size: 13.5px; line-height: 1.35; color: #CBD5E1; } .pf-inv-t b { font-size: 16px; color: #F8FAFC; }
+.pf-inv-b { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pf-inv button { min-height: 44px; border-radius: 12px; font: inherit; font-size: 15px; font-weight: 700; border: 1px solid rgba(148,163,184,0.35); background: transparent; color: #CBD5E1; }
+.pf-inv button.yes { border: 0; background: linear-gradient(135deg, #38BDF8, #6366F1); color: #fff; }
+.pf-biz-chip .pf-biz-role { font-style: normal; }
+.bz-staffbar { margin: 0 0 10px; padding: 9px 12px; border-radius: 12px; font-size: 13px; line-height: 1.35; color: #BAE6FD; background: rgba(56,189,248,0.1); border: 1px solid rgba(56,189,248,0.32); }
+#bvSet.staff #bvGetNum, #bvSet.staff #bvMyNums, #bvSet.staff #bvNoNum { display: none !important; }
+.pf-biz-chip.staff > span:nth-child(2) { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -294,7 +294,7 @@
   /* Место объявления: выбранное человеком, иначе город его страницы или дела. */
   function where() {
     if (st.place && st.place.city) { return st.place; }
-    var shop = st.who ? window.APP_BIZ.pages().filter(function (x) { return x.id === st.who; })[0] : null, city = shop ? shop.city : ((load('me.profile', {}) || {}).city || '');
+    var shop = st.who ? window.APP_BIZ.work().filter(function (x) { return x.id === st.who; })[0] : null, city = shop ? shop.city : ((load('me.profile', {}) || {}).city || '');
     return window.APP_PLACE.find(city) || { country: city ? window.APP_REGION.name() : '', region: '', city: city };
   }
   function place(A) {
@@ -470,7 +470,7 @@
   var under = false;
   function shut(keep) { micStop(); $('post').hidden = true; st = null; if (under && !keep) { $('comm').hidden = false; } under = false; }
   function open(pre) {
-    var hasPage = !!(window.APP_ME && window.APP_ME.ready && window.APP_ME.ready()), shops = window.APP_BIZ ? window.APP_BIZ.pages() : [];
+    var hasPage = !!(window.APP_ME && window.APP_ME.ready && window.APP_ME.ready()), shops = window.APP_BIZ ? window.APP_BIZ.work() : [];
     if (!hasPage && !shops.length) { toast('Сначала заполните свою страницу: имя и @имя. Так люди увидят, кто автор.'); $('comm').hidden = true; window.APP_ME.edit(); return; }
     var from = []; if (hasPage) { from.push({ id: '', name: 'От себя' }); } shops.forEach(function (x) { from.push({ id: x.id, name: x.name }); });
     st = { ph: 'topic', qi: 0, topic: null, comm: null, sub: null, form: null, plain: false, ans: {}, price: null, deal: false, cur: load('ads.cur', 'TMT'), unit: '', place: load('ads.place', null), pp: 'c', pd: {}, pics: [], vf: null, video: null, vdur: 0, text: '', who: from[0].id, from: from, pre: false, read: null }; sending = false;

@@ -19,7 +19,7 @@ try:
         ctx=b.new_context(viewport={'width':w,'height':h},has_touch=True); ctx.grant_permissions(['clipboard-read','clipboard-write'])
         ctx.route('**/js/vendor/supabase.js*',lambda r:r.fulfill(body=FAKE,content_type='application/javascript'))
         pg=ctx.new_page(); pg.on('pageerror',lambda e:errs.append(str(e))); pg.goto(U); pg.wait_for_timeout(200)
-        pg.evaluate("localStorage.setItem('orb.told','true'); localStorage.setItem('intro.off','1')"); pg.reload(); pg.wait_for_timeout(900); return pg
+        pg.evaluate("localStorage.setItem('orb.told','true'); localStorage.setItem('intro.off','1'); localStorage.setItem('fake.no77','1')"); pg.reload(); pg.wait_for_timeout(900); return pg
     def page(pg,name,handle):
         pg.evaluate("document.getElementById('meBtn').click()"); pg.wait_for_timeout(200); pg.click('#pfEdit'); pg.wait_for_timeout(200)
         pg.fill('#meName',name); pg.fill('#meCity','Ашхабад'); pg.fill('#meHandle',handle); pg.wait_for_timeout(2600); pg.click('#meEditClose'); pg.wait_for_timeout(300)
@@ -46,7 +46,7 @@ try:
     setdb(B,d); setdb(A,d); B.reload(); B.wait_for_timeout(1500); own(B,'shop-v')
     B.evaluate("document.getElementById('bvSetBtn').click()"); B.wait_for_timeout(300)
     ok('под шестерёнкой есть «Сотрудники»', B.is_visible('#bvSetStaff')); B.click('#bvSetStaff'); B.wait_for_timeout(700)
-    ok('окно сотрудников: что может и не может, пока никого', B.is_visible('#stSheet') and 'Может' in B.inner_text('#stSheet') and 'Не может' in B.inner_text('#stSheet') and 'пароль' in B.inner_text('#stSheet') and 'пока нет' in B.inner_text('#stList'))
+    ok('окно сотрудников (база без файла 77): пока никого', B.is_visible('#stSheet') and 'Только вы' in B.inner_text('#stSheet') and B.locator('#stNewLvl').count()==0 and 'пароль' in B.inner_text('#stSheet') and 'пока нет' in B.inner_text('#stList'))
     B.fill('#stIn','@net_takogo'); B.click('#stAdd'); B.wait_for_timeout(500)
     ok('неизвестное @имя — понятная ошибка', B.is_visible('#stErr') and '@именем нет' in B.inner_text('#stErr'))
     B.fill('#stIn','@Meret_V'); B.click('#stAdd'); B.wait_for_timeout(700)

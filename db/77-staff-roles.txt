@@ -1,0 +1,421 @@
+-- ДайФу: сотрудники страницы — приглашение, два уровня прав и работа со страницей.
+-- 1) Хозяин приглашает человека по @имени; человек сам отвечает «Принять» или «Отказаться».
+-- 2) Уровень 1 — только заказы (как было). Уровень 2 — заказы, публикации, меню, альбом, услуги и цены, настройки приёма.
+-- 3) Сотрудник НЕ может: удалить или скрыть страницу, передать её, менять название, место, фото и логотип,
+--    звать и убирать сотрудников, вносить клиентов в чёрный список, удалять чужие публикации.
+-- 4) Сотрудников на странице — до двух. Больше ставит оператор (shop_staff_cap_set).
+-- Выполнять после файла 76. Можно запускать повторно.
+
+alter table public.shop_staff add column if not exists lvl smallint not null default 1;
+alter table public.shop_staff add column if not exists ok boolean not null default true;   -- у прежних сотрудников согласие уже есть
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'shop_staff_lvl_check') then
+    alter table public.shop_staff add constraint shop_staff_lvl_check check (lvl in (1, 2));
+  end if;
+end $$;
+
+create table if not exists public.shop_staff_cap (
+  shop uuid primary key references public.shops (id) on delete cascade,
+  cap integer not null check (cap between 2 and 50)
+);
+alter table public.shop_staff_cap enable row level security;
+revoke all on public.shop_staff_cap from public, anon, authenticated;
+
+-- кто добавил блюдо или фото: чтобы сотрудник удалял только своё
+alter table public.shop_menu add column if not exists by uuid;
+alter table public.shop_media add column if not exists by uuid;
+
+-- заказы: хозяин или сотрудник, который принял приглашение
+create or replace function public.shop_can(sid uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.shops x where x.id = sid and (x.owner = auth.uid()
+    or exists (select 1 from public.shop_staff t where t.shop = sid and t.person = auth.uid() and t.ok)));
+$$;
+-- страница целиком (кроме того, что только у хозяина): хозяин или сотрудник второго уровня
+create or replace function public.shop_can2(sid uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.shops x where x.id = sid and (x.owner = auth.uid()
+    or exists (select 1 from public.shop_staff t where t.shop = sid and t.person = auth.uid() and t.ok and t.lvl = 2)));
+$$;
+
+create or replace function public.shop_staff_max(s uuid) returns integer
+language sql stable security definer set search_path = public as $$
+  select coalesce((select cap from public.shop_staff_cap where shop = s), 2);
+$$;
+
+-- Сотрудники страницы: видит хозяин. Теперь с уровнем, согласием и лимитом.
+drop function if exists public.shop_staff_list(uuid);
+create or replace function public.shop_staff_list(s uuid) returns jsonb
+language plpgsql security definer set search_path = public as $$
+begin
+  if not exists (select 1 from public.shops where id = s and owner = auth.uid()) then raise exception 'Страница не найдена.'; end if;
+  return jsonb_build_object('cap', public.shop_staff_max(s), 'list', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'handle', p.handle,
+      'photo', case when p.photo ~ '^https?:' then p.photo else '' end, 'added', t.added_at, 'lvl', t.lvl, 'ok', t.ok) order by t.added_at)
+    from public.shop_staff t join public.people p on p.id = t.person where t.shop = s), '[]'::jsonb));
+end $$;
+
+-- Хозяин приглашает по @имени. Человек становится сотрудником, только когда примет приглашение.
+drop function if exists public.shop_staff_add(uuid, text);
+create or replace function public.shop_staff_add(s uuid, h text, l integer default 1) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); v text := lower(regexp_replace(btrim(coalesce(h, '')), '^@', '')); pid uuid; mx integer := public.shop_staff_max(s);
+begin
+  if not exists (select 1 from public.shops where id = s and owner = me) then raise exception 'Страница не найдена.'; end if;
+  if v = '' then raise exception 'Напишите @имя сотрудника.'; end if;
+  select id into pid from public.people where lower(handle) = v;
+  if pid is null then raise exception 'Человека с таким @именем нет. Проверьте, как оно написано у него в профиле.'; end if;
+  if pid = me then raise exception 'Вы хозяин страницы: добавлять себя не нужно.'; end if;
+  if exists (select 1 from public.shop_staff where shop = s and person = pid) then raise exception 'Этот человек уже в списке.'; end if;
+  if (select count(*) from public.shop_staff where shop = s) >= mx then raise exception 'Сотрудников уже %: это предел для страницы.', mx; end if;
+  insert into public.shop_staff (shop, person, lvl, ok) values (s, pid, case when l = 2 then 2 else 1 end, false);
+  return public.shop_staff_list(s);
+end $$;
+
+-- Хозяин меняет уровень сотрудника
+create or replace function public.shop_staff_level(s uuid, p uuid, l integer) returns jsonb
+language plpgsql security definer set search_path = public as $$
+begin
+  if not exists (select 1 from public.shops where id = s and owner = auth.uid()) then raise exception 'Страница не найдена.'; end if;
+  update public.shop_staff set lvl = case when l = 2 then 2 else 1 end where shop = s and person = p;
+  return public.shop_staff_list(s);
+end $$;
+
+-- Человек отвечает на приглашение
+create or replace function public.shop_staff_answer(s uuid, yes boolean) returns boolean
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid();
+begin
+  if not exists (select 1 from public.shop_staff where shop = s and person = me and not ok) then raise exception 'Приглашение не найдено: возможно, хозяин его отменил.'; end if;
+  if coalesce(yes, false) then update public.shop_staff set ok = true, added_at = now() where shop = s and person = me;
+  else delete from public.shop_staff where shop = s and person = me; end if;
+  return coalesce(yes, false);
+end $$;
+
+-- Мои приглашения, на которые я ещё не ответил
+create or replace function public.my_staff_invites() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'name', x.name, 'kind', x.kind, 'city', x.city, 'lvl', t.lvl,
+      'photo', case when x.photo ~ '^https?:' then x.photo else '' end) order by t.added_at), '[]'::jsonb)
+  from public.shop_staff t join public.shops x on x.id = t.shop where t.person = auth.uid() and not t.ok;
+$$;
+
+-- Страницы, где я сотрудник (приглашение принято)
+create or replace function public.my_staff_shops() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'name', x.name, 'kind', x.kind, 'city', x.city, 'lvl', t.lvl,
+      'photo', case when x.photo ~ '^https?:' then x.photo else '' end,
+      'fresh', (select count(*) from public.dine_orders o where o.shop = x.id and o.status = 'new')) order by t.added_at), '[]'::jsonb)
+  from public.shop_staff t join public.shops x on x.id = t.shop where t.person = auth.uid() and t.ok;
+$$;
+
+-- Лимит сотрудников для страницы ставит оператор
+create or replace function public.shop_staff_cap_set(s uuid, n integer) returns integer
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_operator() then raise exception 'Только оператор.'; end if;
+  if n is null or n <= 2 then delete from public.shop_staff_cap where shop = s; return 2; end if;
+  insert into public.shop_staff_cap (shop, cap) values (s, least(n, 50)) on conflict (shop) do update set cap = excluded.cap;
+  return least(n, 50);
+end $$;
+
+-- скрытую страницу сотрудник тоже видит
+create or replace function public.shop_can_see(s uuid, o uuid, d boolean) returns boolean
+language sql stable security definer set search_path = public as $$
+  select not coalesce(d, false) or o = auth.uid() or exists (select 1 from public.shop_claim_seen c where c.shop = s and c.person = auth.uid())
+    or exists (select 1 from public.shop_staff t where t.shop = s and t.person = auth.uid() and t.ok);
+$$;
+
+-- ===== Страница: сотрудник второго уровня правит услуги, описание и часы; остальное остаётся как было =====
+drop policy if exists shops_update on public.shops;
+create policy shops_update on public.shops for update to authenticated
+  using (owner = auth.uid() or public.shop_can2(id)) with check (owner = auth.uid() or public.shop_can2(id));
+
+create or replace function public.shop_staff_guard() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is not null and auth.uid() is distinct from old.owner and new.owner is not distinct from old.owner
+     and exists (select 1 from public.shop_staff t where t.shop = old.id and t.person = auth.uid() and t.ok) then
+    new.name := old.name; new.kind := old.kind; new.city := old.city; new.area := old.area; new.mode := old.mode; new.photo := old.photo;
+    new.street := old.street; new.mark := old.mark; new.lat := old.lat; new.lng := old.lng; new.country := old.country; new.places := old.places;
+    new.calls := old.calls; new.num := old.num; new.draft := old.draft;
+    new.call_from := old.call_from; new.call_to := old.call_to; new.call_days := old.call_days; new.call_tz := old.call_tz;
+  end if;
+  return new;
+end $$;
+drop trigger if exists shop_staff_guard on public.shops;
+create trigger shop_staff_guard before update on public.shops for each row execute function public.shop_staff_guard();
+
+-- ===== Публикации и объявления от имени страницы =====
+drop policy if exists posts_insert on public.posts;
+create policy posts_insert on public.posts for insert to authenticated with check (
+  author = auth.uid()
+  and ((person = auth.uid() and shop is null) or (person is null and public.shop_can2(shop))));
+-- удалить: свою личную; публикацию страницы — её хозяин любую, сотрудник только свою и пока он сотрудник
+drop policy if exists posts_delete on public.posts;
+create policy posts_delete on public.posts for delete to authenticated using (
+  (shop is null and author = auth.uid())
+  or (shop is not null and (shop in (select public.my_shops()) or (author = auth.uid() and public.shop_can2(shop)))));
+
+-- папка файлов страницы: хозяин или сотрудник второго уровня
+create or replace function public.shop_mine(s text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.shops x where x.id::text = s and public.shop_can2(x.id));
+$$;
+
+-- ===== Меню, альбом, настройки приёма: вместо «хозяин» — «хозяин или сотрудник второго уровня» =====
+
+-- shop_menu_save (было в файле 58)
+create or replace function public.shop_menu_save(s uuid, i bigint, c text, t text, b text, p integer, cu text, po text, ph text, o boolean) returns bigint
+language plpgsql security definer set search_path = public as $$
+declare nid bigint; pre text := auth.uid()::text || '/' || s::text || '/';
+  vc text := btrim(regexp_replace(coalesce(c, ''), '\s+', ' ', 'g')); vt text := btrim(regexp_replace(coalesce(t, ''), '\s+', ' ', 'g'));
+  vb text := btrim(coalesce(b, '')); vpo text := btrim(regexp_replace(coalesce(po, ''), '\s+', ' ', 'g')); vph text := coalesce(ph, ''); vcu text := upper(coalesce(nullif(btrim(cu), ''), 'TMT'));
+begin
+  if not exists (select 1 from public.shops where id = s and public.shop_can2(id)) then raise exception 'Страница не найдена.'; end if;
+  if char_length(vt) < 2 or char_length(vt) > 60 then raise exception 'Название блюда: от 2 до 60 знаков.'; end if;
+  if char_length(vc) < 1 or char_length(vc) > 40 then raise exception 'Укажите раздел меню: до 40 знаков.'; end if;
+  if char_length(vb) > 300 then raise exception 'Описание: не больше 300 знаков.'; end if;
+  if char_length(vpo) > 30 then raise exception 'Порция: не больше 30 знаков.'; end if;
+  if coalesce(p, 0) < 0 or coalesce(p, 0) > 99999999 then raise exception 'Проверьте цену.'; end if;
+  if vcu !~ '^[A-Z]{3}$' then raise exception 'Проверьте валюту.'; end if;
+  if vph <> '' and left(vph, char_length(pre)) <> pre then raise exception 'Фото лежит не в папке этой страницы.'; end if;
+  if i is null then
+    if (select count(*) from public.shop_menu where shop = s) >= 300 then raise exception 'В меню уже 300 позиций. Удалите лишние.'; end if;
+    if not exists (select 1 from public.shop_menu where shop = s and cat = vc) and (select count(distinct cat) from public.shop_menu where shop = s) >= 30 then raise exception 'В меню уже 30 разделов.'; end if;
+    insert into public.shop_menu (shop, owner, by, cat, title, body, price, cur, portion, photo, off)
+      values (s, (select owner from public.shops where id = s), auth.uid(), vc, vt, vb, coalesce(p, 0), vcu, vpo, vph, coalesce(o, false)) returning id into nid;
+  else
+    update public.shop_menu set cat = vc, title = vt, body = vb, price = coalesce(p, 0), cur = vcu, portion = vpo, photo = vph, off = coalesce(o, off)
+      where id = i and shop = s returning id into nid;
+    if nid is null then raise exception 'Блюдо не найдено.'; end if;
+  end if;
+  perform public.shop_menu_tidy(s);
+  return nid;
+end $$;
+
+-- shop_menu_off (было в файле 58)
+create or replace function public.shop_menu_off(i bigint, o boolean) returns boolean
+language plpgsql security definer set search_path = public as $$
+declare r boolean;
+begin
+  update public.shop_menu set off = coalesce(o, false) where id = i and public.shop_can2(shop) returning off into r;
+  if r is null then raise exception 'Блюдо не найдено.'; end if;
+  return r;
+end $$;
+
+-- shop_menu_delete (было в файле 58)
+create or replace function public.shop_menu_delete(i bigint) returns text
+language plpgsql security definer set search_path = public as $$
+declare x public.shop_menu;
+begin
+  delete from public.shop_menu where id = i and public.shop_can2(shop) and (by = auth.uid() or exists (select 1 from public.shops sh where sh.id = shop and sh.owner = auth.uid())) returning * into x;
+  if x.id is null then raise exception 'Блюдо не найдено.'; end if;
+  perform public.shop_menu_tidy(x.shop);
+  return x.photo;
+end $$;
+
+-- shop_menu_cats_set (было в файле 58)
+create or replace function public.shop_menu_cats_set(s uuid, c text[]) returns text[]
+language plpgsql security definer set search_path = public as $$
+declare r text[];
+begin
+  if not exists (select 1 from public.shops where id = s and public.shop_can2(id)) then raise exception 'Страница не найдена.'; end if;
+  insert into public.shop_menu_cats (shop, cats) values (s, coalesce(c, '{}')) on conflict (shop) do update set cats = excluded.cats;
+  perform public.shop_menu_tidy(s);
+  select cats into r from public.shop_menu_cats where shop = s;
+  return r;
+end $$;
+
+-- shop_menu_cat_rename (было в файле 58)
+create or replace function public.shop_menu_cat_rename(s uuid, a text, b text) returns text[]
+language plpgsql security definer set search_path = public as $$
+declare vb text := btrim(regexp_replace(coalesce(b, ''), '\s+', ' ', 'g')); r text[];
+begin
+  if not exists (select 1 from public.shops where id = s and public.shop_can2(id)) then raise exception 'Страница не найдена.'; end if;
+  if char_length(vb) < 1 or char_length(vb) > 40 then raise exception 'Название раздела: до 40 знаков.'; end if;
+  update public.shop_menu set cat = vb where shop = s and cat = a;
+  update public.shop_menu_cats set cats = array_replace(cats, a, vb) where shop = s;
+  perform public.shop_menu_tidy(s);
+  select cats into r from public.shop_menu_cats where shop = s;
+  return r;
+end $$;
+
+-- shop_media_add (было в файле 37)
+create or replace function public.shop_media_add(s uuid, p text, th text, k text, ww integer, hh integer) returns bigint
+language plpgsql security definer set search_path = public as $$
+declare nid bigint; pre text := auth.uid()::text || '/' || s::text || '/';
+begin
+  if not exists (select 1 from public.shops where id = s and public.shop_can2(id)) then raise exception 'Страница не найдена.'; end if;
+  if left(p, char_length(pre)) <> pre or (coalesce(th, '') <> '' and left(th, char_length(pre)) <> pre) then raise exception 'Файл лежит не в папке этой страницы.'; end if;
+  if (select count(*) from public.shop_media where shop = s) >= 30 then raise exception 'На странице уже 30 фото и видео. Удалите лишние.'; end if;
+  insert into public.shop_media (shop, owner, by, path, thumb, kind, w, h)
+    values (s, (select owner from public.shops where id = s), auth.uid(), p, coalesce(th, ''), case when k = 'video' then 'video' else 'photo' end, greatest(coalesce(ww, 0), 0), greatest(coalesce(hh, 0), 0)) returning id into nid;
+  return nid;
+end $$;
+
+-- shop_media_delete (было в файле 37)
+create or replace function public.shop_media_delete(i bigint) returns text[]
+language plpgsql security definer set search_path = public as $$
+declare x public.shop_media;
+begin
+  delete from public.shop_media where id = i and public.shop_can2(shop) and (by = auth.uid() or exists (select 1 from public.shops sh where sh.id = shop and sh.owner = auth.uid())) returning * into x;
+  if x.id is null then raise exception 'Файл не найден.'; end if;
+  return array[x.path, x.thumb];
+end $$;
+
+-- dine_accept (было в файле 59)
+create or replace function public.dine_accept(s uuid, o boolean) returns boolean
+language plpgsql security definer set search_path = public as $$
+begin
+  if not exists (select 1 from public.shops where id = s and public.shop_can2(id)) then raise exception 'Страница не найдена.'; end if;
+  if coalesce(o, false) and not exists (select 1 from public.shop_menu where shop = s) then raise exception 'Сначала добавьте блюда в меню.'; end if;
+  insert into public.dine_cfg (shop, accept) values (s, coalesce(o, false)) on conflict (shop) do update set accept = excluded.accept;
+  return coalesce(o, false);
+end $$;
+
+-- dine_book_accept (было в файле 60)
+create or replace function public.dine_book_accept(s uuid, o boolean) returns boolean
+language plpgsql security definer set search_path = public as $$
+begin
+  if not exists (select 1 from public.shops where id = s and public.shop_can2(id)) then raise exception 'Страница не найдена.'; end if;
+  insert into public.dine_cfg (shop, book) values (s, coalesce(o, false)) on conflict (shop) do update set book = excluded.book;
+  return coalesce(o, false);
+end $$;
+
+-- dine_zones_set (было в файле 61)
+create or replace function public.dine_zones_set(s uuid, z text[]) returns text[]
+language plpgsql security definer set search_path = public as $$
+declare res text[] := '{}'; x text; v text;
+begin
+  if not exists (select 1 from public.shops where id = s and public.shop_can2(id)) then raise exception 'Страница не найдена.'; end if;
+  foreach x in array coalesce(z, '{}') loop
+    v := btrim(regexp_replace(coalesce(x, ''), '\s+', ' ', 'g'));
+    if v = '' then continue; end if;
+    if char_length(v) > 30 then raise exception 'Название зоны: не больше 30 знаков.'; end if;
+    if not exists (select 1 from unnest(res) r where lower(r) = lower(v)) then res := res || v; end if;
+  end loop;
+  if coalesce(array_length(res, 1), 0) > 8 then raise exception 'Не больше 8 зон.'; end if;
+  insert into public.dine_cfg (shop, zones) values (s, res) on conflict (shop) do update set zones = excluded.zones;
+  return res;
+end $$;
+
+-- dine_evt_accept (было в файле 64)
+create or replace function public.dine_evt_accept(s uuid, o boolean) returns boolean
+language plpgsql security definer set search_path = public as $$
+begin
+  if not exists (select 1 from public.shops where id = s and public.shop_can2(id)) then raise exception 'Страница не найдена.'; end if;
+  insert into public.dine_cfg (shop, evt) values (s, coalesce(o, false)) on conflict (shop) do update set evt = excluded.evt;
+  return coalesce(o, false);
+end $$;
+
+-- dine_appt_accept (было в файле 65)
+create or replace function public.dine_appt_accept(s uuid, o boolean) returns boolean
+language plpgsql security definer set search_path = public as $$
+begin
+  if not exists (select 1 from public.shops where id = s and public.shop_can2(id)) then raise exception 'Страница не найдена.'; end if;
+  insert into public.dine_cfg (shop, appt) values (s, coalesce(o, false)) on conflict (shop) do update set appt = excluded.appt;
+  return coalesce(o, false);
+end $$;
+
+-- dine_appt_sched_set (было в файле 72)
+create or replace function public.dine_appt_sched_set(s uuid, d jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare days jsonb; f text; t text; st integer; cp integer; tz integer; res jsonb; du jsonb := '{}'::jsonb; k text; v text; n integer := 0;
+begin
+  if not exists (select 1 from public.shops where id = s and public.shop_can2(id)) then raise exception 'Страница не найдена.'; end if;
+  if d is null or jsonb_typeof(d) <> 'object' then
+    insert into public.dine_cfg (shop, appt_sched) values (s, null) on conflict (shop) do update set appt_sched = null;
+    return null;
+  end if;
+  select coalesce(jsonb_agg(distinct v2 order by v2), '[]'::jsonb) into days from (select (x)::integer v2 from jsonb_array_elements_text(case when jsonb_typeof(d->'days') = 'array' then d->'days' else '[]'::jsonb end) x where x ~ '^[0-6]$') q;
+  f := coalesce(d->>'from', ''); t := coalesce(d->>'to', ''); st := coalesce(nullif(d->>'step', '')::integer, 60); cp := coalesce(nullif(d->>'cap', '')::integer, 1); tz := coalesce(nullif(d->>'tz', '')::integer, 0);
+  if jsonb_array_length(days) = 0 then raise exception 'Отметьте хотя бы один рабочий день.'; end if;
+  if f !~ '^([01]\d|2[0-3]):(00|30)$' or t !~ '^([01]\d|2[0-3]):(00|30)$' then raise exception 'Часы работы: выберите время из списка.'; end if;
+  if st not in (30, 60, 90, 120) then raise exception 'Длительность приёма: 30 минут, час, полтора или два часа.'; end if;
+  if f::time + make_interval(mins => st) > t::time then raise exception 'В рабочие часы не помещается ни один приём. Проверьте время начала и конца.'; end if;
+  if cp < 1 or cp > 20 then raise exception 'Клиентов одновременно: от 1 до 20.'; end if;
+  if tz < -720 or tz > 840 then raise exception 'Не получилось определить часовой пояс.'; end if;
+  -- своя длительность услуг: название услуги → минуты (кратно 30, от получаса до 8 часов)
+  if jsonb_typeof(d->'dur') = 'object' then
+    for k, v in select key, value from jsonb_each_text(d->'dur') loop
+      k := btrim(regexp_replace(k, '\s+', ' ', 'g'));
+      if k = '' or char_length(k) > 60 or v !~ '^\d{2,3}$' then continue; end if;
+      if v::integer < 30 or v::integer > 480 or v::integer % 30 <> 0 then raise exception 'Длительность услуги: от 30 минут до 8 часов, с шагом в полчаса.'; end if;
+      if f::time + make_interval(mins => v::integer) > t::time then raise exception 'Услуга «%» не помещается в рабочие часы. Уменьшите длительность или продлите рабочий день.', k; end if;
+      n := n + 1; if n > 12 then exit; end if;
+      du := du || jsonb_build_object(k, v::integer);
+    end loop;
+  end if;
+  res := jsonb_build_object('days', days, 'from', f, 'to', t, 'step', st, 'cap', cp, 'tz', tz, 'dur', du);
+  insert into public.dine_cfg (shop, appt_sched) values (s, res) on conflict (shop) do update set appt_sched = excluded.appt_sched;
+  return res;
+end $$;
+
+-- shop_venue_set (было в файле 62)
+create or replace function public.shop_venue_set(s uuid, d jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare v public.shop_venue; nh boolean := coalesce((d->>'nohall')::boolean, false);
+  se integer := coalesce(nullif(d->>'seats', '')::integer, 0); ba integer := coalesce(nullif(d->>'banquet', '')::integer, 0);
+  ck integer := coalesce(nullif(d->>'chk', '')::integer, 0); bp integer := coalesce(nullif(d->>'bprice', '')::integer, 0); bc text := upper(coalesce(nullif(btrim(d->>'bcur'), ''), 'TMT'));
+begin
+  if not exists (select 1 from public.shops where id = s and public.shop_can2(id)) then raise exception 'Страница не найдена.'; end if;
+  if se < 0 or se > 5000 then raise exception 'Посадочных мест: от 0 до 5000.'; end if;
+  if ba < 0 or ba > 5000 then raise exception 'Гостей на банкете: от 0 до 5000.'; end if;
+  if ck < 0 or ck > 3 then raise exception 'Проверьте уровень цен.'; end if;
+  if bp < 0 or bp > 9999999 then raise exception 'Проверьте цену банкета.'; end if;
+  if bc !~ '^[A-Z]{3}$' then raise exception 'Проверьте валюту.'; end if;
+  if nh then se := 0; ba := 0; end if;
+  insert into public.shop_venue (shop, nohall, seats, banquet, events, feats, cuisine, extra, chk, bprice, bcur)
+    values (s, nh, se, ba, public.venue_codes(d->'events'), public.venue_codes(d->'feats'), public.venue_codes(d->'cuisine'), public.venue_codes(d->'extra'), ck, bp, bc)
+  on conflict (shop) do update set updated_at = now(), nohall = excluded.nohall, seats = excluded.seats, banquet = excluded.banquet, events = excluded.events,
+    feats = excluded.feats, cuisine = excluded.cuisine, extra = excluded.extra, chk = excluded.chk, bprice = excluded.bprice, bcur = excluded.bcur
+  returning * into v;
+  return public.shop_venue_json(v);
+end $$;
+
+-- купоны гасит хозяин или любой сотрудник
+-- redeem_coupon (было в файле 15)
+create or replace function public.redeem_coupon(c text, s uuid) returns table (saved numeric, cur text, title text, reward boolean, pct integer)
+language plpgsql volatile security definer set search_path = public as $$
+declare k public.coupons; m public.promos; t text; sv numeric; first_buy boolean;
+begin
+  if s is null or not public.shop_can(s) then raise exception 'гасить купоны может только хозяин страницы или её сотрудник'; end if;
+  select * into k from public.coupons where code = upper(btrim(c)) for update;
+  if k.id is null then raise exception 'Такого купона нет. Проверьте код.'; end if;
+  select * into m from public.promos where post = k.post;
+  if m.shop <> s then raise exception 'Этот купон другого дела.'; end if;
+  if k.used_at is not null then raise exception 'Купон уже использован.'; end if;
+  if k.expires_at <= now() then raise exception 'Срок купона истёк.'; end if;
+  select p.title into t from public.posts p where p.id = k.post;
+  sv := case when k.reward then null else m.old_price - m.new_price end;
+  first_buy := not exists (select 1 from public.coupons x join public.promos y on y.post = x.post where x.who = k.who and y.shop = s and x.used_at is not null);
+  update public.coupons set used_at = now(), saved = sv, fee = case when k.reward then 0 else round(m.new_price * 0.03, 2) end where id = k.id;
+  -- друг пришёл по ссылке и это его первая покупка в этом деле: тому, кто позвал, — скидка
+  if not k.reward and k.ref is not null and first_buy and m.friend_pct > 0 then
+    insert into public.coupons (post, who, code, reward, pct, expires_at, fee) values (k.post, k.ref, public.coupon_code(), true, m.friend_pct, now() + interval '30 days', 3);
+  end if;
+  return query select sv, m.cur, t, k.reward, k.pct;
+end $$;
+
+-- чёрный список — только хозяин
+-- dine_block_set (было в файле 76)
+create or replace function public.dine_block_set(s uuid, p uuid, v boolean) returns boolean
+language plpgsql security definer set search_path = public as $$
+begin
+  if not exists (select 1 from public.shops where id = s and owner = auth.uid()) then raise exception 'Страница не найдена.'; end if;
+  if p = auth.uid() then raise exception 'Себя закрыть нельзя.'; end if;
+  if coalesce(v, false) then
+    if not exists (select 1 from public.dine_orders where shop = s and buyer = p) then raise exception 'Закрыть можно только того, кто уже делал у вас заказ или бронь.'; end if;
+    insert into public.dine_block (shop, person) values (s, p) on conflict do nothing;
+  else
+    delete from public.dine_block where shop = s and person = p;
+  end if;
+  return coalesce(v, false);
+end $$;
+
+revoke all on function public.shop_can2(uuid), public.shop_staff_max(uuid), public.shop_staff_guard(), public.shop_staff_list(uuid), public.shop_staff_add(uuid, text, integer),
+  public.shop_staff_level(uuid, uuid, integer), public.shop_staff_answer(uuid, boolean), public.my_staff_invites(), public.shop_staff_cap_set(uuid, integer) from public, anon;
+grant execute on function public.shop_can2(uuid), public.shop_staff_list(uuid), public.shop_staff_add(uuid, text, integer), public.shop_staff_level(uuid, uuid, integer),
+  public.shop_staff_answer(uuid, boolean), public.my_staff_invites(), public.shop_staff_cap_set(uuid, integer) to authenticated;
+
+notify pgrst, 'reload schema';

@@ -400,7 +400,7 @@
     var own = !p.demo && !p.remote, pic = $('pfPic');
     if (p.remote) { p.online = p.seen_at && (Date.now() - new Date(p.seen_at).getTime()) < 180000; }
     $('pfDemo').hidden = !p.demo; $('pfOn').hidden = !p.online;
-    $('pfBiz').hidden = !own; $('pfBiz').setAttribute('data-own', own ? '1' : ''); $('pfBizBtn').hidden = true; if (own && window.APP_BIZ) { window.APP_BIZ.strip(); }
+    $('pfBiz').hidden = !own; $('pfBiz').setAttribute('data-own', own ? '1' : ''); (function () { var ib = document.getElementById('pfInvBox'); if (ib && !own) { ib.hidden = true; } }()); $('pfBizBtn').hidden = true; if (own && window.APP_BIZ) { window.APP_BIZ.strip(); }
     pic.textContent = '';
     if (p.photo) { var im = el('img'); im.src = p.photo; im.alt = ''; pic.appendChild(im); } else { pic.textContent = (p.name || 'Я').trim().charAt(0).toUpperCase(); }
     pic.className = 'pf-pic' + (p.demo ? ' demo' : '');
@@ -493,7 +493,7 @@
       main.appendChild(rb('wallet', 'Кошелёк', function () { window.APP_FEED.wallet(); }));
       main.appendChild(rb('coupons', 'Мои купоны', function () { window.APP_FEED.coupons(); }));
       if (window.APP_ORDERS) { main.appendChild(rb('orders', 'Мои заказы', function () { window.APP_ORDERS.open('buy'); })); }
-      if (window.APP_BIZ && window.APP_BIZ.pages().length) { main.appendChild(rb('redeem', 'Погасить купон', function () { window.APP_FEED.redeem(); })); }
+      if (window.APP_BIZ && window.APP_BIZ.work(true).length) { main.appendChild(rb('redeem', 'Погасить купон', function () { window.APP_FEED.redeem(); })); }
       var dl = rb('deals', 'Мои запросы', function () { window.APP_DEALS.openList(); }); if (document.getElementById('dockDeals').classList.contains('news')) { dl.classList.add('news'); } main.appendChild(dl);
       return;
     }

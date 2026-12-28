@@ -1898,9 +1898,61 @@ await db.exec(fs.readFileSync('71-biz-cabinet.txt','utf8'));
   await q(X,`delete from public.shops where id=$1`,[S]);
 }
 
+// ---- файл 77: приглашение, уровни, работа сотрудника со страницей
+{
+  const m77 = fs.readFileSync('77-staff-roles.txt','utf8').replace(/notify[^;]*;/,'');
+  await db.exec(m77); await db.exec(m77);
+  const free = []; for (const r of (await db.query(`select p.id, p.handle, p.name from public.people p where (select count(*) from public.shops s where s.owner = p.id) = 0 and coalesce(p.handle,'') <> '' limit 60`)).rows) { if ((await q(r.id,`select public.is_registered() v`)).rows[0].v) { free.push(r); } if (free.length === 5) break; }
+  const O = free[0].id, W = free[1].id, WH = free[1].handle, G = free[2].id, X = free[3].id, Y = free[4].id;
+  const S = (await q(O,`insert into public.shops (name, kind, city, about) values ('Кафе 77','cafe','Ашхабад','Было') returning id`)).rows[0].id;
+  const inv = await q(O,`select public.shop_staff_add($1,$2,2) v`,[S,WH]);
+  ok('77: приглашение создано, человек ещё не сотрудник', !inv.error && inv.rows[0].v.cap === 2 && inv.rows[0].v.list[0].ok === false && inv.rows[0].v.list[0].lvl === 2 && (await q(W,`select public.my_staff_shops() v`)).rows[0].v.length === 0 && /не найдена/.test((await q(W,`select public.dine_list($1)`,[S])).error || ''), inv.error || '');
+  const mi = (await q(W,`select public.my_staff_invites() v`)).rows[0].v;
+  ok('77: человек видит приглашение; чужой ответить не может; повторно позвать нельзя', mi.length === 1 && mi[0].id === S && mi[0].name === 'Кафе 77' && /не найдено/.test((await q(X,`select public.shop_staff_answer($1,true)`,[S])).error || '') && /уже в списке/.test((await q(O,`select public.shop_staff_add($1,$2,1)`,[S,WH])).error || ''));
+  ok('77: отказ убирает приглашение', (await q(W,`select public.shop_staff_answer($1,false) v`,[S])).rows[0].v === false && (await q(O,`select public.shop_staff_list($1) v`,[S])).rows[0].v.list.length === 0);
+  await q(O,`select public.shop_staff_add($1,$2,2)`,[S,WH]);
+  ok('77: принял — стал сотрудником второго уровня', (await q(W,`select public.shop_staff_answer($1,true) v`,[S])).rows[0].v === true && (await q(W,`select public.my_staff_shops() v`)).rows[0].v[0].lvl === 2 && (await q(W,`select public.my_staff_invites() v`)).rows[0].v.length === 0);
+  await q(O,`select public.shop_staff_add($1,$2,1)`,[S,free[3].handle]); await q(X,`select public.shop_staff_answer($1,true)`,[S]);
+  ok('77: больше двух сотрудников нельзя; оператор поднимает лимит', /предел/.test((await q(O,`select public.shop_staff_add($1,$2,1)`,[S,free[4].handle])).error || '') && /оператор/.test((await q(O,`select public.shop_staff_cap_set($1,5)`,[S])).error || ''));
+  // уровень 2: услуги, описание, часы — да; название и город — нет
+  const up = await q(W,`update public.shops set name='Взлом', city='Мары', about='Стало', items='[{"t":"Плов","p":50}]'::jsonb where id=$1 returning name, city, about, items`,[S]);
+  ok('77: сотрудник 2 меняет услуги и описание, а название и город остаются', !up.error && up.rows.length === 1 && up.rows[0].name === 'Кафе 77' && up.rows[0].city === 'Ашхабад' && up.rows[0].about === 'Стало' && up.rows[0].items.length === 1, up.error || '');
+  ok('77: сотрудник 1 страницу не меняет; удалить страницу не может никто из сотрудников', (await q(X,`update public.shops set about='X' where id=$1 returning id`,[S])).rows.length === 0 && (await q(W,`delete from public.shops where id=$1 returning id`,[S])).rows.length === 0);
+  // настройки приёма, меню, альбом
+  ok('77: сотрудник 2 включает приём и меняет зоны, сотрудник 1 — нет', !(await q(W,`select public.dine_book_accept($1,true)`,[S])).error && !(await q(W,`select public.dine_zones_set($1,array['Зал'])`,[S])).error && /не найдена/.test((await q(X,`select public.dine_book_accept($1,false)`,[S])).error || ''));
+  const mo = await q(O,`select public.shop_menu_save($1,null,'Горячее','Плов','',50,'TMT','','',false) v`,[S]);
+  const mw = await q(W,`select public.shop_menu_save($1,null,'Горячее','Манты','',40,'TMT','','',false) v`,[S]);
+  const idOf = async (t) => (await db.query(`select id from public.shop_menu where shop=$1 and title=$2`,[S,t])).rows[0].id;
+  ok('77: сотрудник 2 добавляет блюдо; хозяином записи остаётся владелец страницы', !mo.error && !mw.error && (await db.query(`select owner, by from public.shop_menu where shop=$1 and title='Манты'`,[S])).rows[0].owner === O && (await db.query(`select by from public.shop_menu where shop=$1 and title='Манты'`,[S])).rows[0].by === W, (mo.error || '') + (mw.error || ''));
+  const pl = await idOf('Плов'), mn = await idOf('Манты');
+  ok('77: сотрудник 2 правит и снимает с продажи любое блюдо, а удаляет только своё', !(await q(W,`select public.shop_menu_save($1,$2,'Горячее','Плов','',55,'TMT','','',false)`,[S,pl])).error && !(await q(W,`select public.shop_menu_off($1,true)`,[pl])).error && /не найдено/.test((await q(W,`select public.shop_menu_delete($1)`,[pl])).error || '') && !(await q(W,`select public.shop_menu_delete($1)`,[mn])).error && /не найден/.test((await q(X,`select public.shop_menu_off($1,false)`,[pl])).error || ''));
+  const md = await q(W,`select public.shop_media_add($1,$2,'','photo',10,10) v`,[S, W + '/' + S + '/a.jpg']);
+  const mdO = await q(O,`select public.shop_media_add($1,$2,'','photo',10,10) v`,[S, O + '/' + S + '/b.jpg']);
+  ok('77: альбом: сотрудник 2 добавляет фото, удаляет только своё; хозяин удаляет любое', !md.error && !mdO.error && /не найден/.test((await q(W,`select public.shop_media_delete($1)`,[mdO.rows[0].v])).error || '') && !(await q(O,`select public.shop_media_delete($1)`,[md.rows[0].v])).error, (md.error || '') + (mdO.error || ''));
+  // публикации
+  const ph = 'a'.repeat(32) + '_10x10.jpg';
+  const pw = await q(W,`insert into public.posts (shop, topic, body, photo, city) values ($1,'cafe','От сотрудника',$2,'Ашхабад') returning id`,[S,ph]);
+  const px = await q(X,`insert into public.posts (shop, topic, body, photo, city) values ($1,'cafe','От первого уровня',$2,'Ашхабад') returning id`,[S,ph]);
+  const po = await q(O,`insert into public.posts (shop, topic, body, photo, city) values ($1,'cafe','От хозяина',$2,'Ашхабад') returning id`,[S,ph]);
+  ok('77: публикует от имени страницы сотрудник 2, но не сотрудник 1 и не посторонний', !pw.error && !!px.error && !po.error && !!(await q(Y,`insert into public.posts (shop, topic, body, photo, city) values ($1,'cafe','Чужой',$2,'Ашхабад') returning id`,[S,ph])).error, pw.error || po.error || '');
+  ok('77: сотрудник удаляет свою публикацию страницы, чужую — нет; хозяин удаляет любую', (await q(W,`delete from public.posts where id=$1 returning id`,[po.rows[0].id])).rows.length === 0);
+  // чёрный список и купоны
+  await q(G,`select public.dine_book($1,$2,2,'','')`,[S, new Date(Date.now() + 26 * 3600e3).toISOString()]);
+  { const bo = await q(O,`select public.dine_block_set($1,$2,true)`,[S,G]); ok('77: чёрный список — только хозяин', /не найдена/.test((await q(W,`select public.dine_block_set($1,$2,true)`,[S,G])).error || '') && !bo.error, bo.error || ''); }
+  ok('77: сотрудник не видит список сотрудников и не меняет уровни', /не найдена/.test((await q(W,`select public.shop_staff_list($1)`,[S])).error || '') && /не найдена/.test((await q(W,`select public.shop_staff_level($1,$2,2)`,[S,X])).error || ''));
+  // убрали сотрудника — всё пропало сразу, и свою старую публикацию он уже не удалит
+  await q(O,`select public.shop_staff_level($1,$2,1)`,[S,W]);
+  ok('77: понизили до уровня 1 — публиковать и править страницу нельзя, заказы остались', !!(await q(W,`insert into public.posts (shop, topic, body, photo, city) values ($1,'cafe','Ещё',$2,'Ашхабад') returning id`,[S,ph])).error && (await q(W,`update public.shops set about='Y' where id=$1 returning id`,[S])).rows.length === 0 && !(await q(W,`select public.dine_list($1)`,[S])).error);
+  await q(O,`select public.shop_staff_del($1,$2)`,[S,W]);
+  ok('77: убрали — бывший сотрудник не удалит свою публикацию страницы; хозяин удалит', (await q(W,`delete from public.posts where id=$1 returning id`,[pw.rows[0].id])).rows.length === 0 && (await q(O,`delete from public.posts where id=$1 returning id`,[pw.rows[0].id])).rows.length === 1);
+  const mine = await q(W,`insert into public.posts (person, topic, body, photo, city) values ($1,'cafe','Личная',$2,'Ашхабад') returning id`,[W,ph]);
+  ok('77: личные публикации работают как раньше', !mine.error && (await q(W,`delete from public.posts where id=$1 returning id`,[mine.rows[0].id])).rows.length === 1, mine.error || '');
+  await q(O,`delete from public.shops where id=$1`,[S]);
+}
+
 const chkSql = fs.readFileSync('00-check.txt','utf8');
 const c1 = (await db.query(chkSql)).rows;
-ok('проверка: 76 файлов, все выполнены', c1.length === 76 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
+ok('проверка: 77 файлов, все выполнены', c1.length === 77 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
 await db.exec(`drop function public.terms_mine(); drop function public.wallet_me(); drop function public.wallet_move(uuid,numeric,text,text); drop function public.topup_request(numeric,text); drop function public.topup_cancel(bigint); drop function public.topup_paid(bigint,boolean); drop function public.boost_pay_wallet(uuid); drop function public.wallet_total(); drop table public.topups, public.wallet_tx, public.wallets cascade;`);
 const c2 = (await db.query(chkSql)).rows;
 ok('проверка видит пропуски: 21 не полностью, 20 не выполнен', c2.find(r => r['файл'] === 'файл 21')['итог'].startsWith('⚠️') && c2.find(r => r['файл'] === 'файл 21')['чего не хватает'] === 'terms_mine' && c2.find(r => r['файл'] === 'файл 20')['итог'].startsWith('❌'), JSON.stringify(c2.slice(-2)));

@@ -11,6 +11,7 @@
   /* функции в базе нет: SQL ещё не выполнен */
   function noFn(e) { return !!e && (e.code === 'PGRST202' || e.code === '42883' || /could not find the function|does not exist/i.test(e.message || '')); }
   /* вызов функции базы: число в ответ; нет функции — ошибка с пометкой noFn */
+  function staffBox(d) { if (Array.isArray(d)) { return { cap: 10, old: true, list: d.map(function (m) { m.lvl = 1; m.ok = true; return m; }) }; } return { cap: (d && d.cap) || 2, old: false, list: (d && d.list) || [] }; }
   function rpcN(name, args) { return ready().then(function () { return client.rpc(name, args); }).then(function (r) { if (r.error) { if (noFn(r.error)) { var e = new Error('нужно обновление базы'); e.noFn = true; throw e; } fail(r.error); } return r.data; }); }
   /* сервер пускает писать только зарегистрированных: ловим его отказ в одном месте и зовём окно входа */
   function needReg(error) {
@@ -658,8 +659,12 @@
       return rpcN('shop_venue_find2', { pcity: city || '', pcountry: '', pguests: guests || 0, pchk: chk || 0, pwant: want || {}, pday: day || null, pmax: max || 0, pcur: cur || 'TMT' }).catch(function (e) { if (e && e.noFn) { return old().then(function (l) { if (l) { l.old = true; } return l; }); } throw e; });
     },
     /* сотрудники страницы (файл 76) */
-    shopStaffList: function (shop) { return rpcN('shop_staff_list', { s: shop }); },
-    shopStaffAdd: function (shop, handle) { return rpcN('shop_staff_add', { s: shop, h: handle }); },
+    /* с файла 77 список приходит с лимитом, уровнем и согласием; до него — просто список (все уровня 1 и уже согласны) */
+    shopStaffList: function (shop) { return rpcN('shop_staff_list', { s: shop }).then(staffBox); },
+    shopStaffAdd: function (shop, handle, lvl) { return rpcN('shop_staff_add', { s: shop, h: handle, l: lvl === 2 ? 2 : 1 }).catch(function (e) { if (e && e.noFn) { return rpcN('shop_staff_add', { s: shop, h: handle }); } throw e; }).then(staffBox); },
+    shopStaffLevel: function (shop, person, lvl) { return rpcN('shop_staff_level', { s: shop, p: person, l: lvl === 2 ? 2 : 1 }).then(staffBox); },
+    shopStaffAnswer: function (shop, yes) { return rpcN('shop_staff_answer', { s: shop, yes: !!yes }); },
+    myStaffInvites: function () { return rpcN('my_staff_invites', {}); },
     shopStaffDel: function (shop, person) { return rpcN('shop_staff_del', { s: shop, p: person }); },
     myStaffShops: function () { return rpcN('my_staff_shops', {}); },
     /* логотип страницы (файл 75) */

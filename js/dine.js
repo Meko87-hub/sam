@@ -439,7 +439,7 @@
     if (o.stars) { var rb = el('div', 'od-rate dn-rate'); rb.appendChild(el('b', '', 'Оценка гостя')); rb.appendChild(starsRow(o.stars)); if (o.rate_note) { rb.appendChild(el('span', 'od-rate-note', o.rate_note)); } c.appendChild(rb); }
     if (o.status === 'declined' && o.why) { c.appendChild(el('p', 'dn-note', 'Причина отказа: ' + o.why)); }
     if (o.status === 'cancelled') { var g0 = gapText(o); c.appendChild(el('p', 'dn-note dn-cx', (o.why ? 'Гость отменил и извинился: ' + o.why : 'Гость отменил, причину не указал') + (g0 ? ' · ' + g0 : '') + '.')); }
-    if (!LIVE[o.status] && SRV.dineBlockSet && o.buyer.blocked !== undefined && (o.buyer.blocked || o.status === 'cancelled' || o.status === 'noshow')) {
+    if (!LIVE[o.status] && SRV.dineBlockSet && !staffHere() && o.buyer.blocked !== undefined && (o.buyer.blocked || o.status === 'cancelled' || o.status === 'noshow')) {
       var bb = el('button', 'dn-link' + (o.buyer.blocked ? '' : ' red'), o.buyer.blocked ? 'Снова принимать заказы от этого клиента' : 'Не принимать заказы от этого клиента'); bb.type = 'button'; bb.className += ' dn-blkbtn';
       bb.addEventListener('click', function () { if (!o.buyer.blocked && !bb.getAttribute('data-sure')) { bb.setAttribute('data-sure', '1'); bb.textContent = 'Точно не принимать? Он получит вежливый отказ'; return; } bb.disabled = true; SRV.dineBlockSet(shopState.shop.id, o.buyer.id, !o.buyer.blocked).then(function (v) { toast(v ? 'Заказы и брони от ' + o.buyer.name + ' больше не принимаются' : 'Снова принимаете заказы от ' + o.buyer.name); shopState.sig = ''; loadShop(); }, function (e) { bb.disabled = false; toast(err(e)); }); });
       c.appendChild(bb);
@@ -510,7 +510,7 @@
       b.appendChild(el('p', 'dn-setlead', 'Что принимает страница и как. Заказы и брони приходят в «Пульт заказов».'));
       b.appendChild(setBox);
       if (anyOn) { var lk = el('button', 'dn-tool'); lk.type = 'button'; lk.id = 'dnLinkBtn'; lk.appendChild(el('i', '', '🔗')); var lkt = el('span'); lkt.appendChild(el('b', '', 'Ссылка и QR для Instagram')); lkt.appendChild(el('small', '', isFoodPg ? 'Гости бронируют и смотрят меню без звонка' : 'Клиенты записываются сами, без звонка')); lk.appendChild(lkt); lk.appendChild(el('em', '', '›')); lk.addEventListener('click', function () { qrShow(shopState.shop, 'link', isFoodPg); }); b.appendChild(lk); }
-      if (SRV.shopHandoverState) { var hb = drawHand(isFoodPg); if (hb) { b.appendChild(hb); } }
+      if (SRV.shopHandoverState && !staffHere()) { var hb = drawHand(isFoodPg); if (hb) { b.appendChild(hb); } }
       b.scrollTop = y; return;
     }
     b.appendChild(nav);
@@ -527,6 +527,8 @@
   /* ---------- кабинет: календарь ---------- */
   /* ---------- скрытая страница и передача владельцу ---------- */
   function claimUrl(tk) { return window.location.origin + window.location.pathname + '?claim=' + tk; }
+  /* сотрудник на пульте или в настройках: передать страницу и закрыть клиента может только хозяин */
+  function staffHere() { var sp = shopState && shopState.shop; if (!sp || !window.APP_BIZ || !window.APP_BIZ.pages) { return false; } return !window.APP_BIZ.pages().some(function (x) { return x.id === sp.id; }); }
   function drawHand(isFoodPg) {
     var sp = shopState.shop, bx = el('div', 'dn-zbox dn-hand'); bx.id = 'dnHandBox';
     if (shopState.hand === undefined) { shopState.hand = null; SRV.shopHandoverState(sp.id).then(function (r) { if (shopState.shop !== sp) { return; } shopState.hand = r || false; drawShop(); }, function () { if (shopState.shop === sp) { shopState.hand = false; } }); }

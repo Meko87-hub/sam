@@ -32,6 +32,18 @@
 
   var pages = [], loaded = false, off = false, cur = null, draft = null, step = 0, group = null, busy = false;
   try { pages = JSON.parse(window.localStorage.getItem(KEY) || '[]') || []; } catch (e) { pages = []; }
+  /* страницы, где человек — сотрудник (staff: 1 — только заказы, 2 — вся страница), и приглашения, на которые он ещё не ответил */
+  var staff = [], invites = [];
+  function boss(p) { return pages.indexOf(p) >= 0; }
+  function can(p) { return boss(p) || (staff.indexOf(p) >= 0 && p.staff === 2); }
+  function loadStaff() {
+    if (!SRV.myStaffShops) { return Promise.resolve(); }
+    var inv = SRV.myStaffInvites ? SRV.myStaffInvites().then(function (l) { return l || []; }, function () { return []; }) : Promise.resolve([]);
+    return Promise.all([SRV.myStaffShops().then(function (l) { return l || []; }, function () { return []; }), inv]).then(function (r) {
+      invites = r[1];
+      return Promise.all(r[0].map(function (s) { return SRV.shopById(s.id).then(function (full) { var was = staff.filter(function (x) { return x.id === s.id; })[0], row = full || s; if (was) { for (var k in row) { if (Object.prototype.hasOwnProperty.call(row, k)) { was[k] = row[k]; } } row = was; } row.staff = Number(s.lvl) === 2 ? 2 : 1; return row; }, function () { return null; }); }));
+    }).then(function (list) { staff = (list || []).filter(Boolean); });
+  }
   function keep() { try { window.localStorage.setItem(KEY, JSON.stringify(pages)); } catch (e) { /* память занята: список придёт с сервера */ } }
   function toast(t) { if (window.APP_SAM) { window.APP_SAM.toast(t); } }
   function info(t, warn) { var n = $('bizInfo'); n.textContent = t || ''; n.hidden = !t; n.classList.toggle('warn', !!warn); }
@@ -44,20 +56,34 @@
     /* Круглая кнопка у земного шара: пока дела нет — «+ Открой свой бизнес», когда есть — его фото и название. */
     var round = $('pfBizBtn');
     if (round) {
-      var first = pages[0], pic = $('pfBizPic'), cap = $('pfBizCap');
+      var first = pages[0] || staff[0], emp = !pages[0] && !!staff[0], pic = $('pfBizPic'), cap = $('pfBizCap');   /* своей страницы нет, но человек — сотрудник: на этом месте страница работодателя */
       round.hidden = !ONLINE || (!first && off); round.classList.toggle('has', !!first);
       pic.textContent = ''; if (first && first.photo) { var ri = el('img'); ri.src = first.photo; ri.alt = ''; pic.appendChild(ri); } else { pic.textContent = first ? (first.name || 'Д').charAt(0).toUpperCase() : '+'; }
-      cap.textContent = first ? first.name : 'Открой свой бизнес'; round.setAttribute('aria-label', first ? 'Моё дело: ' + first.name : 'Открой свой бизнес');
-      round.onclick = function () { if (first) { openView(first); } else { start(null); } };
+      cap.textContent = first ? first.name : 'Открой свой бизнес'; round.setAttribute('aria-label', first ? (emp ? 'Я сотрудник: ' : 'Моё дело: ') + first.name : 'Открой свой бизнес'); round.classList.toggle('emp', emp);
+      round.onclick = function () { if (emp && first.staff !== 2) { if (window.APP_DINE && window.APP_DINE.pult) { window.APP_DINE.pult(first); } } else if (first) { openView(first); } else { start(null); } };
     }
     if (!ONLINE) { box.hidden = true; return; }
-    box.hidden = !pages.length;   /* полоса под страницей нужна, только когда дел уже несколько или можно добавить ещё */
-    box.appendChild(el('span', 'pf-biz-t', 'Моё дело'));
+    box.hidden = !pages.length && !staff.length;   /* полоса под страницей нужна, только когда дел уже несколько или можно добавить ещё */
+    /* приглашения в сотрудники: человек сам решает, принять или отказаться */
+    var ib = document.getElementById('pfInvBox'); if (!ib) { ib = el('div', 'pf-invbox'); ib.id = 'pfInvBox'; var anchor = $('pfAlbumBtn'); anchor.parentNode.insertBefore(ib, anchor); } ib.textContent = ''; ib.hidden = !invites.length || box.getAttribute('data-own') !== '1';
+    invites.forEach(function (v) {
+      var c = el('div', 'pf-inv'); c.setAttribute('data-shop', v.id); var tx = el('span', 'pf-inv-t'); tx.appendChild(el('b', '', v.name)); tx.appendChild(el('span', '', 'приглашает вас в сотрудники. ' + (Number(v.lvl) === 2 ? 'Вы будете вести страницу и принимать заказы.' : 'Вы будете принимать заказы.'))); c.appendChild(tx); var bt = el('div', 'pf-inv-b');
+      var no = el('button', '', 'Отказаться'), yes = el('button', 'yes', 'Принять'); no.type = 'button'; yes.type = 'button';
+      var answer = function (ok) { no.disabled = yes.disabled = true; SRV.shopStaffAnswer(v.id, ok).then(function () { invites = invites.filter(function (x) { return x !== v; }); toast(ok ? 'Вы сотрудник страницы «' + v.name + '». Она появилась в ваших страницах.' : 'Вы отказались от приглашения.'); return loadStaff(); }).then(strip, function (e) { no.disabled = yes.disabled = false; toast(e && e.message && !/fetch|network/i.test(e.message) ? e.message : 'Не получилось. Проверьте связь.'); }); };
+      no.addEventListener('click', function () { answer(false); }); yes.addEventListener('click', function () { answer(true); }); bt.appendChild(no); bt.appendChild(yes); c.appendChild(bt); ib.appendChild(c);
+    });
+    if (pages.length || staff.length) { box.appendChild(el('span', 'pf-biz-t', pages.length ? 'Моё дело' : 'Мои страницы')); }
     pages.forEach(function (p) {
       var b = el('button', 'pf-biz-chip'); b.type = 'button';
       var pic = el('span', 'pf-biz-pic'); if (p.photo) { var im = el('img'); im.src = p.photo; im.alt = ''; pic.appendChild(im); } else { pic.textContent = (p.name || 'Д').charAt(0).toUpperCase(); }
       b.appendChild(pic); b.appendChild(el('span', '', p.name));
       b.addEventListener('click', function () { openView(p); }); box.appendChild(b);
+    });
+    staff.forEach(function (p) {
+      var b = el('button', 'pf-biz-chip staff'); b.type = 'button'; b.setAttribute('data-staff', p.id);
+      var pic = el('span', 'pf-biz-pic'); if (p.photo) { var im = el('img'); im.src = p.photo; im.alt = ''; pic.appendChild(im); } else { pic.textContent = (p.name || 'Д').charAt(0).toUpperCase(); }
+      b.appendChild(pic); b.appendChild(el('span', '', p.name)); b.appendChild(el('em', 'pf-biz-role', 'сотрудник'));
+      b.addEventListener('click', function () { if (p.staff === 2) { openView(p); } else if (window.APP_DINE && window.APP_DINE.pult) { window.APP_DINE.pult(p); } }); box.appendChild(b);
     });
     if (pages.length < MAX && !off) {
       var add = el('button', 'pf-biz-chip add', pages.length ? '+ Ещё' : '+ Создать страницу для работы'); add.type = 'button';
@@ -68,7 +94,7 @@
   function refresh() {
     if (!ONLINE) { return Promise.resolve(); }
     loaded = true;
-    return SRV.myShops().then(function (list) { pages = list; off = false; keep(); if ($('pfBiz').getAttribute('data-own') === '1') { strip(); } })
+    return SRV.myShops().then(function (list) { pages = list; off = false; keep(); if ($('pfBiz').getAttribute('data-own') === '1') { strip(); } return loadStaff().then(function () { if ((staff.length || invites.length) && $('pfBiz').getAttribute('data-own') === '1') { strip(); } }); })
       .catch(function (e) { if (missing(e)) { off = true; pages = []; if ($('pfBiz').getAttribute('data-own') === '1') { strip(); $('pfBiz').hidden = true; } } else { loaded = false; } });
   }
 
@@ -320,7 +346,8 @@
     var d = { name: draft.name.trim(), kind: draft.kind, items: draft.items, places: (draft.places || []).slice(0, PMAX), country: draft.country || '', city: draft.city.trim(), area: draft.area.trim(), street: (draft.street || '').trim(), mark: (draft.mark || '').trim(), lat: draft.lat, lng: draft.lng, mode: draft.mode, about: draft.about.trim(), hours: draft.hours.trim(), photo: draft.photo };
     SRV.saveShop(cur ? cur.id : null, d).then(function (id) {
       d.id = id; d.created_at = cur ? cur.created_at : new Date().toISOString();
-      if (cur) { pages[pages.indexOf(cur)] = d; } else { pages.push(d); }
+      if (cur && staff.indexOf(cur) >= 0) { ['name', 'kind', 'places', 'country', 'city', 'area', 'street', 'mark', 'lat', 'lng', 'mode', 'photo'].forEach(function (k) { d[k] = cur[k]; }); d.staff = cur.staff; staff[staff.indexOf(cur)] = d; }   /* сотрудник меняет только услуги, описание и часы — остальное сервер оставляет как было */
+      else if (cur) { pages[pages.indexOf(cur)] = d; } else { pages.push(d); }
       var lost = SRV.hasAddress && !SRV.hasAddress() && (d.street || d.mark || typeof d.lat === 'number');
       var fresh = !cur; keep(); if (window.APP_COMM && window.APP_COMM.fresh) { window.APP_COMM.fresh(); }
       return (window.APP_VENUE ? window.APP_VENUE.save(id).catch(function () { toast('Страница сохранена, но сведения о заведении не записались. Откройте «Изменить» и сохраните ещё раз.'); }) : Promise.resolve()).then(function () { return sendMedia(id); }).then(function () { busy = false; $('biz').hidden = true; openView(d, fresh); if (lost) { toast('Страница сохранена. Улица, ориентир и точка сохранятся после обновления базы.'); } });
@@ -456,7 +483,7 @@
   var vtab = 'items', vads = null, vfollow = null;
   function showTab() {
     Array.prototype.slice.call($('bvTabs').children).forEach(function (b) { b.setAttribute('aria-selected', b.getAttribute('data-tab') === vtab ? 'true' : 'false'); });
-    var p = viewing || {}, own = pages.indexOf(p) >= 0, n = { menu: window.APP_MENU ? window.APP_MENU.count() : 0, items: (p.items || []).length, media: gal.length, ads: vads ? vads.list.length : 0 }[vtab];
+    var p = viewing || {}, own = can(p), n = { menu: window.APP_MENU ? window.APP_MENU.count() : 0, items: (p.items || []).length, media: gal.length, ads: vads ? vads.list.length : 0 }[vtab];
     $('bvMenu').hidden = vtab !== 'menu' || !n;
     var albOwn = own && !!p.id && vtab === 'media';
     $('bvItems').hidden = vtab !== 'items' || !n; $('bvMedia').hidden = vtab !== 'media' || (!n && !albOwn); $('bvAds').hidden = vtab !== 'ads' || !n;
@@ -495,7 +522,7 @@
     SRV.shopMediaList(p.id).then(function (list) { if (viewing !== p) { return; } gal = list; drawAlbum(p); }, function () { /* до файла 37 галереи нет */ });
   }
   function drawAlbum(p) {
-    var box = $('bvMedia'), own = pages.indexOf(p) >= 0; box.textContent = ''; $('bvStMedia').textContent = String(gal.length);
+    var box = $('bvMedia'), own = can(p); box.textContent = ''; $('bvStMedia').textContent = String(gal.length);
     if (own && (gal.length < 30 || albBusy)) {
       var add = el('button', 'bz-gt add' + (albBusy ? ' busy' : '')); add.type = 'button'; add.id = 'bvAlbAdd'; add.disabled = !!albBusy;
       add.appendChild(el('b', '', albBusy ? '' : '+')); add.appendChild(el('small', '', albBusy || 'Добавить фото или видео'));
@@ -512,7 +539,7 @@
   }
   $('bvAlbFile').addEventListener('change', function () {
     var p = viewing, files = Array.prototype.slice.call(this.files || []), room = 30 - gal.length, failed = 0, done = 0; this.value = '';
-    if (!p || !p.id || pages.indexOf(p) < 0 || albBusy) { return; }
+    if (!p || !p.id || !can(p) || albBusy) { return; }
     if (files.length > room) { toast('В альбоме может быть до 30 фото и видео. Лишние не добавлены.'); files = files.slice(0, Math.max(0, room)); }
     if (!files.length || !window.APP_ALBUMS) { return; }
     var total = files.length, say = function (i) { albBusy = 'Загружаю ' + i + ' из ' + total + '…'; if (viewing === p) { drawAlbum(p); } };
@@ -565,7 +592,7 @@
   function ava(r) { var a = el('span', 'bz-rava'); if (r.photo) { var im = el('img'); im.alt = ''; im.loading = 'lazy'; im.src = r.photo; a.appendChild(im); } else { a.textContent = String(r.name || '•').charAt(0).toUpperCase(); } return a; }
   function day(s) { var d = new Date(s); return isNaN(d) ? '' : d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' }); }
   function openReviews() {
-    var p = viewing; if (!p) { return; } var own = pages.indexOf(p) >= 0, c = socSheet(), n = soc ? Number(soc.n) || 0 : 0; socHead(c, 'Рейтинг', p.name);
+    var p = viewing; if (!p) { return; } var own = can(p), c = socSheet(), n = soc ? Number(soc.n) || 0 : 0; socHead(c, 'Рейтинг', p.name);
     if (n) {
       var top = el('div', 'bz-rtop'), big = el('div', 'bz-rbig'); big.appendChild(el('b', '', Number(soc.avg).toFixed(1).replace('.', ','))); big.appendChild(starRow(Math.round(Number(soc.avg)))); big.appendChild(el('span', '', many(n, 'оценка', 'оценки', 'оценок'))); top.appendChild(big);
       if (soc.dist) { var bars = el('div', 'bz-rbars'), k; for (k = 5; k >= 1; k -= 1) { var row = el('div', 'bz-rbar'), cnt = Number(soc.dist[k - 1]) || 0; row.appendChild(el('span', '', String(k))); var tr = el('i'), fl = el('i'); fl.style.width = Math.round(cnt / n * 100) + '%'; tr.appendChild(fl); row.appendChild(tr); row.appendChild(el('em', '', String(cnt))); bars.appendChild(row); } top.appendChild(bars); }
@@ -606,7 +633,7 @@
   $('bvFolBtn').addEventListener('click', openFollowers);
   function zoom() {
     var m = gal[galAt], st = $('bvStage'); if (!m) { $('bvZoom').hidden = true; return; } st.textContent = '';
-    $('bvZoomDel').hidden = pages.indexOf(viewing) < 0;
+    $('bvZoomDel').hidden = !can(viewing);
     $('bvZoomN').textContent = (galAt + 1) + ' из ' + gal.length; $('bvPrev').hidden = galAt === 0; $('bvNext').hidden = galAt >= gal.length - 1;
     var n; if (m.kind === 'video') { n = el('video'); n.controls = true; n.playsInline = true; n.setAttribute('playsinline', ''); n.autoplay = true; n.preload = 'auto'; if (m.thumb) { n.poster = SRV.shopMediaUrl(m.thumb); } } else { n = el('img'); n.alt = ''; }
     n.src = SRV.shopMediaUrl(m.path); st.appendChild(n);
@@ -616,9 +643,9 @@
   $('bvPrev').addEventListener('click', function () { if (galAt > 0) { galAt -= 1; zoom(); } });
   $('bvNext').addEventListener('click', function () { if (galAt < gal.length - 1) { galAt += 1; zoom(); } });
   function openView(p, fresh) {
-    viewing = p; var own = pages.indexOf(p) >= 0, pic = $('bvPic');
+    viewing = p; var own = can(p), top = boss(p), pic = $('bvPic');
     pic.textContent = ''; if (p.photo) { var im = el('img'); im.src = p.photo; im.alt = ''; pic.appendChild(im); } else { pic.textContent = (p.name || 'Д').charAt(0).toUpperCase(); }
-    $('bvName').textContent = p.name; if (window.APP_LOGO) { window.APP_LOGO.hero(p, pages.indexOf(p) >= 0); } if (window.APP_RATING) { window.APP_RATING.place($('bvName').parentNode, 'bv', 'shop', p && p.id && !fresh ? p.id : '', $('bvName')); } $('bvKind').textContent = NAME[p.kind] || 'Своё дело';
+    $('bvName').textContent = p.name; if (window.APP_LOGO) { window.APP_LOGO.hero(p, boss(p)); } if (window.APP_RATING) { window.APP_RATING.place($('bvName').parentNode, 'bv', 'shop', p && p.id && !fresh ? p.id : '', $('bvName')); } $('bvKind').textContent = NAME[p.kind] || 'Своё дело';
     $('bvWhere').textContent = [[p.country, p.city].filter(Boolean).join(', '), p.area, MODE[p.mode]].filter(Boolean).join(' · ');
     var ad = [p.street, p.mark].filter(Boolean).join(' · '), far = window.APP_GEO && typeof p.lat === 'number' ? window.APP_GEO.far(p) : '';
     $('bvAddr').textContent = [ad, far].filter(Boolean).join(' · '); $('bvAddr').hidden = !ad && !far;
@@ -631,12 +658,12 @@
     albBusy = ''; showMedia(p); showAds(p); showTab(); drawSocial(p);
     if (window.APP_MENU) { window.APP_MENU.mount(p, own, food(p), !!p.id && !fresh && !p.demo); }
     if (window.APP_VENUE) { window.APP_VENUE.view(p, food(p), !!p.id && !p.demo); }
-    $('bvOwner').hidden = !own; $('bvSecret').hidden = !own; $('bvPower').hidden = !own; $('bvManage').hidden = !own; $('bvSetBtn').hidden = !own; $('bvShareC').hidden = !own; $('bvEditP').hidden = !own; $('bvSet').hidden = true; $('bvSetBtn').classList.remove('news'); drawSetList(p, own);
+    $('bvOwner').hidden = !top; $('bvSecret').hidden = !top; $('bvPower').hidden = !top; $('bvSet').classList.toggle('staff', own && !top); staffBar(p, own && !top); $('bvManage').hidden = !own; $('bvSetBtn').hidden = !own; $('bvShareC').hidden = !own; $('bvEditP').hidden = !own; $('bvSet').hidden = true; $('bvSetBtn').classList.remove('news'); drawSetList(p, own);
     /* тот же шар Земли, что на личной странице */
     var gl = $('bvGlobe'); if (window.APP_GLOBE) { if (!window.APP_GLOBE.mount(gl)) { gl.classList.add('flat'); } } else { gl.classList.add('flat'); }
     /* хозяину: что обязательно нужно исправить, чтобы страницу находили */
     var todo = $('bvTodo'); todo.textContent = ''; todo.hidden = true;
-    if (own) {
+    if (top) {
       var need = []; if (catOn() && !cleanPlaces(p.places).length) { need.push('Не выбрано место в каталоге — страницу трудно найти.'); } if (SRV.hasCountry && SRV.hasCountry() && !p.country) { need.push('Не указана страна.'); }
       need.forEach(function (x) { var r = el('button', 'bz-todo-row'); r.type = 'button'; r.appendChild(el('span', '', x)); r.appendChild(el('b', '', 'Исправить')); r.addEventListener('click', function () { start(p); }); todo.appendChild(r); }); todo.hidden = !need.length;
     }
@@ -645,13 +672,13 @@
     $('bvAct').hidden = own || !real || !CL; $('bvCall').hidden = !CL || !CL.able || !CL.able(); $('bizView').classList.toggle('has-side', !$('bvAct').hidden);
     /* гость: подписаться на страницу и поделиться ею */
     $('bvMain').hidden = own || !real; if (!own && real) { drawFollow(p); }
-    $('bvCalls').hidden = !own || !real || !CL || !CL.rules; $('bvCallsV').textContent = '';
+    $('bvCalls').hidden = !top || !real || !CL || !CL.rules; $('bvNumBtn').hidden = !top; $('bvCallsV').textContent = '';
     /* часы звонков: гостю — строка под кнопками и честная подпись на кнопке; хозяину — справа в строке настройки */
     var cb = $('bvCall'), cbt = cb.querySelector('.pf-rl'); cbt.textContent = 'Позвонить'; cb.setAttribute('aria-label', 'Позвонить'); cb.classList.remove('off'); cb._no = null; $('bvCallHours').hidden = true;
     if (real && CL && SRV.callInfo) {
       SRV.callInfo(p.id).then(function (r) {
         if (viewing !== p || !r) { return; }
-        if (own) { $('bvCallsV').textContent = r.hours ? CL.hoursText(r.hours) : ''; return; }
+        if (top) { $('bvCallsV').textContent = r.hours ? CL.hoursText(r.hours) : ''; return; }
         if (r.hours) { $('bvCallHours').textContent = 'Звонки: ' + CL.hoursText(r.hours); $('bvCallHours').hidden = false; }
         if (r.why === 'shop_none') { cb.hidden = true; }
         if (r.why === 'shop_hours') { cb.classList.add('off'); cbt.textContent = 'Звонки с ' + String(r.hours.from).replace(/^0/, ''); cb.setAttribute('aria-label', cbt.textContent); cb._no = r; }
@@ -659,23 +686,33 @@
     }
     /* рабочий номер страницы; хозяину страницы без номера — честная подсказка */
     $('bvNoNum').hidden = true;
-    if (window.APP_NUM && window.APP_NUM.placeShop) { window.APP_NUM.placeShop($('bvWhere').parentNode, real ? p.id : '', $('bvAddr'), function (has) { if (viewing === p && own && has === false) { $('bvNoNum').hidden = false; $('bvSetBtn').classList.add('news'); } }, { shop: { id: p.id, name: p.name, photo: /^https?:/.test(p.photo || '') ? p.photo : '' }, own: own }); }
-    if (own) { var w = power(p); $('bvBar').style.width = w.pct + '%'; $('bvPct').textContent = 'Заполнено на ' + w.pct + '%'; $('bvTip').textContent = w.tip; $('bvPower').hidden = w.pct >= 100; }
+    if (window.APP_NUM && window.APP_NUM.placeShop) { window.APP_NUM.placeShop($('bvWhere').parentNode, real ? p.id : '', $('bvAddr'), function (has) { if (viewing === p && top && has === false) { $('bvNoNum').hidden = false; $('bvSetBtn').classList.add('news'); } }, { shop: { id: p.id, name: p.name, photo: /^https?:/.test(p.photo || '') ? p.photo : '' }, own: top }); }
+    if (top) { var w = power(p); $('bvBar').style.width = w.pct + '%'; $('bvPct').textContent = 'Заполнено на ' + w.pct + '%'; $('bvTip').textContent = w.tip; $('bvPower').hidden = w.pct >= 100; }
     $('bvDel').textContent = 'Удалить страницу'; $('bvDel').removeAttribute('data-sure');
     if (window.APP_ME) { window.APP_ME.hide(); }
     $('biz').hidden = true; $('bizView').hidden = false; $('bizViewBody').scrollTop = 0; $('bvSpace').style.setProperty('--sy', '0px'); $('bvAct').classList.remove('dim');
     if (fresh) { toast('Страница создана. Заполните её до конца, чтобы вас выбирали чаще.'); }
   }
   $('bizViewClose').addEventListener('click', function () { $('bizView').hidden = true; $('bvSet').hidden = true; if (socS) { socS.hidden = true; } $('bvZoom').hidden = true; globeBack(); if (window.APP_MENU) { window.APP_MENU.hide(); } if (window.APP_DINE) { window.APP_DINE.hide(); } if (window.APP_ROOMS && window.APP_ROOMS.claim && window.APP_ROOMS.claim()) { return; } if (window.APP_COMM && window.APP_COMM.claim()) { return; } if (window.APP_FEED && window.APP_FEED.claim()) { return; } if (window.APP_ME) { window.APP_ME.open(); } });
-  ['bvEdit', 'bvEditP', 'bvPower'].forEach(function (id) { $(id).addEventListener('click', function () { if (viewing) { start(viewing); } }); });
+  ['bvEdit', 'bvEditP', 'bvPower'].forEach(function (id) { $(id).addEventListener('click', function () { if (viewing) { if (!boss(viewing)) { toast('Вы сотрудник: сохранятся услуги и цены, описание и часы работы. Название, адрес и фото меняет хозяин.'); } start(viewing); } }); });
+  /* сотруднику — честная строка: чья это страница и что он на ней делает */
+  function staffBar(p, on) {
+    var b = document.getElementById('bvStaffBar'); if (!on) { if (b) { b.hidden = true; } return; }
+    if (!b) { b = el('p', 'bz-staffbar'); b.id = 'bvStaffBar'; $('bvManage').parentNode.insertBefore(b, $('bvManage')); }
+    b.textContent = 'Вы сотрудник этой страницы: публикуете, ведёте меню и принимаете заказы от её имени.'; b.hidden = false;
+  }
   /* шестерёнка хозяина: всё, что настраивают один раз, — в одном месте; работа с заказами — на «Пульте» */
   function drawSetList(p, own) {
-    var box = $('bvSetList'); box.textContent = ''; box.hidden = true; if (!own || !p || !p.id) { return; }
+    var box = $('bvSetList'); box.textContent = ''; box.hidden = true; if (!own || !p || !p.id) { return; } var top = boss(p);
     var row = function (id, ic, title, sub, fn) { var b = el('button', 'bz-setrow'); b.type = 'button'; b.id = id; b.appendChild(el('i', '', ic)); var s = el('span'); s.appendChild(el('b', '', title)); s.appendChild(el('small', '', sub)); b.appendChild(s); b.appendChild(el('em', '', '›')); b.addEventListener('click', function () { $('bvSet').hidden = true; fn(); }); box.appendChild(b); };
     var D = window.APP_DINE;
     if (D && D.settings) { row('bvSetDine', '⚙️', 'Приём заказов', 'Что принимаете, расписание, зоны зала', function () { D.settings(p); }); row('bvSetLink', '🔗', 'Ссылка и QR для Instagram', 'Клиенты приходят к вам без звонка', function () { D.link(p); }); }
-    if (window.APP_STAFF) { row('bvSetStaff', '👥', 'Сотрудники', 'Кто ещё принимает заказы и ведёт страницу', function () { window.APP_STAFF.open(p); }); }
-    if (window.APP_LOGO) { row('bvSetLogo', '🏷️', 'Логотип', 'Знак рядом с названием и на ваших фото', function () { window.APP_LOGO.open(p, true); }); }
+    if (top && window.APP_STAFF) { row('bvSetStaff', '👥', 'Сотрудники', 'Кто ещё принимает заказы и ведёт страницу', function () { window.APP_STAFF.open(p); }); }
+    if (top && window.APP_LOGO) { row('bvSetLogo', '🏷️', 'Логотип', 'Знак рядом с названием и на ваших фото', function () { window.APP_LOGO.open(p, true); }); }
+    if (!top && SRV.shopStaffDel && SRV.myId) { row('bvSetLeave', '🚪', 'Перестать быть сотрудником', 'Страница пропадёт из ваших, доступ закроется', function () {
+      var b = document.getElementById('bvSetLeave'); $('bvSet').hidden = false; if (b.getAttribute('data-sure') !== '1') { b.setAttribute('data-sure', '1'); b.querySelector('b').textContent = 'Точно уйти? Нажмите ещё раз'; return; }
+      SRV.myId().then(function (me) { return SRV.shopStaffDel(p.id, me); }).then(function () { staff = staff.filter(function (x) { return x !== p; }); $('bvSet').hidden = true; $('bizView').hidden = true; if (window.APP_ME) { window.APP_ME.open(); } toast('Вы больше не сотрудник страницы «' + p.name + '».'); }, function () { toast('Не получилось. Проверьте связь.'); });
+    }); }
     box.hidden = !box.children.length;
   }
   $('bvSetBtn').addEventListener('click', function () { $('bvSet').hidden = false; });
@@ -734,5 +771,5 @@
   };
   /* свои дела нужны и ленте (акции, погашение купонов), поэтому подгружаем их вскоре после запуска */
   window.setTimeout(function () { if (!loaded) { refresh(); } }, 1200);
-  window.APP_BIZ = { price: price, progress: function () { if (draft) { progress(); } }, tab: function (name) { if (name) { vtab = name; } else if (vtab === 'menu' && !(window.APP_MENU && window.APP_MENU.count())) { vtab = 'items'; } showTab(); }, catBack: function () { if (!$('bvSet').hidden) { $('bvSet').hidden = true; return true; } if (!cat || cat.hidden) { return false; } catBack(); return true; }, hide: function () { $('bizView').hidden = true; $('bvSet').hidden = true; globeBack(); if (window.APP_MENU) { window.APP_MENU.hide(); } if (window.APP_DINE) { window.APP_DINE.hide(); } }, view: function (p) { openView(p); }, start: function () { if (window.APP_ME) { window.APP_ME.hide(); } start(null); }, strip: strip, refresh: refresh, logoChanged: function (p) { if (viewing === p) { drawAlbum(p); } }, pages: function () { return pages.slice(); }, kinds: function () { return GROUPS; }, kindName: function (id) { return NAME[id] || ''; } };
+  window.APP_BIZ = { price: price, progress: function () { if (draft) { progress(); } }, tab: function (name) { if (name) { vtab = name; } else if (vtab === 'menu' && !(window.APP_MENU && window.APP_MENU.count())) { vtab = 'items'; } showTab(); }, catBack: function () { if (!$('bvSet').hidden) { $('bvSet').hidden = true; return true; } if (!cat || cat.hidden) { return false; } catBack(); return true; }, hide: function () { $('bizView').hidden = true; $('bvSet').hidden = true; globeBack(); if (window.APP_MENU) { window.APP_MENU.hide(); } if (window.APP_DINE) { window.APP_DINE.hide(); } }, view: function (p) { openView(p); }, start: function () { if (window.APP_ME) { window.APP_ME.hide(); } start(null); }, strip: strip, refresh: refresh, logoChanged: function (p) { if (viewing === p) { drawAlbum(p); } }, pages: function () { return pages.slice(); }, work: function (any) { return pages.concat(staff.filter(function (p) { return any || p.staff === 2; })); }, staffOf: function (p) { return p && staff.indexOf(p) >= 0 ? p.staff : 0; }, kinds: function () { return GROUPS; }, kindName: function (id) { return NAME[id] || ''; } };
 }());
