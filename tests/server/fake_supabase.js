@@ -2,6 +2,10 @@
 (function () {
   function db() { return JSON.parse(localStorage.getItem('fake.db') || '{"requests":[],"offers":[],"profiles":[{"id":"op","role":"operator"}],"professions":[{"name":"Сантехник","price_kind":"fix"},{"name":"Юрист","price_kind":"talk"}]}'); }
   function put(d) { localStorage.setItem('fake.db', JSON.stringify(d)); }
+  /* чат страницы (файл 81): c.shop и c.client. Команда — хозяин и сотрудники с правом «переписка». fake.no81 = файла ещё нет */
+  function pgTeam(d, c, uid) { var s = (d.shops || []).filter(function (x) { return x.id === c.shop; })[0]; if (!s) { return false; } if (s.owner === uid) { return true; } if (((d.shop_staff || {})[s.id] || []).indexOf(uid) < 0) { return false; } var rt = ((d.shop_staff_rt || {})[s.id] || {})[uid]; return rt ? rt.indexOf('chat') >= 0 : ((d.shop_staff_lvl || {})[s.id] || {})[uid] === 2; }
+  function chatMine(d, c, uid) { return c.shop ? (c.client === uid || pgTeam(d, c, uid)) : (c.a === uid || c.b === uid); }
+  function chatOther(d, c, uid) { if (!c.shop) { return c.a === uid ? c.b : c.a; } if (c.client === uid) { return c.a === c.client ? c.b : c.a; } return c.client; }
   function uid() { return 'id-' + Math.random().toString(36).slice(2, 10); }
   function client(opts) {
     var key = opts.auth.storageKey;
@@ -85,8 +89,8 @@
         }
         if (this.t === 'messages') {
           if (('reply' in this.p || 'fwd' in this.p) && localStorage.getItem('fake.nochat35') === '1') { return { data: null, error: { code: 'PGRST204', message: "Could not find the 'reply' column of 'messages' in the schema cache" } }; }
-          var chat = (d.chats || []).filter(function (c) { return c.id === self.p.chat_id && (c.a === u.id || c.b === u.id); })[0];
-          var other = chat && (chat.a === u.id ? chat.b : chat.a);
+          var chat = (d.chats || []).filter(function (c) { return c.id === self.p.chat_id && chatMine(d, c, u.id); })[0];
+          var other = chat && chatOther(d, chat, u.id);
           if (!chat || (d.blocks || []).some(function (b) { return b.blocker === other && b.blocked === u.id; })) { return { data: null, error: { code: '42501', message: 'new row violates row-level security policy' } }; }
           var seq = Number(localStorage.getItem('fake.seq') || '0') + 1; localStorage.setItem('fake.seq', String(seq));
           var msg = { id: seq, chat_id: chat.id, sender: u.id, created_at: new Date().toISOString(), text: this.p.text, read_at: null, kind: this.p.kind || 'text', file: this.p.file || null, dur: this.p.dur || null, meta: this.p.meta || null, reply: this.p.reply && (d.messages || []).some(function (x) { return x.id === self.p.reply && x.chat_id === chat.id; }) ? this.p.reply : null, fwd: this.p.fwd || '' };
@@ -100,9 +104,9 @@
         rows.push(row); put(d); return { data: [row], error: null };
       }
       if (this.t === 'requests' && !op) { rows = rows.filter(function (r) { return r.user_id === u.id; }); }
-      if (this.t === 'chats') { rows = rows.filter(function (c) { var cl = (d.chat_clears || []).filter(function (x) { return x.person === u.id && x.chat_id === c.id; })[0]; return (c.a === u.id || c.b === u.id) && (!cl || c.last_at > cl.at); }); }
+      if (this.t === 'chats') { rows = rows.filter(function (c) { var cl = (d.chat_clears || []).filter(function (x) { return x.person === u.id && x.chat_id === c.id; })[0]; return chatMine(d, c, u.id) && (!cl || c.last_at > cl.at); }); }
       if (this.t === 'blocks') { rows = rows.filter(function (b) { return b.blocker === u.id; }); }
-      if (this.t === 'messages') { var mine = (d.chats || []).filter(function (c) { return c.a === u.id || c.b === u.id; }).map(function (c) { return c.id; }); rows = rows.filter(function (m) { var cl = (d.chat_clears || []).filter(function (x) { return x.person === u.id && x.chat_id === m.chat_id; })[0]; return mine.indexOf(m.chat_id) >= 0 && (!cl || m.created_at > cl.at) && !m.gone_at && !(d.msg_hides || []).some(function (h) { return h.person === u.id && h.message === m.id; }); }); }
+      if (this.t === 'messages') { var mine = (d.chats || []).filter(function (c) { return chatMine(d, c, u.id); }).map(function (c) { return c.id; }); var pgOf = {}; (d.chats || []).forEach(function (c) { if (c.shop) { pgOf[c.id] = c; } }); var isMark = this.op === 'update' && this.p && 'read_at' in this.p; rows = rows.filter(function (m) { if (isMark && pgOf[m.chat_id] && pgOf[m.chat_id].client !== u.id && m.sender !== pgOf[m.chat_id].client) { return false; } var cl = (d.chat_clears || []).filter(function (x) { return x.person === u.id && x.chat_id === m.chat_id; })[0]; return mine.indexOf(m.chat_id) >= 0 && (!cl || m.created_at > cl.at) && !m.gone_at && !(d.msg_hides || []).some(function (h) { return h.person === u.id && h.message === m.id; }); }); }
       if (this.t === 'people' && this.op === 'update') {
         if ((self.p.photo || '').length > 70000 || (self.p.about || '').length > 140 || (self.p.tags || []).length > 8) { return { data: null, error: { code: '23514', message: 'new row for relation "people" violates check constraint' } }; }
 rows = rows.filter(function (r) { return r.id === u.id; });
@@ -238,6 +242,13 @@ rows = rows.filter(function (r) { return r.id === u.id; });
             o9.status = args.st; o9.status_at = new Date().toISOString(); o9.why = (args.st === 'declined' || (args.st === 'accepted' && (o9.kind === 'event' || o9.kind === 'appt'))) ? String(args.w || '').trim() : ((o9.kind === 'event' || o9.kind === 'appt') ? o9.why : ''); return ok59(json59(o9, true));
           }
           if (name === 'dine_badge') { return ok59({ mine: od.dine_orders.filter(function (o) { return o.buyer === ou.id; }).slice(-5).reverse().map(function (o) { return { id: o.id, shop: o.shop, num: o.num, kind: o.kind, status: o.status, status_at: o.status_at }; }), shops: (od.shops || []).filter(function (s) { return (function (sx) { return !!sx && (sx.owner === ou.id || ((od.shop_staff || {})[sx.id] || []).indexOf(ou.id) >= 0); })(s) && (od.dine_cfg[s.id] || od.dine_book[s.id] || od.dine_evt[s.id] || od.dine_appt[s.id]); }).map(function (s) { return { shop: s.id, name: s.name, fresh: od.dine_orders.filter(function (o) { return o.shop === s.id && o.status === 'new'; }).length }; }) }); }
+        }
+        if (name === 'shop_inbox' || name === 'shop_inbox_badge') {
+          if (localStorage.getItem('fake.no81') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + name } }); }
+          var xd = db(), xu = me(), unr = function (c) { return (xd.messages || []).filter(function (m) { return m.chat_id === c.id && m.sender === c.client && !m.read_at && !m.gone_at; }).length; };
+          if (name === 'shop_inbox_badge') { return Promise.resolve({ data: (xd.shops || []).filter(function (s) { return pgTeam(xd, { shop: s.id }, xu.id); }).map(function (s) { return { shop: s.id, unread: (xd.chats || []).filter(function (c) { return c.shop === s.id && unr(c) > 0; }).length }; }), error: null }); }
+          if (!pgTeam(xd, { shop: args.s }, xu.id)) { return Promise.resolve({ data: null, error: { code: 'P0001', message: 'Страница не найдена.' } }); }
+          return Promise.resolve({ data: (xd.chats || []).filter(function (c) { return c.shop === args.s && c.last_text; }).sort(function (a, b) { return a.last_at < b.last_at ? 1 : -1; }).map(function (c) { var pe = (xd.people || []).filter(function (x) { return x.id === c.client; })[0] || {}, ls = (xd.people || []).filter(function (x) { return x.id === c.last_sender; })[0] || {}; return { id: c.id, last_at: c.last_at, last_text: c.last_text, client: c.client, last_ours: !!c.last_sender && c.last_sender !== c.client, last_by: c.last_sender && c.last_sender !== c.client ? (ls.name || '') : '', unread: unr(c), person: { id: pe.id, name: pe.name, handle: pe.handle, photo: pe.photo || '', city: pe.city || '', seen_at: pe.seen_at } }; }), error: null });
         }
         if (/^shop_staff_|^my_staff_shops$|^my_staff_invites$/.test(name)) {
           if (localStorage.getItem('fake.no76') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + name } }); }
@@ -713,7 +724,7 @@ rows = rows.filter(function (r) { return r.id === u.id; });
             if (r === 'near' && !knear(to, from)) { return 'near'; }
             return kquiet(to) && kquiet(to).now ? 'quiet' : '';
           };
-          var kchat = function (o) { var a = ku.id < o ? ku.id : o, b = ku.id < o ? o : ku.id, c = kd.chats.filter(function (x) { return x.a === a && x.b === b; })[0]; if (!c) { c = { id: uid(), a: a, b: b, created_at: new Date().toISOString(), last_at: new Date().toISOString(), last_text: '', last_sender: null }; kd.chats.push(c); put(kd); } return c.id; };
+          var kchat = function (o) { var a = ku.id < o ? ku.id : o, b = ku.id < o ? o : ku.id, c = kd.chats.filter(function (x) { return x.a === a && x.b === b && !x.shop; })[0]; if (!c) { c = { id: uid(), a: a, b: b, created_at: new Date().toISOString(), last_at: new Date().toISOString(), last_text: '', last_sender: null }; kd.chats.push(c); put(kd); } return c.id; };
           if (name === 'call_open') {
             var ko = args.pshop ? (kshop(args.pshop) || {}).owner : args.pperson;
             if (!ko || !kman(ko)) { return KOK({ ok: false, why: 'gone' }); } if (ko === ku.id) { return KOK({ ok: false, why: 'self' }); } if (!kman(ku.id)) { return KOK({ ok: false, why: 'nopage' }); }
@@ -749,7 +760,11 @@ rows = rows.filter(function (r) { return r.id === u.id; });
             var ks = kshop(args.pshop); if (!ks || ks.owner !== ku.id || ['all', 'none'].indexOf(args.prule) < 0) { return KNO('страница не найдена'); } ks.calls = args.prule; put(kd); return KOK(args.prule);
           }
           var kq = kshop(args.pshop); if (!kq) { return KNO('страница не найдена'); } if (kq.owner === ku.id) { return KNO('это ваша страница'); }
-          return KOK({ chat: kchat(kq.owner), person: kman(kq.owner) });
+          if (localStorage.getItem('fake.no81') === '1') { return KOK({ chat: kchat(kq.owner), person: kman(kq.owner) }); }
+          if (pgTeam(kd, { shop: kq.id }, ku.id)) { return KNO('вы сотрудник этой страницы: переписка с клиентами — в «Чатах клиентов» на странице'); }
+          var kpc = kd.chats.filter(function (x) { return x.shop === kq.id && x.client === ku.id; })[0];
+          if (!kpc) { kpc = { id: uid(), a: ku.id < kq.owner ? ku.id : kq.owner, b: ku.id < kq.owner ? kq.owner : ku.id, shop: kq.id, client: ku.id, created_at: new Date().toISOString(), last_at: new Date().toISOString(), last_text: '', last_sender: null }; kd.chats.push(kpc); put(kd); }
+          return KOK({ chat: kpc.id, person: kman(kq.owner), page: { id: kq.id, name: kq.name, photo: /^(https?:|data:)/.test(kq.photo || '') ? kq.photo : '' } });
         }
         if (['shop_num_offer', 'shop_num_want'].indexOf(name) >= 0 && localStorage.getItem('fake.no54') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + name } }); }
         if (['num_shop_list', 'num_shop_want', 'num_shop_cancel', 'shop_num_offer', 'shop_num_want'].indexOf(name) >= 0) {
@@ -856,7 +871,7 @@ rows = rows.filter(function (r) { return r.id === u.id; });
           if (!ow || ow === ou.id) { return Promise.resolve({ data: null, error: { code: 'P0001', message: 'это ваше объявление' } }); }
           var oman = (od.people || []).filter(function (x) { return x.id === ow; })[0]; if (!oman) { return Promise.resolve({ data: null, error: { code: 'P0001', message: 'человек не найден' } }); }
           if (!(od.people || []).some(function (x) { return x.id === ou.id; })) { return Promise.resolve({ data: null, error: { code: 'P0001', message: 'сначала заполните свою страницу' } }); }
-          var oa = ou.id < ow ? ou.id : ow, ob = ou.id < ow ? ow : ou.id, oc = od.chats.filter(function (x) { return x.a === oa && x.b === ob; })[0];
+          var oa = ou.id < ow ? ou.id : ow, ob = ou.id < ow ? ow : ou.id, oc = od.chats.filter(function (x) { return x.a === oa && x.b === ob && !x.shop; })[0];
           if (!oc) { oc = { id: uid(), a: oa, b: ob, created_at: new Date().toISOString(), last_at: new Date().toISOString(), last_text: '', last_sender: null }; od.chats.push(oc); }
           var orow = { id: uid(), created_at: new Date().toISOString(), buyer: ou.id, seller: ow, shop: args.pshop || null, chat_id: oc.id, items: args.pitems, asks: args.pasks || [], status: 'new', reply: {} }; od.orders.push(orow); put(od);
           return Promise.resolve({ data: { id: orow.id, chat: oc.id, person: oman }, error: null });
@@ -867,7 +882,7 @@ rows = rows.filter(function (r) { return r.id === u.id; });
         if (!d.people.some(function (p) { return p.id === args.other; })) { return Promise.resolve({ data: null, error: { message: 'человек не найден' } }); }
         if (d.blocks.some(function (b) { return b.blocker === args.other && b.blocked === u.id; })) { return Promise.resolve({ data: null, error: { message: 'этот человек ограничил переписку' } }); }
         var a = u.id < args.other ? u.id : args.other, b = u.id < args.other ? args.other : u.id;
-        var c = d.chats.filter(function (x) { return x.a === a && x.b === b; })[0];
+        var c = d.chats.filter(function (x) { return x.a === a && x.b === b && !x.shop; })[0];
         if (!c) { c = { id: uid(), a: a, b: b, created_at: new Date().toISOString(), last_at: new Date().toISOString(), last_text: '', last_sender: null }; d.chats.push(c); put(d); }
         return Promise.resolve({ data: c.id, error: null });
       },

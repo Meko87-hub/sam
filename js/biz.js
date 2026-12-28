@@ -695,6 +695,7 @@
       }).catch(function () { /* базы 51 ещё нет — кнопка работает как раньше */ });
     }
     /* рабочий номер страницы; хозяину страницы без номера — честная подсказка */
+    if (window.APP_INBOX) { window.APP_INBOX.button(p, real && has(p, 'chat') && can(p)); }
     $('bvNoNum').hidden = true;
     if (window.APP_NUM && window.APP_NUM.placeShop) { window.APP_NUM.placeShop($('bvWhere').parentNode, real ? p.id : '', $('bvAddr'), function (has) { if (viewing === p && top && has === false) { $('bvNoNum').hidden = false; $('bvSetBtn').classList.add('news'); } }, { shop: { id: p.id, name: p.name, photo: /^https?:/.test(p.photo || '') ? p.photo : '' }, own: top }); }
     if (top) { var w = power(p); $('bvBar').style.width = w.pct + '%'; $('bvPct').textContent = 'Заполнено на ' + w.pct + '%'; $('bvTip').textContent = w.tip; $('bvPower').hidden = w.pct >= 100; }
@@ -709,7 +710,7 @@
   function staffBar(p, on) {
     var b = document.getElementById('bvStaffBar'); if (!on) { if (b) { b.hidden = true; } return; }
     if (!b) { b = el('p', 'bz-staffbar'); b.id = 'bvStaffBar'; $('bvManage').parentNode.insertBefore(b, $('bvManage')); }
-    var W = { orders: 'заказы', posts: 'публикации', menu: 'меню и цены', setup: 'настройки приёма', coupons: 'купоны' }, mine = Object.keys(W).filter(function (k) { return has(p, k); }).map(function (k) { return W[k]; });
+    var W = { orders: 'заказы', chat: 'переписка', posts: 'публикации', menu: 'меню и цены', setup: 'настройки приёма', coupons: 'купоны' }, mine = Object.keys(W).filter(function (k) { return has(p, k); }).map(function (k) { return W[k]; });
     b.textContent = 'Вы сотрудник этой страницы. Ваши права: ' + mine.join(', ') + '.'; b.hidden = false;
   }
   /* шестерёнка хозяина: всё, что настраивают один раз, — в одном месте; работа с заказами — на «Пульте» */

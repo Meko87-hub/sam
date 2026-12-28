@@ -313,8 +313,10 @@
     if (!window.APP_CHAT) { return; }
     if (window.APP_FEED && window.APP_FEED.leave) { window.APP_FEED.leave(); }
     if (person) { window.APP_CHAT.openWith(person); return; }
-    SRV.shopChat(shop.id).then(function (r) { if (window.APP_BIZ && window.APP_BIZ.hide) { window.APP_BIZ.hide(); } window.APP_CHAT.openWith(r.person); })
-      .catch(function (e) { toast(e && e.noFn ? 'Переписка со страницей дела включится после обновления базы (файл 48).' : (/ваша страница/.test(String(e && e.message)) ? 'Это ваша страница.' : 'Не получилось открыть переписку. Проверьте связь.')); });
+    SRV.shopChat(shop.id).then(function (r) { if (window.APP_BIZ && window.APP_BIZ.hide) { window.APP_BIZ.hide(); }
+      /* с файла 81 переписка идёт со страницей, а не с человеком, который её ведёт */
+      if (r && r.page && r.chat && window.APP_CHAT.openPage) { window.APP_CHAT.openPage(r.chat, r.page); } else { window.APP_CHAT.openWith(r.person); } })
+      .catch(function (e) { toast(e && e.noFn ? 'Переписка со страницей дела включится после обновления базы (файл 48).' : (/ваша страница/.test(String(e && e.message)) ? 'Это ваша страница.' : /вы сотрудник/.test(String(e && e.message)) ? 'Вы сотрудник этой страницы: переписка с клиентами — в «Чатах клиентов» на странице.' : 'Не получилось открыть переписку. Проверьте связь.')); });
   }
   /* ---------- отказ: объясняем почему и сразу предлагаем написать ---------- */
   var WHY = {

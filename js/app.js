@@ -942,6 +942,7 @@
     function back() {
       if (window.APP_VIEW && window.APP_VIEW.back()) { return true; }
       if (window.APP_STAFF && window.APP_STAFF.back()) { return true; }
+      if (window.APP_INBOX && window.APP_INBOX.back()) { return true; }
       if (window.APP_LOGO && window.APP_LOGO.back()) { return true; }
       if (window.APP_DINE && window.APP_DINE.back()) { return true; }
       if (window.APP_MENU && window.APP_MENU.back()) { return true; }

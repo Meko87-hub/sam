@@ -7,11 +7,11 @@
   if (!OK) { return; }
   var sheet = null, cur = null, box = null, newLvl = 1, tune = '';
   /* права по отдельности — как у администраторов в Telegram: хозяин включает только нужное */
-  var RT = [['orders', 'Заказы', 'Принимать и выдавать заказы, брони, записи; вести клиентов'], ['posts', 'Публикации и товары', 'Новости, объявления, товары, фото и видео в альбоме'], ['menu', 'Меню и цены', 'Блюда меню, услуги и цены на странице'], ['setup', 'Настройки приёма', 'Что принимаете, расписание, зоны зала'], ['coupons', 'Купоны', 'Гасить купоны клиентов']];
-  var PRE = { 1: ['orders', 'coupons'], 2: ['orders', 'posts', 'menu', 'setup', 'coupons'] };
+  var RT = [['orders', 'Заказы', 'Принимать и выдавать заказы, брони, записи; вести клиентов'], ['chat', 'Переписка с клиентами', 'Отвечать клиентам от имени страницы в «Чатах клиентов»'], ['posts', 'Публикации и товары', 'Новости, объявления, товары, фото и видео в альбоме'], ['menu', 'Меню и цены', 'Блюда меню, услуги и цены на странице'], ['setup', 'Настройки приёма', 'Что принимаете, расписание, зоны зала'], ['coupons', 'Купоны', 'Гасить купоны клиентов']];
+  var PRE = { 1: ['orders', 'coupons'], 2: ['orders', 'chat', 'posts', 'menu', 'setup', 'coupons'] };
   function rightsOf(m) { return Array.isArray(m.rights) ? m.rights : PRE[m.lvl === 2 ? 2 : 1].slice(); }
-  function preset(m) { var r = rightsOf(m).filter(function (x) { return x !== 'chat'; }).sort().join(); return r === PRE[1].slice().sort().join() ? 1 : (r === PRE[2].slice().sort().join() ? 2 : 0); }
-  var LV = { 1: ['Заказы', 'принимает и выдаёт заказы, брони и записи, ведёт клиентов'], 2: ['Вся страница', 'ещё публикации, товары, меню, альбом и настройки приёма'] };
+  function preset(m) { var r = rightsOf(m).slice().sort().join(); return r === PRE[1].slice().sort().join() ? 1 : (r === PRE[2].slice().sort().join() ? 2 : 0); }
+  var LV = { 1: ['Заказы', 'принимает и выдаёт заказы, брони и записи, ведёт клиентов'], 2: ['Вся страница', 'ещё переписка с клиентами, публикации, товары, меню и настройки приёма'] };
   function el(t, c, x) { var e = document.createElement(t); if (c) { e.className = c; } if (x !== undefined) { e.textContent = x; } return e; }
   function toast(x) { if (window.APP_SAM && window.APP_SAM.toast) { window.APP_SAM.toast(x); } }
   function err(e) { return e && e.noFn ? 'Нужно обновление базы: файлы «77» и «78 - сотрудники - права по отдельности».' : (e && e.message && !/fetch|network/i.test(e.message) ? e.message : 'Нет связи. Проверьте интернет.'); }
@@ -51,7 +51,7 @@
               var tt = el('span', 'st-right-t'); tt.appendChild(el('b', '', x[1])); tt.appendChild(el('small', '', x[2])); sw.appendChild(tt); var k = el('i', 'st-sw'); k.appendChild(el('b')); sw.appendChild(k);
               sw.addEventListener('click', function () {
                 var next = on ? mine.filter(function (q) { return q !== x[0]; }) : mine.concat([x[0]]);
-                if (!next.filter(function (q) { return q !== 'chat'; }).length) { toast('Оставьте хотя бы одно право — или уберите сотрудника.'); return; }
+                if (!next.length) { toast('Оставьте хотя бы одно право — или уберите сотрудника.'); return; }
                 sw.disabled = true; SRV.shopStaffRights(p.id, m.id, next).then(function (d) { box = d; draw(); }, function (e) { sw.disabled = false; toast(err(e)); });
               });
               pan.appendChild(sw);

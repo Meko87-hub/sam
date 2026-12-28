@@ -119,6 +119,9 @@
     callFamilySet: function (person, on) { return rpcN('call_family_set', { pperson: person, pon: !!on }); },
     callRuleSet: function (shop, rule) { return rpcN('call_rule_set', { pshop: shop || null, prule: rule }); },
     shopChat: function (shop) { return rpcN('shop_chat', { pshop: shop }); },
+    /* «Сообщения» страницы (файл 81): переписки клиентов со страницей и сколько из них ждут ответа */
+    shopInbox: function (shop) { return rpcN('shop_inbox', { s: shop }).then(function (l) { return l || []; }); },
+    shopInboxBadge: function () { return rpcN('shop_inbox_badge', {}).then(function (l) { return l || []; }); },
     /* Журнал звонков: записи «звонок» из моих переписок. Запись делает тот, кто звонил, поэтому чужая — входящий. */
     callLog: function () {
       var self = this;
@@ -185,16 +188,22 @@
     chats: function () {
       return ready().then(function (u) {
         return rows(client.from('chats').select('*').order('last_at', { ascending: false }).limit(100)).then(function (list) {
+          /* чаты страниц (файл 81): клиент видит свой чат со страницей под её названием; чаты, где я отвечаю от имени страницы, живут в «Сообщениях» страницы */
+          list = list.filter(function (c) { return !c.shop || c.client === u.id; });
           if (!list.length) { return []; }
-          var others = list.map(function (c) { return c.a === u.id ? c.b : c.a; });
+          var others = list.filter(function (c) { return !c.shop; }).map(function (c) { return c.a === u.id ? c.b : c.a; });
+          var sids = list.filter(function (c) { return c.shop; }).map(function (c) { return c.shop; });
           return Promise.all([
-            rows(client.from('people').select('id, handle, name, city, about, photo, tags, seen_at').in('id', others)),
-            rows(client.from('messages').select('chat_id').is('read_at', null).neq('sender', u.id).limit(1000))
+            others.length ? rows(client.from('people').select('id, handle, name, city, about, photo, tags, seen_at').in('id', others)) : [],
+            rows(client.from('messages').select('chat_id').is('read_at', null).neq('sender', u.id).limit(1000)),
+            sids.length ? rows(shopSel().in('id', sids)).catch(function () { return []; }) : []
           ]).then(function (res) {
-            var who = {}, unread = {};
+            var who = {}, unread = {}, pg = {};
             res[0].forEach(function (p) { who[p.id] = p; });
             res[1].forEach(function (m) { unread[m.chat_id] = (unread[m.chat_id] || 0) + 1; });
+            res[2].forEach(function (s) { pg[s.id] = s; });
             return list.map(function (c) {
+              if (c.shop) { var sp = pg[c.shop] || {}; return { id: c.id, other: { id: 'shop:' + c.shop, shop: c.shop, isShop: true, handle: '', name: sp.name || 'Страница дела', photo: /^(https?:|data:)/.test(sp.photo || '') ? sp.photo : '' }, lastText: c.last_text, lastAt: c.last_at, lastMine: c.last_sender === u.id, unread: unread[c.id] || 0 }; }
               var o = c.a === u.id ? c.b : c.a;
               return { id: c.id, other: who[o] || { id: o, handle: '', name: 'Человек', photo: '' }, lastText: c.last_text, lastAt: c.last_at, lastMine: c.last_sender === u.id, unread: unread[c.id] || 0 };
             });
@@ -320,7 +329,7 @@
         q = afterId ? q.gt('id', afterId).order('id').limit(200) : q.order('id', { ascending: false }).limit(80);
         return rows(q).then(function (list) {
           if (!afterId) { list.reverse(); }
-          return list.map(function (m) { return { id: m.id, text: m.text, at: m.created_at, mine: m.sender === u.id, read: !!m.read_at, star: !!m.starred, kind: m.kind || 'text', file: m.file || '', dur: m.dur || 0, meta: m.meta || null, reply: m.reply || null, fwd: m.fwd || '' }; });
+          return list.map(function (m) { return { id: m.id, sender: m.sender, text: m.text, at: m.created_at, mine: m.sender === u.id, read: !!m.read_at, star: !!m.starred, kind: m.kind || 'text', file: m.file || '', dur: m.dur || 0, meta: m.meta || null, reply: m.reply || null, fwd: m.fwd || '' }; });
         });
       });
     },

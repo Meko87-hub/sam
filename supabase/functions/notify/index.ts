@@ -191,7 +191,27 @@ Deno.serve(async (req) => {
     }
 
     // только своему собеседнику
-    const { data: chat } = await db.from('chats').select('id, a, b').eq('id', body.chat).maybeSingle();
+    const { data: chat } = await db.from('chats').select('*').eq('id', body.chat).maybeSingle();
+    // Чат страницы дела (файл 81): клиент пишет странице — уведомление всей команде с правом «переписка»;
+    // отвечает кто-то из команды — уведомление клиенту от имени страницы.
+    if (chat && chat.shop) {
+      const { data: pg } = await db.from('shops').select('id, name, owner').eq('id', chat.shop).maybeSingle();
+      if (!pg) return reply({ sent: 0 });
+      const st2 = await db.from('shop_staff').select('person, ok, rights, mute').eq('shop', pg.id);
+      const crew2 = ((st2.error ? [] : st2.data) || []).filter((x: { ok: boolean; rights: string[] | null }) => x.ok && (x.rights || []).includes('chat'));
+      const inTeam2 = me.id === pg.owner || crew2.some((x: { person: string }) => x.person === me.id);
+      if (me.id !== chat.client && !inTeam2) return reply({ error: 'нет такого чата' }, 403);
+      if (body.kind === 'call') return reply({ sent: 0 });
+      const { data: last2 } = await db.from('messages').select('text, kind, created_at').eq('chat_id', chat.id).eq('sender', me.id).order('id', { ascending: false }).limit(1).maybeSingle();
+      if (!last2 || Date.now() - new Date(last2.created_at).getTime() > 120000) return reply({ sent: 0 });
+      const text2 = preview(last2.kind || 'text', last2.text || 'Новое сообщение');
+      if (me.id === chat.client) {
+        const { data: cl } = await db.from('people').select('name').eq('id', me.id).maybeSingle();
+        const team2 = [pg.owner as string].concat(crew2.filter((x: { mute: boolean }) => !x.mute).map((x: { person: string }) => x.person));
+        return reply({ sent: await sendTo(team2, { type: 'msg', title: (cl?.name || 'Клиент') + ' → ' + pg.name, body: text2, tag: 'chat-' + chat.id, url: SITE + '?box=' + pg.id }) });
+      }
+      return reply({ sent: await sendTo([chat.client], { type: 'msg', title: pg.name, body: text2, tag: 'chat-' + chat.id, url: SITE + '?chat=' + chat.id }) });
+    }
     if (!chat || (chat.a !== me.id && chat.b !== me.id)) return reply({ error: 'нет такого чата' }, 403);
     const to = chat.a === me.id ? chat.b : chat.a;
     const { data: block } = await db.from('blocks').select('blocker').eq('blocker', to).eq('blocked', me.id).maybeSingle();

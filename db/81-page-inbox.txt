@@ -1,0 +1,126 @@
+-- ДайФу: общая переписка страницы дела.
+-- Клиент пишет странице, а не человеку. Отвечают хозяин и сотрудники с правом «переписка» (chat).
+-- Вся переписка остаётся у страницы: хозяин видит её целиком, уволенный сотрудник теряет доступ сразу.
+-- Устроено на обычных чатах: у чата появляется страница (shop) и клиент (client). Фото, голосовые,
+-- ответы, закрепы и удаление работают так же, как в личной переписке.
+-- Личные чаты не меняются. Выполнять после файла 80. Можно запускать повторно.
+
+alter table public.chats add column if not exists shop uuid references public.shops (id) on delete cascade;
+alter table public.chats add column if not exists client uuid;
+grant select (shop, client) on public.chats to authenticated;
+
+-- раньше у пары людей мог быть один чат; теперь — один личный и по одному на каждую страницу
+alter table public.chats drop constraint if exists chats_a_b_key;
+create unique index if not exists chats_pair_personal on public.chats (a, b) where shop is null;
+create unique index if not exists chats_pair_shop on public.chats (shop, client) where shop is not null;
+create index if not exists chats_shop_last on public.chats (shop, last_at desc) where shop is not null;
+
+-- Собеседник в чате (или null, если чат чужой).
+-- Личный чат: второй человек. Чат страницы: для клиента — тот, кто стоит на месте страницы; для команды страницы — клиент.
+create or replace function public.chat_other(chat uuid) returns uuid
+language sql stable security definer set search_path = public as $$
+  select case
+    when c.shop is null then case when c.a = auth.uid() then c.b when c.b = auth.uid() then c.a end
+    when c.client = auth.uid() then case when c.a = c.client then c.b else c.a end
+    when public.shop_right(c.shop, 'chat') then c.client
+  end from public.chats c where c.id = chat
+$$;
+
+drop policy if exists chats_read on public.chats;
+create policy chats_read on public.chats for select to authenticated
+  using (((shop is null and auth.uid() in (a, b)) or (shop is not null and (client = auth.uid() or public.shop_right(shop, 'chat'))))
+         and last_at > public.chat_seen_from(id));
+
+-- Личный чат: как раньше, но ищем только среди личных
+create or replace function public.open_chat(other uuid) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); x uuid; y uuid; cid uuid;
+begin
+  if me is null or other is null or other = me then raise exception 'нельзя открыть этот чат'; end if;
+  if not exists (select 1 from public.people where id = me) then raise exception 'сначала заполните свою страницу'; end if;
+  if not exists (select 1 from public.people where id = other) then raise exception 'человек не найден'; end if;
+  if exists (select 1 from public.blocks where blocker = other and blocked = me) then raise exception 'этот человек ограничил переписку'; end if;
+  if me < other then x := me; y := other; else x := other; y := me; end if;
+  select id into cid from public.chats where a = x and b = y and shop is null;
+  if cid is null then
+    insert into public.chats (a, b) values (x, y) on conflict do nothing;
+    select id into cid from public.chats where a = x and b = y and shop is null;
+  end if;
+  return cid;
+end $$;
+
+-- «Написать» на странице дела: переписка со страницей. Возвращает чат и карточку страницы.
+create or replace function public.shop_chat(pshop uuid) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); s public.shops; cid uuid;
+begin
+  if me is null then raise exception 'нужно войти'; end if;
+  if not exists (select 1 from public.people where id = me) then raise exception 'сначала заполните свою страницу'; end if;
+  select * into s from public.shops where id = pshop;
+  if s.id is null then raise exception 'страница не найдена'; end if;
+  if s.owner = me then raise exception 'это ваша страница'; end if;
+  if public.shop_right(pshop, 'chat') then raise exception 'вы сотрудник этой страницы: переписка с клиентами — в «Чатах клиентов» на странице'; end if;
+  select id into cid from public.chats where shop = pshop and client = me;
+  if cid is null then
+    insert into public.chats (a, b, shop, client) values (least(me, s.owner), greatest(me, s.owner), pshop, me) on conflict do nothing;
+    select id into cid from public.chats where shop = pshop and client = me;
+  end if;
+  return jsonb_build_object('chat', cid, 'person', public.call_man(s.owner), 'page',
+    jsonb_build_object('id', s.id, 'name', s.name, 'photo', case when s.photo ~ '^(https?:|data:)' then s.photo else '' end));
+end $$;
+
+-- Прочитанным отмечают чужое сообщение. В чате страницы команда отмечает только сообщения клиента:
+-- иначе один сотрудник «прочитал бы» за клиента ответ другого сотрудника.
+create or replace function public.chat_can_mark(chat uuid, snd uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce((select c.shop is null or c.client = auth.uid() or snd = c.client from public.chats c where c.id = chat), false);
+$$;
+drop policy if exists messages_mark on public.messages;
+create policy messages_mark on public.messages for update to authenticated
+  using (sender <> auth.uid() and public.chat_other(chat_id) is not null and public.chat_can_mark(chat_id, sender)) with check (sender <> auth.uid());
+
+-- «Чаты клиентов» страницы: все переписки с клиентами. Видит хозяин и сотрудник с правом «переписка».
+create or replace function public.shop_inbox(s uuid) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.shop_right(s, 'chat') then raise exception 'Страница не найдена.'; end if;
+  return coalesce((select jsonb_agg(to_jsonb(y) order by y.last_at desc) from (
+    select c.id, c.last_at, c.last_text, c.client,
+      (c.last_sender is not null and c.last_sender <> c.client) as last_ours,
+      coalesce((select p.name from public.people p where p.id = c.last_sender and c.last_sender <> c.client), '') as last_by,
+      (select count(*) from public.messages m where m.chat_id = c.id and m.sender = c.client and m.read_at is null and m.gone_at is null) as unread,
+      (select jsonb_build_object('id', p.id, 'name', p.name, 'handle', p.handle, 'photo', p.photo, 'city', p.city, 'seen_at', p.seen_at) from public.people p where p.id = c.client) as person
+    from public.chats c
+    where c.shop = s and c.last_text <> '' and c.last_at > public.chat_seen_from(c.id)
+    order by c.last_at desc limit 200) y), '[]'::jsonb);
+end $$;
+
+-- Сколько клиентов ждут ответа — по каждой странице, где я хозяин или сотрудник с правом «переписка»
+create or replace function public.shop_inbox_badge() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object('shop', x.id, 'unread', x.n)), '[]'::jsonb) from (
+    select s.id, (select count(*) from public.chats c where c.shop = s.id
+        and exists (select 1 from public.messages m where m.chat_id = c.id and m.sender = c.client and m.read_at is null and m.gone_at is null)) as n
+    from public.shops s where public.shop_right(s.id, 'chat')
+      and (s.owner = auth.uid() or exists (select 1 from public.shop_staff t where t.shop = s.id and t.person = auth.uid()))) x;
+$$;
+
+-- страницу передали другому хозяину: переписка страницы переходит к нему
+create or replace function public.shop_chats_owner_change() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.owner is distinct from old.owner then
+    delete from public.chats where shop = new.id and client = new.owner;
+    update public.chats set a = least(client, new.owner), b = greatest(client, new.owner) where shop = new.id;
+  end if;
+  return new;
+end $$;
+drop trigger if exists shop_chats_owner_change on public.shops;
+create trigger shop_chats_owner_change after update of owner on public.shops for each row execute function public.shop_chats_owner_change();
+
+-- у прежних сотрудников уровня «вся страница» право переписки уже есть (файл 78); у остальных хозяин включает его сам
+
+revoke all on function public.chat_can_mark(uuid, uuid), public.shop_inbox(uuid), public.shop_inbox_badge(), public.shop_chats_owner_change() from public, anon;
+grant execute on function public.chat_can_mark(uuid, uuid), public.shop_inbox(uuid), public.shop_inbox_badge() to authenticated;
+
+notify pgrst, 'reload schema';

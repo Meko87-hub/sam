@@ -213,14 +213,25 @@
     if (!o) { toast('Это сообщение выше в переписке.'); return; }
     o.scrollIntoView({ block: 'center', behavior: 'smooth' }); o.classList.add('flash'); window.setTimeout(function () { o.classList.remove('flash'); }, 1400);
   }
+  /* в чате страницы подписываем, кто из команды ответил: клиенту — имя, команде — имя коллеги */
+  var names = {};
+  function nameOf(id) {
+    if (!id) { return ''; } if (names[id] !== undefined) { return names[id]; }
+    names[id] = ''; var cid = cur && cur.id;
+    SRV.person(id).then(function (p) { names[id] = (p && p.name) || 'Сотрудник'; if (cur && cur.id === cid && !chat.hidden) { drawLog(false); } }, function () { names[id] = 'Сотрудник'; });
+    return '';
+  }
   function bubble(m, prev) {
     var frag = document.createDocumentFragment();
+    var mate = cur.mode === 'team' && !m.mine && !!m.sender && m.sender !== cur.other.id;   // ответ коллеги от имени страницы
+    var staffer = cur.mode === 'shop' && !m.mine && !!m.sender;                             // клиенту: кто из команды ответил
     if (!prev || dayKey(prev.at) !== dayKey(m.at)) { frag.appendChild(el('div', 'ch-day', dayName(m.at))); }
     var fresh = !drawn[m.id]; drawn[m.id] = true;
-    var b = el('div', 'ch-msg ' + (m.mine ? 'mine' : 'theirs') + (m.pending ? ' pending' : '') + (m.failed ? ' failed' : '') + (fresh ? ' new' : '') + ((!m.kind || m.kind === 'text') && ONLY_EMOJI.test(m.text) ? ' big' : ''));
+    var b = el('div', 'ch-msg ' + (m.mine || mate ? 'mine' : 'theirs') + (mate ? ' mate' : '') + (m.pending ? ' pending' : '') + (m.failed ? ' failed' : '') + (fresh ? ' new' : '') + ((!m.kind || m.kind === 'text') && ONLY_EMOJI.test(m.text) ? ' big' : ''));
     b.setAttribute('data-id', m.id);
     /* после появления пузырь становится обычным: отметка «новый» нужна только на время эффекта */
     if (fresh) { window.setTimeout(function () { b.classList.remove('new'); }, 1300); }
+    if (mate || staffer) { var wn = nameOf(m.sender); if (wn) { b.appendChild(el('span', 'ch-by', wn)); } }
     if (m.fwd) { b.appendChild(el('span', 'ch-fwd', 'Переслано от: ' + m.fwd)); }
     if (m.reply) {
       var src = msgs.filter(function (x) { return x.id === m.reply; })[0], qt = el('button', 'ch-quote'); qt.type = 'button';
@@ -533,8 +544,10 @@
   function openChat(id, other) {
     hideOthers(); people.hidden = true; $('chMenuBox').hidden = true; $('chMenu').setAttribute('aria-expanded', 'false');
     stopPick(); $('chAsk').hidden = true; attOpen(false); $('chContacts').hidden = true; $('chListNew').hidden = true;
-    cur = { id: id, other: other, blocked: false }; msgs = []; lastId = 0; drawn = {}; replyTo = null; replyDraw(); pins = []; pinAt = 0; pinDraw(); fwdBox.hidden = true; closeEmoji(); setMarks(null); starAt = 0; closeSky(); closeReact(); drawStars(); recEnd(false); stopPlay(); closeView();
-    avatar($('chAva'), other); $('chName').textContent = other.name || 'Человек'; $('chStatus').textContent = status(other);
+    /* чат страницы дела: клиент пишет странице (other.isShop), команда страницы отвечает клиенту (other.teamOf — страница) */
+    var pgMode = other && other.isShop ? 'shop' : (other && other.teamOf ? 'team' : ''); chat.classList.toggle('pg', !!pgMode); chat.classList.toggle('pg-team', pgMode === 'team'); names = {};
+    cur = { id: id, other: other, blocked: false, mode: pgMode }; msgs = []; lastId = 0; drawn = {}; replyTo = null; replyDraw(); pins = []; pinAt = 0; pinDraw(); fwdBox.hidden = true; closeEmoji(); setMarks(null); starAt = 0; closeSky(); closeReact(); drawStars(); recEnd(false); stopPlay(); closeView();
+    avatar($('chAva'), other); $('chName').textContent = other.name || 'Человек'; $('chStatus').textContent = pgMode === 'shop' ? 'Страница дела · отвечает команда' : (pgMode === 'team' ? 'Клиент · ' + other.teamOf.name : status(other));
     $('chText').value = ''; grow(); sendDraw(); note('');
     $('chLog').textContent = ''; $('chLog').appendChild(el('div', 'ch-first', 'Загружаю переписку…'));
     chat.hidden = false;
@@ -547,7 +560,7 @@
       /* Незнакомый человек написал первым: показываем, давно ли он в приложении и менял ли имя и фото */
       var seenKey = 'chat.known.' + id, known = false; try { known = window.localStorage.getItem(seenKey) === '1'; } catch (e) { /* без памяти */ }
       var old = document.getElementById('chTrust'); if (old) { old.parentNode.removeChild(old); }
-      if (!known && window.APP_TRUST && list.length && !list.some(function (m) { return m.mine; })) {
+      if (!pgMode && !known && window.APP_TRUST && list.length && !list.some(function (m) { return m.mine; })) {
         var tw = el('div', 'tr-first'); tw.id = 'chTrust'; tw.appendChild(el('p', 'tr-q', 'Этот человек пишет вам впервые. Продолжить общение?'));
         tw.appendChild(window.APP_TRUST.card(other.id, 'Кто это', true));   // страница человека открывается касанием шапки чата
         var tr = el('div', 'tr-btns'), go = el('button', 'tr-yes', 'Продолжить'), bl = el('button', 'tr-no', 'Заблокировать'); go.type = bl.type = 'button';
@@ -557,8 +570,10 @@
       }
       if (list.some(function (m) { return !m.mine && !m.read; })) { SRV.markRead(id).then(function () { loadChats(true); }).catch(function () {}); }
     }).catch(function () { $('chLog').textContent = ''; note('Не получилось загрузить переписку: нет связи.'); });
-    SRV.isBlocked(other.id).then(function (b) { if (cur && cur.id === id) { cur.blocked = b; drawBlock(); } }).catch(function () {});
-    SRV.person(other.id).then(function (p) { if (p && cur && cur.id === id) { cur.other = p; $('chStatus').textContent = status(p); } }).catch(function () {});
+    if (!pgMode) {
+      SRV.isBlocked(other.id).then(function (b) { if (cur && cur.id === id) { cur.blocked = b; drawBlock(); } }).catch(function () {});
+      SRV.person(other.id).then(function (p) { if (p && cur && cur.id === id) { cur.other = p; $('chStatus').textContent = status(p); } }).catch(function () {});
+    } else { drawBlock(); }
     stopPolling(); timer = window.setInterval(poll, 3000);
   }
   /* Написать человеку со страницы: чат создаётся на сервере, если его ещё нет. */
@@ -1096,9 +1111,9 @@
   });
   /* Со страницы собеседника «назад» ведёт обратно в этот же чат, а не в общий список. */
   var returnTo = null;
-  $('chWho').addEventListener('click', function () { if (cur) { returnTo = { id: cur.id, other: cur.other }; stopPolling(); chat.hidden = true; window.APP_ME.show(cur.other); } });
-  function back() { var r = returnTo; returnTo = null; if (r && ONLINE) { openChat(r.id, r.other); } else if (window.APP_FEED && window.APP_FEED.claim()) { people.hidden = true; chat.hidden = true; stopPolling(); } else { openPeople(); } }
-  $('chBack').addEventListener('click', function () { recEnd(false); stopPlay(); closeView(); stopPolling(); cur = null; if (window.APP_FEED && window.APP_FEED.claim()) { chat.hidden = true; return; } openPeople(); });
+  $('chWho').addEventListener('click', function () { if (cur && cur.mode === 'shop') { var sid = cur.other.shop, keep = { id: cur.id, other: cur.other }; SRV.shopById(sid).then(function (p) { if (p && window.APP_BIZ) { returnTo = keep; stopPolling(); chat.hidden = true; window.APP_BIZ.view(p); } }, function () { toast('Страница не открылась: нет связи.'); }); return; } if (cur) { returnTo = { id: cur.id, other: cur.other }; stopPolling(); chat.hidden = true; window.APP_ME.show(cur.other); } });
+  function back() { var r = returnTo; returnTo = null; if (r && ONLINE) { openChat(r.id, r.other); } else if (cur && cur.mode === 'team' && window.APP_INBOX) { var tp = cur.other.teamOf; people.hidden = true; chat.hidden = true; stopPolling(); cur = null; window.APP_INBOX.reopen(tp); } else if (window.APP_FEED && window.APP_FEED.claim()) { people.hidden = true; chat.hidden = true; stopPolling(); } else { openPeople(); } }
+  $('chBack').addEventListener('click', function () { recEnd(false); stopPlay(); closeView(); stopPolling(); if (cur && cur.mode === 'team' && window.APP_INBOX) { var tp = cur.other.teamOf; cur = null; returnTo = null; people.hidden = true; chat.hidden = true; window.APP_INBOX.reopen(tp); return; } cur = null; if (window.APP_FEED && window.APP_FEED.claim()) { chat.hidden = true; return; } openPeople(); });
   $('peClose').addEventListener('click', function () { people.hidden = true; });
   $('peQ').addEventListener('input', find);
   $('peGateBtn').addEventListener('click', function () { people.hidden = true; window.APP_ME.edit(); });
@@ -1110,7 +1125,10 @@
     window.setTimeout(function () { if (hasPage()) { SRV.seen().catch(function () {}); loadChats(true); } }, 2500);
   }
 
-  window.APP_CHAT = { say: function (text, chatId) { if (!cur || chat.hidden || (chatId && cur.id !== chatId)) { return false; } post(text); return true; }, open: openPeople, back: back, openWith: openWith, redraw: function () { if (!people.hidden && !$('peQ').value) { drawChats(); } }, card: card, chatOpen: function () { return !!cur && !chat.hidden; }, hide: function () { recEnd(false); stopPlay(); people.hidden = true; chat.hidden = true; stopPolling(); }, online: ONLINE,
+  window.APP_CHAT = { say: function (text, chatId) { if (!cur || chat.hidden || (chatId && cur.id !== chatId)) { return false; } post(text); return true; }, open: openPeople, back: back, openWith: openWith,
+    /* чат со страницей дела (клиент) и чат с клиентом от имени страницы (команда) */
+    openPage: function (chatId, page) { if (!ONLINE) { return; } returnTo = null; openChat(chatId, { id: 'shop:' + page.id, shop: page.id, isShop: true, handle: '', name: page.name || 'Страница дела', photo: page.photo || '' }); loadChats(true); },
+    openTeam: function (chatId, person, page) { if (!ONLINE) { return; } returnTo = null; var o = {}, k; for (k in person) { if (Object.prototype.hasOwnProperty.call(person, k)) { o[k] = person[k]; } } o.teamOf = { id: page.id, name: page.name || 'Страница дела' }; openChat(chatId, o); }, redraw: function () { if (!people.hidden && !$('peQ').value) { drawChats(); } }, card: card, chatOpen: function () { return !!cur && !chat.hidden; }, hide: function () { recEnd(false); stopPlay(); people.hidden = true; chat.hidden = true; stopPolling(); }, online: ONLINE,
     unread: function () { return chats.reduce(function (s, c) { return s + c.unread; }, 0); },
     /* для звонков: есть ли переписка с человеком, текущий открытый чат, записать звонок в переписку */
     /* открыть чат по номеру (из уведомления): если списка ещё нет — загрузить */

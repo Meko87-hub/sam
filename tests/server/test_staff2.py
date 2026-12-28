@@ -73,7 +73,7 @@ try:
     ok('уровень сменился на «Заказы»', D(B)['shop_staff_lvl']['shop-v'][aid]==1 and 'on' in (B.get_attribute('#stList .st-seg button[data-l="1"]','class') or ''))
     # права по отдельности
     B.click('#stList .st-tune'); B.wait_for_timeout(300)
-    ok('«Настроить права»: пять переключателей, включены «Заказы» и «Купоны»', B.locator('#stRights .st-right').count()==5 and sorted(B.evaluate("Array.prototype.map.call(document.querySelectorAll('#stRights .st-right.on'),function(x){return x.getAttribute('data-r')})"))==['coupons','orders'])
+    ok('«Настроить права»: шесть переключателей, включены «Заказы» и «Купоны»', B.locator('#stRights .st-right').count()==6 and sorted(B.evaluate("Array.prototype.map.call(document.querySelectorAll('#stRights .st-right.on'),function(x){return x.getAttribute('data-r')})"))==['coupons','orders'])
     B.screenshot(path='wip/st3_rights.png'); ok('окно прав не шире экрана', side(B)<=0)
     B.click('#stRights .st-right[data-r="menu"]'); B.wait_for_timeout(700)
     d=D(B); ok('включили «Меню и цены»: право записано, готовый уровень не подсвечен, подпись «Свои права»', sorted(d['shop_staff_rt']['shop-v'][aid])==['coupons','menu','orders'] and B.locator('#stList .st-seg button.on').count()==0 and 'Свои права' in B.inner_text('#stList') and B.is_visible('#stRights'))

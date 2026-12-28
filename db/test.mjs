@@ -2014,9 +2014,61 @@ await db.exec(fs.readFileSync('71-biz-cabinet.txt','utf8'));
   await q(O,`delete from public.shops where id=$1`,[S]);
 }
 
+// ---- файл 81: общая переписка страницы
+{
+  const fr = []; for (const r of (await db.query(`select p.id, p.handle, p.name from public.people p where (select count(*) from public.shops s where s.owner = p.id) = 0 and coalesce(p.handle,'') <> '' limit 80`)).rows) { if ((await q(r.id,`select public.is_registered() v`)).rows[0].v) { fr.push(r); } if (fr.length === 6) break; }
+  const O = fr[0].id, W = fr[1].id, X = fr[2].id, C = fr[3].id, C2 = fr[4].id, N = fr[5].id;
+  const S = (await q(O,`insert into public.shops (name, kind, city) values ('Кафе 81','cafe','Ашхабад') returning id`)).rows[0].id;
+  // личный чат клиента с хозяином существует ещё до файла 81
+  const pc0 = (await q(C,`select public.open_chat($1) v`,[O])).rows[0].v; await q(C,`insert into public.messages (chat_id, text) values ($1,'Личное')`,[pc0]);
+  const m81 = fs.readFileSync('81-page-inbox.txt','utf8').replace(/notify[^;]*;/,'');
+  await db.exec(m81); await db.exec(m81);
+  await q(O,`select public.shop_staff_add($1,$2,2)`,[S,fr[1].handle]); await q(W,`select public.shop_staff_answer($1,true)`,[S]);     // вся страница: с перепиской
+  await q(O,`select public.shop_staff_add($1,$2,1)`,[S,fr[2].handle]); await q(X,`select public.shop_staff_answer($1,true)`,[S]);     // только заказы
+  ok('81: личный чат после обновления тот же', (await q(C,`select public.open_chat($1) v`,[O])).rows[0].v === pc0 && (await q(O,`select public.open_chat($1) v`,[C])).rows[0].v === pc0);
+  const sc = await q(C,`select public.shop_chat($1) v`,[S]); const pg = sc.rows?.[0]?.v?.chat;
+  ok('81: «Написать» странице — отдельный чат страницы, не личный; повторно — тот же', !sc.error && !!pg && pg !== pc0 && sc.rows[0].v.page.name === 'Кафе 81' && (await q(C,`select public.shop_chat($1) v`,[S])).rows[0].v.chat === pg, sc.error || '');
+  ok('81: хозяин и сотрудник с перепиской сами странице не пишут', /ваша страница/.test((await q(O,`select public.shop_chat($1)`,[S])).error || '') && /сотрудник/.test((await q(W,`select public.shop_chat($1)`,[S])).error || ''));
+  const s1 = await q(C,`insert into public.messages (chat_id, text) values ($1,'Есть столик на вечер?') returning id`,[pg]);
+  ok('81: клиент пишет странице', !s1.error, s1.error || '');
+  const see = async (u) => (await q(u,`select text from public.messages where chat_id=$1 order by id`,[pg])).rows || [];
+  ok('81: сообщение видят хозяин и сотрудник с правом «переписка»; сотрудник «заказы» и посторонний — нет', (await see(O)).length === 1 && (await see(W)).length === 1 && (await see(X)).length === 0 && (await see(N)).length === 0);
+  ok('81: чат страницы в списке чатов у клиента и у команды, но не у постороннего', (await q(C,`select id from public.chats where id=$1`,[pg])).rows.length === 1 && (await q(W,`select id from public.chats where id=$1`,[pg])).rows.length === 1 && (await q(X,`select id from public.chats where id=$1`,[pg])).rows.length === 0 && (await q(N,`select id from public.chats where id=$1`,[pg])).rows.length === 0);
+  const ib = await q(W,`select public.shop_inbox($1) v`,[S]);
+  ok('81: «Сообщения» страницы: один клиент, одно непрочитанное, видно имя клиента', !ib.error && ib.rows[0].v.length === 1 && ib.rows[0].v[0].id === pg && Number(ib.rows[0].v[0].unread) === 1 && ib.rows[0].v[0].person.id === C && ib.rows[0].v[0].last_ours === false, ib.error || '');
+  ok('81: «Сообщения» закрыты для сотрудника «заказы» и постороннего', /не найдена/.test((await q(X,`select public.shop_inbox($1)`,[S])).error || '') && /не найдена/.test((await q(N,`select public.shop_inbox($1)`,[S])).error || ''));
+  const bw = (await q(W,`select public.shop_inbox_badge() v`)).rows[0].v, bx = (await q(X,`select public.shop_inbox_badge() v`)).rows[0].v;
+  ok('81: значок: у сотрудника с перепиской — 1 клиент ждёт; у сотрудника «заказы» страницы нет', bw.length === 1 && Number(bw[0].unread) === 1 && bx.length === 0);
+  // отвечает сотрудник
+  const rw = await q(W,`insert into public.messages (chat_id, text) values ($1,'Да, на 19:00 есть') returning id`,[pg]);
+  ok('81: сотрудник отвечает от имени страницы; сотрудник «заказы» — не может', !rw.error && !!(await q(X,`insert into public.messages (chat_id, text) values ($1,'Я тоже') returning id`,[pg])).error, rw.error || '');
+  ok('81: клиент видит ответ; в личном чате с хозяином его нет', (await see(C)).length === 2 && (await q(C,`select text from public.messages where chat_id=$1`,[pc0])).rows.length === 1);
+  // прочитано: хозяин не «читает» за клиента ответ сотрудника
+  await q(O,`update public.messages set read_at = now() where chat_id=$1 and sender <> $2 and read_at is null`,[pg,O]);
+  const rd = (await db.query(`select sender, read_at is not null r from public.messages where chat_id=$1 order by id`,[pg])).rows;
+  ok('81: хозяин отметил прочитанным сообщение клиента, но не ответ сотрудника', rd[0].r === true && rd[1].r === false, JSON.stringify(rd));
+  await q(C,`update public.messages set read_at = now() where chat_id=$1 and sender <> $2 and read_at is null`,[pg,C]);
+  ok('81: клиент прочитал ответ страницы; значок у команды погас', (await db.query(`select read_at is not null r from public.messages where id=$1`,[rw.rows[0].id])).rows[0].r === true && Number((await q(W,`select public.shop_inbox_badge() v`)).rows[0].v[0].unread) === 0);
+  const ib2 = (await q(O,`select public.shop_inbox($1) v`,[S])).rows[0].v[0];
+  ok('81: хозяин видит, кто ответил последним', ib2.last_ours === true && ib2.last_by === fr[1].name && Number(ib2.unread) === 0, JSON.stringify(ib2));
+  // второй клиент — свой чат
+  const pg2 = (await q(C2,`select public.shop_chat($1) v`,[S])).rows[0].v.chat; await q(C2,`insert into public.messages (chat_id, text) values ($1,'Здравствуйте')`,[pg2]);
+  ok('81: у каждого клиента свой чат со страницей; чужой чат клиент не видит', pg2 !== pg && (await q(O,`select public.shop_inbox($1) v`,[S])).rows[0].v.length === 2 && (await q(C2,`select id from public.messages where chat_id=$1`,[pg])).rows.length === 0);
+  // забрали право — доступ пропал
+  await q(O,`select public.shop_staff_rights($1,$2,array['orders'])`,[S,W]);
+  ok('81: сняли право «переписка» — сотрудник не читает и не пишет', (await see(W)).length === 0 && !!(await q(W,`insert into public.messages (chat_id, text) values ($1,'Ещё') returning id`,[pg])).error && /не найдена/.test((await q(W,`select public.shop_inbox($1)`,[S])).error || ''));
+  ok('81: история осталась у страницы: хозяин видит ответ бывшего сотрудника', (await see(O)).length === 2);
+  // передача страницы
+  await db.query(`update public.dine_orders set status='done' where shop=$1`,[S]);
+  const tk = (await q(O,`select public.shop_handover_link($1,true) v`,[S])).rows[0].v.token; await q(N,`select public.shop_handover_info($1)`,[tk]); const tr = await q(N,`select public.shop_handover_take($1) v`,[tk]);
+  ok('81: страницу передали — переписку видит новый хозяин, прежний не видит', !tr.error && (await see(N)).length === 2 && (await see(O)).length === 0 && (await see(C)).length === 2, tr.error || '');
+  await q(N,`delete from public.shops where id=$1`,[S]);
+  ok('81: удалили страницу — чаты страницы удалены, личный остался', (await db.query(`select count(*)::int n from public.chats where id = any($1)`,[[pg,pg2]])).rows[0].n === 0 && (await db.query(`select count(*)::int n from public.chats where id=$1`,[pc0])).rows[0].n === 1);
+}
+
 const chkSql = fs.readFileSync('00-check.txt','utf8');
 const c1 = (await db.query(chkSql)).rows;
-ok('проверка: 80 файлов, все выполнены', c1.length === 80 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
+ok('проверка: 81 файлов, все выполнены', c1.length === 81 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
 await db.exec(`drop function public.terms_mine(); drop function public.wallet_me(); drop function public.wallet_move(uuid,numeric,text,text); drop function public.topup_request(numeric,text); drop function public.topup_cancel(bigint); drop function public.topup_paid(bigint,boolean); drop function public.boost_pay_wallet(uuid); drop function public.wallet_total(); drop table public.topups, public.wallet_tx, public.wallets cascade;`);
 const c2 = (await db.query(chkSql)).rows;
 ok('проверка видит пропуски: 21 не полностью, 20 не выполнен', c2.find(r => r['файл'] === 'файл 21')['итог'].startsWith('⚠️') && c2.find(r => r['файл'] === 'файл 21')['чего не хватает'] === 'terms_mine' && c2.find(r => r['файл'] === 'файл 20')['итог'].startsWith('❌'), JSON.stringify(c2.slice(-2)));
