@@ -201,7 +201,22 @@ Deno.serve(async (req) => {
       const crew2 = ((st2.error ? [] : st2.data) || []).filter((x: { ok: boolean; rights: string[] | null }) => x.ok && (x.rights || []).includes('chat'));
       const inTeam2 = me.id === pg.owner || crew2.some((x: { person: string }) => x.person === me.id);
       if (me.id !== chat.client && !inTeam2) return reply({ error: 'нет такого чата' }, 403);
-      if (body.kind === 'call') return reply({ sent: 0 });
+      // Звонок: клиент звонит странице — телефон звонит у всей команды; команда звонит клиенту — у клиента, от имени страницы.
+      if (body.kind === 'call') {
+        const { data: cp } = await db.from('people').select('name').eq('id', me.id).maybeSingle();
+        const icon = body.video ? '📹 Видеозвонок' : '📞 Звонок';
+        const ids = me.id === chat.client
+          ? [pg.owner as string].concat(crew2.filter((x: { mute: boolean }) => !x.mute).map((x: { person: string }) => x.person))
+          : [chat.client as string];
+        const title = me.id === chat.client ? icon + ' — ' + (cp?.name || 'Клиент') + ' → ' + pg.name : icon + ' — ' + pg.name;
+        const { data: subs2 } = await db.from('push_subs').select('endpoint, p256dh, auth').in('person', ids.filter((x) => x !== me.id).slice(0, 200));
+        webpush.setVapidDetails(SITE, k.public_key, k.private_key);
+        const res2 = await Promise.allSettled((subs2 || []).map((s: { endpoint: string; p256dh: string; auth: string }) =>
+          webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
+            JSON.stringify({ type: 'call', title, body: 'Нажмите, чтобы ответить', tag: 'call-' + chat.id, url: SITE + '?call=' + chat.id, video: !!body.video }), { TTL: 40, urgency: 'high' })
+            .catch(async (e: { statusCode?: number }) => { if (e.statusCode === 404 || e.statusCode === 410) await db.from('push_subs').delete().eq('endpoint', s.endpoint); throw e; })));
+        return reply({ sent: res2.filter((r) => r.status === 'fulfilled').length });
+      }
       const { data: last2 } = await db.from('messages').select('text, kind, created_at').eq('chat_id', chat.id).eq('sender', me.id).order('id', { ascending: false }).limit(1).maybeSingle();
       if (!last2 || Date.now() - new Date(last2.created_at).getTime() > 120000) return reply({ sent: 0 });
       const text2 = preview(last2.kind || 'text', last2.text || 'Новое сообщение');

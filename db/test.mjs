@@ -2084,9 +2084,40 @@ await db.exec(fs.readFileSync('71-biz-cabinet.txt','utf8'));
   await db.query(`update public.people set hide = '{}' where id=$1`,[U]); await q(O,`delete from public.shops where id=$1`,[S]);
 }
 
+// ---- файл 83: звонки команде страницы и поправки прав
+{
+  const fr = []; for (const r of (await db.query(`select p.id, p.handle, p.name from public.people p where (select count(*) from public.shops s where s.owner = p.id) = 0 and coalesce(p.handle,'') <> '' limit 80`)).rows) { if ((await q(r.id,`select public.is_registered() v`)).rows[0].v) { fr.push(r); } if (fr.length === 5) break; }
+  const O = fr[0].id, W = fr[1].id, X = fr[2].id, C = fr[3].id, N = fr[4].id;
+  const S = (await q(O,`insert into public.shops (name, kind, city) values ('Кафе 83','cafe','Ашхабад') returning id`)).rows[0].id;
+  await q(O,`select public.shop_staff_add($1,$2,2)`,[S,fr[1].handle]); await q(W,`select public.shop_staff_answer($1,true)`,[S]);
+  await q(O,`select public.shop_staff_add($1,$2,1)`,[S,fr[2].handle]); await q(X,`select public.shop_staff_answer($1,true)`,[S]);
+  const ph = 'c'.repeat(32) + '_10x10.jpg';
+  const pw = (await q(W,`insert into public.posts (shop, topic, body, photo, city) values ($1,'cafe','Акция',$2,'Ашхабад') returning id`,[S,ph])).rows[0].id;
+  const m83 = fs.readFileSync('83-team-calls.txt','utf8').replace(/notify[^;]*;/,'');
+  await db.exec(m83); await db.exec(m83);
+  const co = await q(C,`select public.call_open(null,$1) v`,[S]); const v = co.rows?.[0]?.v || {};
+  ok('83: клиент звонит странице: звонок идёт хозяину и сотруднику с перепиской, но не сотруднику «заказы»', !co.error && v.ok === true && Array.isArray(v.team) && v.team.includes(O) && v.team.includes(W) && !v.team.includes(X) && v.team.length === 2, co.error || JSON.stringify(v));
+  const pc = (await db.query(`select id from public.chats where shop=$1 and client=$2`,[S,C])).rows[0]?.id;
+  ok('83: звонок записывается в переписку со страницей', !!pc && v.chat === pc);
+  ok('83: принять звонок могут хозяин и сотрудник с перепиской; сотрудник «заказы» и посторонний — нет', (await q(O,`select public.call_can($1,$2) v`,[C,S])).rows[0].v.ok === true && (await q(W,`select public.call_can($1,$2) v`,[C,S])).rows[0].v.ok === true && (await q(X,`select public.call_can($1,$2) v`,[C,S])).rows[0].v.ok === false && (await q(N,`select public.call_can($1,$2) v`,[C,S])).rows[0].v.ok === false);
+  await q(W,`select public.shop_staff_mute($1,true)`,[S]);
+  ok('83: сотрудник выключил уведомления страницы — ему не звонит', !(await q(C,`select public.call_open(null,$1) v`,[S])).rows[0].v.team.includes(W));
+  await q(W,`select public.shop_staff_mute($1,false)`,[S]);
+  ok('83: команда сама своей странице не звонит', (await q(W,`select public.call_open(null,$1) v`,[S])).rows[0].v.ok === false && (await q(O,`select public.call_open(null,$1) v`,[S])).rows[0].v.ok === false);
+  const out = (await q(W,`select public.call_page_out($1,$2) v`,[S,C])).rows[0].v;
+  ok('83: сотрудник с перепиской звонит клиенту, который писал странице; клиент может принять', out.ok === true && out.chat === pc && (await q(C,`select public.call_can($1,$2) v`,[W,S])).rows[0].v.ok === true);
+  ok('83: постороннему команда не звонит; сотрудник «заказы» и чужой от имени страницы не звонят', (await q(W,`select public.call_page_out($1,$2) v`,[S,N])).rows[0].v.ok === false && (await q(X,`select public.call_page_out($1,$2) v`,[S,C])).rows[0].v.ok === false && (await q(N,`select public.call_page_out($1,$2) v`,[S,C])).rows[0].v.ok === false && (await q(C,`select public.call_can($1,$2) v`,[N,S])).rows[0].v.ok === false);
+  ok('83: личные звонки работают по прежним правилам', ['near','none',''].includes((await q(C,`select public.call_open($1,null) v`,[N])).rows[0].v.why));
+  // поправки прав
+  await q(O,`select public.shop_staff_del($1,$2)`,[S,W]);
+  const pr = await q(W,`select public.create_promo($1, 100, 80, 'TMT', 3, 10, 0)`,[pw]);
+  ok('83: уволенный сотрудник не запускает акцию на публикации страницы', !!pr.error, 'акция создалась');
+  await q(O,`delete from public.shops where id=$1`,[S]);
+}
+
 const chkSql = fs.readFileSync('00-check.txt','utf8');
 const c1 = (await db.query(chkSql)).rows;
-ok('проверка: 82 файлов, все выполнены', c1.length === 82 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
+ok('проверка: 83 файлов, все выполнены', c1.length === 83 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
 await db.exec(`drop function public.terms_mine(); drop function public.wallet_me(); drop function public.wallet_move(uuid,numeric,text,text); drop function public.topup_request(numeric,text); drop function public.topup_cancel(bigint); drop function public.topup_paid(bigint,boolean); drop function public.boost_pay_wallet(uuid); drop function public.wallet_total(); drop table public.topups, public.wallet_tx, public.wallets cascade;`);
 const c2 = (await db.query(chkSql)).rows;
 ok('проверка видит пропуски: 21 не полностью, 20 не выполнен', c2.find(r => r['файл'] === 'файл 21')['итог'].startsWith('⚠️') && c2.find(r => r['файл'] === 'файл 21')['чего не хватает'] === 'terms_mine' && c2.find(r => r['файл'] === 'файл 20')['итог'].startsWith('❌'), JSON.stringify(c2.slice(-2)));

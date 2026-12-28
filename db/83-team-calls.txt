@@ -1,0 +1,119 @@
+-- ДайФу: звонки команде страницы и поправки прав после проверки.
+-- 1) Клиент звонит странице — звонит у хозяина и у всех сотрудников с правом «переписка» (кроме выключивших
+--    уведомления страницы). Звонок записывается в переписку со страницей.
+-- 2) Команда звонит клиенту от имени страницы — только тому, кто уже писал или звонил странице.
+-- 3) Акции, продвижение и удаление комментариев у публикаций страницы: право «публикации», а не «кто автор».
+--    Раньше уволенный сотрудник мог запускать акции на публикациях страницы, которые сам когда-то выложил.
+-- Выполнять после файла 82. Можно запускать повторно.
+
+-- есть ли у человека who право r на странице (хозяин — всегда)
+create or replace function public.shop_has(sid uuid, who uuid, r text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.shops x where x.id = sid and (x.owner = who
+    or exists (select 1 from public.shop_staff t where t.shop = sid and t.person = who and t.ok and r = any (t.rights))));
+$$;
+revoke all on function public.shop_has(uuid, uuid, text) from public, anon, authenticated;
+
+create or replace function public.call_why(pfrom uuid, pto uuid, pshop uuid) returns text
+language plpgsql stable security definer set search_path = public as $$
+declare c public.call_rules; r text; s public.shops;
+begin
+  if pfrom is null or pto is null or pfrom = pto then return 'none'; end if;
+  if exists (select 1 from public.blocks b where (b.blocker = pto and b.blocked = pfrom) or (b.blocker = pfrom and b.blocked = pto)) then return 'block'; end if;
+  if pshop is not null then
+    select * into s from public.shops where id = pshop;
+    if s.id is null then return 'shop'; end if;
+    -- команда страницы звонит своему клиенту: у клиента уже есть переписка с этой страницей
+    if public.shop_has(pshop, pfrom, 'chat') and exists (select 1 from public.chats ch where ch.shop = pshop and ch.client = pto) then return ''; end if;
+    -- клиент звонит странице: отвечает хозяин или сотрудник с правом «переписка»
+    if not public.shop_has(pshop, pto, 'chat') then return 'shop'; end if;
+    if s.calls <> 'all' then return 'shop_none'; end if;
+    if not public.shop_calls_open(s.call_from, s.call_to, s.call_days, s.call_tz, now()) then return 'shop_hours'; end if;
+    return '';
+  end if;
+  select * into c from public.call_rules where id = pto;
+  r := coalesce(c.rule, 'near');
+  if r = 'none' then return 'none'; end if;
+  if exists (select 1 from public.call_family f where f.owner = pto and f.person = pfrom) then return ''; end if;
+  if r = 'near' and not (exists (select 1 from public.friends f where f.ok and ((f.who = pto and f.whom = pfrom) or (f.who = pfrom and f.whom = pto)))
+     or exists (select 1 from public.follows w where w.who = pto and w.person = pfrom)) then return 'near'; end if;
+  if c.quiet_from is not null and public.shop_calls_open(c.quiet_from, c.quiet_to, '{1,2,3,4,5,6,7}'::smallint[], c.quiet_tz, now()) then return 'quiet'; end if;
+  return '';
+end $$;
+
+create or replace function public.call_open(pperson uuid, pshop uuid) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); o uuid; why text; s public.shops;
+begin
+  if me is null then raise exception 'нужно войти'; end if;
+  if pshop is not null then select * into s from public.shops where id = pshop; o := s.owner; else o := pperson; end if;
+  if o is null then return jsonb_build_object('ok', false, 'why', 'gone'); end if;
+  if o = me then return jsonb_build_object('ok', false, 'why', 'self'); end if;
+  if not exists (select 1 from public.people where id = me) then return jsonb_build_object('ok', false, 'why', 'nopage'); end if;
+  if not exists (select 1 from public.people where id = o) then return jsonb_build_object('ok', false, 'why', 'gone'); end if;
+  why := public.call_why(me, o, pshop);
+  if why <> '' then return jsonb_build_object('ok', false, 'why', why,
+    'hours', case when why = 'shop_hours' then public.shop_hours_json(s) else null end,
+    'quiet', case when why = 'quiet' then public.quiet_json(o) else null end); end if;
+  if pshop is not null then
+    -- звонок странице: записывается в переписку со страницей и звонит всей её команде
+    if public.shop_right(pshop, 'chat') then return jsonb_build_object('ok', false, 'why', 'self'); end if;
+    return jsonb_build_object('ok', true, 'why', '', 'chat', (public.shop_chat(pshop) ->> 'chat')::uuid, 'person', public.call_man(o),
+      'team', (select to_jsonb(array_agg(x)) from (select s.owner as x union select t.person from public.shop_staff t where t.shop = pshop and t.ok and 'chat' = any (t.rights) and not t.mute) q));
+  end if;
+  return jsonb_build_object('ok', true, 'why', '', 'chat', public.open_chat(o), 'person', public.call_man(o));
+end $$;
+
+-- Команда страницы звонит клиенту: проверка перед звонком. Возвращает чат страницы с этим клиентом.
+create or replace function public.call_page_out(pshop uuid, pclient uuid) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare me uuid := auth.uid(); cid uuid;
+begin
+  if me is null then raise exception 'нужно войти'; end if;
+  if not public.shop_right(pshop, 'chat') then return jsonb_build_object('ok', false, 'why', 'shop'); end if;
+  select id into cid from public.chats where shop = pshop and client = pclient;
+  if cid is null then return jsonb_build_object('ok', false, 'why', 'gone'); end if;
+  if exists (select 1 from public.blocks b where (b.blocker = pclient and b.blocked = me) or (b.blocker = me and b.blocked = pclient)) then return jsonb_build_object('ok', false, 'why', 'block'); end if;
+  return jsonb_build_object('ok', true, 'why', '', 'chat', cid);
+end $$;
+revoke all on function public.call_page_out(uuid, uuid) from public, anon;
+grant execute on function public.call_page_out(uuid, uuid) to authenticated;
+
+-- ===== поправки прав =====
+create or replace function public.create_promo(p uuid, old_price numeric, new_price numeric, cur text, days integer, max_coupons integer, friend_pct integer) returns boolean
+language plpgsql volatile security definer set search_path = public as $$
+declare s uuid;
+begin
+  select shop into s from public.posts where id = p and ((shop is null and author = auth.uid()) or (shop is not null and public.shop_right(shop, 'posts')));
+  if s is null then raise exception 'акцию объявляет только страница для работы, к своей публикации'; end if;
+  if days not between 1 and 30 then raise exception 'срок акции — от 1 до 30 дней'; end if;
+  if (select count(*) from public.promos where shop = s and ends_at > now()) >= 2 then raise exception 'У дела уже 2 действующие акции. Дождитесь окончания одной из них.'; end if;
+  insert into public.promos (post, shop, old_price, new_price, cur, ends_at, max_coupons, friend_pct)
+  values (p, s, old_price, new_price, upper(cur), now() + make_interval(days => days), max_coupons, friend_pct);
+  return true;
+end $$;
+
+create or replace function public.order_boost(p uuid, k text) returns uuid
+language plpgsql volatile security definer set search_path = public as $$
+declare b public.boost_prices; o uuid;
+begin
+  if not exists (select 1 from public.posts where id = p and not hidden and ((shop is null and author = auth.uid()) or (shop is not null and public.shop_right(shop, 'posts')))) then raise exception 'поднять можно только свою публикацию'; end if;
+  select * into b from public.boost_prices where kind = k;
+  if b.kind is null then raise exception 'нет такой услуги'; end if;
+  select id into o from public.boost_orders where post = p and kind = k and status = 'wait';
+  if o is not null then return o; end if;
+  insert into public.boost_orders (post, who, kind, price, cur, days) values (p, auth.uid(), k, b.price, b.cur, b.days) returning id into o;
+  return o;
+end $$;
+
+create or replace function public.comment_remove(c uuid) returns boolean
+language plpgsql volatile security definer set search_path = public as $$
+declare ok boolean;
+begin
+  select (k.person = auth.uid() or (p.shop is null and p.author = auth.uid()) or (p.shop is not null and public.shop_right(p.shop, 'posts'))) into ok
+  from public.post_comments k join public.posts p on p.id = k.post where k.id = c;
+  if not coalesce(ok, false) then return false; end if;
+  delete from public.post_comments where id = c; return true;
+end $$;
+
+notify pgrst, 'reload schema';

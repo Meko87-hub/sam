@@ -27,14 +27,19 @@
   function onInbox(m) {
     if (m.t !== 'ring' || !m.id || !m.from || !m.from.id) { return; }
     if (c && c.id === m.id) { return; }                       // повтор того же звонка
-    var ch = window.APP_CHAT && window.APP_CHAT.chatWith(m.from.id);
-    if (!ch) { if (window.APP_CHAT) { window.APP_CHAT.reload().then(function () { if (window.APP_CHAT.chatWith(m.from.id)) { onInbox(m); } }); } return; }
-    if (c) { tell(m.id, { t: 'busy' }); return; }             // уже разговариваем
+    var ch = null;
+    if (m.team && m.shop && m.chat) { ch = { id: m.chat, other: { id: m.from.id, name: m.from.name || 'Клиент', handle: m.from.handle || '', photo: m.from.photo || '' } }; }   // клиент звонит странице: я в её команде
+    else if (m.page && m.shop && m.chat) { ch = { id: m.chat, other: { id: m.from.id, name: (m.page.name || 'Страница дела') + (m.from.name ? ' · ' + m.from.name : ''), handle: '', photo: m.page.photo || '' } }; }   // страница звонит мне, клиенту
+    else {
+      ch = window.APP_CHAT && window.APP_CHAT.chatWith(m.from.id);
+      if (!ch) { if (window.APP_CHAT) { window.APP_CHAT.reload().then(function () { if (window.APP_CHAT.chatWith(m.from.id)) { onInbox(m); } }); } return; }
+    }
+    if (c) { tell(m.id, { t: 'busy', from: myId }); return; }             // уже разговариваем
     if (asked[m.id]) { return; }                              // по этому звонку сервер уже спрошен
     asked[m.id] = 1; window.setTimeout(function () { delete asked[m.id]; }, 90000);
-    var go = function (shopName) { if (c) { tell(m.id, { t: 'busy' }); return; } incoming(m, ch, shopName); };
-    if (!SRV.callCan) { go(''); return; }
-    SRV.callCan(m.from.id, m.shop || null).then(function (r) { if (r && r.ok === false) { tell(m.id, { t: 'closed' }); return; } go((r && r.shop) || ''); }, function () { go(''); });   // базы 48 ещё нет — как раньше
+    var go = function (shopName) { if (c) { tell(m.id, { t: 'busy', from: myId }); return; } incoming(m, ch, m.page ? '' : shopName); };
+    if (!SRV.callCan) { if (m.team || m.page) { return; } go(''); return; }
+    SRV.callCan(m.from.id, m.shop || null).then(function (r) { if (r && r.ok === false) { tell(m.id, { t: 'closed', from: myId }); return; } go((r && r.shop) || ''); }, function () { if (m.team || m.page) { return; } go(''); });   // базы 48 ещё нет — как раньше
   }
   var asked = {};
   /* сигнал в канал конкретного звонка: и звонящий, и отвечающий подключаются к нему */
@@ -149,15 +154,26 @@
   /* общие сигналы для обеих сторон */
   function onCallMsg(m) {
     if (!c) { return; }
+    /* звонок странице принял другой сотрудник: у остальных он гаснет с подписью, кто ответил */
+    if (m.t === 'taken' && !c.out) { if (c.team && m.by && m.by.id !== myId) { finish(true, 'Этому клиенту ответил' + (m.by.handle ? ' @' + m.by.handle : (m.by.name ? ' ' + m.by.name : ' другой сотрудник')) + '.'); } return; }
+    if (m.t === 'taken') { return; }
+    if (m.to && m.to !== myId) { return; }   // сигнал адресован тому, кто принял звонок
     if (m.t === 'hangup' || m.t === 'cancel') { finish(false, c.live ? 'Звонок завершён' : (c.out ? '' : 'Звонок отменён')); return; }
     if (m.t === 'ice' && m.c) { addIce(m.c); return; }
     if (c.out) {
+      if (c.team && (m.t === 'busy' || m.t === 'decline' || m.t === 'closed')) {
+        c.no = c.no || {}; c.no[m.from || ('x' + Object.keys(c.no).length)] = m.t; if (Object.keys(c.no).length < c.team.length || c.taker) { return; }
+        /* ответили все: если у всех звонки закрыты (например, вне часов работы) — обычный отказ с объяснением; иначе — «никто не может ответить» */
+        if (!Object.keys(c.no).every(function (k) { return c.no[k] === 'closed'; })) { status('Не отвечают'); finish(false, 'Сейчас никто не может ответить. Мы оставили в переписке пропущенный звонок.', true); return; }
+        m = { t: 'closed' };
+      }
       if (m.t === 'busy') { status('Занято'); finish(true, 'Собеседник сейчас разговаривает.', true); return; }
       if (m.t === 'decline') { status('Отклонено'); finish(true, '', true); return; }
       if (m.t === 'closed') { var o = c.other, s = c.shop; status('Звонки закрыты'); finish(true, ''); refuse(s ? 'shop_none' : 'near', o, s); return; }
       if (m.t === 'accept' && !c.pc) {
+        if (c.team) { c.taker = (m.by && m.by.id) || null; send(c.ch, { t: 'taken', by: m.by || null }); }   // первый, кто ответил; остальным — «ответил такой-то»
         window.clearInterval(c.ringer); stopTone(); status('Соединяем…'); c.accepted = true; noLink(); peer();
-        c.pc.createOffer().then(function (o) { return c.pc.setLocalDescription(o); }).then(function () { send(c.ch, { t: 'offer', sdp: c.pc.localDescription.sdp }); });
+        c.pc.createOffer().then(function (o) { return c.pc.setLocalDescription(o); }).then(function () { var of = { t: 'offer', sdp: c.pc.localDescription.sdp }; if (c.taker) { of.to = c.taker; } send(c.ch, of); });
         return;
       }
       if (m.t === 'answer' && c.pc && !c.pc.remoteDescription) { c.pc.setRemoteDescription({ type: 'answer', sdp: m.sdp }).then(flushIce).catch(function () {}); }
@@ -189,7 +205,7 @@
       return;
     }
     var shop = opt.shop || null;
-    c = { id: rid(), out: true, video: !!video, other: other, chat: chatInfo.id, facing: 'user', shop: shop };
+    c = { id: rid(), out: true, video: !!video, other: other, chat: chatInfo.id, facing: 'user', shop: shop, team: opt.team && opt.team.length ? opt.team.slice(0, 12) : null, page: opt.page || null };
     show(shop ? { name: shop.name, photo: shop.photo || '' } : other, video, false); status(video ? 'Видеозвонок… запрашиваем камеру' : 'Запрашиваем микрофон…');
     if (shop) { showNum('shop', shop.id); } else { showNum('man', other.id); }
     media(video).then(function (stream) {
@@ -200,14 +216,12 @@
         if (!c) { SRV.unchannel(ch); return; }
         c.ch = ch;
         SRV.notify(c.chat, 'call', { video: c.video });   // если у собеседника ДайФу закрыт — телефон зазвонит уведомлением
-        var box = SRV.channel('ring-' + other.id); c.box = box;
-        return SRV.myId().then(function (me) {
+        var targets = c.team || [other.id], boxes = targets.map(function (id) { return SRV.channel('ring-' + id); }); c.boxes = boxes;
+        return SRV.myId().then(function (me) { myId = myId || me;
           var card = window.APP_ME ? window.APP_ME.card() : {};
-          var ring = { t: 'ring', id: c.id, video: c.video, shop: c.shop ? c.shop.id : null, from: { id: me, name: card.name || '', handle: card.handle || '', photo: card.photo && card.photo.length < 60000 ? card.photo : '' } };
-          box.on('broadcast', { event: 'm' }, function () {}).subscribe(function (st) {
-            if (st !== 'SUBSCRIBED' || !c) { return; }
-            send(box, ring); c.ringer = window.setInterval(function () { if (c && !c.pc) { send(box, ring); } }, 3000);
-          });
+          var ring = { t: 'ring', id: c.id, video: c.video, shop: c.shop ? c.shop.id : (c.page ? c.page.id : null), chat: c.team || c.page ? c.chat : null, team: !!c.team, page: c.page ? { id: c.page.id, name: c.page.name || '', photo: c.page.photo || '' } : null, from: { id: me, name: card.name || '', handle: card.handle || '', photo: card.photo && card.photo.length < 60000 ? card.photo : '' } };
+          boxes.forEach(function (box) { if (!box) { return; } box.on('broadcast', { event: 'm' }, function () {}).subscribe(function (st) { if (st === 'SUBSCRIBED' && c) { box.ready = true; send(box, ring); } }); });
+          c.ringer = window.setInterval(function () { if (c && !c.pc) { boxes.forEach(function (box) { if (box && box.ready) { send(box, ring); } }); } }, 3000);
           c.timeout = window.setTimeout(function () { if (c && !c.live) { status('Не отвечает'); send(c.ch, { t: 'cancel' }); finish(true, 'Не отвечает. Мы оставили в переписке пропущенный звонок.', true); } }, RING_MS);
         });
       });
@@ -217,11 +231,11 @@
   }
   /* ---------- входящий ---------- */
   function incoming(m, ch, shopName) {
-    c = { id: m.id, out: false, video: !!m.video, other: Object.assign({}, ch.other, { photo: m.from.photo || ch.other.photo }), chat: ch.id, facing: 'user' };
+    c = { id: m.id, out: false, video: !!m.video, other: Object.assign({}, ch.other, { photo: m.page ? ch.other.photo : (m.from.photo || ch.other.photo) }), chat: ch.id, facing: 'user', team: !!m.team };
     show(c.other, c.video, true); status((c.video ? 'Входящий видеозвонок' : 'Входящий звонок') + (shopName ? ' · по странице «' + shopName + '»' : '')); tone('in');
-    showNum('man', c.other.id);
+    if (!m.page) { showNum('man', c.other.id); }
     c.chReady = joinCall(m.id, onCallMsg).then(function (chn) { if (!c || c.id !== m.id) { SRV.unchannel(chn); return null; } c.ch = chn; return chn; });
-    c.timeout = window.setTimeout(function () { if (c && c.id === m.id && !c.local) { finish(false, ''); } }, RING_MS + 4000);
+    c.timeout = window.setTimeout(function () { if (c && c.id === m.id && !c.local) { finish(!!c.team, ''); } }, RING_MS + 4000);
   }
   function answer() {
     if (!c || c.out || c.local) { return; }
@@ -229,10 +243,10 @@
     media(c.video).then(function (stream) {
       if (!c) { stream.getTracks().forEach(function (t) { t.stop(); }); return; }
       c.local = stream; if (c.video) { $('callSelf').srcObject = stream; } c.accepted = true; noLink();
-      var k = c; k.chReady.then(function () { if (c === k) { send(k.ch, { t: 'accept' }); } });
-    }).catch(function () { send(c.ch, { t: 'decline' }); finish(false, 'Нет доступа к микрофону. Разрешите его в настройках браузера.'); });
+      var k = c, card = window.APP_ME ? window.APP_ME.card() : {}; k.chReady.then(function () { if (c === k) { send(k.ch, { t: 'accept', by: { id: myId, name: card.name || '', handle: card.handle || '' } }); } });
+    }).catch(function () { send(c.ch, { t: 'decline', from: myId }); finish(!!c.team, 'Нет доступа к микрофону. Разрешите его в настройках браузера.'); });
   }
-  function decline() { if (!c) { return; } send(c.ch, { t: 'decline' }); finish(false, ''); }
+  function decline() { if (!c) { return; } send(c.ch, { t: 'decline', from: myId }); finish(!!c.team, ''); }   /* звонок странице: мой отказ не обрывает его у остальных сотрудников */
 
   /* ---------- конец ---------- */
   function finish(silentSend, text, missed) {
@@ -243,7 +257,7 @@
     window.clearInterval(k.ringer); window.clearInterval(k.tick); window.clearTimeout(k.timeout); window.cancelAnimationFrame(meterRaf);
     if (k.pc) { try { k.pc.close(); } catch (e) { /* уже закрыт */ } }
     if (k.local) { k.local.getTracks().forEach(function (t) { t.stop(); }); }
-    window.setTimeout(function () { SRV.unchannel(k.ch); SRV.unchannel(k.box); }, 600);
+    window.setTimeout(function () { SRV.unchannel(k.ch); (k.boxes || []).forEach(function (b) { SRV.unchannel(b); }); }, 600);
     $('call').classList.add('ending');
     /* запись в переписке делает тот, кто звонил: длительность или «пропущенный» */
     if (k.out && window.APP_CHAT) {
@@ -279,7 +293,19 @@
       v.style.left = (r.left + r.width / 2 < W / 2 ? 12 : W - r.width - 12) + 'px'; v.style.top = Math.max(70, Math.min(H - r.height - 150, r.top)) + 'px';
     });
   }());
-  function btn(id, video) { var b = $(id); if (!b) { return; } b.addEventListener('click', function () { var cur = window.APP_CHAT && window.APP_CHAT.current(); if (cur) { start(cur, video); } }); }
+  function btn(id, video) { var b = $(id); if (!b) { return; } b.addEventListener('click', function () {
+    var cur = window.APP_CHAT && window.APP_CHAT.current(); if (!cur) { return; }
+    if (cur.mode === 'shop') { to({ shop: { id: cur.other.shop, name: cur.other.name, photo: cur.other.photo || '' } }, video); return; }   // клиент звонит странице из её чата
+    if (cur.mode === 'team') {   // команда звонит клиенту от имени страницы
+      if (asking || c) { return; } if (!SRV.callPageOut) { return; } asking = true; var pg = cur.other.teamOf, who = cur.other;
+      SRV.callPageOut(pg.id, who.id).then(function (r) { asking = false; if (!r || !r.ok) { toast(r && r.why === 'block' ? 'Клиент ограничил общение.' : 'Позвонить этому клиенту нельзя.'); return; }
+        var B = window.APP_BIZ, full = B && B.pages ? B.pages().concat(B.team ? B.team() : []).filter(function (x) { return x.id === pg.id; })[0] : null;
+        start({ id: r.chat, other: who }, video, { checked: true, page: { id: pg.id, name: pg.name, photo: full && /^https?:/.test(full.photo || '') ? full.photo : '' } }); },
+        function (e) { asking = false; toast(e && e.noFn ? 'Звонки клиентам от имени страницы включатся после обновления базы (файл 83).' : 'Не получилось позвонить. Проверьте связь.'); });
+      return;
+    }
+    start(cur, video);
+  }); }
   btn('chCall', false); btn('chVideo', true);
   window.addEventListener('beforeunload', function () { if (c) { send(c.ch, { t: 'hangup' }); } });
   if (!CAN) { ['chCall', 'chVideo'].forEach(function (id) { if ($(id)) { $(id).hidden = true; } }); }
@@ -296,12 +322,14 @@
     if (c) { toast('Вы уже разговариваете.'); return; }
     if (asking || !t || (!t.person && !t.shop)) { return; }
     asking = true;
+    var team = null;
     var begin = function (chatId, person) {
-      var go = function () { asking = false; start({ id: chatId, other: person }, video, { checked: true, shop: t.shop || null }); };
-      if (window.APP_CHAT && !window.APP_CHAT.chatWith(person.id)) { window.APP_CHAT.reload().then(go, go); } else { go(); }
+      var go = function () { asking = false; start({ id: chatId, other: person }, video, { checked: true, shop: t.shop || null, team: team }); };
+      if (team) { go(); } else if (window.APP_CHAT && !window.APP_CHAT.chatWith(person.id)) { window.APP_CHAT.reload().then(go, go); } else { go(); }
     };
     SRV.callOpen(t.person ? t.person.id : null, t.shop ? t.shop.id : null).then(function (r) {
       if (!r || !r.ok) { asking = false; refuse(r && r.why, t.person || null, t.shop || null, false, r && (r.hours || r.quiet)); return; }
+      team = t.shop && Array.isArray(r.team) && r.team.length ? r.team : null;   // с файла 83 звонок странице идёт всей её команде
       begin(r.chat, r.person);
     }).catch(function (e) {
       if (e && e.noFn && t.person) { SRV.openChat(t.person.id).then(function (id) { begin(id, t.person); }, function () { asking = false; toast('Не получилось позвонить. Проверьте связь.'); }); return; }

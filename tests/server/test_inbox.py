@@ -53,7 +53,7 @@ try:
     A.reload(); B.reload(); C.reload(); C.wait_for_timeout(1800)
     # клиент пишет странице
     view(C,'shop-v'); ok('у клиента на странице есть «Написать»', C.is_visible('#bvWrite')); C.click('#bvWrite'); C.wait_for_timeout(1500)
-    ok('открылся чат со страницей: название страницы, а не человек; звонков и блокировки нет', C.is_visible('#chat') and C.inner_text('#chName')=='Ресторан «Айна»' and 'Страница дела' in C.inner_text('#chStatus') and not C.is_visible('#chCall') and 'pg' in (C.get_attribute('#chat','class') or ''))
+    ok('открылся чат со страницей: название страницы, а не человек; звонок — странице', C.is_visible('#chat') and C.inner_text('#chName')=='Ресторан «Айна»' and 'Страница дела' in C.inner_text('#chStatus') and C.is_visible('#chCall') and 'pg' in (C.get_attribute('#chat','class') or ''))
     C.fill('#chText','Есть столик на вечер?'); C.click('#chSend'); C.wait_for_timeout(900)
     d=D(C); pc=[c for c in d['chats'] if c.get('shop')=='shop-v']
     ok('сообщение ушло в чат страницы, а не в личный чат с хозяином', len(pc)==1 and pc[0]['client']==sid3 and pc[0]['last_text']=='Есть столик на вечер?' and not any((not c.get('shop')) and bid in (c['a'],c['b']) and sid3 in (c['a'],c['b']) for c in d['chats']))

@@ -85,8 +85,12 @@
       if (staff && p.fresh) { r.count(p.fresh); } list.push([p.id, r]); return r;
     };
     var rs = own.map(function (p) { return mk(p, false); }).concat(team.map(function (p) { return mk(p, true); }));
-    var g = group(rs, 'Уведомления о новых заказах приходят по всем страницам сразу — переключаться для этого не нужно.', 'Аккаунты'); g.id = 'stAcc'; host.appendChild(g);
-    var S = window.APP_SERVER; if (S && S.dineBadge && S.available && S.available()) { S.dineBadge().then(function (d) { ((d && d.shops) || []).forEach(function (s) { list.forEach(function (x) { if (x[0] === s.shop) { x[1].count(Number(s.fresh) || 0); } }); }); }, function () { /* без связи — без счётчиков */ }); }
+    var g = group(rs, 'Уведомления о заказах, сообщениях и звонках клиентов приходят по всем страницам сразу — переключаться для этого не нужно.', 'Аккаунты'); g.id = 'stAcc'; host.appendChild(g);
+    /* счётчик строки: новые заказы плюс клиенты, которые ждут ответа в чатах страницы */
+    var S = window.APP_SERVER, n1 = {}, n2 = {}, show = function () { list.forEach(function (x) { x[1].count((n1[x[0]] || 0) + (n2[x[0]] || 0)); }); };
+    team.forEach(function (p) { if (p.fresh) { n1[p.id] = Number(p.fresh) || 0; } });
+    if (S && S.dineBadge && S.available && S.available()) { S.dineBadge().then(function (d) { ((d && d.shops) || []).forEach(function (s) { n1[s.shop] = Number(s.fresh) || 0; }); show(); }, function () { /* без связи — без счётчиков */ }); }
+    if (window.APP_INBOX && window.APP_INBOX.badge) { window.APP_INBOX.badge().then(function (c) { Object.keys(c || {}).forEach(function (k) { n2[k] = Number(c[k]) || 0; }); show(); }, function () { /* без связи */ }); }
   }
 
   /* ---------- экран ---------- */

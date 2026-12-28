@@ -109,6 +109,8 @@
     /* Номера людей: { id: [номер, 'founder' | 'plain'] } (файл базы 47) */
     /* Звонки по правилам «кто может мне звонить» (файл базы 48). Нет файла — ошибка с noFn. */
     callOpen: function (person, shop) { return rpcN('call_open', { pperson: person || null, pshop: shop || null }); },
+    /* команда страницы звонит клиенту (файл 83) */
+    callPageOut: function (shop, clientId) { return rpcN('call_page_out', { pshop: shop, pclient: clientId }); },
     callCan: function (from, shop) { return rpcN('call_can', { pfrom: from, pshop: shop || null }); },
     callList: function (people, shops) { return rpcN('call_list', { ppeople: people || [], pshops: shops || [] }).then(function (r) { return r || { people: [], shops: [] }; }); },
     callRules: function () { return rpcN('call_rules_mine', {}); },

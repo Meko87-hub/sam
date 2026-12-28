@@ -695,6 +695,7 @@ rows = rows.filter(function (r) { return r.id === u.id; });
           return Promise.resolve({ data: ps, error: null });
         }
         if (['call_quiet_set', 'call_family_set'].indexOf(name) >= 0 && localStorage.getItem('fake.no55') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + name } }); }
+        if (name === 'call_page_out') { if (localStorage.getItem('fake.no83') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.call_page_out' } }); } var pd = db(), pu = me(); if (!pgTeam(pd, { shop: args.pshop }, pu.id)) { return Promise.resolve({ data: { ok: false, why: 'shop' }, error: null }); } var pch = (pd.chats || []).filter(function (x) { return x.shop === args.pshop && x.client === args.pclient; })[0]; return Promise.resolve({ data: pch ? { ok: true, why: '', chat: pch.id } : { ok: false, why: 'gone' }, error: null }); }
         if (['call_open', 'call_can', 'call_list', 'call_rules_mine', 'call_rule_set', 'shop_chat', 'shop_call_info', 'call_hours_set', 'call_quiet_set', 'call_family_set'].indexOf(name) >= 0) {
           /* fake.no48 = файл 48 ещё не выполнен */
           if (localStorage.getItem('fake.no48') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + name } }); }
@@ -719,7 +720,7 @@ rows = rows.filter(function (r) { return r.id === u.id; });
           var kwhy = function (from, to, shop) {
             if (!from || !to || from === to) { return 'none'; }
             if (kd.blocks.some(function (b) { return (b.blocker === to && b.blocked === from) || (b.blocker === from && b.blocked === to); })) { return 'block'; }
-            if (shop) { var s = kshop(shop); if (!s || s.owner !== to) { return 'shop'; } if ((s.calls || 'all') !== 'all') { return 'shop_none'; } return khopen(s) ? '' : 'shop_hours'; }
+            if (shop) { var s = kshop(shop); if (!s) { return 'shop'; } var k83 = localStorage.getItem('fake.no83') !== '1' && localStorage.getItem('fake.no81') !== '1'; if (k83 && pgTeam(kd, { shop: shop }, from) && kd.chats.some(function (x) { return x.shop === shop && x.client === to; })) { return ''; } if (k83 ? !pgTeam(kd, { shop: shop }, to) : s.owner !== to) { return 'shop'; } if ((s.calls || 'all') !== 'all') { return 'shop_none'; } return khopen(s) ? '' : 'shop_hours'; }
             var r = kd.call_rules[to] || 'near'; if (r === 'none') { return 'none'; }
             if (k55 && ((kd.call_family || {})[to] || []).indexOf(from) >= 0) { return ''; }
             if (r === 'near' && !knear(to, from)) { return 'near'; }
@@ -730,6 +731,13 @@ rows = rows.filter(function (r) { return r.id === u.id; });
             var ko = args.pshop ? (kshop(args.pshop) || {}).owner : args.pperson;
             if (!ko || !kman(ko)) { return KOK({ ok: false, why: 'gone' }); } if (ko === ku.id) { return KOK({ ok: false, why: 'self' }); } if (!kman(ku.id)) { return KOK({ ok: false, why: 'nopage' }); }
             var kw = kwhy(ku.id, ko, args.pshop); if (kw) { return KOK({ ok: false, why: kw, hours: kw === 'shop_hours' ? khours(kshop(args.pshop)) : null, quiet: kw === 'quiet' ? kquiet(ko) : null }); }
+            if (args.pshop && localStorage.getItem('fake.no83') !== '1' && localStorage.getItem('fake.no81') !== '1') {
+              if (pgTeam(kd, { shop: args.pshop }, ku.id)) { return KOK({ ok: false, why: 'self' }); }
+              var kpg = kd.chats.filter(function (x) { return x.shop === args.pshop && x.client === ku.id; })[0];
+              if (!kpg) { kpg = { id: uid(), a: ku.id < ko ? ku.id : ko, b: ku.id < ko ? ko : ku.id, shop: args.pshop, client: ku.id, created_at: new Date().toISOString(), last_at: new Date().toISOString(), last_text: '', last_sender: null }; kd.chats.push(kpg); put(kd); }
+              var kmute = (kd.shop_staff_mute || {})[args.pshop] || {};
+              return KOK({ ok: true, why: '', chat: kpg.id, person: kman(ko), team: [ko].concat(((kd.shop_staff || {})[args.pshop] || []).filter(function (id) { return pgTeam(kd, { shop: args.pshop }, id) && !kmute[id]; })) });
+            }
             return KOK({ ok: true, why: '', chat: kchat(ko), person: kman(ko) });
           }
           if (name === 'call_can') { var kc = kwhy(args.pfrom, ku.id, args.pshop); return KOK({ ok: !kc, shop: !kc && args.pshop ? kshop(args.pshop).name : null }); }

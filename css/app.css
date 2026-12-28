@@ -3883,7 +3883,7 @@ html, body { touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; text-siz
 #biz.staff #bzName, #biz.staff #bzKind, #biz.staff #bzWhere, #biz.staff #bzVenue { display: none !important; }
 .bz-stafflock { margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; font-size: 13.5px; line-height: 1.4; color: #BAE6FD; background: rgba(56,189,248,0.1); border: 1px solid rgba(56,189,248,0.32); }
 /* чат страницы дела: общая переписка команды с клиентом */
-#chat.pg #chCall, #chat.pg #chVideo, #chat.pg #chBlock, #chat.pg #chReport { display: none !important; }
+#chat.pg #chBlock, #chat.pg #chReport { display: none !important; }
 #chat.pg-team #chDelete { display: none !important; }
 .ch-by { display: block; margin-bottom: 2px; font-size: 12px; font-weight: 700; color: #7DD3FC; }
 .ch-msg.mate { filter: saturate(0.75); } .ch-msg.mate .ch-by { color: #E0F2FE; }
