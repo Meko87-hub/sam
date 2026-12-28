@@ -170,6 +170,8 @@
     orderRate: function (id, stars, note) { return rpcN('order_rate', { pid: id, pstars: stars, pnote: note || null }); },
     /* Рейтинги людей и страниц: { people: { id: [средняя, сколько] }, shops: { … } } */
     ratingsFor: function (people, shops) { return rpcN('ratings_for', { ppeople: people || [], pshops: shops || [] }).then(function (r) { return r || { people: {}, shops: {} }; }); },
+    /* заказы товаров страницы для пульта (файл 84) */
+    shopGoods: function (shop) { return rpcN('shop_goods', { s: shop }).then(function (l) { return l || []; }); },
     orderSet: function (id, status, reply) { return rpcN('order_set', { pid: id, pstatus: status, preply: reply || null }); },
     /* Заказы по номерам — для карточек в чате. Чужие заказы сервер не отдаёт. */
     orders: function (ids) { return ready().then(function () { return rows(client.from('orders').select('*').in('id', ids)); }).catch(function (e) { if (noCol(e) || /PGRST205|does not exist/i.test(String(e && e.code) + ' ' + String(e && e.message))) { e.noFn = true; } throw e; }); },

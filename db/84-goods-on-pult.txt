@@ -1,0 +1,120 @@
+-- ДайФу: заказы товаров из корзины — на пульте страницы и в её общей переписке.
+-- Раньше такой заказ приходил хозяину в личный чат, и сотрудники его не видели.
+-- Теперь заказ у страницы дела: карточка — в переписке со страницей, сам заказ — на пульте рядом с бронями и записями.
+-- Отвечает хозяин или сотрудник с правом «заказы»; записывается, кто ответил.
+-- Заказы у частных продавцов (не у страниц) работают как раньше. Прежние заказы остаются там, где были.
+-- Выполнять после файла 83. Можно запускать повторно.
+
+alter table public.orders add column if not exists by uuid;
+
+drop policy if exists orders_read on public.orders;
+create policy orders_read on public.orders for select to authenticated
+  using (buyer = auth.uid() or seller = auth.uid() or (shop is not null and (public.shop_right(shop, 'orders') or public.shop_right(shop, 'chat'))));
+
+create or replace function public.order_new(pseller uuid, pshop uuid, pitems jsonb, pasks text[]) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); o uuid; cid uuid; oid uuid; man jsonb; pg jsonb := null;
+begin
+  if me is null then raise exception 'нужно войти'; end if;
+  if pshop is not null then
+    select owner into o from public.shops where id = pshop;
+    if o is null then raise exception 'страница продавца не найдена'; end if;
+  else
+    o := pseller;
+  end if;
+  if o is null then raise exception 'продавец не указан'; end if;
+  if o = me then raise exception 'это ваше объявление'; end if;
+  if pitems is null or jsonb_typeof(pitems) <> 'array' or jsonb_array_length(pitems) = 0 then raise exception 'в заказе нет товаров'; end if;
+  if (select count(*) from public.orders where buyer = me and created_at > now() - interval '1 hour') >= 30 then
+    raise exception 'слишком много заказов за час, попробуйте позже';
+  end if;
+  if pshop is not null then
+    -- заказ у страницы дела идёт в её общую переписку: его видит и хозяин, и сотрудники
+    if public.shop_right(pshop, 'orders') or public.shop_right(pshop, 'chat') then raise exception 'это страница, где вы работаете'; end if;
+    if not exists (select 1 from public.people where id = me) then raise exception 'сначала заполните свою страницу'; end if;
+    select id into cid from public.chats where shop = pshop and client = me;
+    if cid is null then
+      insert into public.chats (a, b, shop, client) values (least(me, o), greatest(me, o), pshop, me) on conflict do nothing;
+      select id into cid from public.chats where shop = pshop and client = me;
+    end if;
+    select jsonb_build_object('id', s.id, 'name', s.name, 'photo', case when s.photo ~ '^(https?:|data:)' then s.photo else '' end) into pg from public.shops s where s.id = pshop;
+  else
+    cid := public.open_chat(o);
+  end if;
+  insert into public.orders (buyer, seller, shop, chat_id, items, asks)
+    values (me, o, pshop, cid, pitems, coalesce(pasks, '{}')) returning id into oid;
+  select jsonb_build_object('id', p.id, 'handle', p.handle, 'name', p.name, 'city', p.city, 'about', p.about, 'photo', p.photo, 'tags', to_jsonb(p.tags), 'seen_at', p.seen_at)
+    into man from public.people p where p.id = o;
+  return jsonb_build_object('id', oid, 'chat', cid, 'person', man, 'page', pg);
+end $$;
+
+create or replace function public.order_set(pid uuid, pstatus text, preply jsonb) returns text
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); r public.orders; good boolean := false; sell boolean;
+begin
+  select * into r from public.orders where id = pid;
+  if r.id is null then raise exception 'заказ не найден'; end if;
+  -- продавец — человек-продавец, а у заказа страницы дела — её хозяин и сотрудники с правом «заказы»
+  sell := me <> r.buyer and (case when r.shop is not null then public.shop_right(r.shop, 'orders') else me = r.seller end);
+  if r.buyer <> me and not sell then raise exception 'заказ не найден'; end if;
+  if sell then
+    good := (pstatus in ('ok', 'offer', 'no') and r.status in ('new', 'offer')) or (pstatus = 'done' and r.status = 'ok');
+  else
+    good := (pstatus = 'ok' and r.status = 'offer') or (pstatus = 'cancel' and r.status in ('new', 'offer', 'ok')) or (pstatus = 'done' and r.status = 'ok');
+  end if;
+  if not good then raise exception 'так изменить заказ нельзя'; end if;
+  update public.orders set status = pstatus, updated_at = now(),
+    reply = case when sell and preply is not null then preply else reply end,
+    by = case when sell then me else by end where id = pid;
+  return pstatus;
+end $$;
+
+-- Заказы товаров страницы для пульта: видит хозяин и сотрудник с правом «заказы»
+create or replace function public.shop_goods(s uuid) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.shop_right(s, 'orders') then raise exception 'Страница не найдена.'; end if;
+  return coalesce((select jsonb_agg(to_jsonb(y) order by y.created_at desc) from (
+    select o.id, o.created_at, o.updated_at, o.status, o.items, o.asks, o.reply, o.chat_id, o.buyer,
+      (select jsonb_build_object('id', p.id, 'name', p.name, 'handle', p.handle, 'photo', p.photo, 'city', p.city, 'seen_at', p.seen_at) from public.people p where p.id = o.buyer) as person,
+      coalesce((select p.name from public.people p where p.id = o.by), '') as by_name
+    from public.orders o where o.shop = s order by o.created_at desc limit 150) y), '[]'::jsonb);
+end $$;
+revoke all on function public.shop_goods(uuid) from public, anon;
+grant execute on function public.shop_goods(uuid) to authenticated;
+
+-- значки новых: вместе с бронями и записями считаются новые заказы товаров
+create or replace function public.dine_badge() returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid();
+begin
+  perform public.dine_tick();
+  return jsonb_build_object(
+    'mine', coalesce((select jsonb_agg(jsonb_build_object('id', o.id, 'shop', o.shop, 'num', o.num, 'kind', o.kind, 'status', o.status, 'status_at', o.status_at) order by o.id desc)
+      from (select * from public.dine_orders where buyer = me order by id desc limit 12) o), '[]'::jsonb),
+    'shops', coalesce((select jsonb_agg(jsonb_build_object('shop', s.id, 'name', s.name, 'fresh', (select count(*) from public.dine_orders o where o.shop = s.id and o.status = 'new') + (select count(*) from public.orders g where g.shop = s.id and g.status = 'new')))
+      from public.shops s where public.shop_can(s.id) and (exists (select 1 from public.dine_cfg c where c.shop = s.id and (c.accept or c.book or c.evt or c.appt)) or exists (select 1 from public.orders g where g.shop = s.id))), '[]'::jsonb));
+end $$;
+
+create or replace function public.my_staff_shops() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'name', x.name, 'kind', x.kind, 'city', x.city, 'lvl', t.lvl, 'rights', to_jsonb(coalesce(t.rights, '{}'::text[])), 'mute', t.mute,
+      'photo', case when x.photo ~ '^https?:' then x.photo else '' end,
+      'fresh', case when 'orders' = any (t.rights) then (select count(*) from public.dine_orders o where o.shop = x.id and o.status = 'new') + (select count(*) from public.orders g where g.shop = x.id and g.status = 'new') else 0 end) order by t.added_at), '[]'::jsonb)
+  from public.shop_staff t join public.shops x on x.id = t.shop where t.person = auth.uid() and t.ok;
+$$;
+
+-- страницу передали: незакрытые заказы товаров переходят к новому хозяину
+create or replace function public.shop_orders_owner_change() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.owner is distinct from old.owner then
+    update public.orders set seller = new.owner where shop = new.id and status in ('new', 'offer', 'ok') and buyer <> new.owner;
+  end if;
+  return new;
+end $$;
+drop trigger if exists shop_orders_owner_change on public.shops;
+create trigger shop_orders_owner_change after update of owner on public.shops for each row execute function public.shop_orders_owner_change();
+revoke all on function public.shop_orders_owner_change() from public, anon, authenticated;
+
+notify pgrst, 'reload schema';

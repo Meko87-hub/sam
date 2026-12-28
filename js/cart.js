@@ -185,14 +185,14 @@
     var rows = g.items.map(function (x) { return { id: x.id, t: cutT(x.t, 90), q: x.q || 1, price: x.price, cur: x.cur, note: cutT(x.note, 80) }; }), on = asksOf(g), asks = Object.keys(on).filter(function (k) { return on[k]; });
     var done = function (person) {
       busy = false; var ids = g.items.map(function (x) { return x.id; }); delete asked[g.key];
-      removeMany(ids); snack('Заказ отправлен продавцу', false, 'Открыть чат', function () { close(); if (window.APP_FEED && window.APP_FEED.leave) { window.APP_FEED.leave(); } if (window.APP_CHAT) { window.APP_CHAT.openWith(person); } });
+      removeMany(ids); snack('Заказ отправлен продавцу', false, 'Открыть чат', function () { close(); if (window.APP_FEED && window.APP_FEED.leave) { window.APP_FEED.leave(); } if (window.APP_CHAT) { if (person && person.pageChat && window.APP_CHAT.openPage) { window.APP_CHAT.openPage(person.pageChat, person.page); } else { window.APP_CHAT.openWith(person); } } });
     };
     var fail = function (e) {
       busy = false; btn.disabled = false; btn.textContent = 'Оформить заказ'; var m = String((e && e.message) || '');
       if (/заполните свою страницу/.test(m)) { snack('Сначала заполните свою страницу: имя и @имя.'); close(); if (window.APP_ME && window.APP_ME.edit) { window.APP_ME.edit(); } return; }
       snack(/ограничил/.test(m) ? 'Этот продавец ограничил переписку.' : (/человек не найден/.test(m) ? 'Продавец пока не принимает заказы в приложении.' : (/ваше объявление/.test(m) ? 'Это ваше объявление.' : (/слишком много/.test(m) ? 'Слишком много заказов за час. Попробуйте позже.' : (e && e.noFn ? 'Заказы включатся после обновления базы.' : 'Заказ не отправился: нет связи с сервером.')))));
     };
-    SRV.orderNew({ kind: g.kind, id: g.id }, rows, asks).then(function (r) { return SRV.sendMessage(r.chat, pack(g, r.id)).then(function () { done(r.person || { id: g.id, name: g.name, photo: g.photo }); }); })
+    SRV.orderNew({ kind: g.kind, id: g.id }, rows, asks).then(function (r) { return SRV.sendMessage(r.chat, pack(g, r.id)).then(function () { done(r.page ? { pageChat: r.chat, page: r.page } : (r.person || { id: g.id, name: g.name, photo: g.photo })); }); })   /* заказ у страницы дела идёт в переписку со страницей (файл 84) */
       .catch(function (e) {
         /* база ещё без файла 45: частному продавцу заказ всё равно дойдёт обычным сообщением */
         if (e && e.noFn && g.kind === 'man') { return SRV.openChat(g.id).then(function (cid) { return SRV.sendMessage(cid, pack(g, '-')); }).then(function () { done({ id: g.id, name: g.name, photo: g.photo }); }).catch(fail); }

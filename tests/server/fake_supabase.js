@@ -6,6 +6,9 @@
   function pgTeam(d, c, uid) { var s = (d.shops || []).filter(function (x) { return x.id === c.shop; })[0]; if (!s) { return false; } if (s.owner === uid) { return true; } if (((d.shop_staff || {})[s.id] || []).indexOf(uid) < 0) { return false; } var rt = ((d.shop_staff_rt || {})[s.id] || {})[uid]; return rt ? rt.indexOf('chat') >= 0 : ((d.shop_staff_lvl || {})[s.id] || {})[uid] === 2; }
   function chatMine(d, c, uid) { return c.shop ? (c.client === uid || pgTeam(d, c, uid)) : (c.a === uid || c.b === uid); }
   function chatOther(d, c, uid) { if (!c.shop) { return c.a === uid ? c.b : c.a; } if (c.client === uid) { return c.a === c.client ? c.b : c.a; } return c.client; }
+  /* право сотрудника на странице (файлы 78, 84): хозяин — всегда */
+  function pgRight(d, sid, uid, r) { var s = (d.shops || []).filter(function (x) { return x.id === sid; })[0]; if (!s) { return false; } if (s.owner === uid) { return true; } if (((d.shop_staff || {})[sid] || []).indexOf(uid) < 0) { return false; } var rt = ((d.shop_staff_rt || {})[sid] || {})[uid]; return rt ? rt.indexOf(r) >= 0 : (r === 'orders' || r === 'coupons' || ((d.shop_staff_lvl || {})[sid] || {})[uid] === 2); }
+  function g84() { return localStorage.getItem('fake.no84') !== '1' && localStorage.getItem('fake.no81') !== '1'; }
   function uid() { return 'id-' + Math.random().toString(36).slice(2, 10); }
   function client(opts) {
     var key = opts.auth.storageKey;
@@ -71,7 +74,7 @@
       }
       if (this.t === 'orders') {
         if (localStorage.getItem('fake.no45') === '1') { return { data: null, error: { code: 'PGRST205', message: "Could not find the table 'public.orders' in the schema cache" } }; }
-        rows = rows.filter(function (r) { return r.buyer === u.id || r.seller === u.id; });
+        rows = rows.filter(function (r) { return r.buyer === u.id || r.seller === u.id || (g84() && r.shop && (pgRight(d, r.shop, u.id, 'orders') || pgRight(d, r.shop, u.id, 'chat'))); });
       }
       if (this.t === 'shops') {
         if (localStorage.getItem('fake.noaddr') === '1' && (/\blat\b/.test(this.cols || '') || (this.p && 'lat' in this.p))) { return { data: null, error: { code: '42703', message: 'column shops.lat does not exist' } }; }
@@ -684,14 +687,19 @@ rows = rows.filter(function (r) { return r.id === u.id; });
           var rated = rd.orders.filter(function (x) { return x.stars; });
           return Promise.resolve({ data: { people: agg(rated.filter(function (x) { return !x.shop && (args.ppeople || []).indexOf(x.seller) >= 0; }), 'seller'), shops: agg(rated.filter(function (x) { return x.shop && (args.pshops || []).indexOf(x.shop) >= 0; }), 'shop') }, error: null });
         }
+        if (name === 'shop_goods') {
+          if (!g84()) { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.shop_goods' } }); }
+          var gd = db(), gu = me(); if (!pgRight(gd, args.s, gu.id, 'orders')) { return Promise.resolve({ data: null, error: { code: 'P0001', message: 'Страница не найдена.' } }); }
+          return Promise.resolve({ data: (gd.orders || []).filter(function (o) { return o.shop === args.s; }).sort(function (a, b) { return a.created_at < b.created_at ? 1 : -1; }).map(function (o) { var pe = (gd.people || []).filter(function (x) { return x.id === o.buyer; })[0] || {}, bp = (gd.people || []).filter(function (x) { return x.id === o.by; })[0] || {}; return { id: o.id, created_at: o.created_at, updated_at: o.updated_at || o.created_at, status: o.status, items: o.items, asks: o.asks || [], reply: o.reply || {}, chat_id: o.chat_id, buyer: o.buyer, person: { id: pe.id, name: pe.name, handle: pe.handle, photo: pe.photo || '' }, by_name: bp.name || '' }; }), error: null });
+        }
         if (name === 'order_set') {
           if (localStorage.getItem('fake.no45') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.order_set' } }); }
-          var sd2 = db(), su2 = me(), so = (sd2.orders || []).filter(function (x) { return x.id === args.pid && (x.buyer === su2.id || x.seller === su2.id); })[0], ps = args.pstatus, good = false;
+          var sd2 = db(), su2 = me(), so = (sd2.orders || []).filter(function (x) { return x.id === args.pid; })[0], ps = args.pstatus, good = false; var sell84 = !!so && so.buyer !== su2.id && (g84() && so.shop ? pgRight(sd2, so.shop, su2.id, 'orders') : so.seller === su2.id); if (so && so.buyer !== su2.id && !sell84) { so = null; }
           if (!so) { return Promise.resolve({ data: null, error: { code: 'P0001', message: 'заказ не найден' } }); }
-          if (su2.id === so.seller) { good = (['ok', 'offer', 'no'].indexOf(ps) >= 0 && ['new', 'offer'].indexOf(so.status) >= 0) || (ps === 'done' && so.status === 'ok'); }
+          if (sell84) { good = (['ok', 'offer', 'no'].indexOf(ps) >= 0 && ['new', 'offer'].indexOf(so.status) >= 0) || (ps === 'done' && so.status === 'ok'); }
           else { good = (ps === 'ok' && so.status === 'offer') || (ps === 'cancel' && ['new', 'offer', 'ok'].indexOf(so.status) >= 0) || (ps === 'done' && so.status === 'ok'); }
           if (!good) { return Promise.resolve({ data: null, error: { code: 'P0001', message: 'так изменить заказ нельзя' } }); }
-          so.status = ps; so.updated_at = new Date().toISOString(); if (su2.id === so.seller && args.preply) { so.reply = args.preply; } put(sd2);
+          so.status = ps; so.updated_at = new Date().toISOString(); if (sell84 && args.preply) { so.reply = args.preply; } if (sell84) { so.by = su2.id; } put(sd2);
           return Promise.resolve({ data: ps, error: null });
         }
         if (['call_quiet_set', 'call_family_set'].indexOf(name) >= 0 && localStorage.getItem('fake.no55') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + name } }); }
@@ -880,10 +888,12 @@ rows = rows.filter(function (r) { return r.id === u.id; });
           if (!ow || ow === ou.id) { return Promise.resolve({ data: null, error: { code: 'P0001', message: 'это ваше объявление' } }); }
           var oman = (od.people || []).filter(function (x) { return x.id === ow; })[0]; if (!oman) { return Promise.resolve({ data: null, error: { code: 'P0001', message: 'человек не найден' } }); }
           if (!(od.people || []).some(function (x) { return x.id === ou.id; })) { return Promise.resolve({ data: null, error: { code: 'P0001', message: 'сначала заполните свою страницу' } }); }
-          var oa = ou.id < ow ? ou.id : ow, ob = ou.id < ow ? ow : ou.id, oc = od.chats.filter(function (x) { return x.a === oa && x.b === ob && !x.shop; })[0];
+          var oa = ou.id < ow ? ou.id : ow, ob = ou.id < ow ? ow : ou.id, opg = !!args.pshop && g84(), oc = od.chats.filter(function (x) { return opg ? (x.shop === args.pshop && x.client === ou.id) : (x.a === oa && x.b === ob && !x.shop); })[0];
+          if (opg && (pgRight(od, args.pshop, ou.id, 'orders') || pgRight(od, args.pshop, ou.id, 'chat'))) { return Promise.resolve({ data: null, error: { code: 'P0001', message: 'это страница, где вы работаете' } }); }
+          if (!oc && opg) { oc = { id: uid(), a: oa, b: ob, shop: args.pshop, client: ou.id, created_at: new Date().toISOString(), last_at: new Date().toISOString(), last_text: '', last_sender: null }; od.chats.push(oc); }
           if (!oc) { oc = { id: uid(), a: oa, b: ob, created_at: new Date().toISOString(), last_at: new Date().toISOString(), last_text: '', last_sender: null }; od.chats.push(oc); }
           var orow = { id: uid(), created_at: new Date().toISOString(), buyer: ou.id, seller: ow, shop: args.pshop || null, chat_id: oc.id, items: args.pitems, asks: args.pasks || [], status: 'new', reply: {} }; od.orders.push(orow); put(od);
-          return Promise.resolve({ data: { id: orow.id, chat: oc.id, person: oman }, error: null });
+          return Promise.resolve({ data: { id: orow.id, chat: oc.id, person: oman, page: opg ? { id: osh.id, name: osh.name, photo: '' } : null }, error: null });
         }
         if (name === 'my_shops') { if (localStorage.getItem('fake.noshops') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.my_shops' } }); } var sd = db(), su = me(); return Promise.resolve({ data: (sd.shops || []).filter(function (r) { return r.owner === su.id; }).map(function (r) { return r.id; }), error: null }); }
         if (localStorage.getItem('fake.offline') === '1') { return Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }); }

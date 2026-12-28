@@ -2115,9 +2115,37 @@ await db.exec(fs.readFileSync('71-biz-cabinet.txt','utf8'));
   await q(O,`delete from public.shops where id=$1`,[S]);
 }
 
+// ---- файл 84: заказы товаров на пульте страницы
+{
+  const fr = []; for (const r of (await db.query(`select p.id, p.handle, p.name from public.people p where (select count(*) from public.shops s where s.owner = p.id) = 0 and coalesce(p.handle,'') <> '' limit 80`)).rows) { if ((await q(r.id,`select public.is_registered() v`)).rows[0].v) { fr.push(r); } if (fr.length === 5) break; }
+  const O = fr[0].id, W = fr[1].id, X = fr[2].id, C = fr[3].id, N = fr[4].id;
+  const S = (await q(O,`insert into public.shops (name, kind, city) values ('Магазин 84','cafe','Ашхабад') returning id`)).rows[0].id;
+  await q(O,`select public.shop_staff_add($1,$2,1)`,[S,fr[1].handle]); await q(W,`select public.shop_staff_answer($1,true)`,[S]);            // заказы
+  await q(O,`select public.shop_staff_add($1,$2,1)`,[S,fr[2].handle]); await q(X,`select public.shop_staff_answer($1,true)`,[S]); await q(O,`select public.shop_staff_rights($1,$2,array['posts'])`,[S,X]);   // только публикации
+  const m84 = fs.readFileSync('84-goods-on-pult.txt','utf8').replace(/notify[^;]*;/,'');
+  await db.exec(m84); await db.exec(m84);
+  const items = JSON.stringify([{ id: 'a1', title: 'Чайник', q: 2, price: 150, cur: 'TMT' }, { id: 'a2', title: 'Пиала', q: 6, price: 20, cur: 'TMT' }]);
+  const on = await q(C,`select public.order_new(null,$1,$2::jsonb,array['Есть доставка?']) v`,[S,items]); const v = on.rows?.[0]?.v || {};
+  const pc = (await db.query(`select id from public.chats where shop=$1 and client=$2`,[S,C])).rows[0]?.id;
+  ok('84: заказ у страницы идёт в переписку со страницей, а не в личный чат хозяина', !on.error && !!pc && v.chat === pc && v.page?.name === 'Магазин 84', on.error || JSON.stringify(v));
+  const gw = await q(W,`select public.shop_goods($1) v`,[S]);
+  ok('84: заказ виден на пульте хозяину и сотруднику «заказы»: покупатель, товары, вопрос', !gw.error && gw.rows[0].v.length === 1 && gw.rows[0].v[0].person.id === C && gw.rows[0].v[0].items.length === 2 && gw.rows[0].v[0].asks[0] === 'Есть доставка?' && (await q(O,`select public.shop_goods($1) v`,[S])).rows[0].v.length === 1, gw.error || '');
+  ok('84: сотрудник без права «заказы» и посторонний пульт товаров не видят', /не найдена/.test((await q(X,`select public.shop_goods($1)`,[S])).error || '') && /не найдена/.test((await q(N,`select public.shop_goods($1)`,[S])).error || '') && (await q(N,`select id from public.orders where id=$1`,[v.id])).rows.length === 0);
+  ok('84: значок новых у сотрудника считает заказ товаров', Number((await q(W,`select public.my_staff_shops() v`)).rows[0].v[0].fresh) === 1 && (await q(W,`select public.dine_badge() v`)).rows[0].v.shops.some(x => x.shop === S && Number(x.fresh) === 1));
+  ok('84: сотрудник без права и посторонний заказ не подтвердят', /не найден/.test((await q(X,`select public.order_set($1,'ok',null)`,[v.id])).error || '') && /не найден/.test((await q(N,`select public.order_set($1,'ok',null)`,[v.id])).error || ''));
+  const st = await q(W,`select public.order_set($1,'ok',null) v`,[v.id]);
+  ok('84: сотрудник «заказы» подтверждает; записано, кто ответил', !st.error && st.rows[0].v === 'ok' && (await q(O,`select public.shop_goods($1) v`,[S])).rows[0].v[0].by_name === fr[1].name, st.error || '');
+  ok('84: покупатель видит свой заказ и может отметить «получил»; хозяин закрыть его тоже может', (await q(C,`select status from public.orders where id=$1`,[v.id])).rows[0]?.status === 'ok' && !(await q(C,`select public.order_set($1,'done',null)`,[v.id])).error);
+  ok('84: команда у своей страницы не заказывает', /где вы работаете/.test((await q(W,`select public.order_new(null,$1,$2::jsonb,'{}')`,[S,items])).error || ''));
+  // частный продавец — как раньше
+  const pn = await q(C,`select public.order_new($1,null,$2::jsonb,'{}') v`,[N,items]);
+  ok('84: заказ у частного продавца — как раньше, в личный чат; принять его может только он', !pn.error && pn.rows[0].v.page === null && (await db.query(`select shop from public.chats where id=$1`,[pn.rows[0].v.chat])).rows[0].shop === null && /не найден/.test((await q(W,`select public.order_set($1,'ok',null)`,[pn.rows[0].v.id])).error || '') && !(await q(N,`select public.order_set($1,'ok',null)`,[pn.rows[0].v.id])).error, pn.error || '');
+  await q(O,`delete from public.shops where id=$1`,[S]);
+}
+
 const chkSql = fs.readFileSync('00-check.txt','utf8');
 const c1 = (await db.query(chkSql)).rows;
-ok('проверка: 83 файлов, все выполнены', c1.length === 83 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
+ok('проверка: 84 файлов, все выполнены', c1.length === 84 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
 await db.exec(`drop function public.terms_mine(); drop function public.wallet_me(); drop function public.wallet_move(uuid,numeric,text,text); drop function public.topup_request(numeric,text); drop function public.topup_cancel(bigint); drop function public.topup_paid(bigint,boolean); drop function public.boost_pay_wallet(uuid); drop function public.wallet_total(); drop table public.topups, public.wallet_tx, public.wallets cascade;`);
 const c2 = (await db.query(chkSql)).rows;
 ok('проверка видит пропуски: 21 не полностью, 20 не выполнен', c2.find(r => r['файл'] === 'файл 21')['итог'].startsWith('⚠️') && c2.find(r => r['файл'] === 'файл 21')['чего не хватает'] === 'terms_mine' && c2.find(r => r['файл'] === 'файл 20')['итог'].startsWith('❌'), JSON.stringify(c2.slice(-2)));

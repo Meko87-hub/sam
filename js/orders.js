@@ -34,7 +34,8 @@
   function paint(box, o) {
     Array.prototype.slice.call(box.querySelectorAll('.od-state, .od-acts, .od-reply, .od-rate')).forEach(function (n) { n.remove(); });
     if (!o) { return; }
-    var seller = o.seller === meId, st = el('div', 'od-state s-' + o.status, (STATE[o.status] || ['', ''])[seller ? 1 : 0]); st.setAttribute('data-status', o.status);
+    /* продавец — человек-продавец, а у заказа страницы — её хозяин и сотрудники с правом «заказы» */
+    var seller = o.buyer !== meId && (o.seller === meId || (!!o.shop && !!(window.APP_BIZ && window.APP_BIZ.has && window.APP_BIZ.has({ id: o.shop }, 'orders')))), st = el('div', 'od-state s-' + o.status, (STATE[o.status] || ['', ''])[seller ? 1 : 0]); st.setAttribute('data-status', o.status);
     var note = box.querySelector('.od-note'); box.insertBefore(st, note);
     var rl = replyLines(o.reply); if (rl.length && o.status !== 'new') { var rb = el('div', 'od-reply'); rb.appendChild(el('b', '', 'Ответ продавца')); rl.forEach(function (l) { rb.appendChild(el('span', '', l)); }); box.insertBefore(rb, note); }
     var acts = el('div', 'od-acts'), add = function (text, cls, fn) { var b = el('button', 'od-act' + (cls ? ' ' + cls : ''), text); b.type = 'button'; b.addEventListener('click', function (e) { e.stopPropagation(); fn(b); }); acts.appendChild(b); };
@@ -90,7 +91,8 @@
     return SRV.orderSet(o.id, status, reply).then(function () {
       var msg = text + '\n‹oreply:' + o.id + '.' + status + '›';
       var inChat = window.APP_CHAT && window.APP_CHAT.say && window.APP_CHAT.say(msg, o.chat_id);
-      return inChat ? null : SRV.sendMessage(o.chat_id, msg);
+      /* у сотрудника с правом «заказы», но без «переписки», сообщение в чат не уйдёт — заказ при этом уже изменён */
+      return inChat ? null : SRV.sendMessage(o.chat_id, msg).catch(function () { return null; });
     }).then(function () { refresh(o.id); })
       .catch(function (e) { if (btn) { btn.disabled = false; } toast(e && e.noFn ? 'Заказы включатся после обновления базы.' : (/нельзя/.test(String(e && e.message)) ? 'Заказ уже изменился. Обновляем.' : 'Не получилось: нет связи с сервером.')); refresh(o.id); });
   }
