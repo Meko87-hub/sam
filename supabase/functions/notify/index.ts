@@ -123,23 +123,30 @@ Deno.serve(async (req) => {
       const { data: o } = await db.from('dine_orders').select('id, num, kind, shop, buyer, status, status_at').eq('id', body.dine).maybeSingle();
       if (!o) return reply({ sent: 0 });
       const { data: shop } = await db.from('shops').select('id, name, owner').eq('id', o.shop).maybeSingle();
-      if (!shop || (me.id !== o.buyer && me.id !== shop.owner)) return reply({ error: 'нет такого заказа' }, 403);
+      if (!shop) return reply({ error: 'нет такого заказа' }, 403);
+      // Команда страницы: хозяин и сотрудники с правом «заказы». Уведомление получают все, кроме тех, кто выключил его для этой страницы.
+      // Пока в базе нет файлов 77–78, запрос вернёт ошибку — тогда команда состоит из одного хозяина, как раньше.
+      const st = await db.from('shop_staff').select('person, ok, rights, mute').eq('shop', shop.id);
+      const crew = ((st.error ? [] : st.data) || []).filter((x: { ok: boolean; rights: string[] | null }) => x.ok && (x.rights || []).includes('orders'));
+      const inTeam = me.id === shop.owner || crew.some((x: { person: string }) => x.person === me.id);
+      const team = [shop.owner as string].concat(crew.filter((x: { mute: boolean }) => !x.mute).map((x: { person: string }) => x.person));
+      if (me.id !== o.buyer && !inTeam) return reply({ error: 'нет такого заказа' }, 403);
       if (Date.now() - new Date(o.status_at).getTime() > 120000) return reply({ sent: 0 });
       if (me.id === o.buyer) {
         if (o.kind === 'appt') {
-          if (o.status === 'cancelled') return reply({ sent: await sendTo([shop.owner], { type: 'msg', title: 'Запись отменена · ' + shop.name, body: 'Клиент отменил запись № ' + o.num + '.', tag: 'dine-' + o.id, url: SITE }) });
+          if (o.status === 'cancelled') return reply({ sent: await sendTo(team, { type: 'msg', title: 'Запись отменена · ' + shop.name, body: 'Клиент отменил запись № ' + o.num + '.', tag: 'dine-' + o.id, url: SITE }) });
           if (o.status !== 'new') return reply({ sent: 0 });
-          return reply({ sent: await sendTo([shop.owner], { type: 'msg', title: 'Новая запись · ' + shop.name, body: 'Запись № ' + o.num + '. Ответьте в течение часа.', tag: 'dine-' + o.id, url: SITE }) });
+          return reply({ sent: await sendTo(team, { type: 'msg', title: 'Новая запись · ' + shop.name, body: 'Запись № ' + o.num + '. Ответьте в течение часа.', tag: 'dine-' + o.id, url: SITE }) });
         }
         if (o.kind === 'event') {
-          if (o.status === 'cancelled') return reply({ sent: await sendTo([shop.owner], { type: 'msg', title: 'Заявка отменена · ' + shop.name, body: 'Гость отменил заявку № ' + o.num + '.', tag: 'dine-' + o.id, url: SITE }) });
+          if (o.status === 'cancelled') return reply({ sent: await sendTo(team, { type: 'msg', title: 'Заявка отменена · ' + shop.name, body: 'Гость отменил заявку № ' + o.num + '.', tag: 'dine-' + o.id, url: SITE }) });
           if (o.status !== 'new') return reply({ sent: 0 });
-          return reply({ sent: await sendTo([shop.owner], { type: 'msg', title: 'Заявка на мероприятие · ' + shop.name, body: 'Заявка № ' + o.num + '. Ответьте в течение суток.', tag: 'dine-' + o.id, url: SITE }) });
+          return reply({ sent: await sendTo(team, { type: 'msg', title: 'Заявка на мероприятие · ' + shop.name, body: 'Заявка № ' + o.num + '. Ответьте в течение суток.', tag: 'dine-' + o.id, url: SITE }) });
         }
         const tbl = o.kind === 'table';
-        if (tbl && o.status === 'cancelled') return reply({ sent: await sendTo([shop.owner], { type: 'msg', title: 'Бронь отменена · ' + shop.name, body: 'Гость отменил бронь № ' + o.num + '.', tag: 'dine-' + o.id, url: SITE }) });
+        if (tbl && o.status === 'cancelled') return reply({ sent: await sendTo(team, { type: 'msg', title: 'Бронь отменена · ' + shop.name, body: 'Гость отменил бронь № ' + o.num + '.', tag: 'dine-' + o.id, url: SITE }) });
         if (o.status !== 'new') return reply({ sent: 0 });
-        return reply({ sent: await sendTo([shop.owner], { type: 'msg', title: (tbl ? 'Бронь столика · ' : 'Новый заказ · ') + shop.name, body: (tbl ? 'Бронь № ' : 'Заказ № ') + o.num + '. Ответьте в течение 10 минут.', tag: 'dine-' + o.id, url: SITE }) });
+        return reply({ sent: await sendTo(team, { type: 'msg', title: (tbl ? 'Бронь столика · ' : 'Новый заказ · ') + shop.name, body: (tbl ? 'Бронь № ' : 'Заказ № ') + o.num + '. Ответьте в течение 10 минут.', tag: 'dine-' + o.id, url: SITE }) });
       }
       if (o.kind === 'appt') {
         const at: Record<string, string> = { accepted: 'Запись подтверждена. Вас ждут!', declined: 'Записать на это время не получится.' };

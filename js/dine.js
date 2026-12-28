@@ -824,7 +824,7 @@
     readCart();
     SRV.dineInfo(p.id).then(function (r) {
       if (page !== p || !r) { return; } info = r; if (r.active) { clock(r.active); watch(); } if (r.booking) { clock(r.booking); watch(); } if (r.event) { clock(r.event); watch(); } if (r.visit) { clock(r.visit); watch(); } drawBook(); drawEvent(); drawVisit();
-      if (own && ob && (food || items.length || r.appt !== undefined)) { ob.hidden = false; syncBtn(r); }
+      if (own && ob && (food || items.length || r.appt !== undefined) && (!(window.APP_BIZ && window.APP_BIZ.has) || window.APP_BIZ.has(p, 'orders'))) { ob.hidden = false; syncBtn(r); }
       drawBar(); if (window.APP_MENU && window.APP_MENU.redraw) { window.APP_MENU.redraw(); }
     }).catch(function (e) { if (e && e.noFn) { OK = false; } });
   }

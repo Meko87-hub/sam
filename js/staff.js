@@ -5,11 +5,16 @@
   'use strict';
   var SRV = window.APP_SERVER, OK = !!(SRV && SRV.shopStaffList && SRV.available && SRV.available()) && !/[?&]demo(?:[=&]|$)/.test(window.location.search);
   if (!OK) { return; }
-  var sheet = null, cur = null, box = null, newLvl = 1;
+  var sheet = null, cur = null, box = null, newLvl = 1, tune = '';
+  /* права по отдельности — как у администраторов в Telegram: хозяин включает только нужное */
+  var RT = [['orders', 'Заказы', 'Принимать и выдавать заказы, брони, записи; вести клиентов'], ['posts', 'Публикации и товары', 'Новости, объявления, товары, фото и видео в альбоме'], ['menu', 'Меню и цены', 'Блюда, услуги, цены, описание и часы работы'], ['setup', 'Настройки приёма', 'Что принимаете, расписание, зоны зала'], ['coupons', 'Купоны', 'Гасить купоны клиентов']];
+  var PRE = { 1: ['orders', 'coupons'], 2: ['orders', 'posts', 'menu', 'setup', 'coupons'] };
+  function rightsOf(m) { return Array.isArray(m.rights) ? m.rights : PRE[m.lvl === 2 ? 2 : 1].slice(); }
+  function preset(m) { var r = rightsOf(m).filter(function (x) { return x !== 'chat'; }).sort().join(); return r === PRE[1].slice().sort().join() ? 1 : (r === PRE[2].slice().sort().join() ? 2 : 0); }
   var LV = { 1: ['Заказы', 'принимает и выдаёт заказы, брони и записи, ведёт клиентов'], 2: ['Вся страница', 'ещё публикации, товары, меню, альбом и настройки приёма'] };
   function el(t, c, x) { var e = document.createElement(t); if (c) { e.className = c; } if (x !== undefined) { e.textContent = x; } return e; }
   function toast(x) { if (window.APP_SAM && window.APP_SAM.toast) { window.APP_SAM.toast(x); } }
-  function err(e) { return e && e.noFn ? 'Нужно обновление базы: файл «77 - сотрудники - приглашение и права».' : (e && e.message && !/fetch|network/i.test(e.message) ? e.message : 'Нет связи. Проверьте интернет.'); }
+  function err(e) { return e && e.noFn ? 'Нужно обновление базы: файлы «77» и «78 - сотрудники - права по отдельности».' : (e && e.message && !/fetch|network/i.test(e.message) ? e.message : 'Нет связи. Проверьте интернет.'); }
   /* переключатель уровня: две кнопки рядом, выбранная подсвечена */
   function seg(val, on, id) {
     var s = el('div', 'st-seg'); if (id) { s.id = id; } s.setAttribute('role', 'group'); s.setAttribute('aria-label', 'Что может сотрудник');
@@ -32,13 +37,32 @@
       rm.addEventListener('click', function () { if (rm.getAttribute('data-sure') !== '1') { rm.setAttribute('data-sure', '1'); rm.textContent = m.ok ? 'Точно убрать?' : 'Точно?'; rm.classList.add('sure'); return; } rm.disabled = true; SRV.shopStaffDel(p.id, m.id).then(function () { box.list = box.list.filter(function (q) { return q.id !== m.id; }); toast(m.ok ? (m.name || 'Сотрудник') + ' больше не сотрудник. Доступ закрыт.' : 'Приглашение отменено.'); draw(); }, function (e) { rm.disabled = false; toast(err(e)); }); });
       top.appendChild(rm); r.appendChild(top);
       if (!box.old) {
-        r.appendChild(seg(m.lvl === 2 ? 2 : 1, function (l, b) { b.disabled = true; SRV.shopStaffLevel(p.id, m.id, l).then(function (d) { box = d; toast((m.name || 'Сотрудник') + ': ' + LV[l][0].toLowerCase() + '.'); draw(); }, function (e) { b.disabled = false; toast(err(e)); }); }));
-        r.appendChild(el('small', 'st-hint', LV[m.lvl === 2 ? 2 : 1][1].charAt(0).toUpperCase() + LV[m.lvl === 2 ? 2 : 1][1].slice(1) + '.'));
+        var cur0 = preset(m), mine = rightsOf(m);
+        r.appendChild(seg(cur0, function (l, b) { b.disabled = true; SRV.shopStaffLevel(p.id, m.id, l).then(function (d) { box = d; toast((m.name || 'Сотрудник') + ': ' + LV[l][0].toLowerCase() + '.'); draw(); }, function (e) { b.disabled = false; toast(err(e)); }); }));
+        var names = RT.filter(function (x) { return mine.indexOf(x[0]) >= 0; }).map(function (x) { return x[1].toLowerCase(); });
+        r.appendChild(el('small', 'st-hint', cur0 ? LV[cur0][1].charAt(0).toUpperCase() + LV[cur0][1].slice(1) + '.' : 'Свои права: ' + names.join(', ') + '.'));
+        if (box.list[0] && Array.isArray(box.list[0].rights)) {
+          var tb = el('button', 'st-tune', tune === m.id ? 'Свернуть' : 'Настроить права'); tb.type = 'button'; tb.setAttribute('data-id', m.id); tb.setAttribute('aria-expanded', tune === m.id ? 'true' : 'false'); tb.addEventListener('click', function () { tune = tune === m.id ? '' : m.id; draw(); }); r.appendChild(tb);
+          if (tune === m.id) {
+            var pan = el('div', 'st-rights'); pan.id = 'stRights';
+            RT.forEach(function (x) {
+              var on = mine.indexOf(x[0]) >= 0, sw = el('button', 'st-right' + (on ? ' on' : '')); sw.type = 'button'; sw.setAttribute('role', 'switch'); sw.setAttribute('aria-checked', on ? 'true' : 'false'); sw.setAttribute('data-r', x[0]);
+              var tt = el('span', 'st-right-t'); tt.appendChild(el('b', '', x[1])); tt.appendChild(el('small', '', x[2])); sw.appendChild(tt); var k = el('i', 'st-sw'); k.appendChild(el('b')); sw.appendChild(k);
+              sw.addEventListener('click', function () {
+                var next = on ? mine.filter(function (q) { return q !== x[0]; }) : mine.concat([x[0]]);
+                if (!next.filter(function (q) { return q !== 'chat'; }).length) { toast('Оставьте хотя бы одно право — или уберите сотрудника.'); return; }
+                sw.disabled = true; SRV.shopStaffRights(p.id, m.id, next).then(function (d) { box = d; draw(); }, function (e) { sw.disabled = false; toast(err(e)); });
+              });
+              pan.appendChild(sw);
+            });
+            r.appendChild(pan);
+          }
+        }
       }
       list.appendChild(r);
     });
     var cnt = el('p', 'st-cnt', 'Сотрудников: ' + L.length + ' из ' + box.cap); cnt.id = 'stCnt'; c.appendChild(cnt);
-    if (L.length >= box.cap) { var full = el('p', 'st-full', box.cap <= 2 ? 'Двое — предел для страницы. Больше сотрудников станет платной возможностью: она ещё не готова.' : 'Это предел для вашей страницы.'); full.id = 'stFull'; c.appendChild(full); }
+    if (L.length >= box.cap) { var full = el('p', 'st-full', 'Это предел для страницы: ' + box.cap + '.'); full.id = 'stFull'; c.appendChild(full); }
     else {
       c.appendChild(el('h3', 'st-h', 'Пригласить'));
       var add = el('div', 'st-add'), i = el('input'); i.type = 'text'; i.id = 'stIn'; i.maxLength = 32; i.placeholder = '@имя сотрудника'; i.setAttribute('aria-label', '@имя сотрудника'); i.autocapitalize = 'off'; i.autocomplete = 'off'; add.appendChild(i);
@@ -54,7 +78,7 @@
   function open(p) {
     if (!p || !p.id) { return; }
     if (!sheet) { sheet = el('div', 'mn-sheet dn-sheet st-sheet'); sheet.id = 'stSheet'; sheet.hidden = true; sheet.appendChild(el('div', 'mn-card')); document.body.appendChild(sheet); sheet.addEventListener('click', function (e) { if (e.target === sheet) { sheet.hidden = true; } }); }
-    cur = p; box = null; newLvl = 1; draw(); sheet.hidden = false;
+    cur = p; box = null; newLvl = 1; tune = ''; draw(); sheet.hidden = false;
     SRV.shopStaffList(p.id).then(function (d) { if (cur === p) { box = d; draw(); } }, function (e) { if (cur === p) { box = e && e.noFn ? false : { cap: 2, old: false, list: [] }; draw(); if (!(e && e.noFn)) { toast(err(e)); } } });
   }
   window.APP_STAFF = { open: open, back: function () { if (sheet && !sheet.hidden) { sheet.hidden = true; return true; } return false; } };

@@ -663,6 +663,8 @@
     shopStaffList: function (shop) { return rpcN('shop_staff_list', { s: shop }).then(staffBox); },
     shopStaffAdd: function (shop, handle, lvl) { return rpcN('shop_staff_add', { s: shop, h: handle, l: lvl === 2 ? 2 : 1 }).catch(function (e) { if (e && e.noFn) { return rpcN('shop_staff_add', { s: shop, h: handle }); } throw e; }).then(staffBox); },
     shopStaffLevel: function (shop, person, lvl) { return rpcN('shop_staff_level', { s: shop, p: person, l: lvl === 2 ? 2 : 1 }).then(staffBox); },
+    shopStaffRights: function (shop, person, rights) { return rpcN('shop_staff_rights', { s: shop, p: person, r: rights || [] }).then(staffBox); },
+    shopStaffMute: function (shop, v) { return rpcN('shop_staff_mute', { s: shop, v: !!v }); },
     shopStaffAnswer: function (shop, yes) { return rpcN('shop_staff_answer', { s: shop, yes: !!yes }); },
     myStaffInvites: function () { return rpcN('my_staff_invites', {}); },
     shopStaffDel: function (shop, person) { return rpcN('shop_staff_del', { s: shop, p: person }); },

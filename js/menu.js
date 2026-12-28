@@ -85,16 +85,18 @@
   }
   /* страницу открыли: гостю — вкладка «Меню», если оно есть; хозяину заведения — строка «Меню» в управлении */
   var real = false, isFood = false;
+  /* меню правит хозяин или сотрудник с правом «меню» */
+  function canEdit() { var B = window.APP_BIZ; if (!B || !B.has || !B.team || !page) { return true; } return !B.team().some(function (x) { return x.id === page.id; }) || B.has(page, 'menu'); }
   function mount(p, isOwn, food, isReal) {
     real = !!isReal; isFood = !!food; if (OR()) { OR().mount(null); }
     page = p; own = !!isOwn; menu = { cats: [], items: [] }; has = false; sync();
-    var btn = $('bvMenuBtn'); if (btn) { btn.hidden = !(own && real && OK && food); }
-    if (real && OK) { load(true).then(function () { if (page === p && btn && own && has) { btn.hidden = false; } }); }
+    var edit = own && canEdit(); var btn = $('bvMenuBtn'); if (btn) { btn.hidden = !(edit && real && OK && food); }
+    if (real && OK) { load(true).then(function () { if (page === p && btn && edit && has) { btn.hidden = false; } }); }
   }
 
   /* ---------- хозяин: редактор меню ---------- */
   function openEd() {
-    if (!page || !own) { return; }
+    if (!page || !own || !canEdit()) { return; }
     if (!ed) {
       ed = el('section', 'ppl pv mn-ed'); ed.id = 'menuEd'; ed.hidden = true;
       var head = el('header', 'ppl-head'), back = el('button', 'ppl-back', '‹'); back.type = 'button'; back.id = 'meBack'; back.setAttribute('aria-label', 'Назад'); back.addEventListener('click', function () { ed.hidden = true; });

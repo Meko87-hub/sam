@@ -3868,3 +3868,14 @@ html, body { touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; text-siz
 .bz-staffbar { margin: 0 0 10px; padding: 9px 12px; border-radius: 12px; font-size: 13px; line-height: 1.35; color: #BAE6FD; background: rgba(56,189,248,0.1); border: 1px solid rgba(56,189,248,0.32); }
 #bvSet.staff #bvGetNum, #bvSet.staff #bvMyNums, #bvSet.staff #bvNoNum { display: none !important; }
 .pf-biz-chip.staff > span:nth-child(2) { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-tune { align-self: flex-start; min-height: 34px; padding: 0 2px; border: 0; background: transparent; color: #7DD3FC; font: inherit; font-size: 13.5px; font-weight: 600; }
+.st-rights { display: flex; flex-direction: column; border-radius: 12px; overflow: hidden; border: 1px solid rgba(148,163,184,0.16); }
+.st-right { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 54px; padding: 8px 12px; border: 0; background: rgba(2,6,23,0.4); color: #F1F5F9; font: inherit; text-align: left; }
+.st-right + .st-right { border-top: 1px solid rgba(148,163,184,0.12); }
+.st-right-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; } .st-right-t b { font-size: 14.5px; font-weight: 600; } .st-right-t small { font-size: 12px; line-height: 1.3; color: #94A3B8; }
+.st-right .st-sw { flex: 0 0 auto; position: relative; width: 44px; height: 26px; border-radius: 13px; background: rgba(148,163,184,0.3); transition: background 0.2s; }
+.st-right .st-sw b { position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform 0.2s; }
+.st-right.on .st-sw { background: #38BDF8; } .st-right.on .st-sw b { transform: translateX(18px); }
+/* настройки: блок «Аккаунты» — свои страницы дела и страницы работодателей */
+.st-acc .st-accpic { flex: 0 0 42px; width: 42px; height: 42px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: linear-gradient(135deg, #38BDF8, #6366F1); color: #fff; font-weight: 700; font-size: 17px; } .st-acc .st-accpic img { width: 100%; height: 100%; object-fit: cover; }
+.st-acc .st-accn { flex: 0 0 auto; min-width: 26px; height: 26px; padding: 0 8px; border-radius: 13px; display: grid; place-items: center; background: #2AABEE; color: #fff; font-size: 13.5px; font-weight: 700; }

@@ -1950,9 +1950,40 @@ await db.exec(fs.readFileSync('71-biz-cabinet.txt','utf8'));
   await q(O,`delete from public.shops where id=$1`,[S]);
 }
 
+// ---- файл 78: права по отдельности, десять сотрудников, уведомления
+{
+  const free0 = []; for (const r of (await db.query(`select p.id, p.handle, p.name from public.people p where (select count(*) from public.shops s where s.owner = p.id) = 0 and coalesce(p.handle,'') <> '' limit 60`)).rows) { if ((await q(r.id,`select public.is_registered() v`)).rows[0].v) { free0.push(r); } if (free0.length === 4) break; }
+  const O = free0[0].id, W = free0[1].id, X = free0[2].id, G = free0[3].id;
+  const S = (await q(O,`insert into public.shops (name, kind, city, about) values ('Кафе 78','cafe','Ашхабад','Было') returning id`)).rows[0].id;
+  await q(O,`select public.shop_staff_add($1,$2,2)`,[S,free0[1].handle]); await q(W,`select public.shop_staff_answer($1,true)`,[S]);
+  await q(O,`select public.shop_staff_add($1,$2,1)`,[S,free0[2].handle]); await q(X,`select public.shop_staff_answer($1,true)`,[S]);
+  const m78 = fs.readFileSync('78-staff-rights.txt','utf8').replace(/notify[^;]*;/,'');
+  await db.exec(m78); await db.exec(m78);
+  const l0 = (await q(O,`select public.shop_staff_list($1) v`,[S])).rows[0].v;
+  const rOf = (l, id) => (l.list.find(x => x.id === id) || {}).rights || [];
+  ok('78: прежние уровни стали правами; лимит — десять', l0.cap === 10 && rOf(l0,W).length === 6 && rOf(l0,X).join() === 'orders,coupons' || rOf(l0,X).sort().join() === 'coupons,orders', JSON.stringify(l0));
+  const ph = 'b'.repeat(32) + '_10x10.jpg';
+  const post = (u) => q(u,`insert into public.posts (shop, topic, body, photo, city) values ($1,'cafe','Пост',$2,'Ашхабад') returning id`,[S,ph]);
+  // только публикации: SMM-сотрудник
+  const r1 = await q(O,`select public.shop_staff_rights($1,$2,array['posts','мусор','posts']) v`,[S,W]);
+  ok('78: права чистятся от лишнего; пустой набор не принимается', !r1.error && rOf(r1.rows[0].v,W).join() === 'posts' && /хотя бы одно/.test((await q(O,`select public.shop_staff_rights($1,$2,array[]::text[])`,[S,W])).error || ''), r1.error || '');
+  ok('78: право «публикации» — публикует и ведёт альбом, но не видит заказы, не правит меню, настройки и страницу', !(await post(W)).error && !(await q(W,`select public.shop_media_add($1,$2,'','photo',10,10)`,[S, W + '/' + S + '/c.jpg'])).error && /не найдена/.test((await q(W,`select public.dine_list($1)`,[S])).error || '') && /не найдена/.test((await q(W,`select public.shop_menu_save($1,null,'Горячее','Суп','',20,'TMT','','',false)`,[S])).error || '') && /не найдена/.test((await q(W,`select public.dine_book_accept($1,true)`,[S])).error || '') && (await q(W,`update public.shops set about='Y' where id=$1 returning id`,[S])).rows.length === 0);
+  await q(O,`select public.shop_staff_rights($1,$2,array['menu'])`,[S,W]);
+  ok('78: право «меню» — блюда, услуги и описание, но не публикации', !(await q(W,`select public.shop_menu_save($1,null,'Горячее','Суп','',20,'TMT','','',false)`,[S])).error && (await q(W,`update public.shops set about='Меню', name='Взлом' where id=$1 returning name, about`,[S])).rows[0]?.about === 'Меню' && (await db.query(`select name from public.shops where id=$1`,[S])).rows[0].name === 'Кафе 78' && !!(await post(W)).error);
+  await q(O,`select public.shop_staff_rights($1,$2,array['setup'])`,[S,W]);
+  ok('78: право «настройки приёма» — включает приём, но меню и публикации закрыты', !(await q(W,`select public.dine_book_accept($1,true)`,[S])).error && !!(await post(W)).error && /не найдена/.test((await q(W,`select public.shop_menu_cats_set($1,array['A'])`,[S])).error || ''));
+  ok('78: сотрудник «заказы» видит заказы; права сам себе не меняет', !(await q(X,`select public.dine_list($1)`,[S])).error && /не найдена/.test((await q(X,`select public.shop_staff_rights($1,$2,array['posts','menu'])`,[S,X])).error || ''));
+  const ms = (await q(X,`select public.my_staff_shops() v`)).rows[0].v;
+  ok('78: сотрудник видит свои права и выключает уведомления страницы для себя', ms[0].rights.includes('orders') && ms[0].mute === false && (await q(X,`select public.shop_staff_mute($1,true) v`,[S])).rows[0].v === true && (await q(X,`select public.my_staff_shops() v`)).rows[0].v[0].mute === true && /не найдена/.test((await q(G,`select public.shop_staff_mute($1,true)`,[S])).error || ''));
+  await q(O,`select public.shop_staff_level($1,$2,2)`,[S,W]);
+  ok('78: готовый уровень «вся страница» возвращает все права', rOf((await q(O,`select public.shop_staff_list($1) v`,[S])).rows[0].v, W).length === 6 && !(await post(W)).error && !(await q(W,`select public.dine_list($1)`,[S])).error);
+  ok('78: чёрный список и список сотрудников — по-прежнему только хозяин', /не найдена/.test((await q(W,`select public.dine_block_set($1,$2,true)`,[S,G])).error || '') && /не найдена/.test((await q(W,`select public.shop_staff_list($1)`,[S])).error || ''));
+  await q(O,`delete from public.shops where id=$1`,[S]);
+}
+
 const chkSql = fs.readFileSync('00-check.txt','utf8');
 const c1 = (await db.query(chkSql)).rows;
-ok('проверка: 77 файлов, все выполнены', c1.length === 77 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
+ok('проверка: 78 файлов, все выполнены', c1.length === 78 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
 await db.exec(`drop function public.terms_mine(); drop function public.wallet_me(); drop function public.wallet_move(uuid,numeric,text,text); drop function public.topup_request(numeric,text); drop function public.topup_cancel(bigint); drop function public.topup_paid(bigint,boolean); drop function public.boost_pay_wallet(uuid); drop function public.wallet_total(); drop table public.topups, public.wallet_tx, public.wallets cascade;`);
 const c2 = (await db.query(chkSql)).rows;
 ok('проверка видит пропуски: 21 не полностью, 20 не выполнен', c2.find(r => r['файл'] === 'файл 21')['итог'].startsWith('⚠️') && c2.find(r => r['файл'] === 'файл 21')['чего не хватает'] === 'terms_mine' && c2.find(r => r['файл'] === 'файл 20')['итог'].startsWith('❌'), JSON.stringify(c2.slice(-2)));

@@ -71,6 +71,24 @@
   }
   function paintPerm(r, k, st) { var w = WORD[st] || WORD.prompt; r.sub(w[0], w[1]); }
 
+  /* ---------- «Аккаунты» ---------- */
+  function drawAcc(host) {
+    host.textContent = ''; var B = window.APP_BIZ; if (!B || !B.pages) { return; }
+    var own = B.pages().filter(function (p) { return p.id; }), team = B.team ? B.team() : []; if (!own.length && !team.length) { return; }
+    var list = [], mk = function (p, staff) {
+      var r = el('button', 'st-row st-acc'); r.type = 'button'; r.setAttribute('data-shop', p.id);
+      var pic = el('span', 'st-accpic'); if (/^(https?:|data:)/.test(p.photo || '')) { var im = el('img'); im.alt = ''; im.src = p.photo; pic.appendChild(im); } else { pic.textContent = (p.name || 'Д').charAt(0).toUpperCase(); } r.appendChild(pic);
+      var tw = el('span', 'st-t'); tw.appendChild(el('span', 'st-tt', p.name || 'Страница дела')); tw.appendChild(el('span', 'st-ts', staff ? 'Вы сотрудник' : 'Ваша страница дела')); r.appendChild(tw);
+      var n = el('span', 'st-accn'); n.hidden = true; r.appendChild(n); r.count = function (v) { n.textContent = v > 99 ? '99+' : String(v); n.hidden = !v; r.setAttribute('aria-label', (p.name || '') + (v ? ', новых заказов: ' + v : '')); };
+      var ch = el('span', 'st-chev'); ch.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>'; r.appendChild(ch);
+      r.addEventListener('click', function () { close(); if (staff && B.openWork) { B.openWork(p); } else { B.view(p); } });
+      if (staff && p.fresh) { r.count(p.fresh); } list.push([p.id, r]); return r;
+    };
+    var rs = own.map(function (p) { return mk(p, false); }).concat(team.map(function (p) { return mk(p, true); }));
+    var g = group(rs, 'Уведомления о новых заказах приходят по всем страницам сразу — переключаться для этого не нужно.', 'Аккаунты'); g.id = 'stAcc'; host.appendChild(g);
+    var S = window.APP_SERVER; if (S && S.dineBadge && S.available && S.available()) { S.dineBadge().then(function (d) { ((d && d.shops) || []).forEach(function (s) { list.forEach(function (x) { if (x[0] === s.shop) { x[1].count(Number(s.fresh) || 0); } }); }); }, function () { /* без связи — без счётчиков */ }); }
+  }
+
   /* ---------- экран ---------- */
   var rows = {};
   function draw() {
@@ -86,6 +104,10 @@
     var sub = el('span', 'st-line', me.handle ? '@' + me.handle : ''); prof.appendChild(sub);
     body.appendChild(prof);
     if (window.APP_SERVER && window.APP_SERVER.contact) { window.APP_SERVER.contact().then(function (c) { if (c && (c.phone || c.email)) { sub.textContent = pretty(c) + (me.handle ? ' • @' + me.handle : ''); } }); }
+
+    /* «Аккаунты», как в Telegram: свои страницы дела и страницы работодателей. Вход один — переключаться можно одним касанием */
+    var accHost = el('div'); accHost.id = 'stAccHost'; body.appendChild(accHost); drawAcc(accHost);
+    if (window.APP_BIZ && window.APP_BIZ.reload) { window.APP_BIZ.reload().then(function () { if (accHost.isConnected) { drawAcc(accHost); } }, function () { /* нет связи: список из памяти */ }); }
 
     body.appendChild(group([
       row({ title: 'Мой профиль', sub: 'Имя, @имя, фото, «О себе»', icon: 'user', color: '#3B82F6', id: 'stMe', click: edit }),
