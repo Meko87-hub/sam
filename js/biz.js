@@ -106,7 +106,7 @@
   /* сотрудник в анкете страницы: блок «Название и фото» (название, логотип, описание, часы) закрыт — это меняет только хозяин */
   function staffLock(on) {
     $('biz').classList.toggle('staff', on); var n = document.getElementById('bizStaffNote');
-    if (on && !n) { n = el('p', 'bz-stafflock', 'Название, фото, описание и часы работы меняет только хозяин страницы. Вам доступно остальное: вид дела, место в каталоге, услуги и цены, адрес, фото и видео.'); n.id = 'bizStaffNote'; $('bzName').parentNode.insertBefore(n, $('bzName')); }
+    if (on && !n) { n = el('p', 'bz-stafflock', 'Вам доступны услуги и цены, фото и видео. Название, описание, часы работы, вид дела, место в каталоге и адрес меняет только хозяин страницы.'); n.id = 'bizStaffNote'; $('bzName').parentNode.insertBefore(n, $('bzName')); }
     if (n) { n.hidden = !on; }
   }
   function start(page) {
@@ -356,11 +356,11 @@
     var d = { name: draft.name.trim(), kind: draft.kind, items: draft.items, places: (draft.places || []).slice(0, PMAX), country: draft.country || '', city: draft.city.trim(), area: draft.area.trim(), street: (draft.street || '').trim(), mark: (draft.mark || '').trim(), lat: draft.lat, lng: draft.lng, mode: draft.mode, about: draft.about.trim(), hours: draft.hours.trim(), photo: draft.photo };
     SRV.saveShop(cur ? cur.id : null, d).then(function (id) {
       d.id = id; d.created_at = cur ? cur.created_at : new Date().toISOString();
-      if (cur && staff.indexOf(cur) >= 0) { ['name', 'photo', 'about', 'hours'].forEach(function (k) { d[k] = cur[k]; }); d.staff = cur.staff; staff[staff.indexOf(cur)] = d; }   /* название, фото, описание и часы сотрудник не меняет — сервер оставляет их как было */
+      if (cur && staff.indexOf(cur) >= 0) { ['name', 'photo', 'about', 'hours', 'kind', 'places', 'country', 'city', 'area', 'street', 'mark', 'lat', 'lng', 'mode'].forEach(function (k) { d[k] = cur[k]; }); d.staff = cur.staff; staff[staff.indexOf(cur)] = d; }   /* сотрудник меняет только услуги и цены — остальное сервер оставляет как было */
       else if (cur) { pages[pages.indexOf(cur)] = d; } else { pages.push(d); }
       var lost = SRV.hasAddress && !SRV.hasAddress() && (d.street || d.mark || typeof d.lat === 'number');
       var fresh = !cur; keep(); if (window.APP_COMM && window.APP_COMM.fresh) { window.APP_COMM.fresh(); }
-      return (window.APP_VENUE ? window.APP_VENUE.save(id).catch(function () { toast('Страница сохранена, но сведения о заведении не записались. Откройте «Изменить» и сохраните ещё раз.'); }) : Promise.resolve()).then(function () { return sendMedia(id); }).then(function () { busy = false; $('biz').hidden = true; openView(d, fresh); if (lost) { toast('Страница сохранена. Улица, ориентир и точка сохранятся после обновления базы.'); } });
+      return (window.APP_VENUE && !d.staff ? window.APP_VENUE.save(id).catch(function () { toast('Страница сохранена, но сведения о заведении не записались. Откройте «Изменить» и сохраните ещё раз.'); }) : Promise.resolve()).then(function () { return sendMedia(id); }).then(function () { busy = false; $('biz').hidden = true; openView(d, fresh); if (lost) { toast('Страница сохранена. Улица, ориентир и точка сохранятся после обновления базы.'); } });
     }).catch(function (e) {
       busy = false; draw();
       var why = String((e && e.message) || '') + ' ' + String((e && e.code) || '');

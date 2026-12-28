@@ -1,0 +1,45 @@
+-- ДайФу: сотрудник с правом «меню и цены» меняет на странице только услуги и цены.
+-- Название, фото, описание, часы, вид дела, место в каталоге, страна, город, район и адрес — только хозяин.
+-- (Меню блюд и альбом — отдельные права, они работают как раньше.)
+-- Выполнять после файла 79. Можно запускать повторно.
+
+create or replace function public.shop_staff_guard() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is not null and auth.uid() is distinct from old.owner and new.owner is not distinct from old.owner
+     and exists (select 1 from public.shop_staff t where t.shop = old.id and t.person = auth.uid() and t.ok) then
+    new.name := old.name; new.photo := old.photo; new.about := old.about; new.hours := old.hours;
+    new.kind := old.kind; new.places := old.places; new.country := old.country; new.city := old.city; new.area := old.area; new.mode := old.mode;
+    new.street := old.street; new.mark := old.mark; new.lat := old.lat; new.lng := old.lng;
+    new.calls := old.calls; new.num := old.num; new.draft := old.draft;
+    new.call_from := old.call_from; new.call_to := old.call_to; new.call_days := old.call_days; new.call_tz := old.call_tz;
+  end if;
+  return new;
+end $$;
+drop trigger if exists shop_staff_guard on public.shops;
+create trigger shop_staff_guard before update on public.shops for each row execute function public.shop_staff_guard();
+revoke all on function public.shop_staff_guard() from public, anon, authenticated;
+
+-- сведения о заведении (залы, кухня, банкеты) — тоже только хозяин
+create or replace function public.shop_venue_set(s uuid, d jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare v public.shop_venue; nh boolean := coalesce((d->>'nohall')::boolean, false);
+  se integer := coalesce(nullif(d->>'seats', '')::integer, 0); ba integer := coalesce(nullif(d->>'banquet', '')::integer, 0);
+  ck integer := coalesce(nullif(d->>'chk', '')::integer, 0); bp integer := coalesce(nullif(d->>'bprice', '')::integer, 0); bc text := upper(coalesce(nullif(btrim(d->>'bcur'), ''), 'TMT'));
+begin
+  if not exists (select 1 from public.shops where id = s and owner = auth.uid()) then raise exception 'Страница не найдена.'; end if;
+  if se < 0 or se > 5000 then raise exception 'Посадочных мест: от 0 до 5000.'; end if;
+  if ba < 0 or ba > 5000 then raise exception 'Гостей на банкете: от 0 до 5000.'; end if;
+  if ck < 0 or ck > 3 then raise exception 'Проверьте уровень цен.'; end if;
+  if bp < 0 or bp > 9999999 then raise exception 'Проверьте цену банкета.'; end if;
+  if bc !~ '^[A-Z]{3}$' then raise exception 'Проверьте валюту.'; end if;
+  if nh then se := 0; ba := 0; end if;
+  insert into public.shop_venue (shop, nohall, seats, banquet, events, feats, cuisine, extra, chk, bprice, bcur)
+    values (s, nh, se, ba, public.venue_codes(d->'events'), public.venue_codes(d->'feats'), public.venue_codes(d->'cuisine'), public.venue_codes(d->'extra'), ck, bp, bc)
+  on conflict (shop) do update set updated_at = now(), nohall = excluded.nohall, seats = excluded.seats, banquet = excluded.banquet, events = excluded.events,
+    feats = excluded.feats, cuisine = excluded.cuisine, extra = excluded.extra, chk = excluded.chk, bprice = excluded.bprice, bcur = excluded.bcur
+  returning * into v;
+  return public.shop_venue_json(v);
+end $$;
+
+notify pgrst, 'reload schema';

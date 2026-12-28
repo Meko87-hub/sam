@@ -88,7 +88,7 @@ try:
     A.click('#pfBiz .pf-biz-chip.staff'); A.wait_for_timeout(1600)
     ok('право «меню»: страница открыта, можно править; в «От кого?» страницы нет; под шестерёнкой нет приёма заказов', A.is_visible('#bizView') and A.is_visible('#bvEditP') and 'меню и цены' in A.inner_text('#bvStaffBar') and 'заказы' not in A.inner_text('#bvStaffBar') and not any(x['id']=='shop-v' for x in A.evaluate("window.APP_BIZ.work()")) and A.locator('#bvSetDine').count()==0 and not A.is_visible('#bvDineBtn'))
     A.click('#bvEditP'); A.wait_for_timeout(700)
-    ok('анкета у сотрудника: блок «Название и фото» закрыт, есть пояснение; услуги и место в каталоге открыты', A.is_visible('#biz') and not A.is_visible('#bzName') and not A.is_visible('#bizName') and A.is_visible('#bizStaffNote') and 'только хозяин' in A.inner_text('#bizStaffNote') and A.is_visible('#bzItems') and A.is_visible('#bzKind'))
+    ok('анкета у сотрудника: открыты только услуги и альбом; название, вид дела и адрес закрыты, есть пояснение', A.is_visible('#biz') and not A.is_visible('#bzName') and not A.is_visible('#bzKind') and not A.is_visible('#bzWhere') and A.is_visible('#bizStaffNote') and 'только хозяин' in A.inner_text('#bizStaffNote') and A.is_visible('#bzItems') and A.is_visible('#bzMedia'))
     A.screenshot(path='wip/st5_form.png'); ok('анкета не шире экрана', side(A)<=0); A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(400)
     # настройки: блок «Аккаунты»
     A.evaluate("window.APP_BIZ.hide()"); A.evaluate("window.APP_SETTINGS.open()"); A.wait_for_timeout(1500)

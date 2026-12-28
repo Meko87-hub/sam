@@ -1997,9 +1997,26 @@ await db.exec(fs.readFileSync('71-biz-cabinet.txt','utf8'));
   await q(O,`delete from public.shops where id=$1`,[S]);
 }
 
+// ---- файл 80: на странице сотрудник меняет только услуги и цены
+{
+  const fr = []; for (const r of (await db.query(`select p.id, p.handle from public.people p where (select count(*) from public.shops s where s.owner = p.id) = 0 and coalesce(p.handle,'') <> '' limit 60`)).rows) { if ((await q(r.id,`select public.is_registered() v`)).rows[0].v) { fr.push(r); } if (fr.length === 2) break; }
+  const O = fr[0].id, W = fr[1].id;
+  const S = (await q(O,`insert into public.shops (name, kind, city, about, hours, area) values ('Кафе 80','cafe','Ашхабад','Было','9-18','Центр') returning id`)).rows[0].id;
+  await q(O,`select public.shop_staff_add($1,$2,2)`,[S,fr[1].handle]); await q(W,`select public.shop_staff_answer($1,true)`,[S]);
+  const m80 = fs.readFileSync('80-staff-page-guard2.txt','utf8').replace(/notify[^;]*;/,'');
+  await db.exec(m80); await db.exec(m80);
+  const up = await q(W,`update public.shops set name='Взлом', about='Чужое', hours='0-24', area='Мир 2', city='Мары', kind='restaurant', items='[{"t":"Плов","p":50}]'::jsonb where id=$1 returning name, about, hours, area, city, kind, items`,[S]);
+  const r = up.rows?.[0] || {};
+  ok('80: сотрудник меняет только услуги и цены; название, описание, часы, вид дела, город и район остаются', !up.error && r.name === 'Кафе 80' && r.about === 'Было' && r.hours === '9-18' && r.area === 'Центр' && r.city === 'Ашхабад' && r.kind === 'cafe' && r.items.length === 1, up.error || JSON.stringify(r));
+  ok('80: сведения о заведении меняет только хозяин', /не найдена/.test((await q(W,`select public.shop_venue_set($1,'{}'::jsonb)`,[S])).error || ''));
+  const uo = await q(O,`update public.shops set city='Мары', kind='restaurant' where id=$1 returning city, kind`,[S]);
+  ok('80: хозяин меняет всё, как раньше', !uo.error && uo.rows[0].city === 'Мары' && uo.rows[0].kind === 'restaurant', uo.error || '');
+  await q(O,`delete from public.shops where id=$1`,[S]);
+}
+
 const chkSql = fs.readFileSync('00-check.txt','utf8');
 const c1 = (await db.query(chkSql)).rows;
-ok('проверка: 79 файлов, все выполнены', c1.length === 79 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
+ok('проверка: 80 файлов, все выполнены', c1.length === 80 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
 await db.exec(`drop function public.terms_mine(); drop function public.wallet_me(); drop function public.wallet_move(uuid,numeric,text,text); drop function public.topup_request(numeric,text); drop function public.topup_cancel(bigint); drop function public.topup_paid(bigint,boolean); drop function public.boost_pay_wallet(uuid); drop function public.wallet_total(); drop table public.topups, public.wallet_tx, public.wallets cascade;`);
 const c2 = (await db.query(chkSql)).rows;
 ok('проверка видит пропуски: 21 не полностью, 20 не выполнен', c2.find(r => r['файл'] === 'файл 21')['итог'].startsWith('⚠️') && c2.find(r => r['файл'] === 'файл 21')['чего не хватает'] === 'terms_mine' && c2.find(r => r['файл'] === 'файл 20')['итог'].startsWith('❌'), JSON.stringify(c2.slice(-2)));

@@ -7,7 +7,7 @@
   if (!OK) { return; }
   var sheet = null, cur = null, box = null, newLvl = 1, tune = '';
   /* права по отдельности — как у администраторов в Telegram: хозяин включает только нужное */
-  var RT = [['orders', 'Заказы', 'Принимать и выдавать заказы, брони, записи; вести клиентов'], ['posts', 'Публикации и товары', 'Новости, объявления, товары, фото и видео в альбоме'], ['menu', 'Меню и цены', 'Блюда, услуги и цены, место в каталоге, адрес'], ['setup', 'Настройки приёма', 'Что принимаете, расписание, зоны зала'], ['coupons', 'Купоны', 'Гасить купоны клиентов']];
+  var RT = [['orders', 'Заказы', 'Принимать и выдавать заказы, брони, записи; вести клиентов'], ['posts', 'Публикации и товары', 'Новости, объявления, товары, фото и видео в альбоме'], ['menu', 'Меню и цены', 'Блюда меню, услуги и цены на странице'], ['setup', 'Настройки приёма', 'Что принимаете, расписание, зоны зала'], ['coupons', 'Купоны', 'Гасить купоны клиентов']];
   var PRE = { 1: ['orders', 'coupons'], 2: ['orders', 'posts', 'menu', 'setup', 'coupons'] };
   function rightsOf(m) { return Array.isArray(m.rights) ? m.rights : PRE[m.lvl === 2 ? 2 : 1].slice(); }
   function preset(m) { var r = rightsOf(m).filter(function (x) { return x !== 'chat'; }).sort().join(); return r === PRE[1].slice().sort().join() ? 1 : (r === PRE[2].slice().sort().join() ? 2 : 0); }
@@ -74,7 +74,7 @@
       var send = function () { var v = i.value.trim(); if (!v) { i.focus(); return; } go.disabled = true; nt.hidden = true; SRV.shopStaffAdd(p.id, v, newLvl).then(function (d) { box = d; toast(d.old ? 'Сотрудник добавлен.' : 'Приглашение отправлено.'); draw(); }, function (e) { go.disabled = false; nt.textContent = err(e); nt.hidden = false; }); };
       go.addEventListener('click', send); i.addEventListener('keydown', function (e) { if (e.key === 'Enter') { send(); } });
     }
-    var no = el('p', 'st-never'); no.appendChild(el('b', '', 'Только вы, хозяин: ')); no.appendChild(document.createTextNode('удалить, скрыть или передать страницу, менять название, фото, логотип, описание и часы работы, звать сотрудников, вносить клиентов в чёрный список.')); c.appendChild(no);
+    var no = el('p', 'st-never'); no.appendChild(el('b', '', 'Только вы, хозяин: ')); no.appendChild(document.createTextNode('удалить, скрыть или передать страницу, менять название, фото, логотип, описание, часы работы, вид дела и адрес, звать сотрудников, вносить клиентов в чёрный список.')); c.appendChild(no);
   }
   function open(p) {
     if (!p || !p.id) { return; }
