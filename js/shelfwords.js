@@ -196,7 +196,7 @@
     'tech|Бытовая техника|Водонагреватели|водонагреватель; бойлер; аристон',
     'tech|Бытовая техника|Швейные машины|швейная машина; оверлок; вышивальная машина',
     'tech|Телевизоры и аудио|Телевизоры|телевизор; смарт тв; телевизор самсунг; телевизор lg',
-    'tech|Телевизоры и аудио|Колонки и аудио|колонка; блютуз колонка; музыкальный центр; саундбар; микрофон',
+    'tech|Телевизоры и аудио|Колонки и аудио|колонка; аудио; аудиосистема; акустика; блютуз колонка; музыкальный центр; саундбар; микрофон',
     'tech|Телевизоры и аудио|Фото- и видеотехника|фотоаппарат; видеокамера; объектив; штатив; дрон; квадрокоптер',
     'tech|Телевизоры и аудио|Приставки и ТВ-боксы|тв-бокс; тв приставка; ресивер; спутниковая антенна',
     'tech|Телевизоры и аудио|Проекторы|проектор; экран для проектора',
@@ -678,6 +678,76 @@
     'neighbors|Отдам даром и помощь|Возьму даром|возьму даром',
     'neighbors|Отдам даром и помощь|Попутные поручения|попутные поручения'
   ];
+  /* ---------- марки ----------
+     Марка полку не называет: Samsung — это и телефон, и телевизор, и холодильник. Поэтому марка — уточняющее слово:
+     «телевизор Samsung» — полка телевизоров; одно слово «Samsung» — полки, где эта марка бывает, на выбор.
+     Строка: Название как пишется|как ещё пишут|полки (коды ниже). Название из этой строки приложение подставляет при наборе. */
+  var SH = {
+    PH: 'tech|Смартфоны и гаджеты|Смартфоны', TB: 'tech|Смартфоны и гаджеты|Планшеты', HP: 'tech|Смартфоны и гаджеты|Наушники и умные часы', AC: 'tech|Смартфоны и гаджеты|Чехлы и зарядки', KP: 'tech|Смартфоны и гаджеты|Кнопочные телефоны', SMH: 'tech|Смартфоны и гаджеты|Умный дом и камеры',
+    FR: 'tech|Бытовая техника|Холодильники и плиты', WM: 'tech|Бытовая техника|Стиральные машины', SK: 'tech|Бытовая техника|Мелкая техника для кухни', VC: 'tech|Бытовая техника|Пылесосы и утюги', CL: 'tech|Бытовая техника|Кондиционеры и обогреватели', DW: 'tech|Бытовая техника|Посудомоечные и встраиваемая', WH: 'tech|Бытовая техника|Водонагреватели', SW: 'tech|Бытовая техника|Швейные машины',
+    TV: 'tech|Телевизоры и аудио|Телевизоры', AU: 'tech|Телевизоры и аудио|Колонки и аудио', CAM: 'tech|Телевизоры и аудио|Фото- и видеотехника', PJ: 'tech|Телевизоры и аудио|Проекторы',
+    NB: 'tech|Компьютеры|Ноутбуки и компьютеры', PC: 'tech|Компьютеры|Комплектующие', PR: 'tech|Компьютеры|Принтеры и расходники', MN: 'tech|Компьютеры|Мониторы и периферия', GM: 'tech|Компьютеры|Игровые приставки и игры', NW: 'tech|Компьютеры|Сетевое оборудование',
+    CAR: 'auto|Продажа автомобилей|Легковые', SUV: 'auto|Продажа автомобилей|Внедорожники', TRK: 'auto|Продажа автомобилей|Грузовые и автобусы', MOTO: 'auto|Продажа автомобилей|Мото и вело', SPT: 'auto|Продажа автомобилей|Спецтехника', EV: 'auto|Продажа автомобилей|Электромобили',
+    PARTS: 'auto|Запчасти и шины|Запчасти', TIRE: 'auto|Запчасти и шины|Шины и диски', OIL: 'auto|Запчасти и шины|Масла и автохимия', BAT: 'auto|Запчасти и шины|Аккумуляторы', ASND: 'auto|Запчасти и шины|Автозвук и электроника',
+    SCL: 'sport|Спортивные товары|Одежда и обувь', SEQ: 'sport|Спортивные товары|Тренажёры и инвентарь', BIKE: 'sport|Спортивные товары|Велосипеды и самокаты', SNUT: 'sport|Спортивные товары|Спортивное питание', SOUT: 'sport|Спортивные товары|Туризм и рыбалка', SFI: 'sport|Спортивные товары|Единоборства и экипировка',
+    SNK: 'clothes|Спортивная одежда|Кроссовки', SCW: 'clothes|Спортивная одежда|Одежда', SWIM: 'clothes|Спортивная одежда|Купальники и плавание',
+    PFW: 'beauty|Парфюмерия|Женская парфюмерия', PFM: 'beauty|Парфюмерия|Мужская парфюмерия', ARB: 'beauty|Парфюмерия|Арабские духи и масла',
+    SKIN: 'beauty|Косметика|Уход за лицом и телом', MAKE: 'beauty|Косметика|Декоративная косметика', HAIR: 'beauty|Косметика|Уход за волосами', KOR: 'beauty|Косметика|Корейская косметика', MEN: 'beauty|Косметика|Мужской уход', NAIL: 'beauty|Косметика|Маникюрные товары', PRO: 'beauty|Косметика|Профессиональная косметика',
+    ETOOL: 'build|Инструмент|Электроинструмент', HTOOL: 'build|Инструмент|Ручной инструмент', GARD: 'home|Сад и растения|Садовый инвентарь', WCH: 'gifts|Украшения и часы|Часы', MUS: 'gifts|Хобби и творчество|Музыкальные инструменты', AGR: 'biz|Сельское хозяйство|Сельхозтехника', BABY: 'health|Аптеки и оптика|Детское и мамам'
+  };
+  var BRAW = [
+    /* телефоны, гаджеты, техника */
+    'Samsung|самсунг|PH TV FR WM TB HP VC CL MN DW SK', 'Apple|эпл,эппл|PH TB HP NB', 'Xiaomi|сяоми,ксиаоми,ксяоми|PH TV HP TB VC SMH', 'Redmi|редми|PH TB HP', 'POCO|поко|PH', 'Huawei|хуавей|PH TB HP NB NW', 'Honor|хонор|PH TB HP NB',
+    'Oppo|оппо|PH', 'Vivo|виво|PH', 'Realme|реалми|PH', 'OnePlus|ванплюс|PH', 'Tecno|техно|PH', 'Infinix|инфиникс|PH', 'Nokia|нокиа|PH KP', 'Motorola|моторола|PH', 'Google Pixel|pixel|PH',
+    'Sony|сони|TV AU HP CAM GM PH', 'LG|элджи,лджи|TV FR WM CL VC MN AU', 'Philips|филипс|TV SK VC AU MEN', 'Panasonic|панасоник|TV SK CL CAM', 'Toshiba|тошиба|TV FR WM CL', 'Sharp|шарп|TV FR SK', 'Hisense|хайсенс|TV FR CL WM', 'TCL|тсл|TV CL', 'Haier|хайер|FR WM CL TV', 'Skyworth|скайворт|TV',
+    'Artel|артель|TV FR WM CL SK VC', 'Shivaki|шиваки|TV FR CL', 'Beko|беко|FR WM DW', 'Bosch|бош|FR WM DW ETOOL SK VC BAT', 'Siemens|сименс|FR WM DW', 'Indesit|индезит|FR WM', 'Ariston|аристон,hotpoint|WH WM FR DW', 'Electrolux|электролюкс|FR WM VC DW WH', 'Zanussi|занусси|FR WM', 'Whirlpool|вирпул|FR WM', 'Candy|канди|WM FR',
+    'Gorenje|горенье|FR WM DW', 'Atlant|атлант|FR WM', 'Vestel|вестел|TV FR WM', 'Arcelik|арчелик|FR WM', 'Midea|мидеа|CL FR WM SK DW', 'Gree|гри|CL', 'Daikin|дайкин|CL', 'Ballu|баллу|CL WH', 'Thermex|термекс|WH',
+    'Dyson|дайсон|VC', 'Karcher|керхер|VC', 'Tefal|тефаль|SK VC', 'Moulinex|мулинекс|SK', 'Braun|браун|SK MEN VC', 'Kenwood|кенвуд|SK ASND', 'Bork|борк|SK', 'Redmond|редмонд|SK', 'Polaris|поларис|SK VC', 'Scarlett|скарлет,скарлетт|SK', 'Vitek|витек|SK', 'DeLonghi|делонги|SK CL', 'Nespresso|неспрессо|SK',
+    'Singer|зингер|SW', 'Janome|джаноме|SW', 'Brother|бразер|SW PR', 'Juki|джуки|SW',
+    'JBL|джибиэль|AU HP', 'Bose|боуз|AU HP', 'Marshall|маршал,маршалл|AU HP', 'Harman Kardon|харман кардон|AU', 'Sennheiser|сеннхайзер,зеннхайзер|HP', 'Beats|битс|HP', 'Yamaha|ямаха|MOTO AU MUS', 'Pioneer|пионер|ASND AU', 'Alpine|алпайн|ASND', 'JVC|джейвиси|ASND TV', 'Sven|свен|AU MN',
+    'Anker|анкер|AC AU', 'Baseus|басеус|AC', 'Hoco|хоко|AC', 'Borofone|борофон|AC', 'Garmin|гармин|HP', 'Amazfit|амазфит|HP', 'Fitbit|фитбит|HP',
+    'Canon|кэнон,канон|CAM PR', 'Nikon|никон|CAM', 'Fujifilm|фуджифильм,фуджи|CAM', 'GoPro|гопро|CAM', 'DJI|диджиай|CAM', 'Hikvision|хиквижн|SMH', 'Dahua|дахуа|SMH', 'Ezviz|эзвиз|SMH',
+    'TP-Link|тплинк|NW SMH', 'Keenetic|кинетик|NW', 'MikroTik|микротик|NW', 'D-Link|длинк,dlink|NW', 'Zyxel|зиксель|NW', 'Tenda|тенда|NW', 'Mercusys|меркусис|NW',
+    'Epson|эпсон|PR PJ', 'HP|хп,эйчпи|NB PR MN', 'Dell|делл|NB MN', 'Lenovo|леново|NB TB MN', 'Asus|асус|NB PC MN NW', 'Acer|асер,эйсер|NB MN', 'MSI|мси|NB PC MN', 'Gigabyte|гигабайт|PC NB MN', 'Intel|интел|PC', 'AMD|амд|PC', 'Nvidia|нвидиа,geforce|PC',
+    'Kingston|кингстон|PC', 'SanDisk|сандиск|MN', 'Western Digital|wd|PC', 'Seagate|сигейт|PC', 'Logitech|логитек|MN', 'Razer|рейзер|MN NB', 'A4Tech|a4tech,bloody|MN', 'BenQ|бенк|MN PJ', 'ViewSonic|вьюсоник|MN PJ', 'AOC|аос|MN', 'Microsoft|майкрософт|GM NB', 'Nintendo|нинтендо|GM',
+    'Xerox|ксерокс|PR', 'Kyocera|киосера|PR', 'Pantum|пантум|PR', 'Ricoh|рико|PR',
+    /* автомобили */
+    'Toyota|тойота|CAR SUV PARTS', 'Lexus|лексус|CAR SUV PARTS', 'Hyundai|хендай,хундай,хюндай,хёндай|CAR SUV PARTS', 'Kia|киа|CAR SUV PARTS', 'Nissan|ниссан|CAR SUV PARTS', 'Honda|хонда|CAR SUV MOTO', 'Mazda|мазда|CAR SUV PARTS', 'Mitsubishi|мицубиси,митсубиси|CAR SUV CL', 'Subaru|субару|CAR SUV', 'Suzuki|сузуки|CAR SUV MOTO', 'Infiniti|инфинити|CAR SUV',
+    'Mercedes-Benz|мерседес,мерс,mercedes|CAR SUV TRK PARTS', 'BMW|бмв|CAR SUV MOTO PARTS', 'Audi|ауди|CAR SUV', 'Volkswagen|фольксваген,vw|CAR SUV', 'Opel|опель|CAR PARTS', 'Skoda|шкода|CAR SUV', 'Porsche|порше|CAR SUV', 'Volvo|вольво|CAR SUV TRK', 'Ford|форд|CAR SUV TRK',
+    'Chevrolet|шевроле|CAR SUV PARTS', 'Cadillac|кадиллак|CAR SUV', 'Jeep|джип|SUV', 'Dodge|додж|CAR SUV', 'Tesla|тесла|EV CAR', 'Land Rover|ленд ровер,лэнд ровер|SUV', 'Range Rover|рендж ровер|SUV', 'Jaguar|ягуар|CAR SUV', 'Renault|рено|CAR SUV', 'Peugeot|пежо|CAR', 'Citroen|ситроен|CAR', 'Fiat|фиат|CAR',
+    'Lada|лада,ваз|CAR PARTS', 'UAZ|уаз|SUV', 'Chery|чери|CAR SUV', 'Geely|джили|CAR SUV', 'Haval|хавал,хавейл|SUV', 'BYD|бид|EV CAR SUV', 'Changan|чанган|CAR SUV', 'JAC|джак|CAR TRK', 'Great Wall|грейт волл|SUV', 'Hongqi|хунци|CAR SUV', 'Zeekr|зикр|EV', 'Li Auto|lixiang,лисян|EV SUV', 'Exeed|эксид|SUV', 'Jetour|джетур|SUV',
+    'Daewoo|дэу|CAR', 'Ravon|равон|CAR', 'Genesis|генезис|CAR SUV', 'Bentley|бентли|CAR SUV', 'Rolls-Royce|роллс ройс|CAR', 'Maserati|мазерати|CAR', 'Ferrari|феррари|CAR', 'Lamborghini|ламборгини|CAR',
+    'Isuzu|исузу|TRK SUV', 'KAMAZ|камаз|TRK', 'MAZ|маз|TRK', 'MAN|ман|TRK', 'Scania|скания|TRK', 'DAF|даф|TRK', 'Howo|хово|TRK', 'Shacman|шакман|TRK', 'Hino|хино|TRK', 'Iveco|ивеко|TRK', 'FAW|фав|TRK CAR', 'Dongfeng|донгфенг|TRK', 'Foton|фотон|TRK', 'Yutong|ютонг|TRK',
+    'Kawasaki|кавасаки|MOTO', 'Harley-Davidson|харлей,harley|MOTO', 'Ducati|дукати|MOTO', 'KTM|ктм|MOTO',
+    'Caterpillar|катерпиллер,cat|SPT', 'Komatsu|комацу|SPT', 'JCB|джисиби|SPT', 'Hitachi|хитачи|SPT CL', 'XCMG|иксисиэмджи|SPT', 'Sany|сани|SPT', 'Zoomlion|зумлион|SPT', 'John Deere|джон дир|AGR', 'MTZ|мтз,беларус|AGR',
+    /* шины, масла, аккумуляторы, запчасти */
+    'Michelin|мишлен|TIRE', 'Bridgestone|бриджстоун|TIRE', 'Continental|континенталь|TIRE', 'Goodyear|гудиер,гудьир|TIRE', 'Pirelli|пирелли|TIRE', 'Yokohama|йокогама|TIRE', 'Hankook|ханкук|TIRE', 'Kumho|кумхо|TIRE', 'Nokian|нокиан|TIRE', 'Dunlop|данлоп|TIRE SEQ', 'Toyo|тойо|TIRE', 'Nexen|нексен|TIRE', 'Triangle|триангл|TIRE', 'Kama|кама|TIRE', 'Cordiant|кордиант|TIRE', 'Sailun|сайлун|TIRE', 'Linglong|линглонг|TIRE', 'Lassa|ласса|TIRE', 'Petlas|петлас|TIRE',
+    'Castrol|кастрол|OIL', 'Mobil|мобил|OIL', 'Shell|шелл|OIL', 'Total|тотал|OIL ETOOL', 'Motul|мотюль|OIL', 'Liqui Moly|ликви моли|OIL', 'Lukoil|лукойл|OIL', 'ZIC|зик|OIL', 'Mannol|маннол|OIL', 'Elf|эльф|OIL', 'Valvoline|валволин|OIL', 'Petronas|петронас|OIL',
+    'Varta|варта|BAT', 'Mutlu|мутлу|BAT', 'Inci Aku|inci,инджи|BAT', 'Exide|эксайд|BAT', 'Topla|топла|BAT',
+    'Denso|денсо|PARTS', 'NGK|нжк|PARTS', 'Brembo|брембо|PARTS', 'Mann-Filter|mann,манн|PARTS', 'KYB|каяба|PARTS', 'Sachs|сакс|PARTS', 'Hella|хелла|PARTS', 'Valeo|валео|PARTS', 'Osram|осрам|PARTS',
+    /* спорт */
+    'Nike|найк|SNK SCW SCL', 'Adidas|адидас|SNK SCW SCL', 'Puma|пума|SNK SCW SCL', 'Reebok|рибок|SNK SCW', 'New Balance|нью баланс|SNK', 'Asics|асикс|SNK', 'Under Armour|андер армор|SCW SNK', 'Fila|фила|SNK SCW', 'Skechers|скечерс|SNK', 'Converse|конверс|SNK', 'Vans|ванс|SNK', 'Jordan|джордан|SNK', 'Mizuno|мизуно|SNK SEQ',
+    'Salomon|саломон|SNK SOUT', 'Columbia|коламбия|SCW SOUT', 'The North Face|north face,норт фейс|SCW SOUT', 'Demix|демикс|SCW SNK', 'Kappa|каппа|SCW', 'Umbro|умбро|SCW SEQ', 'Joma|джома|SCW SNK', 'Speedo|спидо|SWIM', 'Arena|arena|SWIM',
+    'Wilson|вилсон,уилсон|SEQ', 'Head|хэд|SEQ', 'Babolat|баболат|SEQ', 'Yonex|йонекс|SEQ', 'Tecnifibre|technifibre,techno fibre,техно файбр,технифайбр|SEQ', 'Slazenger|слазенджер|SEQ', 'Stiga|стига|SEQ', 'Donic|доник|SEQ', 'Mikasa|микаса|SEQ', 'Molten|молтен|SEQ', 'Spalding|сполдинг|SEQ', 'Torneo|торнео|SEQ', 'Kettler|кеттлер|SEQ',
+    'Everlast|эверласт|SFI', 'Venum|венум|SFI', 'Hayabusa|хаябуса|SFI', 'Twins|твинс|SFI', 'Green Hill|грин хилл|SFI',
+    'Giant|джайнт|BIKE', 'Trek|trek|BIKE', 'Merida|мерида|BIKE', 'Stels|стелс|BIKE', 'Forward|форвард|BIKE', 'Scott|скотт|BIKE', 'Specialized|спешелайзд|BIKE', 'Cube|cube|BIKE', 'Kugoo|куго|BIKE', 'Ninebot|найнбот|BIKE', 'Segway|сегвей|BIKE',
+    'Optimum Nutrition|оптимум нутришн|SNUT', 'MyProtein|майпротеин|SNUT', 'BSN|бсн|SNUT', 'Maxler|макслер|SNUT', 'Ultimate Nutrition|ультимейт нутришн|SNUT', 'Dymatize|диматайз|SNUT',
+    'Shimano|шимано|SOUT BIKE', 'Daiwa|дайва|SOUT', 'Rapala|рапала|SOUT', 'Salmo|сальмо|SOUT', 'Decathlon|декатлон,quechua|SOUT SCL', 'Tramp|трамп|SOUT', 'Coleman|колеман|SOUT',
+    /* парфюмерия и косметика */
+    'Chanel|шанель|PFW PFM MAKE', 'Dior|диор|PFW PFM MAKE', 'Gucci|гуччи|PFW PFM', 'Versace|версаче|PFW PFM', 'Armani|армани|PFW PFM', 'Yves Saint Laurent|ysl,ив сен лоран|PFW PFM MAKE', 'Lancome|ланком|PFW SKIN MAKE', 'Givenchy|живанши|PFW PFM', 'Guerlain|герлен|PFW MAKE', 'Hermes|гермес|PFW PFM', 'Tom Ford|том форд|PFW PFM',
+    'Paco Rabanne|пако рабан|PFM PFW', 'Carolina Herrera|каролина эррера|PFW PFM', 'Dolce Gabbana|дольче габбана|PFW PFM', 'Hugo Boss|boss,хьюго босс|PFM PFW', 'Calvin Klein|кельвин кляйн|PFM PFW', 'Burberry|барбери,бёрберри|PFW PFM', 'Bvlgari|bulgari,булгари|PFW PFM', 'Montblanc|монблан|PFM', 'Creed|крид|PFM PFW', 'Kilian|килиан|PFW PFM', 'Jo Malone|джо малон|PFW',
+    'Lattafa|латтафа|ARB', 'Rasasi|расаси|ARB', 'Ajmal|аджмал|ARB', 'Al Haramain|аль харамейн|ARB', 'Swiss Arabian|свисс арабиан|ARB', 'Afnan|афнан|ARB', 'Armaf|армаф|ARB',
+    'Avon|эйвон|PFW MAKE SKIN', 'Oriflame|орифлейм|MAKE SKIN PFW', 'Faberlic|фаберлик|MAKE SKIN PFW', 'Mary Kay|мэри кэй|MAKE SKIN', 'L’Oreal|loreal,лореаль|MAKE HAIR SKIN', 'Maybelline|мейбелин,мейбеллин|MAKE', 'NYX|никс|MAKE', 'Max Factor|макс фактор|MAKE', 'Revlon|ревлон|MAKE', 'Rimmel|риммель|MAKE', 'Essence|эссенс|MAKE', 'Catrice|катрис|MAKE', 'Golden Rose|голден роуз|MAKE NAIL', 'Flormar|флормар|MAKE', 'Farmasi|фармаси|MAKE SKIN',
+    'Estee Lauder|эсте лаудер|SKIN MAKE PFW', 'Clinique|clinique|SKIN MAKE', 'Shiseido|шисейдо|SKIN MAKE', 'Nivea|нивея|SKIN MEN', 'Garnier|гарньер|SKIN HAIR', 'Dove|dove|SKIN HAIR', 'Vichy|виши|SKIN', 'La Roche-Posay|ля рош позе,la roche|SKIN', 'CeraVe|цераве|SKIN', 'Bioderma|биодерма|SKIN', 'The Ordinary|ordinary,ординари|SKIN', 'Neutrogena|нитроджина|SKIN', 'Eveline|эвелин|SKIN MAKE', 'Librederm|либридерм|SKIN', 'Natura Siberica|натура сиберика|SKIN HAIR',
+    'Head & Shoulders|head shoulders,хед энд шолдерс|HAIR', 'Pantene|пантин|HAIR', 'Schwarzkopf|шварцкопф|HAIR PRO', 'Wella|велла|HAIR PRO', 'Kerastase|керастаз|HAIR PRO', 'Estel|эстель|HAIR PRO', 'Kapous|капус|HAIR PRO', 'Londa|лонда|HAIR PRO', 'Syoss|сьёсс,сьосс|HAIR', 'Elseve|эльсев|HAIR', 'Matrix|матрикс|HAIR PRO', 'Redken|редкен|HAIR PRO', 'Olaplex|олаплекс|HAIR PRO',
+    'Gillette|джилет,жиллетт|MEN', 'Old Spice|олд спайс|MEN', 'Axe|axe|MEN', 'Rexona|рексона|SKIN MEN',
+    'Missha|мисша|KOR', 'Innisfree|иннисфри|KOR', 'Cosrx|косрикс|KOR', 'Laneige|ланеж|KOR', 'Etude|etude|KOR', 'Tony Moly|тони моли|KOR', 'Holika Holika|холика|KOR', 'The Saem|saem,саем|KOR', 'Some By Mi|сам бай ми|KOR', 'Sulwhasoo|сульвасу|KOR', 'Dr. Jart|jart,джарт|KOR', 'Mizon|мизон|KOR',
+    'OPI|опи|NAIL', 'CND|shellac,шеллак|NAIL', 'Kodi|коди|NAIL', 'TNL|тнл|NAIL', 'Essie|эсси|NAIL',
+    /* инструмент, сад, часы, детям */
+    'Makita|макита|ETOOL', 'DeWalt|девольт|ETOOL', 'Hilti|хилти|ETOOL', 'Metabo|метабо|ETOOL', 'Stanley|стэнли|HTOOL', 'Black+Decker|black decker,блэк декер|ETOOL', 'Milwaukee|милуоки|ETOOL', 'Ingco|ингко|ETOOL HTOOL', 'Interskol|интерскол|ETOOL', 'Zubr|зубр|ETOOL HTOOL', 'Stihl|штиль|GARD', 'Husqvarna|хускварна|GARD', 'Gardena|гардена|GARD',
+    'Casio|касио|WCH MUS', 'Rolex|ролекс|WCH', 'Tissot|тиссо|WCH', 'Seiko|сейко|WCH', 'Orient|ориент|WCH', 'Citizen|ситизен|WCH', 'Swatch|свотч|WCH', 'Fossil|фоссил|WCH',
+    'Huggies|хаггис|BABY', 'Pampers|pampers|BABY'
+  ];
   var STOP = /^(прода[а-я]*|нов[а-я]{2,3}|хорош[а-я]*|отличн[а-я]*|срочн[а-я]*|недорог[а-я]*|дешев[а-я]*|цена|цены|состояни[а-я]*|очень|есть|для|или|под|при|над|без|как|что|это|все|мой|моя|мои|на|в|из|от|по|к|с|и)$/;
   /* слова намерения: сами по себе полку не называют («куплю»), но вместе с товаром уточняют её («куплю квартиру») */
   var INTENT = /^(купл[а-я]*|сда[юмё][а-я]*|сниму|ищу|ищем|требу[а-я]*|нуж[а-я]{1,3}|отдам|обменя[а-я]*|обмен)$/;
@@ -694,7 +764,7 @@
   }
   function begins(q, p) { return q.length >= 3 && p.indexOf(q) === 0; }   /* слово ещё печатают */
   function near(a, b) {   /* одна опечатка: лишняя, пропущенная или не та буква */
-    if (Math.abs(a.length - b.length) > 1 || a.length < 5) { return false; } var i = 0, j = 0, d = 0;
+    if (Math.abs(a.length - b.length) > 1 || a.length < 7) { return false; }   /* короткие слова не правим: «жилет» — не «билет» */ var i = 0, j = 0, d = 0;
     while (i < a.length && j < b.length) { if (a.charAt(i) === b.charAt(j)) { i += 1; j += 1; } else { d += 1; if (d > 1) { return false; } if (a.length > b.length) { i += 1; } else if (a.length < b.length) { j += 1; } else { i += 1; j += 1; } } }
     return d + (a.length - i) + (b.length - j) <= 1;
   }
@@ -703,12 +773,31 @@
   function voc() { if (!VOC) { var s = {}; ROWS.forEach(function (r) { r.ph.forEach(function (p) { p.w.forEach(function (w) { s[w] = 1; }); }); }); VOC = Object.keys(s); } return VOC; }
   /* опечатка в слове, которого словарь не знает: «холадильник» → «холодильник» */
   function fix(q, open) { var v = voc(), i; for (i = 0; i < v.length; i += 1) { if (same(q, v[i]) || (open && begins(q, v[i]))) { return q; } } for (i = 0; i < v.length; i += 1) { if (near(q, v[i])) { return v[i]; } } return q; }
-  function query(text) { var raw = toks(text), open = !/\s$/.test(String(text)); return { open: open, w: raw.map(function (w, i) { return fix(w, open && i === raw.length - 1); }) }; }
+  var BR = BRAW.map(function (r) { var p = r.split('|'), al = [p[0]].concat(p[1] ? p[1].split(',') : []).map(function (a) { return toks(a); }).filter(function (a) { return a.length; }); return { n: p[0], al: al, sh: p[2].split(' ').map(function (c) { var k = SH[c].split('|'); return { g: k[0], c: k[1], u: k[2] }; }) }; });
+  /* слово марки: точно как в списке; русское написание от 5 букв — и в падеже («тойоту») */
+  function bw(q, a, loose) { return q === a || (loose && a.length >= 5 && /[а-я]/.test(a) && same(q, a)); }
+  /* марки в запросе: сначала точные и длинные написания, чтобы «нокиан» не стал «нокиа» */
+  function brands(raw) {
+    var used = [], found = [];
+    [false, true].forEach(function (loose) { BR.forEach(function (b) { if (found.indexOf(b) >= 0) { return; } b.al.slice().sort(function (x, y) { return y.length - x.length; }).some(function (al) {
+      for (var i = 0; i + al.length <= raw.length; i += 1) { var okk = true; for (var j = 0; j < al.length; j += 1) { if (used[i + j] || !bw(raw[i + j], al[j], loose)) { okk = false; break; } } if (okk) { for (j = 0; j < al.length; j += 1) { used[i + j] = true; } found.push(b); return true; } }
+      return false; }); }); });
+    return { list: found, rest: raw.filter(function (w, i) { return !used[i]; }) };
+  }
+  function query(text) {
+    var all = toks(text), open = !/\s$/.test(String(text)), B = brands(all), raw = B.rest, lastIsBrand = all.length > 0 && raw[raw.length - 1] !== all[all.length - 1];
+    if (lastIsBrand) { open = false; }
+    return { open: open, brands: B.list, w: raw.map(function (w, i) { return fix(w, open && i === raw.length - 1); }) };
+  }
   function hitw(w, p, last) { return p.w.some(function (x) { return same(w, x) || (last && begins(w, x)); }); }
   /* Полки по словам. Чем больше слов совпало, тем выше полка; в списке остаются только полки с наибольшим числом совпавших слов.
      Первое слово — обычно сам товар («сумка для тенниса», «чехол для айфона»), поэтому оно весит больше. */
   function find(text, max) {
-    var Q = query(text), q = Q.w, main = q.filter(function (w) { return !INTENT.test(w); }); if (!main.length) { return { list: [], words: 0 }; }
+    var Q = query(text), q = Q.w, main = q.filter(function (w) { return !INTENT.test(w); }), bsh = [];
+    Q.brands.forEach(function (b) { b.sh.forEach(function (x) { if (!bsh.some(function (y) { return y.g === x.g && y.c === x.c && y.u === x.u; })) { bsh.push(x); } }); });
+    /* только марка, без названия товара: полки, где эта марка бывает, — на выбор */
+    var onlyBrand = function () { var l = bsh.slice(0, max || 4).map(function (x, i) { return { g: x.g, c: x.c, u: x.u, hit: 1, s: 20 - i }; }); return { list: l, words: q.length + Q.brands.length, hit: 1, sure: l.length === 1, brand: Q.brands[0].n }; };
+    if (!main.length) { return bsh.length ? onlyBrand() : { list: [], words: 0 }; }
     var out = [];
     ROWS.forEach(function (r) {
       var best = -1, hit = 0, name = toks(r.u).concat(toks(r.c));
@@ -723,7 +812,9 @@
       main.forEach(function (w) { if (name.some(function (x) { return same(w, x); })) { best += 2; } });
       out.push({ g: r.g, c: r.c, u: r.u, hit: hit, s: best });
     });
-    if (!out.length) { return { list: [], words: q.length }; }
+    if (!out.length) { return bsh.length ? onlyBrand() : { list: [], words: q.length }; }
+    /* товар назван — марка только подтверждает полку, где она бывает */
+    out.forEach(function (x) { if (bsh.some(function (y) { return y.g === x.g && y.c === x.c && y.u === x.u; })) { x.s += 8; } });
     var top = Math.max.apply(null, out.map(function (x) { return x.hit; }));
     out = out.filter(function (x) { return x.hit === top; }).sort(function (a, b) { return b.s - a.s; });
     out = out.filter(function (x) { return x.s >= out[0].s - 12; });
@@ -731,15 +822,20 @@
   }
   /* Готовые грамотные фразы для автодополнения: все слова запроса должны быть во фразе */
   function complete(text, max) {
-    var Q = query(text), q = Q.w, t = norm(text).trim(); if (!q.length || t.length < 2) { return []; }
-    var seen = {}, res = [];
-    ROWS.forEach(function (r) { r.ph.forEach(function (p) {
-      if (seen[p.t] || norm(p.t) === t) { return; }
-      if (q.every(function (w, i) { return hitw(w, p, Q.open && i === q.length - 1); })) { seen[p.t] = 1; res.push({ t: p.t, f: same(q[0], p.w[0]) || begins(q[0], p.w[0]) ? 0 : 1 }); }
-    }); });
-    res.sort(function (a, b) { return a.f - b.f || a.t.length - b.t.length; });
-    return res.slice(0, max || 5).map(function (x) { return x.t; });
+    var t = norm(text).trim(), all = toks(text), open = !/\s$/.test(String(text)), res = [], seen = {}; if (!all.length || t.length < 2) { return []; }
+    var push = function (v, f) { if (!seen[v] && norm(v) !== t) { seen[v] = 1; res.push({ t: v, f: f }); } };
+    /* марку дописываем так, как она пишется: «сам» → Samsung */
+    var last = all[all.length - 1], head = all.slice(0, -1).join(' ');
+    var hs = head ? find(head + ' ', 8).list : null;   /* марку предлагаем только к товару, который она выпускает */
+    if (open && last.length >= 3 && !brands([last]).list.length) { BR.forEach(function (b) { if ((!hs || hs.some(function (x) { return b.sh.some(function (y) { return y.g === x.g && y.c === x.c && y.u === x.u; }); })) && b.al.some(function (al) { return al.length === 1 && al[0].indexOf(last) === 0 && al[0] !== last; })) { push((head ? head + ' ' : '') + b.n, 2); } }); }
+    var Q = query(text), q = Q.w, tail = Q.brands.map(function (b) { return ' ' + b.n; }).join('');
+    if (q.length) { ROWS.forEach(function (r) { r.ph.forEach(function (p) {
+      if (q.every(function (w, i) { return hitw(w, p, Q.open && i === q.length - 1); })) { push(p.t + tail, same(q[0], p.w[0]) || begins(q[0], p.w[0]) ? 0 : 1); }
+    }); }); }
+    res.sort(function (x, y) { return x.f - y.f || x.t.length - y.t.length; });
+    var br = res.filter(function (x) { return x.f === 2; }).slice(0, 2), ph = res.filter(function (x) { return x.f < 2; }), n = max || 5;
+    return ph.slice(0, Math.max(n - br.length, 0)).concat(br).slice(0, n).map(function (x) { return x.t; });
   }
-  var api = { rows: function () { return ROWS; }, find: find, complete: complete };
+  var api = { rows: function () { return ROWS; }, brands: function () { return BR; }, find: find, complete: complete };
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; } else { root.APP_SHELFWORDS = api; }
 }(typeof window !== 'undefined' ? window : this));
