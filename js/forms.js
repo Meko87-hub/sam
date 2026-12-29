@@ -57,7 +57,19 @@
     'Fiat': ['Albea', 'Doblo', 'Punto', 'Linea', '500', 'Ducato'],
     'Citroen': ['C3', 'C4', 'C5', 'C-Elysee', 'Berlingo'],
     'Bentley': ['Continental', 'Bentayga', 'Flying Spur'],
-    'Москвич': ['412', '2140', '2141', '3']
+    'Москвич': ['412', '2140', '2141', '3'],
+    /* Германия, Италия, Британия, Франция, Швеция, Чехия, Испания */
+    'Mini': ['Cooper', 'Countryman', 'Clubman'], 'Smart': ['Fortwo', 'Forfour', '#1'], 'Alfa Romeo': ['Giulia', 'Stelvio', '159', 'Giulietta'], 'Ferrari': ['488', 'F8', 'Roma', 'Portofino', 'SF90', 'Purosangue'], 'Lamborghini': ['Urus', 'Huracan', 'Aventador'], 'Maserati': ['Ghibli', 'Levante', 'Quattroporte', 'Grecale'],
+    'Rolls-Royce': ['Ghost', 'Phantom', 'Cullinan', 'Wraith'], 'Aston Martin': ['DB11', 'DBX', 'Vantage'], 'McLaren': [], 'Seat': ['Leon', 'Ibiza', 'Ateca'], 'Saab': ['9-3', '9-5'], 'Dacia': ['Logan', 'Duster', 'Sandero'],
+    /* США */
+    'GMC': ['Yukon', 'Sierra', 'Terrain', 'Acadia'], 'Lincoln': ['Navigator', 'Aviator', 'MKZ', 'Continental'], 'Chrysler': ['300C', 'Pacifica', 'Voyager'], 'Buick': ['Enclave', 'Encore', 'Regal', 'LaCrosse'], 'Hummer': ['H2', 'H3', 'EV'], 'Pontiac': ['Vibe', 'G6'], 'Acura': ['MDX', 'RDX', 'TLX', 'ILX'], 'Ram': ['1500', '2500'],
+    /* Япония и Южная Корея */
+    'Daihatsu': ['Terios', 'Mira', 'Move'], 'Datsun': ['on-DO', 'mi-DO'], 'Scion': ['tC', 'xB'], 'SsangYong': ['Actyon', 'Kyron', 'Rexton', 'Korando', 'Tivoli', 'Musso'], 'Renault Samsung': ['SM3', 'SM5', 'SM6', 'QM5', 'QM6'],
+    /* Китай */
+    'Tank': ['300', '400', '500', '700'], 'Omoda': ['C5', 'S5'], 'Jaecoo': ['J7', 'J8'], 'Kaiyi': ['E5', 'X3', 'X7'], 'GAC': ['GS3', 'GS4', 'GS8', 'GN8', 'Empow'], 'BAIC': ['X35', 'X55', 'X7', 'BJ40', 'U5'], 'Dongfeng': ['AX7', '580', 'Shine', 'Aeolus'], 'FAW': ['Bestune T77', 'Bestune B70', 'Besturn X80', 'V5'], 'Lifan': ['Solano', 'X50', 'X60', 'X70', 'Smily'], 'MG': ['ZS', 'HS', '5', '6', 'RX5'], 'Lynk & Co': ['01', '03', '05', '09'],
+    'Voyah': ['Free', 'Dream', 'Passion'], 'Nio': ['ES6', 'ES8', 'ET5', 'ET7'], 'Xpeng': ['P7', 'G6', 'G9'], 'Avatr': ['11', '12'], 'Aito': ['M5', 'M7', 'M9'], 'Denza': ['D9', 'N7'], 'Leapmotor': ['C01', 'C11', 'T03'], 'Wuling': ['Hongguang Mini', 'Almaz'], 'Xiaomi': ['SU7'], 'Haima': ['M3', 'S5', '7'], 'Zotye': ['T600', 'Z300'], 'Brilliance': ['V5', 'H530'], 'Roewe': ['RX5', 'i5'],
+    /* СНГ */
+    'ЗАЗ': ['968 Запорожец', 'Таврия', 'Sens', 'Chance'], 'Иж': ['2125', '2126 Ода', '2717']
   };
   /* Марки и модели для остальных полок продажи: ключ — название полки. Модели есть не у всех: тогда модель пишут сами. */
   var MAKES = {

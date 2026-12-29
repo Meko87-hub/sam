@@ -178,9 +178,9 @@
     st.read = null;
     /* марка: ходовые марки этой полки — касанием; другую дописываем по первым буквам, всегда в правильном написании */
     var W = window.APP_SHELFWORDS;
-    if (q.k === 'Марка' && (q.t === 'text' || q.t === 'pick') && W && !/модел/i.test(q.q) && st.topic && st.comm && st.sub) {
+    if ((q.k === 'Марка' || q.brand) && (q.t === 'text' || q.t === 'pick') && W && !/модел/i.test(q.q) && st.topic && st.comm && st.sub) {
       /* сначала марки, которые уже были в вопросе этой полки, затем остальные из словаря */
-      var known = (q.t === 'pick' && q.o ? q.o.slice() : []), low = function (x) { return String(x).toLowerCase(); }; W.brandsOn(st.topic.id, st.comm.n, st.sub.n).forEach(function (n) { if (known.indexOf(n) < 0) { known.push(n); } });
+      var known = (q.t === 'pick' && q.o ? q.o.slice() : []), low = function (x) { return String(x).toLowerCase(); }; if (!q.brand) { W.brandsOn(st.topic.id, st.comm.n, st.sub.n).forEach(function (n) { if (known.indexOf(n) < 0) { known.push(n); } }); }   /* q.brand — вопрос о марке машины: свой список */
       var canon = function (v) { var ex = W.brandExact(v), hit = known.filter(function (n) { return low(n) === low(v) || n === ex; })[0]; return hit || ex || v; };
       var pre = cur || W.brandName(st.hint || '') || '';
       if (pre && !st.ans[q.k] && known.indexOf(pre) < 0 && !cur) { pre = ''; }   /* марка из подсказки годится, только если она бывает на этой полке */
