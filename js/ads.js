@@ -178,9 +178,10 @@
     st.read = null;
     /* марка: ходовые марки этой полки — касанием; другую дописываем по первым буквам, всегда в правильном написании */
     var W = window.APP_SHELFWORDS;
-    if (q.k === 'Марка' && (q.t === 'text' || q.t === 'pick') && W && !/модел/i.test(q.q) && st.topic && st.comm && st.sub && !qs().some(function (x) { return x.dep === 'Марка'; })) {
+    if (q.k === 'Марка' && (q.t === 'text' || q.t === 'pick') && W && !/модел/i.test(q.q) && st.topic && st.comm && st.sub) {
       /* сначала марки, которые уже были в вопросе этой полки, затем остальные из словаря */
-      var known = (q.t === 'pick' && q.o ? q.o.slice() : []); W.brandsOn(st.topic.id, st.comm.n, st.sub.n).forEach(function (n) { if (known.indexOf(n) < 0) { known.push(n); } });
+      var known = (q.t === 'pick' && q.o ? q.o.slice() : []), low = function (x) { return String(x).toLowerCase(); }; W.brandsOn(st.topic.id, st.comm.n, st.sub.n).forEach(function (n) { if (known.indexOf(n) < 0) { known.push(n); } });
+      var canon = function (v) { var ex = W.brandExact(v), hit = known.filter(function (n) { return low(n) === low(v) || n === ex; })[0]; return hit || ex || v; };
       var pre = cur || W.brandName(st.hint || '') || '';
       if (pre && !st.ans[q.k] && known.indexOf(pre) < 0 && !cur) { pre = ''; }   /* марка из подсказки годится, только если она бывает на этой полке */
       var bx = el('div', 'po-opts tight'); bx.id = 'poBrands';
@@ -188,15 +189,15 @@
       if (known.length) { A.appendChild(bx); A.appendChild(el('p', 'po-lab', 'Другая марка')); }
       var bi = input(known.length ? 'Начните писать: приложение допишет' : (q.ph || 'Например: Samsung'), pre && known.slice(0, 12).indexOf(pre) < 0 ? pre : ''); A.appendChild(bi);
       var bs = el('div', 'po-ac'); bs.id = 'poBrandAc'; A.appendChild(bs);
-      bi.addEventListener('input', function () { bs.textContent = ''; W.brandLike(bi.value, 6).forEach(function (n) { var c = el('button', 'po-ac-b', n); c.type = 'button'; c.addEventListener('click', function () { done(n); }); bs.appendChild(c); }); });
+      bi.addEventListener('input', function () { bs.textContent = ''; var tv = low(bi.value.trim()), like = W.brandLike(bi.value, 10), sg = tv.length < 2 ? [] : known.filter(function (n) { return low(n).indexOf(tv) === 0 || like.indexOf(n) >= 0; }); like.forEach(function (n) { if (sg.indexOf(n) < 0) { sg.push(n); } }); sg.slice(0, 6).forEach(function (n) { var c = el('button', 'po-ac-b', n); c.type = 'button'; c.addEventListener('click', function () { done(n); }); bs.appendChild(c); }); });
       foot(true, true, 'Дальше');
-      st.read = function () { var v = bi.value.trim(); if (!v && pre && known.slice(0, 12).indexOf(pre) >= 0) { v = pre; } answer(q.k, W.brandExact(v) || v); return true; };
+      st.read = function () { var v = bi.value.trim(); if (!v && pre && known.slice(0, 12).indexOf(pre) >= 0) { v = pre; } answer(q.k, v ? canon(v) : v); return true; };
       if (!known.length) { window.setTimeout(function () { bi.focus(); }, 60); }
       return;
     }
     if (q.t === 'pick') {
       var list = q.dep ? (q.map[st.ans[q.dep]] || null) : q.o;
-      if (!list) { typed('Напишите: ' + q.k.toLowerCase()); return; }
+      if (!list || !list.length) { typed('Напишите: ' + q.k.toLowerCase()); return; }
       A.className = 'po-opts'; foot(true, false);
       list.forEach(function (o) { A.appendChild(opt(o, cur === o, function () { done(o); })); });
       if (q.other) { A.appendChild(opt('Другое', !!cur && list.indexOf(cur) < 0, function () { A.textContent = ''; A.className = ''; typed('Напишите свой вариант'); }, 'other')); }

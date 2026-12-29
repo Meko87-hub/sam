@@ -3937,3 +3937,6 @@ html, body { touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; text-siz
 .cm-brand i { font-style: normal; font-weight: 500; font-size: 12.5px; color: #94A3B8; } .cm-brand.on { border-color: rgba(125,211,252,0.8); background: rgba(56,189,248,0.18); color: #F0F9FF; } .cm-brand.on i { color: #BAE6FD; }
 .cm-adlist { display: contents; }
 #poA > .po-ac { margin-top: 8px; }
+.cm-filters { display: flex; flex-direction: column; } .cm-filters:empty { display: none; }
+.cm-brand.deal { border-color: rgba(251,191,36,0.4); } .cm-brand.deal.on { border-color: rgba(251,191,36,0.85); background: rgba(251,191,36,0.16); color: #FEF3C7; } .cm-brand.deal.on i { color: #FDE68A; }
+#cmModels .cm-brand { min-height: 36px; font-size: 13.5px; font-weight: 500; }

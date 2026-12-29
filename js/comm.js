@@ -337,19 +337,28 @@
       var lgBox = el('div', 'lg-list'), lgAll = mineAds, lgFill = function () { lgBox.textContent = ''; var l = LGS.filter(lgAll, lgMode); l.forEach(function (p) { lgBox.appendChild(adRow(p)); }); if (!l.length && lgAll.length) { lgBox.appendChild(el('p', 'lg-none', 'По этим условиям ничего нет. Уберите одно из условий.')); } };
       if (lgAll.length || LGS.active(lgMode)) { list.appendChild(LGS.bar(lgFill, lgMode)); } list.appendChild(lgBox); lgFill();
     } else {
-      /* марки на полке: одно касание оставляет объявления одной марки. Марку берём из ответа «Марка», а у старых объявлений — из названия. */
-      var SW = window.APP_SHELFWORDS, bOf = function (p) { var f = (p.facts || []).filter(function (x) { return x && x[0] === 'Марка' && x[1]; })[0], v = f ? String(f[1]) : ''; return SW ? (SW.brandExact(v) || v || SW.brandName(p.title || '')) : v; };
-      var cnt = {}, names = []; mineAds.forEach(function (p) { var b = bOf(p); if (b) { if (!cnt[b]) { cnt[b] = 0; names.push(b); } cnt[b] += 1; } });
-      names.sort(function (a, b) { return cnt[b] - cnt[a] || (a < b ? -1 : 1); });
-      var adBox = el('div', 'cm-adlist'), fillAds = function () { adBox.textContent = ''; mineAds.filter(function (p) { return !brandOn || bOf(p) === brandOn; }).forEach(function (p) { adBox.appendChild(adRow(p)); }); };
-      var bkey = grp.id + '|' + com.n + '|' + (sb ? sb.n : ''); if (bkey !== brandKey) { brandKey = bkey; brandOn = ''; }
-      if (brandOn && !cnt[brandOn]) { brandOn = ''; }
-      if (names.length >= 2) {
-        var bar = el('div', 'cm-brands'); bar.id = 'cmBrands'; bar.setAttribute('aria-label', 'Марка');
-        var chip = function (label, val, n) { var c = el('button', 'cm-brand' + (brandOn === val ? ' on' : '')); c.type = 'button'; c.appendChild(document.createTextNode(label)); if (n) { c.appendChild(el('i', '', String(n))); } c.addEventListener('click', function () { brandOn = val; Array.prototype.forEach.call(bar.children, function (x) { x.classList.toggle('on', x === c); }); fillAds(); }); bar.appendChild(c); };
-        chip('Все марки', '', 0); names.slice(0, 12).forEach(function (n) { chip(n, n, cnt[n]); }); list.appendChild(bar);
-      } else { brandOn = ''; }
-      list.appendChild(adBox); fillAds();
+      /* Отбор на полке одним касанием: марка, затем её модели; у транспорта ещё «Обмен» и «Рассрочка или кредит».
+         Марку берём из ответа «Марка», а у старых объявлений — из названия. */
+      var SW = window.APP_SHELFWORDS, fact = function (p, k) { var f = (p.facts || []).filter(function (x) { return x && x[0] === k && x[1]; })[0]; return f ? String(f[1]) : ''; };
+      var bOf = function (p) { var v = fact(p, 'Марка'); return SW ? (SW.brandExact(v) || v || SW.brandName(p.title || '')) : v; };
+      var swapOf = function (p) { var v = fact(p, 'Обмен'); return (!!v && v !== 'Без обмена') || fact(p, 'Торг') === 'Обмен возможен'; }, loanOf = function (p) { var v = fact(p, 'Кредит'); return !!v && v !== 'Только полная оплата'; };
+      var tally = function (rows, of) { var c = {}, n = []; rows.forEach(function (p) { var b = of(p); if (b) { if (!c[b]) { c[b] = 0; n.push(b); } c[b] += 1; } }); n.sort(function (x, y) { return c[y] - c[x] || (x < y ? -1 : 1); }); return { c: c, n: n }; };
+      var bkey = grp.id + '|' + com.n + '|' + (sb ? sb.n : ''); if (bkey !== brandKey) { brandKey = bkey; brandOn = ''; modelOn = ''; swapOn = false; loanOn = false; }
+      var B = tally(mineAds, bOf), nSwap = mineAds.filter(swapOf).length, nLoan = mineAds.filter(loanOf).length;
+      if (brandOn && !B.c[brandOn]) { brandOn = ''; modelOn = ''; } if (!nSwap) { swapOn = false; } if (!nLoan) { loanOn = false; }
+      var adBox = el('div', 'cm-adlist'), fbox = el('div', 'cm-filters'); fbox.id = 'cmFilters';
+      var pass = function (p) { return (!brandOn || bOf(p) === brandOn) && (!modelOn || fact(p, 'Модель') === modelOn) && (!swapOn || swapOf(p)) && (!loanOn || loanOf(p)); };
+      var chip = function (host, label, on, n, fn, cls) { var c = el('button', 'cm-brand' + (on ? ' on' : '') + (cls ? ' ' + cls : '')); c.type = 'button'; c.setAttribute('aria-pressed', on ? 'true' : 'false'); c.appendChild(document.createTextNode(label)); if (n) { c.appendChild(el('i', '', String(n))); } c.addEventListener('click', fn); host.appendChild(c); };
+      var fill = function () {
+        fbox.textContent = ''; adBox.textContent = '';
+        if (nSwap || nLoan) { var tg = el('div', 'cm-brands'); tg.id = 'cmDeal'; if (nSwap) { chip(tg, 'Обмен', swapOn, nSwap, function () { swapOn = !swapOn; fill(); }, 'deal'); } if (nLoan) { chip(tg, 'Рассрочка или кредит', loanOn, nLoan, function () { loanOn = !loanOn; fill(); }, 'deal'); } fbox.appendChild(tg); }
+        if (B.n.length >= 2) { var bar = el('div', 'cm-brands'); bar.id = 'cmBrands'; bar.setAttribute('aria-label', 'Марка'); chip(bar, 'Все марки', !brandOn, 0, function () { brandOn = ''; modelOn = ''; fill(); }); B.n.slice(0, 14).forEach(function (n) { chip(bar, n, brandOn === n, B.c[n], function () { brandOn = n; modelOn = ''; fill(); }); }); fbox.appendChild(bar); } else { brandOn = ''; modelOn = ''; }
+        if (brandOn) { var M = tally(mineAds.filter(function (p) { return bOf(p) === brandOn; }), function (p) { return fact(p, 'Модель'); }); if (modelOn && !M.c[modelOn]) { modelOn = ''; }
+          if (M.n.length >= 2) { var mb = el('div', 'cm-brands'); mb.id = 'cmModels'; mb.setAttribute('aria-label', 'Модель'); chip(mb, 'Все модели', !modelOn, 0, function () { modelOn = ''; fill(); }); M.n.slice(0, 14).forEach(function (n) { chip(mb, n, modelOn === n, M.c[n], function () { modelOn = n; fill(); }); }); fbox.appendChild(mb); } else { modelOn = ''; } }
+        var rows = mineAds.filter(pass); rows.forEach(function (p) { adBox.appendChild(adRow(p)); });
+        if (!rows.length && mineAds.length) { adBox.appendChild(el('p', 'lg-none', 'По этим условиям ничего нет. Уберите одно из условий.')); }
+      };
+      list.appendChild(fbox); list.appendChild(adBox); fill();
     }
     loadAds(grp.id);
     if (!found.length && !mineAds.length) {
@@ -360,7 +369,7 @@
       list.appendChild(box);
     }
   }
-  var ads = {}, brandOn = '', brandKey = '';
+  var ads = {}, brandOn = '', brandKey = '', modelOn = '', swapOn = false, loanOn = false;
   function loadAds(topic, force) {
     var a = ads[topic]; if (!ONLINE || (a && !force && Date.now() - a.at < 45000)) { return; }
     ads[topic] = { at: Date.now(), list: a ? a.list : [], data: a ? a.data : {} };

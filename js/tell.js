@@ -37,7 +37,7 @@
     return false;
   }
   var BRAND = { Hyundai: 'хендай|хундай|хюндай|хёндай|хьюндай', 'Mercedes-Benz': 'мерседес|мерс|mercedes', BMW: 'бмв|бэмвэ|bmw', Volkswagen: 'фольксваген|фольц|volkswagen|vw',
-    Chevrolet: 'шевроле|шевролет|chevrolet', 'ВАЗ (Lada)': 'лада|ваз|жигули|приора|lada', Toyota: 'тойота|тоета|toyota', Lexus: 'лексус|lexus', Kia: 'киа|kia', Nissan: 'ниссан|нисан|nissan',
+    Chevrolet: 'шевроле|шевролет|chevrolet', Lada: 'лада|ваз|жигули|приора|lada', Toyota: 'тойота|тоета|toyota', Lexus: 'лексус|lexus', Kia: 'киа|kia', Nissan: 'ниссан|нисан|nissan',
     Mitsubishi: 'мицубиси|митсубиси|митсубиши|mitsubishi', Daewoo: 'дэу|деу|daewoo', Infiniti: 'инфинити|infiniti', Porsche: 'порше|porsche', Peugeot: 'пежо', 'Land Rover': 'ленд ровер|лэнд ровер|рендж ровер|рэндж ровер|land rover|range rover', Jeep: 'джип чероки|jeep', Apple: 'айфон|iphone|эпл|apple|айпад', Samsung: 'самсунг|галакси|samsung', Xiaomi: 'сяоми|ксиоми|редми|xiaomi|redmi|поко', Huawei: 'хуавей|хуавэй|huawei', Honor: 'хонор|honor' };
   var MODEL = { 'Land Cruiser': 'крузер|крузак|ленд крузер|лэнд крузер', 'Land Cruiser Prado': 'прадо', 'C-Класс': 'це класс|си класс|c класс', 'E-Класс': 'е класс|e класс|ешка', 'S-Класс': 'эс класс|s класс', 'G-Класс': 'гелик|гелендваген|g класс', RAV4: 'рав 4|рав4|рафик', 'X-Trail': 'икс трейл|х трейл', 'CR-V': 'срв|цр в' };
   function alias(text, map, list) {
