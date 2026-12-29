@@ -2143,9 +2143,32 @@ await db.exec(fs.readFileSync('71-biz-cabinet.txt','utf8'));
   await q(O,`delete from public.shops where id=$1`,[S]);
 }
 
+// ---- файл 85: порядок на полках
+{
+  const fr = []; for (const r of (await db.query(`select p.id, p.handle from public.people p where (select count(*) from public.shops s where s.owner = p.id) = 0 and coalesce(p.handle,'') <> '' limit 60`)).rows) { if ((await q(r.id,`select public.is_registered() v`)).rows[0].v) { fr.push(r); } if (fr.length === 2) break; }
+  const O = fr[0].id, U = fr[1].id;
+  const mixed = (await q(O,`insert into public.shops (name, kind, city, places) values ('Старая 85','cafe','Ашхабад', array['auto:Автосалоны › Автосалоны','beauty:Салоны › Парикмахеры']) returning id`)).rows[0].id;
+  const m85 = fs.readFileSync('85-shelf-order.txt','utf8').replace(/notify[^;]*;/,'');
+  await db.exec(m85); await db.exec(m85);
+  ok('85: прежняя страница с полками из разных разделов живёт: другие поля менять можно', !(await q(O,`update public.shops set about='Новое' where id=$1 returning id`,[mixed])).error && (await q(O,`update public.shops set about='Ещё' where id=$1 returning id`,[mixed])).rows.length === 1);
+  ok('85: но новые полки из разных разделов не сохранить', /одного раздела/.test((await q(O,`update public.shops set places = array['auto:Автосалоны › Автосалоны','food:Маркеты › Супермаркеты'] where id=$1`,[mixed])).error || '') && /одного раздела/.test((await q(O,`insert into public.shops (name, kind, city, places) values ('Смесь','cafe','Ашхабад', array['auto:А › Б','food:В › Г'])`)).error || ''));
+  const up = await q(O,`update public.shops set places = array['auto:Автосалоны › Автосалоны','auto:Автосалоны › Аренда авто','auto:Запчасти'] where id=$1 returning id`,[mixed]);
+  ok('85: полки одного раздела сохраняются', !up.error && up.rows.length === 1, up.error || '');
+  const ph = 'd'.repeat(32) + '_10x10.jpg';
+  const ad = (u, shop, topic, sub, title) => q(u,`insert into public.posts (shop, person, topic, sub, title, body, photo, city) values ($1,$2,$3,$4,$5,'Текст',$6,'Ашхабад') returning id`,[shop, shop ? null : u, topic, sub, title, ph]);
+  ok('85: объявление страницы — на её полку', !(await ad(O, mixed, 'auto', 'Автосалоны › Автосалоны', 'Седан 2020')).error);
+  ok('85: полка-раздел без подполки пускает на все свои подполки', !(await ad(O, mixed, 'auto', 'Запчасти › Шины', 'Шины R16')).error);
+  ok('85: на чужую полку и в чужой раздел от имени страницы — нельзя', /не стоит на этой полке/.test((await ad(O, mixed, 'food', 'Рестораны › Рестораны', 'Машина в ресторанах')).error || '') && /не стоит на этой полке/.test((await ad(O, mixed, 'auto', 'Мото › Мотоциклы', 'Мотоцикл')).error || ''));
+  const pl = (topic) => q(O,`insert into public.posts (shop, topic, body, photo, city) values ($1,$2,'Новость',$3,'Ашхабад') returning id`,[mixed, topic, ph]);
+  ok('85: простая публикация страницы — в её разделе или в «Жизни города», но не в чужом', !(await pl('auto')).error && !(await pl('life')).error && /её раздел/.test((await pl('food')).error || ''));
+  ok('85: то же объявление на вторую полку не ставится; с другим названием — можно', /уже стоит на полке/.test((await ad(O, mixed, 'auto', 'Автосалоны › Аренда авто', 'седан 2020 ')).error || '') && !(await ad(O, mixed, 'auto', 'Автосалоны › Аренда авто', 'Аренда седана')).error);
+  ok('85: человек: первое объявление ставится, копия на другую полку — нет, на ту же полку — можно', !(await ad(U, null, 'auto', 'Легковые › Седаны', 'Продам Камри')).error && /уже стоит на полке/.test((await ad(U, null, 'food', 'Рестораны › Рестораны', 'Продам Камри')).error || '') && !(await ad(U, null, 'auto', 'Легковые › Седаны', 'Продам Камри')).error);
+  await q(O,`delete from public.shops where id=$1`,[mixed]);
+}
+
 const chkSql = fs.readFileSync('00-check.txt','utf8');
 const c1 = (await db.query(chkSql)).rows;
-ok('проверка: 84 файлов, все выполнены', c1.length === 84 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
+ok('проверка: 85 файлов, все выполнены', c1.length === 85 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
 await db.exec(`drop function public.terms_mine(); drop function public.wallet_me(); drop function public.wallet_move(uuid,numeric,text,text); drop function public.topup_request(numeric,text); drop function public.topup_cancel(bigint); drop function public.topup_paid(bigint,boolean); drop function public.boost_pay_wallet(uuid); drop function public.wallet_total(); drop table public.topups, public.wallet_tx, public.wallets cascade;`);
 const c2 = (await db.query(chkSql)).rows;
 ok('проверка видит пропуски: 21 не полностью, 20 не выполнен', c2.find(r => r['файл'] === 'файл 21')['итог'].startsWith('⚠️') && c2.find(r => r['файл'] === 'файл 21')['чего не хватает'] === 'terms_mine' && c2.find(r => r['файл'] === 'файл 20')['итог'].startsWith('❌'), JSON.stringify(c2.slice(-2)));

@@ -53,6 +53,51 @@
   }
   function priceText() { return st.deal ? 'Договорная' : (typeof st.price === 'number' ? String(st.price).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' ' + st.cur : ''); }
 
+  /* ---------- порядок на полках ---------- */
+  /* страница дела публикует только на своих полках; простую публикацию — в своём разделе или в «Жизни города» */
+  function shopOf(id) { return (window.APP_BIZ && window.APP_BIZ.work ? window.APP_BIZ.work() : []).filter(function (x) { return x.id === id; })[0] || null; }
+  function shelfKey() { return st.topic && st.comm && st.sub ? st.topic.id + ':' + st.comm.n + ' › ' + st.sub.n : ''; }
+  function fits(shopId) {
+    var p = shopOf(shopId), pl = (p && p.places) || []; if (!shopId || st.promo || !pl.length) { return true; }
+    if (st.plain) { return !st.topic || st.topic.id === 'life' || pl.some(function (k) { return String(k).split(':')[0] === st.topic.id; }); }
+    var k = shelfKey(); return !k || pl.some(function (x) { return x === k || k.indexOf(x + ' › ') === 0; });
+  }
+  /* полка по ключу страницы: «auto:Автосалоны › Аренда авто» → раздел, сообщество, подраздел */
+  function byKey(key) {
+    var out = null; groups().forEach(function (g) { if (out || String(key).indexOf(g.id + ':') !== 0) { return; } var rest = String(key).slice(g.id.length + 1); g.s.forEach(function (c) { if (out) { return; } if (rest === c.n) { out = { g: g, c: c, u: null }; return; } c.u.forEach(function (u) { if (rest === c.n + ' › ' + u.n) { out = { g: g, c: c, u: u }; } }); }); });
+    return out;
+  }
+  function jump(x, who) { st.topic = x.g; st.comm = x.c; st.plain = false; st.promo = false; st.ans = {}; if (who !== undefined) { st.who = who; } if (x.u) { st.sub = x.u; st.form = F.pick(x.g.id, x.c.n, x.u.n); go('q', 0); } else { st.sub = null; go('sub'); } }
+  /* подсказка полки по словам: человек пишет, что продаёт, — приложение само предлагает место */
+  /* Подсказка — это умолчание, по нему пойдёт большинство. Поэтому она строгая: лучше честно «не узнал», чем отправить человека не на ту полку.
+     Сначала ищем слова объявления в названиях полок; общие слова («продам», «куплю», «новый») не считаются. Если не нашли —
+     берём правила разговора со ДайФу, но только уверенные (машины, жильё, телефоны, работа). */
+  var GSTOP = /^(прода[а-я]*|купл[а-я]*|купи[а-я]*|ищу|ищем|ищет|сда[а-я]*|сниму|нуж[а-я]*|нов[а-я]{2,3}|хорош[а-я]*|отличн[а-я]*|срочн[а-я]*|недорог[а-я]*|дешев[а-я]*|дорог[а-я]*|цена|цены|состояни[а-я]*|доставк[а-я]*|услуг[а-я]*|товар[а-я]*|разн[а-я]*|друг[а-я]*|больш[а-я]*|маленьк[а-я]*|очень|есть|будет|можно|город[а-я]*|ашхабад[а-я]*|ашгабат[а-я]*)$/;
+  function gStem(w) { return w.length > 7 ? w.slice(0, w.length - 2) : (w.length > 4 ? w.slice(0, w.length - 1) : w); }
+  function gWords(s) { return String(s || '').toLowerCase().replace(/ё/g, 'е').split(/[^a-zа-я0-9]+/).filter(function (w) { return w.length >= 4 && !GSTOP.test(w); }).map(gStem); }
+  function gSame(a, b) { return a === b || (a.length >= 5 && b.indexOf(a) === 0) || (b.length >= 5 && a.indexOf(b) === 0); }
+  function guessShelf(text) {
+    var t = String(text || '').trim(); if (t.length < 4) { return null; }
+    var tw = gWords(t), best = null, tie = false; if (!tw.length) { return null; }
+    groups().forEach(function (g) { (g.s || []).forEach(function (c) {
+      var cw = gWords(c.n), cs = cw.filter(function (w) { return tw.some(function (x) { return gSame(x, w); }); }).length * 2;
+      var leafs = c.u && c.u.length ? c.u : [null];
+      leafs.forEach(function (u) {
+        var us = u ? gWords(u.n).filter(function (w) { return tw.some(function (x) { return gSame(x, w); }); }).length * 3 : 0, s = cs + us; if (s < 2) { return; }
+        var cand = { g: g, c: c, u: us > 0 ? u : null, s: s };
+        if (!best || s > best.s) { best = cand; tie = false; } else if (s === best.s && (best.c !== c)) { tie = true; } else if (s === best.s && best.c === c && best.u !== cand.u) { best = { g: g, c: c, u: null, s: s }; }
+      });
+    }); });
+    if (best && !tie) { return best; }
+    var T = window.APP_TELL, r = null; try { r = T && T.shelf ? T.shelf(t, groups()) : null; } catch (e) { r = null; }
+    /* из правил разговора берём только то, в чём они не ошибаются: машины по марке, жильё, телефоны */
+    if (!r || r.s < 7) { return null; }
+    var low = t.toLowerCase().replace(/ё/g, 'е');
+    if (r.c.n === 'Продажа автомобилей') { return /стиральн|швейн|посудомо|кофемашин|вязальн|кофе|игрушк|детск/.test(low) ? null : r; }
+    if (r.c.n === 'Аренда от хозяев' || r.c.n === 'Продажа от хозяев' || r.c.n === 'Ищу жильё') { return r; }
+    if (r.c.n === 'Смартфоны и гаджеты') { return /айфон|iphone|смартфон|телефон/.test(low) ? r : null; }
+    return null;
+  }
   function draw() {
     var A = $('poA'); A.textContent = ''; A.className = '';
     $('poBar').style.width = Math.round((pos() + 1) / total() * 100) + '%';
@@ -68,6 +113,21 @@
         pt.addEventListener('click', function () { st.promo = true; st.plain = false; st.topic = { id: 'promo', n: 'Акция' }; st.comm = { n: 'Акция', u: [] }; st.sub = { n: 'Акция' }; st.form = PROMO; st.ans = {}; st.from = st.from.filter(function (f) { return f.id; }); st.who = st.from[0].id; go('q', 0); });
         A.appendChild(pt);
       }
+      /* напишите, что продаёте, — предложим полку одним касанием */
+      var gw = el('div', 'po-guess'); gw.id = 'poGuess'; var gi = el('input', 'bz-in'); gi.type = 'text'; gi.id = 'poGuessIn'; gi.maxLength = 80; gi.placeholder = 'Напишите, что продаёте или ищете'; gi.setAttribute('aria-label', 'Что продаёте или ищете'); gi.value = st.hint || ''; gw.appendChild(gi);
+      var gr = el('div', 'po-guess-r'); gr.id = 'poGuessR'; gw.appendChild(gr);
+      var showGuess = function () {
+        gr.textContent = ''; var g = guessShelf(gi.value); st.hint = gi.value; if (!g) { if (gi.value.trim().length >= 4) { gr.appendChild(el('span', 'po-guess-no', 'Не узнал полку по этим словам. Выберите раздел ниже.')); } return; }
+        var b = el('button', 'po-guess-go'); b.type = 'button'; b.id = 'poGuessGo'; b.appendChild(el('small', '', 'Подходит полка')); b.appendChild(el('strong', '', g.g.n + ' › ' + g.c.n + (g.u ? ' › ' + g.u.n : ''))); b.appendChild(el('i', '', 'Выбрать →'));
+        b.addEventListener('click', function () { if (!st.text) { var v = gi.value.trim(); st.text = v.charAt(0).toUpperCase() + v.slice(1); } jump(g); }); gr.appendChild(b);
+      };
+      gi.addEventListener('input', showGuess); A.appendChild(gw); if (gi.value) { showGuess(); }
+      /* у страницы дела свои полки: одно касание — и объявление встаёт туда, где стоит страница */
+      st.from.filter(function (f) { return f.id; }).forEach(function (f) {
+        var p = shopOf(f.id), pl = ((p && p.places) || []).map(byKey).filter(Boolean); if (!pl.length) { return; }
+        var box = el('div', 'po-mine'); box.setAttribute('data-shop', f.id); box.appendChild(el('b', '', 'Полки страницы «' + f.name + '»'));
+        var row = el('div', 'po-mine-r'); pl.forEach(function (x) { var b = el('button', 'po-mine-b', x.u ? x.u.n : x.c.n); b.type = 'button'; b.addEventListener('click', function () { jump(x, f.id); }); row.appendChild(b); }); box.appendChild(row); A.appendChild(box);
+      });
       if (!st.promo) {
         var tt = el('button', 'po-tile po-tell'); tt.type = 'button'; tt.id = 'poTell'; var tic = el('span', 'cm-ic'); tic.innerHTML = icon('mic'); tt.appendChild(tic);
         var ttx = el('span', 'po-tell-t'); ttx.appendChild(el('strong', '', 'Расскажи ДайФу')); ttx.appendChild(el('span', '', 'Скажите одной фразой — ДайФу сам найдёт полку и заполнит ответы')); tt.appendChild(ttx);
@@ -277,7 +337,21 @@
       cnt.classList.toggle('warn', !!bad || (short && n > SHORT)); cnt.hidden = !cnt.textContent;
     };
     ta.addEventListener('input', function () { st.text = ta.value; count(); }); count();
-    if (st.from.length > 1) { A.appendChild(el('p', 'po-lab', 'От кого?')); var w = el('div', 'po-opts tight'); w.id = 'poWho'; st.from.forEach(function (f) { w.appendChild(opt(f.name, st.who === f.id, function () { st.who = f.id; draw(); })); }); A.appendChild(w); }
+    if (st.who && !fits(st.who)) { st.who = (st.from.filter(function (f) { return !f.id || fits(f.id); })[0] || st.from[0]).id; }
+    var canFrom = st.from.filter(function (f) { return !f.id || fits(f.id); }), offFrom = st.from.filter(function (f) { return f.id && !fits(f.id); });
+    if (canFrom.length > 1) { A.appendChild(el('p', 'po-lab', 'От кого?')); var w = el('div', 'po-opts tight'); w.id = 'poWho'; canFrom.forEach(function (f) { w.appendChild(opt(f.name, st.who === f.id, function () { st.who = f.id; draw(); })); }); A.appendChild(w); }
+    if (offFrom.length) { var on = el('p', 'po-fromoff'); on.id = 'poFromOff'; on.textContent = (offFrom.length === 1 ? 'Страница «' + offFrom[0].name + '» не стоит' : 'Ваши страницы не стоят') + ' на этой полке, поэтому от её имени сюда не публикуют. Её полки — на первом шаге, вверху.'; A.appendChild(on); }
+    /* похоже, объявление про другое: честно говорим до публикации и предлагаем перенести одним касанием */
+    if (ad && !st.promo && st.topic && st.keepHere !== shelfKey()) {
+      var gg = guessShelf(title() + ' ' + (st.text || ''));
+      if (gg && gg.g.id !== st.topic.id && gg.s >= 3) {
+        var wb = el('div', 'po-wrong'); wb.id = 'poWrong';
+        wb.appendChild(el('b', '', 'Похоже, это объявление для раздела «' + gg.g.n + '»')); wb.appendChild(el('span', '', 'На полке «' + st.sub.n + '» его увидят люди, которые ищут другое.'));
+        var mv = el('button', 'po-wrong-go', 'Перенести: ' + gg.c.n + (gg.u ? ' › ' + gg.u.n : '')); mv.type = 'button'; mv.id = 'poWrongGo'; mv.addEventListener('click', function () { var keepText = st.text; jump(gg); st.text = keepText; });
+        var stay = el('button', 'po-wrong-stay', 'Оставить здесь'); stay.type = 'button'; stay.id = 'poWrongStay'; stay.addEventListener('click', function () { st.keepHere = shelfKey(); draw(); });
+        var wr = el('div', 'po-wrong-r'); wr.appendChild(mv); wr.appendChild(stay); wb.appendChild(wr); A.appendChild(wb);
+      }
+    }
     /* объявление от страницы дела, у которой есть логотип: одним касанием — ставить его на фото и видео или нет */
     var LGO = window.APP_LOGO; if (LGO && st.who) { if (LGO.cached(st.who)) { var lt = LGO.toggle(st.who); lt.id = 'poLogo'; A.appendChild(lt); } else if (LGO.cached(st.who) === undefined) { var who0 = st.who, st0 = st; LGO.get(who0).then(function (u) { if (u && st === st0 && st.who === who0 && st.ph === 'final') { draw(); } }); } }
     /* нет своего фото — можно поставить картинку раздела; на ней всегда пометка «Иллюстрация», чтобы покупатель не принял её за снимок товара */
@@ -448,6 +522,7 @@
     }).catch(function (e) {
       sending = false; draw(); var why = String((e && e.message) || '') + ' ' + String((e && e.code) || '');
       if (/Номер телефона|Ссылки и адреса|до 80 знаков/.test(why)) { info(String(e.message).replace(/^.*?(Номер телефона|Ссылки и адреса|У объявления)/, '$1'), true); return; }
+      if (/уже стоит на полке|не стоит на этой полке|её раздел каталога/.test(why)) { info(String(e.message), true); return; }   /* порядок на полках (файл 85) */
       if (e && e.noPics) { info('Несколько фото включатся после обновления базы: файл 39. Пока оставьте одно фото.', true); return; }
       if (e && e.noVideo) { info('Видео включится после обновления базы: файл 38. Пока можно выложить фото.', true); return; }
       if (/5 роликов/.test(why)) { info('Сегодня вы уже выложили 5 роликов. Продолжите завтра.', true); return; }

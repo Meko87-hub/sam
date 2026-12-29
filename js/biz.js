@@ -133,6 +133,7 @@
     if (draft.name.trim().length < 2) { l.push(['bzName', 'Напишите название: по нему вас запомнят.', 'bizName']); }
     if (!draft.kind) { l.push(['bzKind', 'Выберите, чем вы занимаетесь.', 'bizFind']); }
     else if (catOn() && !draft.places.length) { l.push(['bzKind', 'Выберите, где показывать страницу в каталоге.', 'bizPlacesBtn']); }
+    else if (catOn() && placesMixed() && !(cur && staff.indexOf(cur) >= 0)) { l.push(['bzKind', 'Полки страницы должны быть из одного раздела каталога. Уберите лишние.', 'bizPlacesBtn']); }
     if (!draft.items.length) { l.push(['bzItems', food(draft) ? 'Добавьте хотя бы одно фирменное блюдо.' : 'Добавьте хотя бы одну услугу или товар.', 'bizItem']); }
     if (window.APP_VENUE && draft.kind && window.APP_VENUE.need()) { l.push(['bzVenue', window.APP_VENUE.need(), 'vnSeats']); }
     if (!draft.country) { l.push(['bzWhere', 'Выберите страну из списка.', 'bizCountry']); }
@@ -157,9 +158,19 @@
   function leaves() { var out = []; catalog().forEach(function (g) { g.s.forEach(function (c) { if (!c.u.length) { out.push({ key: window.APP_COMM.placeKey(c), g: g, c: c, u: null, kinds: c.kinds }); } c.u.forEach(function (u) { out.push({ key: window.APP_COMM.placeKey(c, u), g: g, c: c, u: u, kinds: u.kinds }); }); }); }); return out; }
   function cleanPlaces(list) { var ok = {}; if (!catalog().length || !window.APP_COMM.placeKey) { return (list || []).slice(0, PMAX); } leaves().forEach(function (x) { ok[x.key] = 1; }); return (list || []).filter(function (k, i, a) { return ok[k] && a.indexOf(k) === i; }).slice(0, PMAX); }
   function placeName(key) { var p = String(key).split(':'), rest = p.slice(1).join(':').split(' › '), g = catalog().filter(function (x) { return x.id === p[0]; })[0]; return { top: (g ? g.n + ' › ' : '') + rest[0], leaf: rest[1] || rest[0] }; }
+  /* порядок в каталоге: все полки страницы — из одного раздела. Для другого дела заводят отдельную страницу */
+  function grpOf(k) { return String(k || '').split(':')[0]; }
+  function grpName(id) { var g = catalog().filter(function (x) { return x.id === id; })[0]; return g ? g.n : 'этот раздел'; }
+  function placesMixed() { var s = {}; (draft.places || []).forEach(function (k) { s[grpOf(k)] = 1; }); return Object.keys(s).length > 1; }
+  function lockGrp() { return draft.places.length && !placesMixed() ? grpOf(draft.places[0]) : ''; }
   function togglePlace(key) {
     var i = draft.places.indexOf(key);
-    if (i >= 0) { draft.places.splice(i, 1); } else { if (draft.places.length >= PMAX) { toast('Не больше пяти мест. Сначала уберите одно.'); return false; } draft.places.push(key); }
+    if (i >= 0) { draft.places.splice(i, 1); } else {
+      if (draft.places.length >= PMAX) { toast('Не больше пяти мест. Сначала уберите одно.'); return false; }
+      if (placesMixed()) { toast('Сначала оставьте полки одного раздела: уберите лишние.'); return false; }
+      if (draft.places.length && grpOf(key) !== grpOf(draft.places[0])) { toast('Полки страницы — из одного раздела: «' + grpName(grpOf(draft.places[0])) + '». Для другого дела создайте отдельную страницу.'); return false; }
+      draft.places.push(key);
+    }
     $('bzKind').classList.remove('need'); info(''); drawPlaces(); progress(); return true;
   }
   /* третий шаг анкеты говорит на языке дела: у кафе — фирменные блюда, у мастера — услуги, у магазина — товары */
@@ -186,8 +197,10 @@
       var n = placeName(k), r = el('div', 'bz-place'); var t = el('span', 'bz-place-t'); t.appendChild(el('b', '', n.leaf)); t.appendChild(el('span', '', n.top)); r.appendChild(t);
       var x = el('button', 'bz-item-x', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Убрать: ' + n.leaf); x.addEventListener('click', function () { togglePlace(k); }); r.appendChild(x); list.appendChild(r);
     });
+    var mx = document.getElementById('bizPlacesMix'); if (!mx) { mx = el('p', 'bz-places-mix'); mx.id = 'bizPlacesMix'; list.parentNode.insertBefore(mx, list); }
+    mx.hidden = !placesMixed(); mx.textContent = 'Полки из разных разделов каталога. Страница должна стоять в одном разделе: уберите лишние полки крестиком. Для другого дела создайте отдельную страницу.';
     /* подсказка: полки, которые подходят выбранному виду деятельности */
-    var fit = draft.places.length < PMAX ? leaves().filter(function (x) { return x.kinds.indexOf(draft.kind) >= 0 && draft.places.indexOf(x.key) < 0; }).slice(0, 4) : [];
+    var fit = draft.places.length < PMAX ? leaves().filter(function (x) { return x.kinds.indexOf(draft.kind) >= 0 && draft.places.indexOf(x.key) < 0 && (!lockGrp() || grpOf(x.key) === lockGrp()) && !placesMixed(); }).slice(0, 4) : [];
     sug.hidden = !fit.length;
     if (fit.length) { sug.appendChild(el('span', 'bz-places-sl', 'Подходит:')); fit.forEach(function (x) { var b = el('button', 'bz-place-sug', '+ ' + (x.u ? x.u.n : x.c.n)); b.type = 'button'; b.setAttribute('data-key', x.key); b.title = x.g.n + ' › ' + x.c.n; b.addEventListener('click', function () { togglePlace(x.key); }); sug.appendChild(b); }); }
     $('bizPlacesBtn').textContent = draft.places.length ? (draft.places.length >= PMAX ? 'Изменить выбор в каталоге' : 'Добавить ещё из каталога') : 'Выбрать в каталоге';
@@ -232,11 +245,12 @@
     $('bcCount').textContent = 'Выбрано ' + draft.places.length + ' из ' + PMAX; $('bcTitle').textContent = q ? 'Поиск' : (cc ? cc.n : (cg ? cg.n : 'Каталог')); catPicked();
     $('bcHint').textContent = q.length >= 2 ? 'Коснитесь плитки, чтобы отметить' : (cc ? 'Отметьте подразделы, где вас должны находить' : (cg ? 'Выберите сообщество' : 'Выберите раздел'));
     if (q.length >= 2) {
-      var hit = leaves().filter(function (x) { return ((x.u ? x.u.n : '') + ' ' + x.c.n).toLowerCase().replace(/ё/g, 'е').indexOf(q) >= 0; }).slice(0, 40);
-      if (!hit.length) { body.appendChild(el('p', 'pv-lead', 'Такого подраздела нет. Попробуйте другое слово или выберите раздел вручную.')); return; }
+      var lg = lockGrp(), hit = leaves().filter(function (x) { return (!lg || x.g.id === lg) && ((x.u ? x.u.n : '') + ' ' + x.c.n).toLowerCase().replace(/ё/g, 'е').indexOf(q) >= 0; }).slice(0, 40);
+      if (!hit.length) { body.appendChild(el('p', 'pv-lead', lg ? 'В разделе «' + grpName(lg) + '» такого подраздела нет. Полки страницы — из одного раздела.' : 'Такого подраздела нет. Попробуйте другое слово или выберите раздел вручную.')); return; }
       hit.forEach(function (x, i) { card.appendChild(catRow(x.u ? x.u.n : x.c.n, x.g.n + (x.u ? ' › ' + x.c.n : ''), x.key, null, x.g, x.u ? P.sub(x.c, x.u) : P.com(x.c), i)); }); body.appendChild(card); return;
     }
-    if (!cg) { catalog().forEach(function (g, i) { var n = draft.places.filter(function (k) { return k.indexOf(g.id + ':') === 0; }).length; card.appendChild(catRow(g.n, n ? 'Выбрано: ' + n : g.s.length + ' ' + (g.s.length === 1 ? 'сообщество' : (g.s.length < 5 ? 'сообщества' : 'сообществ')), '', function () { cg = g; catDraw(); body.scrollTop = 0; }, g, P.group(g), i)); if (n) { card.lastChild.classList.add('has'); } }); }
+    if (!cg) { var lk = lockGrp(); if (lk) { var ln = el('p', 'pv-lead bz-cat-lock', 'Страница стоит в разделе «' + grpName(lk) + '». Все её полки — из этого раздела.'); ln.id = 'bcLock'; body.appendChild(ln); }
+      catalog().forEach(function (g, i) { var n = draft.places.filter(function (k) { return k.indexOf(g.id + ':') === 0; }).length, shut = !!lk && g.id !== lk; var row = catRow(g.n, n ? 'Выбрано: ' + n : (shut ? 'другой раздел' : g.s.length + ' ' + (g.s.length === 1 ? 'сообщество' : (g.s.length < 5 ? 'сообщества' : 'сообществ'))), '', function () { if (shut) { toast('Полки страницы — из одного раздела: «' + grpName(lk) + '». Для другого дела создайте отдельную страницу.'); return; } cg = g; catDraw(); body.scrollTop = 0; }, g, P.group(g), i); if (shut) { row.classList.add('shut'); } card.appendChild(row); if (n) { card.lastChild.classList.add('has'); } }); }
     else if (!cc) { cg.s.forEach(function (c, i) { if (!c.u.length) { card.appendChild(catRow(c.n, '', window.APP_COMM.placeKey(c), null, cg, P.com(c), i)); return; } var pre = window.APP_COMM.placeKey(c) + ' › ', n = draft.places.filter(function (k) { return k.indexOf(pre) === 0; }).length; card.appendChild(catRow(c.n, n ? 'Выбрано: ' + n : c.u.length + ' ' + (c.u.length === 1 ? 'подраздел' : (c.u.length < 5 ? 'подраздела' : 'подразделов')), '', function () { cc = c; catDraw(); body.scrollTop = 0; }, cg, P.com(c), i)); if (n) { card.lastChild.classList.add('has'); } }); }
     else { cc.u.forEach(function (u, i) { card.appendChild(catRow(u.n, '', window.APP_COMM.placeKey(cc, u), null, cg, P.sub(cc, u), i)); }); }
     body.appendChild(card);

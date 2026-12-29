@@ -1,0 +1,58 @@
+-- ДайФу: порядок на полках каталога.
+-- 1) Полки страницы дела — из одного раздела каталога. Автосалон не встаёт на полки «Парикмахеры» и «Супермаркеты».
+--    Уже сохранённые страницы не трогаем: проверка срабатывает, когда хозяин меняет полки.
+-- 2) Объявление от имени страницы — только на полку, где стоит сама страница.
+--    Простая публикация страницы — в её разделе или в «Жизни города».
+-- 3) Один товар — одна полка: то же объявление (тот же автор и то же название) на вторую полку не ставится.
+-- Объявления людей и прежние объявления остаются как были. Выполнять после файла 84. Можно запускать повторно.
+
+-- раздел полки: всё, что до двоеточия в её ключе («auto:Легковые › Седаны» → auto)
+create or replace function public.place_group(k text) returns text
+language sql immutable as $$ select split_part(coalesce(k, ''), ':', 1) $$;
+
+create or replace function public.shop_places_guard() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare n integer;
+begin
+  if tg_op = 'UPDATE' and new.places is not distinct from old.places then return new; end if;
+  select count(distinct public.place_group(p)) into n from unnest(coalesce(new.places, '{}'::text[])) p where p <> '';
+  if n > 1 then raise exception 'Все полки страницы должны быть из одного раздела каталога. Для другого дела создайте отдельную страницу.'; end if;
+  return new;
+end $$;
+drop trigger if exists shop_places_guard on public.shops;
+create trigger shop_places_guard before insert or update on public.shops for each row execute function public.shop_places_guard();
+
+create or replace function public.posts_shelf_guard() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare pl text[]; k text; other text;
+begin
+  if new.topic = 'promo' then return new; end if;
+  if new.shop is not null then
+    select coalesce(places, '{}'::text[]) into pl from public.shops where id = new.shop;
+    if cardinality(pl) > 0 then
+      if new.sub <> '' then
+        k := new.topic || ':' || new.sub;
+        if not exists (select 1 from unnest(pl) p where p = k or k like p || ' › %') then
+          raise exception 'Страница не стоит на этой полке. От её имени публикуют только на её полках.';
+        end if;
+      elsif new.topic <> 'life' and not exists (select 1 from unnest(pl) p where public.place_group(p) = new.topic) then
+        raise exception 'Публикация страницы ставится в её раздел каталога или в «Жизнь города».';
+      end if;
+    end if;
+  end if;
+  -- один товар — одна полка
+  if new.sub <> '' and btrim(new.title) <> '' then
+    select p.sub into other from public.posts p
+      where p.author = new.author and p.shop is not distinct from new.shop and not p.hidden and p.sub <> ''
+        and lower(btrim(p.title)) = lower(btrim(new.title)) and (p.topic <> new.topic or p.sub <> new.sub)
+        and p.created_at > now() - interval '30 days' limit 1;
+    if other is not null then raise exception 'Такое объявление у вас уже стоит на полке «%». Один товар — одна полка.', other; end if;
+  end if;
+  return new;
+end $$;
+drop trigger if exists posts_shelf_guard on public.posts;
+create trigger posts_shelf_guard before insert on public.posts for each row execute function public.posts_shelf_guard();
+
+revoke all on function public.shop_places_guard(), public.posts_shelf_guard() from public, anon, authenticated;
+
+notify pgrst, 'reload schema';

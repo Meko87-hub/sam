@@ -3906,3 +3906,20 @@ html, body { touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; text-siz
 .dn-gn { font-style: normal; font-size: 12px; color: #64748B; } .dn-card.goods .dn-line span small { display: block; font-size: 12px; color: #94A3B8; } .dn-card.goods .dn-line b { font-weight: 600; color: #CBD5E1; white-space: nowrap; } .dn-card.goods .dn-line em { font-style: normal; font-weight: 700; white-space: nowrap; }
 .dn-byline { margin: 6px 0 0; font-size: 12.5px; color: #94A3B8; }
 .dn-card.goods .dn-lines { padding: 2px 12px; } .dn-card.goods .dn-line { min-height: 0 !important; padding: 7px 0 !important; align-items: baseline; }
+/* порядок на полках: один раздел у страницы */
+.bz-places-mix { margin: 0 0 10px; padding: 10px 12px; border-radius: 12px; font-size: 13.5px; line-height: 1.4; color: #FDE68A; background: rgba(251,191,36,0.09); border: 1px solid rgba(251,191,36,0.4); }
+.bz-cat-row.shut { opacity: 0.38; filter: grayscale(0.7); }
+.bz-cat-lock { margin: 0 4px 10px; color: #7DD3FC; }
+/* новое объявление: подсказка полки по словам, полки своей страницы, предупреждение «не тот раздел» */
+.po-guess { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 8px; } .po-guess .bz-in { width: 100%; }
+.po-guess-go { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 10px; width: 100%; padding: 10px 14px; border-radius: 16px; border: 1px solid rgba(52,211,153,0.55); background: rgba(16,185,129,0.12); color: #F1F5F9; font: inherit; text-align: left; }
+.po-guess-go small { grid-column: 1; font-size: 12px; color: #6EE7B7; } .po-guess-go strong { grid-column: 1; font-size: 15px; line-height: 1.3; } .po-guess-go i { grid-column: 2; grid-row: 1 / 3; font-style: normal; font-weight: 700; color: #6EE7B7; white-space: nowrap; }
+.po-guess-no { font-size: 13px; color: #94A3B8; }
+.po-mine { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: 18px; border: 1px solid rgba(251,191,36,0.4); background: rgba(251,191,36,0.07); } .po-mine > b { font-size: 13.5px; color: #FDE68A; }
+.po-mine-r { display: flex; flex-wrap: wrap; gap: 8px; } .po-mine-b { min-height: 40px; padding: 0 14px; border-radius: 12px; border: 1px solid rgba(251,191,36,0.45); background: rgba(2,6,23,0.5); color: #F8FAFC; font: inherit; font-size: 14.5px; font-weight: 600; }
+.po-fromoff { margin: 6px 0 0; font-size: 12.5px; line-height: 1.4; color: #94A3B8; }
+.po-wrong { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 16px; border: 1px solid rgba(251,191,36,0.5); background: rgba(251,191,36,0.09); } .po-wrong b { font-size: 15px; color: #FDE68A; } .po-wrong span { font-size: 13.5px; line-height: 1.4; color: #E2E8F0; }
+.po-wrong-r { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; } .po-wrong-go { flex: 1 1 200px; min-height: 44px; padding: 0 14px; border: 0; border-radius: 12px; background: linear-gradient(135deg, #34D399, #059669); color: #fff; font: inherit; font-size: 14.5px; font-weight: 700; }
+.po-wrong-stay { min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid rgba(148,163,184,0.35); background: transparent; color: #CBD5E1; font: inherit; font-size: 14px; }
+.po-guess { order: -3; } .po-mine { order: -2; }
+.po-tile.po-promo { grid-column: 1 / -1; }
