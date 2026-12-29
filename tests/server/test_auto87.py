@@ -110,6 +110,26 @@ try:
     ok('шины: вид, радиус и марка шин (Michelin 2 — оба написания)', tx('#cmKinds .cm-brand')==['Все виды','Шины летние2','Шины зимние1'] and tx('#cmSizes .cm-brand')==['Любой радиус','R162','R171'] and tx('#cmBrands .cm-brand')==['Все марки','Michelin2','Hankook1'] and rows()==3, str(tx('#cmSizes .cm-brand'))+str(tx('#cmBrands .cm-brand')))
     A.locator('#cmSizes .cm-brand', has_text='R17').click(); A.wait_for_timeout(300); ok('R17 — одно объявление', rows()==1)
     A.screenshot(path='wip/s89_tires.png')
+    # ---- шаг 3: автоуслуги ----
+    A.evaluate("for(var i=0;i<20;i++){window.APP_NAV.back()}"); A.wait_for_timeout(400)
+    A.evaluate("window.APP_ADS.open({topic:'auto',comm:'Автосервис',sub:'Ремонт'})"); A.wait_for_timeout(500); tap('Предлагаю услугу'); tap('Замена масла')
+    ok('мастера спрашивают, с какими машинами работает', Q()=='С какими машинами работаете?' and A.locator('#poA .po-opt').all_inner_texts()[:3]==['Все марки','Японские и корейские','Немецкие и европейские'], str(A.locator('#poA .po-opt').all_inner_texts()))
+    A.screenshot(path='wip/s90_master.png'); tap('Японские и корейские'); seen=walk('Предлагаю')
+    ok('мастера не спрашивают «Какая у вас машина?», но спрашивают про запчасти и гарантию', 'Какая у вас машина?' not in seen and 'Чьи запчасти?' in seen, str(seen))
+    A.evaluate("for(var i=0;i<20;i++){window.APP_NAV.back()}"); A.wait_for_timeout(400)
+    A.evaluate("window.APP_ADS.open({topic:'auto',comm:'Автосервис',sub:'Ремонт'})"); A.wait_for_timeout(500); tap('Ищу мастера'); tap('Тормоза')
+    ok('клиента спрашивают «Какая у вас машина?» — марки кнопками', Q()=='Какая у вас машина?' and A.locator('#poBrands .po-opt').count()==12 and 'Toyota' in A.inner_text('#poBrands'), A.inner_text('#poA')[:100])
+    A.screenshot(path='wip/s90_client.png'); tap('Hyundai'); ok('модель кнопками', Q()=='Какая модель?' and 'Elantra' in A.locator('#poA .po-opt').all_inner_texts()); tap('Elantra'); seen=walk('Ищу')
+    ok('клиента не спрашивают про запчасти мастера, гарантию и «с какими машинами»', 'Чьи запчасти?' not in seen and 'С какими машинами работаете?' not in seen, str(seen))
+    A.evaluate("for(var i=0;i<20;i++){window.APP_NAV.back()}"); A.wait_for_timeout(400)
+    d=D(A); mk3=lambda i,t,f: {'id':'s-%d'%i,'created_at':'2026-12-2%dT05:00:00.000Z'%i,'author':me,'person':me,'shop':None,'topic':'auto','sub':'Автосервис › Ремонт','title':t,'facts':f,'price':50+i,'cur':'TMT','body':'Текст','photo':'0'*32+'_800x600.jpg','city':'Ашхабад','hidden':False}
+    d['posts']=d['posts']+[mk3(1,'Замена масла',[['Я','Предлагаю услугу'],['Услуга','Замена масла'],['Марки','Японские и корейские']]), mk3(2,'Тормоза',[['Я','Предлагаю услугу'],['Услуга','Тормоза'],['Марки','Все марки']]), mk3(3,'Тормоза для Hyundai Elantra',[['Я','Ищу мастера'],['Услуга','Тормоза'],['Для марки','Hyundai'],['Для модели','Elantra']]), mk3(4,'Подвеска',[['Я','Ищу мастера'],['Услуга','Подвеска'],['Автомобиль','тойота камри 2015']])]
+    setdb(A,d); A.reload(); A.wait_for_timeout(1600)
+    A.evaluate("window.APP_COMM.shelf('auto','Автосервис','Ремонт')"); A.wait_for_timeout(1800); A.evaluate("window.APP_COMM.shelf('auto','Автосервис','Ремонт')"); A.wait_for_timeout(900)
+    ok('полка услуг: «Мастера и заявки», услуги, специализация, машина клиента', tx('#cmRoles .cm-brand')==['Мастера и заявки','Ищу мастера2','Предлагаю услугу2'] and tx('#cmKinds .cm-brand')[:2]==['Все услуги','Тормоза2'] and tx('#cmSizes .cm-brand')==['Любые машины','Все марки1','Японские и корейские1'] and tx('#cmBrands .cm-brand')==['Машина: любая','Hyundai1','Toyota1'], str(tx('#cmRoles .cm-brand'))+str(tx('#cmKinds .cm-brand'))+str(tx('#cmSizes .cm-brand'))+str(tx('#cmBrands .cm-brand')))
+    A.locator('#cmRoles .cm-brand', has_text='Предлагаю').click(); A.wait_for_timeout(300); A.locator('#cmKinds .cm-brand', has_text='Тормоза').click(); A.wait_for_timeout(300)
+    ok('«Предлагаю услугу» + «Тормоза» — один мастер', rows()==1)
+    A.screenshot(path='wip/s90_shelf.png'); ok('полка услуг не шире экрана', side(A)<=0)
     ok('ошибок в консоли нет', not errs, str(errs[:3]))
 finally:
     srv.terminate()
