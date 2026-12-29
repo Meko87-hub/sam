@@ -174,8 +174,26 @@
     var q = qs()[st.qi], cur = st.ans[q.k] || (q.t === 'text' && st.guess && st.guess[q.k]) || '';
     head(q.i, q.q, q.hint || '');
     function done(v) { answer(q.k, v); nextQ(); }
-    function typed(ph, mode) { var i = input(ph || q.ph, cur, mode); A.appendChild(i); foot(true, true, 'Дальше'); st.read = function () { answer(q.k, i.value.trim()); return true; }; window.setTimeout(function () { i.focus(); }, 60); return i; }
+    function typed(ph, mode) { var i = input(ph || q.ph, cur, mode); A.appendChild(i); foot(true, true, 'Дальше'); st.read = function () { var v = i.value.trim(), W = window.APP_SHELFWORDS; if (q.k === 'Марка' && W && W.brandExact(v)) { v = W.brandExact(v); } answer(q.k, v); return true; }; window.setTimeout(function () { i.focus(); }, 60); return i; }
     st.read = null;
+    /* марка: ходовые марки этой полки — касанием; другую дописываем по первым буквам, всегда в правильном написании */
+    var W = window.APP_SHELFWORDS;
+    if (q.k === 'Марка' && (q.t === 'text' || q.t === 'pick') && W && !/модел/i.test(q.q) && st.topic && st.comm && st.sub && !qs().some(function (x) { return x.dep === 'Марка'; })) {
+      /* сначала марки, которые уже были в вопросе этой полки, затем остальные из словаря */
+      var known = (q.t === 'pick' && q.o ? q.o.slice() : []); W.brandsOn(st.topic.id, st.comm.n, st.sub.n).forEach(function (n) { if (known.indexOf(n) < 0) { known.push(n); } });
+      var pre = cur || W.brandName(st.hint || '') || '';
+      if (pre && !st.ans[q.k] && known.indexOf(pre) < 0 && !cur) { pre = ''; }   /* марка из подсказки годится, только если она бывает на этой полке */
+      var bx = el('div', 'po-opts tight'); bx.id = 'poBrands';
+      known.slice(0, 12).forEach(function (n) { bx.appendChild(opt(n, pre === n, function () { done(n); })); });
+      if (known.length) { A.appendChild(bx); A.appendChild(el('p', 'po-lab', 'Другая марка')); }
+      var bi = input(known.length ? 'Начните писать: приложение допишет' : (q.ph || 'Например: Samsung'), pre && known.slice(0, 12).indexOf(pre) < 0 ? pre : ''); A.appendChild(bi);
+      var bs = el('div', 'po-ac'); bs.id = 'poBrandAc'; A.appendChild(bs);
+      bi.addEventListener('input', function () { bs.textContent = ''; W.brandLike(bi.value, 6).forEach(function (n) { var c = el('button', 'po-ac-b', n); c.type = 'button'; c.addEventListener('click', function () { done(n); }); bs.appendChild(c); }); });
+      foot(true, true, 'Дальше');
+      st.read = function () { var v = bi.value.trim(); if (!v && pre && known.slice(0, 12).indexOf(pre) >= 0) { v = pre; } answer(q.k, W.brandExact(v) || v); return true; };
+      if (!known.length) { window.setTimeout(function () { bi.focus(); }, 60); }
+      return;
+    }
     if (q.t === 'pick') {
       var list = q.dep ? (q.map[st.ans[q.dep]] || null) : q.o;
       if (!list) { typed('Напишите: ' + q.k.toLowerCase()); return; }

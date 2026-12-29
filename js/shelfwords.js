@@ -836,6 +836,14 @@
     var br = res.filter(function (x) { return x.f === 2; }).slice(0, 2), ph = res.filter(function (x) { return x.f < 2; }), n = max || 5;
     return ph.slice(0, Math.max(n - br.length, 0)).concat(br).slice(0, n).map(function (x) { return x.t; });
   }
-  var api = { rows: function () { return ROWS; }, brands: function () { return BR; }, find: find, complete: complete };
+  /* марки одной полки — в том порядке, в каком записаны (ходовые первыми) */
+  function brandsOn(g, c, u) { return BR.filter(function (b) { return b.sh.some(function (x) { return x.g === g && x.c === c && x.u === u; }); }).map(function (b) { return b.n; }); }
+  /* марка в тексте: «самсунг», «SAMSUNG», «Тойоту» → как она пишется; нет марки — пустая строка */
+  function brandName(text) { var l = brands(toks(text)).list; return l.length ? l[0].n : ''; }
+  /* текст — это только марка, без модели и других слов */
+  function brandExact(text) { var B = brands(toks(text)); return B.list.length === 1 && !B.rest.length ? B.list[0].n : ''; }
+  /* марки по первым буквам, на любой раскладке написания */
+  function brandLike(text, max) { var t = toks(text).join(' '); if (t.length < 2) { return []; } return BR.filter(function (b) { return b.al.some(function (al) { return al.join(' ').indexOf(t) === 0; }); }).slice(0, max || 6).map(function (b) { return b.n; }); }
+  var api = { rows: function () { return ROWS; }, brands: function () { return BR; }, find: find, complete: complete, brandsOn: brandsOn, brandName: brandName, brandExact: brandExact, brandLike: brandLike };
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; } else { root.APP_SHELFWORDS = api; }
 }(typeof window !== 'undefined' ? window : this));

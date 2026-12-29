@@ -336,7 +336,21 @@
       /* логистика: отбор по стороне, маршруту и «только собственники»; список под ним обновляется без перерисовки страницы */
       var lgBox = el('div', 'lg-list'), lgAll = mineAds, lgFill = function () { lgBox.textContent = ''; var l = LGS.filter(lgAll, lgMode); l.forEach(function (p) { lgBox.appendChild(adRow(p)); }); if (!l.length && lgAll.length) { lgBox.appendChild(el('p', 'lg-none', 'По этим условиям ничего нет. Уберите одно из условий.')); } };
       if (lgAll.length || LGS.active(lgMode)) { list.appendChild(LGS.bar(lgFill, lgMode)); } list.appendChild(lgBox); lgFill();
-    } else { mineAds.forEach(function (p) { list.appendChild(adRow(p)); }); }
+    } else {
+      /* марки на полке: одно касание оставляет объявления одной марки. Марку берём из ответа «Марка», а у старых объявлений — из названия. */
+      var SW = window.APP_SHELFWORDS, bOf = function (p) { var f = (p.facts || []).filter(function (x) { return x && x[0] === 'Марка' && x[1]; })[0], v = f ? String(f[1]) : ''; return SW ? (SW.brandExact(v) || v || SW.brandName(p.title || '')) : v; };
+      var cnt = {}, names = []; mineAds.forEach(function (p) { var b = bOf(p); if (b) { if (!cnt[b]) { cnt[b] = 0; names.push(b); } cnt[b] += 1; } });
+      names.sort(function (a, b) { return cnt[b] - cnt[a] || (a < b ? -1 : 1); });
+      var adBox = el('div', 'cm-adlist'), fillAds = function () { adBox.textContent = ''; mineAds.filter(function (p) { return !brandOn || bOf(p) === brandOn; }).forEach(function (p) { adBox.appendChild(adRow(p)); }); };
+      var bkey = grp.id + '|' + com.n + '|' + (sb ? sb.n : ''); if (bkey !== brandKey) { brandKey = bkey; brandOn = ''; }
+      if (brandOn && !cnt[brandOn]) { brandOn = ''; }
+      if (names.length >= 2) {
+        var bar = el('div', 'cm-brands'); bar.id = 'cmBrands'; bar.setAttribute('aria-label', 'Марка');
+        var chip = function (label, val, n) { var c = el('button', 'cm-brand' + (brandOn === val ? ' on' : '')); c.type = 'button'; c.appendChild(document.createTextNode(label)); if (n) { c.appendChild(el('i', '', String(n))); } c.addEventListener('click', function () { brandOn = val; Array.prototype.forEach.call(bar.children, function (x) { x.classList.toggle('on', x === c); }); fillAds(); }); bar.appendChild(c); };
+        chip('Все марки', '', 0); names.slice(0, 12).forEach(function (n) { chip(n, n, cnt[n]); }); list.appendChild(bar);
+      } else { brandOn = ''; }
+      list.appendChild(adBox); fillAds();
+    }
     loadAds(grp.id);
     if (!found.length && !mineAds.length) {
       var box = el('div', 'cm-empty');
@@ -346,7 +360,7 @@
       list.appendChild(box);
     }
   }
-  var ads = {};
+  var ads = {}, brandOn = '', brandKey = '';
   function loadAds(topic, force) {
     var a = ads[topic]; if (!ONLINE || (a && !force && Date.now() - a.at < 45000)) { return; }
     ads[topic] = { at: Date.now(), list: a ? a.list : [], data: a ? a.data : {} };

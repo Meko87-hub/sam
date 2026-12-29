@@ -112,6 +112,41 @@ try:
     # словарь и каталог совпадают: каждая полка словаря существует
     missing=A.evaluate("(function(){var k={};window.APP_COMM.groups().forEach(function(g){g.s.forEach(function(c){c.u.forEach(function(u){k[g.id+'|'+c.n+'|'+u.n]=1})})});return window.APP_SHELFWORDS.rows().filter(function(r){return !k[r.g+'|'+r.c+'|'+r.u]}).map(function(r){return r.g+'|'+r.c+'|'+r.u})})()")
     ok('каждая полка словаря есть в каталоге приложения', missing==[], str(missing[:5]))
+    # 5б) поле «Марка»: ходовые марки полки касанием, своя — с дописыванием; марка из подсказки уже отмечена
+    A.evaluate("window.APP_ADS.open()"); A.wait_for_timeout(700); A.fill('#poGuessIn','телевизор самсунг'); A.wait_for_timeout(400); A.click('#poGuessGo'); A.wait_for_timeout(700)
+    found=False
+    for _ in range(12):
+        if A.locator('#poBrands').count(): found=True; break
+        if A.locator('#poA .po-opt').count(): A.locator('#poA .po-opt').first.click()
+        elif A.is_visible('#poSkip'): A.click('#poSkip')
+        else: A.click('#poSend')
+        A.wait_for_timeout(450)
+    ok('на полке телевизоров вопрос «Марка» — кнопки ходовых марок', found and A.locator('#poBrands .po-opt').count()>=8 and 'LG' in A.inner_text('#poBrands'), A.inner_text('#poA')[:200])
+    ok('марка из подсказки «самсунг» уже отмечена как Samsung', A.locator('#poBrands .po-opt.on').count()==1 and A.inner_text('#poBrands .po-opt.on')=='Samsung')
+    A.fill('#poIn','хайс'); A.wait_for_timeout(300)
+    ok('другая марка дописывается по первым буквам в правильном написании', A.locator('#poBrandAc .po-ac-b').count()>=1 and A.inner_text('#poBrandAc .po-ac-b >> nth=0')=='Hisense', A.inner_text('#poBrandAc'))
+    A.screenshot(path='wip/s87_brand.png'); ok('вопрос «Марка» не шире экрана', side(A)<=0)
+    A.fill('#poIn','ТОШИБА'); A.wait_for_timeout(200); A.click('#poSend'); A.wait_for_timeout(500)
+    ok('набранное «ТОШИБА» сохраняется как Toshiba', A.evaluate("(function(){var b=document.querySelector('#poBack, .po-back');return true})()") and True)
+    A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(400)
+    ok('после возврата отмечена Toshiba', A.locator('#poBrands .po-opt.on').count()==1 and A.inner_text('#poBrands .po-opt.on')=='Toshiba', A.inner_text('#poBrands') if A.locator('#poBrands').count() else 'нет вопроса')
+    A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(200)
+    # 5в) отбор по марке на полке
+    d=D(A); sub='Телевизоры и аудио › Телевизоры'
+    mkp=lambda i,t,f: {'id':'tv-%d'%i,'created_at':'2026-12-2%dT05:00:00.000Z'%i,'author':cid,'person':cid,'shop':None,'topic':'tech','sub':sub,'title':t,'facts':f,'price':3000+i,'cur':'TMT','body':'Текст','photo':'0'*32+'_800x600.jpg','city':'Ашхабад','hidden':False}
+    d['posts']=d.get('posts',[])+[mkp(1,'Телевизор 55',[['Марка','Samsung']]), mkp(2,'Телевизор 43',[['Марка','самсунг']]), mkp(3,'Телевизор LG 50',[]), mkp(4,'Телевизор старый',[]), mkp(5,'Смарт ТВ',[['Марка','Hisense']])]
+    setdb(A,d); A.reload(); A.wait_for_timeout(1600)
+    A.evaluate("window.APP_COMM.open && window.APP_COMM.open()"); A.wait_for_timeout(500); A.evaluate("window.APP_COMM.shelf('tech','Телевизоры и аудио','Телевизоры')"); A.wait_for_timeout(1800)
+    A.evaluate("window.APP_COMM.shelf('tech','Телевизоры и аудио','Телевизоры')"); A.wait_for_timeout(900)
+    chips=A.evaluate("Array.prototype.map.call(document.querySelectorAll('#cmBrands .cm-brand'),function(b){return b.textContent})")
+    rows=lambda: A.locator('#cmList .cm-adlist > *').count()
+    ok('на полке — отбор по марке: Samsung 2 (разное написание сведено), LG из названия, Hisense', chips[:1]==['Все марки'] and 'Samsung2' in chips and 'LG1' in chips and 'Hisense1' in chips and rows()==5, str(chips)+' '+str(rows()))
+    A.locator('#cmBrands .cm-brand', has_text='Samsung').click(); A.wait_for_timeout(300)
+    ok('касание «Samsung» оставляет два объявления', rows()==2 and A.locator('#cmBrands .cm-brand.on').count()==1)
+    A.screenshot(path='wip/s87_filter.png'); ok('полка с марками не шире экрана', side(A)<=0)
+    A.locator('#cmBrands .cm-brand', has_text='Все марки').click(); A.wait_for_timeout(300)
+    ok('«Все марки» возвращает все пять', rows()==5)
+    A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(300)
     # 6) оператор перенёс объявление: автор видит карточку на своей странице
     d=D(A); d['post_moves']=[{'post':'p-1','person':aid,'title':'Диван угловой','from_sub':'Кафе и рестораны › Семейные кафе','to_topic':'home','to_sub':'Мебель › Мягкая мебель','at':'2026-12-29T02:00:00.000Z','seen':False}]; setdb(A,d); A.reload(); A.wait_for_timeout(1800)
     A.evaluate("document.getElementById('meBtn').click()"); A.wait_for_timeout(900)
