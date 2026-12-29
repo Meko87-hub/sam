@@ -130,6 +130,21 @@ try:
     A.locator('#cmRoles .cm-brand', has_text='Предлагаю').click(); A.wait_for_timeout(300); A.locator('#cmKinds .cm-brand', has_text='Тормоза').click(); A.wait_for_timeout(300)
     ok('«Предлагаю услугу» + «Тормоза» — один мастер', rows()==1)
     A.screenshot(path='wip/s90_shelf.png'); ok('полка услуг не шире экрана', side(A)<=0)
+    # мойка и химчистка: цена по размеру машины — две группы
+    A.evaluate("for(var i=0;i<20;i++){window.APP_NAV.back()}"); A.wait_for_timeout(400)
+    A.evaluate("window.APP_ADS.open({topic:'auto',comm:'Автосервис',sub:'Мойка и химчистка'})"); A.wait_for_timeout(500); tap('Предлагаю услугу'); tap('Химчистка салона')
+    ok('мойка, мастер: «Какие машины обслуживаете?» — две ценовые группы и «Любые»', Q()=='Какие машины обслуживаете?' and A.locator('#poA .po-opt').all_inner_texts()==['Легковые, внедорожники, минивэны','Грузовые и автобусы','Любые'], str(A.locator('#poA .po-opt').all_inner_texts()))
+    A.screenshot(path='wip/s91_wash.png'); ok('вопрос не шире экрана', side(A)<=0)
+    A.evaluate("for(var i=0;i<20;i++){window.APP_NAV.back()}"); A.wait_for_timeout(400)
+    A.evaluate("window.APP_ADS.open({topic:'auto',comm:'Автосервис',sub:'Мойка и химчистка'})"); A.wait_for_timeout(500); tap('Ищу мастера'); tap('Мойка кузова')
+    ok('мойка, клиент: «Какая у вас машина?» — две группы', Q()=='Какая у вас машина?' and A.locator('#poA .po-opt').all_inner_texts()==['Легковые, внедорожники, минивэны','Грузовые и автобусы'])
+    A.evaluate("for(var i=0;i<20;i++){window.APP_NAV.back()}"); A.wait_for_timeout(400)
+    d=D(A); mk4=lambda i,t,f: {'id':'w-%d'%i,'created_at':'2026-12-2%dT05:00:00.000Z'%i,'author':me,'person':me,'shop':None,'topic':'auto','sub':'Автосервис › Мойка и химчистка','title':t,'facts':f,'price':30+i,'cur':'TMT','body':'Текст','photo':'0'*32+'_800x600.jpg','city':'Ашхабад','hidden':False}
+    d['posts']=d['posts']+[mk4(1,'Мойка кузова',[['Я','Предлагаю услугу'],['Услуга','Мойка кузова'],['Машина','Легковые, внедорожники, минивэны']]), mk4(2,'Мойка кузова',[['Я','Предлагаю услугу'],['Услуга','Мойка кузова'],['Машина','Грузовые и автобусы']]), mk4(3,'Химчистка салона',[['Я','Предлагаю услугу'],['Услуга','Химчистка салона'],['Машина','Легковые, внедорожники, минивэны']])]
+    setdb(A,d); A.reload(); A.wait_for_timeout(1600)
+    A.evaluate("window.APP_COMM.shelf('auto','Автосервис','Мойка и химчистка')"); A.wait_for_timeout(1800); A.evaluate("window.APP_COMM.shelf('auto','Автосервис','Мойка и химчистка')"); A.wait_for_timeout(900)
+    ok('полка мойки: отбор по группе машин', tx('#cmSizes .cm-brand')==['Любые машины','Легковые, внедорожники, минивэны2','Грузовые и автобусы1'], str(tx('#cmSizes .cm-brand')))
+    A.locator('#cmSizes .cm-brand', has_text='Грузовые').click(); A.wait_for_timeout(300); ok('«Грузовые и автобусы» — одна мойка', rows()==1)
     ok('ошибок в консоли нет', not errs, str(errs[:3]))
 finally:
     srv.terminate()
