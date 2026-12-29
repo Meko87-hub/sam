@@ -38,8 +38,19 @@
   function can(p) { return boss(p) || staff.indexOf(p) >= 0; }   /* сотрудник всегда видит полную страницу работодателя; что на ней можно делать — решают права */
   /* право сотрудника: orders — заказы, posts — публикации и альбом, menu — меню, услуги и цены, setup — настройки приёма, coupons — купоны */
   function has(p, r) { if (!p) { return false; } if (boss(p) || (p.id && pages.some(function (x) { return x.id === p.id; }))) { return true; } var s = staff.indexOf(p) >= 0 ? p : (p.id ? staff.filter(function (x) { return x.id === p.id; })[0] : null); return !!s && (s.rights || []).indexOf(r) >= 0; }
+  /* оператор перенёс объявление на другую полку: автор видит это, пока не нажмёт «Понятно» */
+  var MKEY = 'daifu.moves', moves = (function () { try { var l = JSON.parse(window.localStorage.getItem(MKEY) || '[]'); return Array.isArray(l) ? l : []; } catch (e) { return []; } }());
+  function keepMoves() { try { window.localStorage.setItem(MKEY, JSON.stringify(moves.slice(0, 5))); } catch (e) { /* без хранилища покажем один раз */ } }
+  function loadMoves() {
+    if (!SRV.myPostMoves) { return Promise.resolve(); }
+    return SRV.myPostMoves().then(function (l) { if (!l || !l.length) { return; } moves = l.concat(moves).slice(0, 5); keepMoves(); toast(l.length === 1 ? 'Ваше объявление перенесли на другую полку. Подробности — на вашей странице.' : 'Ваши объявления перенесли на другие полки. Подробности — на вашей странице.'); }, function () { /* базы 86 ещё нет или нет связи */ });
+  }
+  function leaf(s) { var p = String(s || '').split(' › '); return p[p.length - 1]; }
   function loadStaff() {
-    if (!SRV.myStaffShops) { return Promise.resolve(); }
+    if (!SRV.myStaffShops) { return loadMoves(); }
+    return loadStaff0().then(loadMoves);
+  }
+  function loadStaff0() {
     var inv = SRV.myStaffInvites ? SRV.myStaffInvites().then(function (l) { return l || []; }, function () { return []; }) : Promise.resolve([]);
     return Promise.all([SRV.myStaffShops().then(function (l) { return l || []; }, function () { return []; }), inv]).then(function (r) {
       invites = r[1];
@@ -67,7 +78,12 @@
     if (!ONLINE) { box.hidden = true; return; }
     box.hidden = !pages.length && !staff.length;   /* полоса под страницей нужна, только когда дел уже несколько или можно добавить ещё */
     /* приглашения в сотрудники: человек сам решает, принять или отказаться */
-    var ib = document.getElementById('pfInvBox'); if (!ib) { ib = el('div', 'pf-invbox'); ib.id = 'pfInvBox'; var anchor = $('pfAlbumBtn'); anchor.parentNode.insertBefore(ib, anchor); } ib.textContent = ''; ib.hidden = !invites.length || box.getAttribute('data-own') !== '1';
+    var ib = document.getElementById('pfInvBox'); if (!ib) { ib = el('div', 'pf-invbox'); ib.id = 'pfInvBox'; var anchor = $('pfAlbumBtn'); anchor.parentNode.insertBefore(ib, anchor); } ib.textContent = ''; ib.hidden = (!invites.length && !moves.length) || box.getAttribute('data-own') !== '1';
+    moves.forEach(function (m) {
+      var c = el('div', 'pf-inv moved'), tx = el('span', 'pf-inv-t'), gn = catalog().some(function (x) { return x.id === m.to_topic; }) ? grpName(m.to_topic) : ''; tx.appendChild(el('b', '', 'Объявление перенесено'));
+      tx.appendChild(el('span', '', (m.title ? '«' + m.title + '» ' : 'Ваше объявление ') + 'теперь стоит на полке «' + leaf(m.to_sub) + '»' + (gn ? ' (' + gn + ')' : '') + '. Раньше стояло на полке «' + leaf(m.from_sub) + '». Перенёс оператор: текст и фото не менялись.')); c.appendChild(tx);
+      var bt = el('div', 'pf-inv-b'), okb = el('button', 'yes', 'Понятно'); okb.type = 'button'; okb.addEventListener('click', function () { moves = moves.filter(function (x) { return x !== m; }); keepMoves(); strip(); }); bt.appendChild(okb); c.appendChild(bt); ib.appendChild(c);
+    });
     invites.forEach(function (v) {
       var c = el('div', 'pf-inv'); c.setAttribute('data-shop', v.id); var tx = el('span', 'pf-inv-t'); tx.appendChild(el('b', '', v.name)); tx.appendChild(el('span', '', 'приглашает вас в сотрудники. ' + (Number(v.lvl) === 2 ? 'Вы будете вести страницу и принимать заказы.' : 'Вы будете принимать заказы.'))); c.appendChild(tx); var bt = el('div', 'pf-inv-b');
       var no = el('button', '', 'Отказаться'), yes = el('button', 'yes', 'Принять'); no.type = 'button'; yes.type = 'button';
@@ -98,7 +114,7 @@
   function refresh() {
     if (!ONLINE) { return Promise.resolve(); }
     loaded = true;
-    return SRV.myShops().then(function (list) { pages = list; off = false; keep(); if ($('pfBiz').getAttribute('data-own') === '1') { strip(); } return loadStaff().then(function () { if ((staff.length || invites.length) && $('pfBiz').getAttribute('data-own') === '1') { strip(); } }); })
+    return SRV.myShops().then(function (list) { pages = list; off = false; keep(); if ($('pfBiz').getAttribute('data-own') === '1') { strip(); } return loadStaff().then(function () { if ((staff.length || invites.length || moves.length) && $('pfBiz').getAttribute('data-own') === '1') { strip(); } }); })
       .catch(function (e) { if (missing(e)) { off = true; pages = []; if ($('pfBiz').getAttribute('data-own') === '1') { strip(); $('pfBiz').hidden = true; } } else { loaded = false; } });
   }
 

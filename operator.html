@@ -60,6 +60,7 @@
       <button type="button" class="ghost small" data-f="money">Оплаты и комиссия</button>
       <button type="button" class="ghost small" data-f="rooms">Каналы: жалобы</button>
       <button type="button" class="ghost small" data-f="nums">Красивые номера</button>
+      <button type="button" class="ghost small" data-f="shelves">Объявления: полки</button>
       <span style="flex:1"></span>
       <small id="stamp"></small>
       <button type="button" class="ghost small" id="refresh">Обновить</button>
@@ -70,6 +71,7 @@
 </main>
 <script src="js/vendor/supabase.js"></script>
 <script src="js/config.js"></script>
+<script src="js/shelfwords.js?v=1"></script>
 <script>
 (function () {
   'use strict';
@@ -98,7 +100,7 @@
       return db.from('professions').select('name, price_kind').then(function (p) {
         (check(p) || []).forEach(function (x) { kinds[x.name] = x.price_kind; });
         window.clearInterval(timer);
-        timer = window.setInterval(function () { if (!document.hidden && !openForm) { load(); } }, 15000);
+        timer = window.setInterval(function () { if (!document.hidden && !openForm && filter !== 'shelves') { load(); } }, 15000);
         return load();
       });
     });
@@ -109,6 +111,7 @@
     if (filter === 'misses') { return loadMisses(); }
     if (filter === 'money') { return loadMoney(); }
     if (filter === 'rooms') { return loadRooms(); }
+    if (filter === 'shelves') { return loadShelves(); }
     if (filter === 'nums') { return loadNums(); }
     busy = true;
     var q = db.from('requests').select('*').order('created_at', { ascending: false }).limit(100);
@@ -265,6 +268,37 @@
           b.disabled = true; db.rpc('room_close', { r: x.room, v: !x.closed }).then(function (rr) { check(rr); msg(x.closed ? 'Открыт снова.' : 'Закрыт: его больше никто не видит.'); loadRooms(); }).catch(function (e) { b.disabled = false; msg(e.message); });
         });
         row.appendChild(b); c.appendChild(row); box.appendChild(c);
+      });
+    }).catch(function (e) { msg(e.message); }).then(function () { busy = false; });
+  }
+  /* Объявления и полки: оператор переносит объявление на подходящую полку, автор получает сообщение. */
+  var shelfQ = '';
+  function loadShelves() {
+    busy = true; var box = $('list');
+    return db.rpc('op_posts', { pq: shelfQ }).then(function (r) {
+      box.textContent = '';
+      if (r.error && /op_posts|schema cache|does not exist|Could not find/i.test(r.error.message)) { box.appendChild(el('p', 'card', 'Перенос объявлений включится после выполнения 86-operator-move.txt в Supabase.')); return; }
+      var rows = check(r) || [], W = window.APP_SHELFWORDS;
+      box.appendChild(el('h2', '', 'Объявления на полках: ' + rows.length + (rows.length === 200 ? ' (показаны первые 200)' : '')));
+      var sr = el('div', 'row'), si = el('input'); si.type = 'search'; si.id = 'shQ'; si.placeholder = 'Поиск по названию или полке'; si.value = shelfQ; var sb = el('button', 'ghost small', 'Найти'); sb.type = 'button';
+      var find = function () { shelfQ = si.value.trim(); loadShelves(); }; sb.addEventListener('click', find); si.addEventListener('keydown', function (e) { if (e.key === 'Enter') { find(); } }); sr.appendChild(si); sr.appendChild(sb); box.appendChild(sr);
+      box.appendChild(el('p', 'card', 'Сначала объявления с жалобами, затем новые. «Похоже на» — подсказка словаря по названию, решение за вами. При переносе меняется только полка; автор увидит сообщение, откуда и куда перенесли.'));
+      if (!rows.length) { box.appendChild(el('p', 'card', 'Объявлений нет.')); }
+      rows.forEach(function (x) {
+        var c = el('div', 'card' + (x.reports ? ' new' : '')); c.setAttribute('data-post', x.id);
+        c.appendChild(el('div', '', '«' + (x.title || 'без названия') + '»' + (x.hidden ? ' · СКРЫТО' : '') + (x.moved ? ' · уже переносили' : '')));
+        c.appendChild(el('small', '', 'Полка: ' + x.topic + ' › ' + x.sub + ' · ' + (x.owner || 'автор скрыт') + (x.city ? ' · ' + x.city : '') + ' · ' + when(x.at) + (x.reports ? ' · жалоб: ' + x.reports : '')));
+        var here = x.topic + ':' + x.sub, sug = W && x.title ? W.find(x.title, 3).list.filter(function (g) { return g.g + ':' + g.c + ' › ' + g.u !== here; }) : [];
+        var inHere = W && x.title ? W.find(x.title, 6).list.some(function (g) { return g.g + ':' + g.c + ' › ' + g.u === here; }) : false;
+        var row = el('div', 'row'), out = el('div', 'row');
+        var move = function (g, b) {
+          if (!b.getAttribute('data-sure')) { b.setAttribute('data-sure', '1'); b.textContent = 'Точно перенести на «' + g.u + '»? Нажмите ещё раз'; return; }
+          b.disabled = true; db.rpc('post_move', { ppost: x.id, ptopic: g.g, psub: g.c + ' › ' + g.u }).then(function (rr) { check(rr); msg('Перенесено на полку «' + g.c + ' › ' + g.u + '». Автор увидит сообщение.', true); loadShelves(); }).catch(function (e) { b.disabled = false; b.removeAttribute('data-sure'); msg(e.message); });
+        };
+        var btn = function (g, host, pre) { var b = el('button', 'ghost small sh-go', (pre || '') + g.u + ' (' + g.g + ' › ' + g.c + ')'); b.type = 'button'; b.addEventListener('click', function () { move(g, b); }); host.appendChild(b); };
+        if (!inHere && sug.length) { row.appendChild(el('small', '', 'Похоже на:')); sug.forEach(function (g) { btn(g, row, 'Перенести: '); }); }
+        var mi = el('input'); mi.type = 'text'; mi.className = 'sh-in'; mi.placeholder = 'Другая полка: напишите слова'; mi.addEventListener('input', function () { out.textContent = ''; if (!W || mi.value.trim().length < 3) { return; } W.find(mi.value, 6).list.forEach(function (g) { btn(g, out, ''); }); });
+        row.appendChild(mi); c.appendChild(row); c.appendChild(out); box.appendChild(c);
       });
     }).catch(function (e) { msg(e.message); }).then(function () { busy = false; });
   }

@@ -687,6 +687,11 @@ rows = rows.filter(function (r) { return r.id === u.id; });
           var rated = rd.orders.filter(function (x) { return x.stars; });
           return Promise.resolve({ data: { people: agg(rated.filter(function (x) { return !x.shop && (args.ppeople || []).indexOf(x.seller) >= 0; }), 'seller'), shops: agg(rated.filter(function (x) { return x.shop && (args.pshops || []).indexOf(x.shop) >= 0; }), 'shop') }, error: null });
         }
+        if (name === 'my_post_moves') {
+          if (localStorage.getItem('fake.no86') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.my_post_moves' } }); }
+          var md = db(), mu = me(), mine86 = (md.post_moves || []).filter(function (m) { return mu && m.person === mu.id && !m.seen; }); mine86.forEach(function (m) { m.seen = true; }); if (mine86.length) { put(md); }
+          return Promise.resolve({ data: mine86.map(function (m) { return { post: m.post, title: m.title, from_sub: m.from_sub, to_topic: m.to_topic, to_sub: m.to_sub, at: m.at }; }), error: null });
+        }
         if (name === 'shop_goods') {
           if (!g84()) { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.shop_goods' } }); }
           var gd = db(), gu = me(); if (!pgRight(gd, args.s, gu.id, 'orders')) { return Promise.resolve({ data: null, error: { code: 'P0001', message: 'Страница не найдена.' } }); }

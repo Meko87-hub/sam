@@ -2163,12 +2163,31 @@ await db.exec(fs.readFileSync('71-biz-cabinet.txt','utf8'));
   ok('85: простая публикация страницы — в её разделе или в «Жизни города», но не в чужом', !(await pl('auto')).error && !(await pl('life')).error && /её раздел/.test((await pl('food')).error || ''));
   ok('85: то же объявление на вторую полку не ставится; с другим названием — можно', /уже стоит на полке/.test((await ad(O, mixed, 'auto', 'Автосалоны › Аренда авто', 'седан 2020 ')).error || '') && !(await ad(O, mixed, 'auto', 'Автосалоны › Аренда авто', 'Аренда седана')).error);
   ok('85: человек: первое объявление ставится, копия на другую полку — нет, на ту же полку — можно', !(await ad(U, null, 'auto', 'Легковые › Седаны', 'Продам Камри')).error && /уже стоит на полке/.test((await ad(U, null, 'food', 'Рестораны › Рестораны', 'Продам Камри')).error || '') && !(await ad(U, null, 'auto', 'Легковые › Седаны', 'Продам Камри')).error);
+  // ---- файл 86: оператор переносит объявление, автор получает сообщение
+  const m86 = fs.readFileSync('86-operator-move.txt','utf8').replace(/notify[^;]*;/,'');
+  await db.exec(m86); await db.exec(m86);
+  const OP86 = (await db.query(`insert into auth.users (email) values ('oper86@x') returning id`)).rows[0].id; await db.query(`insert into public.profiles (id, role) values ($1,'operator') on conflict (id) do update set role='operator'`,[OP86]);
+  const mine = (await q(U,`insert into public.posts (person, topic, sub, title, body, photo, city) values ($1,'food','Рестораны › Рестораны','Диван угловой','Текст',$2,'Ашхабад') returning id`,[U, ph])).rows[0].id;
+  ok('86: не оператор переносить и смотреть список не может', /только оператор/.test((await q(U,`select public.post_move($1,'home','Мебель › Мягкая мебель')`,[mine])).error || '') && /только оператор/.test((await q(U,`select * from public.op_posts('')`)).error || ''));
+  const lst = await q(OP86,`select * from public.op_posts('диван')`);
+  ok('86: оператор видит объявление в списке, поиск по названию', !lst.error && lst.rows.length === 1 && lst.rows[0].id === mine && lst.rows[0].moved === false && lst.rows[0].owner !== '', lst.error || JSON.stringify(lst.rows));
+  ok('86: полка без подраздела и та же полка не принимаются', /Укажите полку/.test((await q(OP86,`select public.post_move($1,'home','Мебель')`,[mine])).error || '') && /уже стоит/.test((await q(OP86,`select public.post_move($1,'food','Рестораны › Рестораны')`,[mine])).error || ''));
+  const mv = await q(OP86,`select public.post_move($1,'home','Мебель › Мягкая мебель')`,[mine]);
+  const aft = (await db.query(`select topic, sub, title, body from public.posts where id=$1`,[mine])).rows[0];
+  ok('86: перенос меняет только полку', !mv.error && aft.topic === 'home' && aft.sub === 'Мебель › Мягкая мебель' && aft.title === 'Диван угловой' && aft.body === 'Текст', mv.error || JSON.stringify(aft));
+  ok('86: чужой человек сообщения о переносе не получает', (await q(O,`select * from public.my_post_moves()`)).rows.length === 0);
+  const got = await q(U,`select * from public.my_post_moves()`);
+  ok('86: автор получает сообщение: что, откуда и куда', !got.error && got.rows.length === 1 && got.rows[0].title === 'Диван угловой' && got.rows[0].from_sub === 'Рестораны › Рестораны' && got.rows[0].to_sub === 'Мебель › Мягкая мебель' && got.rows[0].to_topic === 'home', got.error || JSON.stringify(got.rows));
+  ok('86: второй раз то же сообщение не показывается', (await q(U,`select * from public.my_post_moves()`)).rows.length === 0);
+  const shopAd = (await db.query(`select id from public.posts where shop=$1 and sub='Автосалоны › Автосалоны' limit 1`,[mixed])).rows[0].id;
+  ok('86: объявление страницы — только на полки самой страницы', /только на полку, где стоит сама страница/.test((await q(OP86,`select public.post_move($1,'food','Рестораны › Рестораны')`,[shopAd])).error || '') && !(await q(OP86,`select public.post_move($1,'auto','Автосалоны › Аренда авто')`,[shopAd])).error);
+  ok('86: в списке оператора перенесённое помечено', (await q(OP86,`select * from public.op_posts('диван')`)).rows[0].moved === true);
   await q(O,`delete from public.shops where id=$1`,[mixed]);
 }
 
 const chkSql = fs.readFileSync('00-check.txt','utf8');
 const c1 = (await db.query(chkSql)).rows;
-ok('проверка: 85 файлов, все выполнены', c1.length === 85 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
+ok('проверка: 86 файлов, все выполнены', c1.length === 86 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
 await db.exec(`drop function public.terms_mine(); drop function public.wallet_me(); drop function public.wallet_move(uuid,numeric,text,text); drop function public.topup_request(numeric,text); drop function public.topup_cancel(bigint); drop function public.topup_paid(bigint,boolean); drop function public.boost_pay_wallet(uuid); drop function public.wallet_total(); drop table public.topups, public.wallet_tx, public.wallets cascade;`);
 const c2 = (await db.query(chkSql)).rows;
 ok('проверка видит пропуски: 21 не полностью, 20 не выполнен', c2.find(r => r['файл'] === 'файл 21')['итог'].startsWith('⚠️') && c2.find(r => r['файл'] === 'файл 21')['чего не хватает'] === 'terms_mine' && c2.find(r => r['файл'] === 'файл 20')['итог'].startsWith('❌'), JSON.stringify(c2.slice(-2)));

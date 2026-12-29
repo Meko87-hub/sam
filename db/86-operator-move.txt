@@ -1,0 +1,72 @@
+-- ДайФу, файл 86: оператор переносит объявление на подходящую полку, автор получает сообщение.
+-- Объявление не удаляется и не меняется: меняется только полка. Автор видит, откуда и куда его перенесли.
+-- Файл можно выполнять повторно.
+
+create table if not exists public.post_moves (
+  id bigint generated always as identity primary key,
+  post uuid not null references public.posts (id) on delete cascade,
+  person uuid not null references auth.users (id) on delete cascade,
+  at timestamptz not null default now(),
+  from_topic text not null, from_sub text not null,
+  to_topic text not null, to_sub text not null,
+  seen boolean not null default false
+);
+create index if not exists post_moves_person on public.post_moves (person) where not seen;
+alter table public.post_moves enable row level security;
+revoke all on public.post_moves from anon, authenticated;
+grant select on public.post_moves to authenticated;
+drop policy if exists post_moves_read on public.post_moves;
+create policy post_moves_read on public.post_moves for select to authenticated using (person = auth.uid() or public.is_operator());
+
+-- Список объявлений для оператора: сначала с жалобами, затем новые. Поиск по названию.
+create or replace function public.op_posts(pq text default '')
+returns table (id uuid, at timestamptz, title text, topic text, sub text, owner text, city text, reports integer, hidden boolean, moved boolean)
+language plpgsql stable security definer set search_path = public as $$
+declare s text := lower(btrim(coalesce(pq, '')));
+begin
+  if not public.is_operator() then raise exception 'только оператор'; end if;
+  return query
+  select p.id, p.created_at, p.title, p.topic, p.sub,
+    coalesce((select '@' || pe.handle from public.people pe where pe.id = p.person and coalesce(pe.handle, '') <> ''), (select pe.name from public.people pe where pe.id = p.person), (select 'Страница «' || sh.name || '»' from public.shops sh where sh.id = p.shop), ''),
+    p.city, (select count(*)::integer from public.post_reports r where r.post = p.id), p.hidden,
+    exists (select 1 from public.post_moves m where m.post = p.id)
+  from public.posts p
+  where p.sub <> '' and p.topic <> 'promo' and (s = '' or lower(p.title) like '%' || s || '%' or lower(p.sub) like '%' || s || '%')
+  order by (select count(*) from public.post_reports r where r.post = p.id) desc, p.created_at desc
+  limit 200;
+end $$;
+
+-- Перенос на другую полку. Полку страницы дела оператор не трогает: у страницы свои полки (файл 85),
+-- её объявление стоит там, где стоит страница.
+create or replace function public.post_move(ppost uuid, ptopic text, psub text)
+returns void language plpgsql security definer set search_path = public as $$
+declare x public.posts;
+begin
+  if not public.is_operator() then raise exception 'только оператор'; end if;
+  select * into x from public.posts where id = ppost;
+  if x.id is null then raise exception 'Объявления нет.'; end if;
+  if x.sub = '' or x.topic = 'promo' then raise exception 'Переносят только объявления с полки.'; end if;
+  if coalesce(ptopic, '') !~ '^[a-z0-9_]{2,24}$' or btrim(coalesce(psub, '')) = '' or psub not like '% › %' or char_length(psub) > 120 then raise exception 'Укажите полку: раздел и подраздел.'; end if;
+  if x.topic = ptopic and x.sub = psub then raise exception 'Объявление уже стоит на этой полке.'; end if;
+  if x.shop is not null and exists (select 1 from public.shops sh where sh.id = x.shop and cardinality(coalesce(sh.places, '{}'::text[])) > 0
+      and not exists (select 1 from unnest(sh.places) pl where pl = ptopic || ':' || psub or ptopic || ':' || psub like pl || ' › %')) then
+    raise exception 'Это объявление страницы дела. Его можно перенести только на полку, где стоит сама страница.';
+  end if;
+  update public.posts set topic = ptopic, sub = psub where id = ppost;
+  insert into public.post_moves (post, person, from_topic, from_sub, to_topic, to_sub) values (ppost, x.author, x.topic, x.sub, ptopic, psub);
+end $$;
+
+-- Автор открывает приложение: что перенесли, пока его не было. Показанное больше не показывается.
+create or replace function public.my_post_moves()
+returns table (post uuid, title text, from_sub text, to_topic text, to_sub text, at timestamptz)
+language plpgsql security definer set search_path = public as $$
+begin
+  return query
+  with got as (update public.post_moves m set seen = true where m.person = auth.uid() and not m.seen returning m.post, m.from_sub, m.to_topic, m.to_sub, m.at)
+  select g.post, coalesce(p.title, ''), g.from_sub, g.to_topic, g.to_sub, g.at from got g left join public.posts p on p.id = g.post order by g.at desc limit 5;
+end $$;
+
+revoke all on function public.op_posts(text), public.post_move(uuid, text, text), public.my_post_moves() from public, anon;
+grant execute on function public.op_posts(text), public.post_move(uuid, text, text), public.my_post_moves() to authenticated;
+
+notify pgrst, 'reload schema';

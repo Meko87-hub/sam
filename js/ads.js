@@ -76,7 +76,17 @@
   function gStem(w) { return w.length > 7 ? w.slice(0, w.length - 2) : (w.length > 4 ? w.slice(0, w.length - 1) : w); }
   function gWords(s) { return String(s || '').toLowerCase().replace(/ё/g, 'е').split(/[^a-zа-я0-9]+/).filter(function (w) { return w.length >= 4 && !GSTOP.test(w); }).map(gStem); }
   function gSame(a, b) { return a === b || (a.length >= 5 && b.indexOf(a) === 0) || (b.length >= 5 && a.indexOf(b) === 0); }
-  function guessShelf(text) {
+  /* полка каталога по записи словаря */
+  function wShelf(x) { var o = null; groups().forEach(function (g) { if (o || g.id !== x.g) { return; } (g.s || []).forEach(function (c) { if (o || c.n !== x.c) { return; } (c.u || []).forEach(function (u) { if (u.n === x.u) { o = { g: g, c: c, u: u, s: x.s }; } }); }); }); return o; }
+  /* несколько подходящих полок: чем больше слов написал человек, тем короче и точнее список */
+  function guessList(text, max) {
+    var W = window.APP_SHELFWORDS, r = W ? W.find(text, max || 4) : { list: [] }, list = (r.list || []).map(wShelf).filter(Boolean);
+    if (list.length) { list.sure = !!r.sure; return list; }
+    var one = guessShelf0(text); list = one ? [one] : []; list.sure = !!one; return list;
+  }
+  /* одна уверенная полка — для предупреждения перед публикацией */
+  function guessShelf(text) { var l = guessList(text, 4); return l.length && l.sure ? l[0] : null; }
+  function guessShelf0(text) {
     var t = String(text || '').trim(); if (t.length < 4) { return null; }
     var tw = gWords(t), best = null, tie = false; if (!tw.length) { return null; }
     groups().forEach(function (g) { (g.s || []).forEach(function (c) {
@@ -114,12 +124,23 @@
         A.appendChild(pt);
       }
       /* напишите, что продаёте, — предложим полку одним касанием */
-      var gw = el('div', 'po-guess'); gw.id = 'poGuess'; var gi = el('input', 'bz-in'); gi.type = 'text'; gi.id = 'poGuessIn'; gi.maxLength = 80; gi.placeholder = 'Напишите, что продаёте или ищете'; gi.setAttribute('aria-label', 'Что продаёте или ищете'); gi.value = st.hint || ''; gw.appendChild(gi);
+      var gw = el('div', 'po-guess'); gw.id = 'poGuess'; var gi = el('input', 'bz-in'); gi.type = 'text'; gi.id = 'poGuessIn'; gi.maxLength = 80; gi.placeholder = 'Что продаёте или ищете? Например: сумка'; gi.setAttribute('aria-label', 'Что продаёте или ищете'); gi.setAttribute('autocomplete', 'off'); gi.value = st.hint || ''; gw.appendChild(gi);
+      var ga = el('div', 'po-ac'); ga.id = 'poAc'; gw.appendChild(ga);
       var gr = el('div', 'po-guess-r'); gr.id = 'poGuessR'; gw.appendChild(gr);
+      var gh = el('p', 'po-guess-h'); gh.id = 'poGuessH'; gh.textContent = 'На своей полке объявление найдут те, кто ищет именно это. Объявление не на своей полке оператор перенесёт на подходящую.'; gw.appendChild(gh);
       var showGuess = function () {
-        gr.textContent = ''; var g = guessShelf(gi.value); st.hint = gi.value; if (!g) { if (gi.value.trim().length >= 4) { gr.appendChild(el('span', 'po-guess-no', 'Не узнал полку по этим словам. Выберите раздел ниже.')); } return; }
-        var b = el('button', 'po-guess-go'); b.type = 'button'; b.id = 'poGuessGo'; b.appendChild(el('small', '', 'Подходит полка')); b.appendChild(el('strong', '', g.g.n + ' › ' + g.c.n + (g.u ? ' › ' + g.u.n : ''))); b.appendChild(el('i', '', 'Выбрать →'));
-        b.addEventListener('click', function () { if (!st.text) { var v = gi.value.trim(); st.text = v.charAt(0).toUpperCase() + v.slice(1); } jump(g); }); gr.appendChild(b);
+        gr.textContent = ''; ga.textContent = ''; st.hint = gi.value; var v = gi.value.trim(), W = window.APP_SHELFWORDS;
+        /* готовые названия: одно касание вместо набора — и без ошибок в словах */
+        (W && v.length >= 2 ? W.complete(gi.value, 5) : []).forEach(function (t) { var c = el('button', 'po-ac-b', t); c.type = 'button'; c.addEventListener('click', function () { gi.value = t + ' '; showGuess(); gi.focus(); }); ga.appendChild(c); });
+        var list = v.length >= 3 ? guessList(gi.value, 4) : [];
+        if (!list.length) { if (v.length >= 4) { gr.appendChild(el('span', 'po-guess-no', 'Не узнал полку по этим словам. Добавьте слово или выберите раздел ниже.')); } return; }
+        gr.appendChild(el('span', 'po-guess-t', list.length === 1 ? 'Подходит полка' : 'Куда поставить? Выберите полку'));
+        list.forEach(function (g, i) {
+          var b = el('button', 'po-guess-go'); b.type = 'button'; if (i === 0) { b.id = 'poGuessGo'; } b.setAttribute('data-key', g.g.id + ':' + g.c.n + ' › ' + g.u.n);
+          b.appendChild(el('strong', '', g.u ? g.u.n : g.c.n)); b.appendChild(el('small', '', g.g.n + ' › ' + g.c.n)); b.appendChild(el('i', '', '→'));
+          b.addEventListener('click', function () { if (!st.text) { st.text = v.charAt(0).toUpperCase() + v.slice(1); } jump(g); }); gr.appendChild(b);
+        });
+        if (list.length > 1) { gr.appendChild(el('span', 'po-guess-more', 'Добавьте слово — список станет точнее: «сумка» → «сумка для тенниса».')); }
       };
       gi.addEventListener('input', showGuess); A.appendChild(gw); if (gi.value) { showGuess(); }
       /* у страницы дела свои полки: одно касание — и объявление встаёт туда, где стоит страница */
@@ -343,8 +364,8 @@
     if (offFrom.length) { var on = el('p', 'po-fromoff'); on.id = 'poFromOff'; on.textContent = (offFrom.length === 1 ? 'Страница «' + offFrom[0].name + '» не стоит' : 'Ваши страницы не стоят') + ' на этой полке, поэтому от её имени сюда не публикуют. Её полки — на первом шаге, вверху.'; A.appendChild(on); }
     /* похоже, объявление про другое: честно говорим до публикации и предлагаем перенести одним касанием */
     if (ad && !st.promo && st.topic && st.keepHere !== shelfKey()) {
-      var gg = guessShelf(title() + ' ' + (st.text || ''));
-      if (gg && gg.g.id !== st.topic.id && gg.s >= 3) {
+      var gsrc = title() !== st.sub.n ? title() : String(st.text || '').split(/\s+/).slice(0, 6).join(' '), gl = guessList(gsrc, 6), gg = gl.sure ? gl[0] : null, here = shelfKey();
+      if (gg && gg.g.id !== st.topic.id && !gl.some(function (x) { return x.u && x.g.id + ':' + x.c.n + ' › ' + x.u.n === here; })) {
         var wb = el('div', 'po-wrong'); wb.id = 'poWrong';
         wb.appendChild(el('b', '', 'Похоже, это объявление для раздела «' + gg.g.n + '»')); wb.appendChild(el('span', '', 'На полке «' + st.sub.n + '» его увидят люди, которые ищут другое.'));
         var mv = el('button', 'po-wrong-go', 'Перенести: ' + gg.c.n + (gg.u ? ' › ' + gg.u.n : '')); mv.type = 'button'; mv.id = 'poWrongGo'; mv.addEventListener('click', function () { var keepText = st.text; jump(gg); st.text = keepText; });
