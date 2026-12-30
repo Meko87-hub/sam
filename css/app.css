@@ -3943,3 +3943,8 @@ html, body { touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; text-siz
 .cm-filters { display: flex; flex-direction: column; } .cm-filters:empty { display: none; }
 .cm-brand.deal { border-color: rgba(251,191,36,0.4); } .cm-brand.deal.on { border-color: rgba(251,191,36,0.85); background: rgba(251,191,36,0.16); color: #FEF3C7; } .cm-brand.deal.on i { color: #FDE68A; }
 #cmModels .cm-brand { min-height: 36px; font-size: 13.5px; font-weight: 500; }
+
+/* микрофон перед подсказкой помощника: сразу видно, что это голос */
+.wake-line.mic::before { content: ""; display: inline-block; width: 14px; height: 14px; margin: 0 6px -2px 0; background: currentColor; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='2' width='6' height='12' rx='3'/%3E%3Cpath d='M5 11a7 7 0 0 0 14 0M12 18v4'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='2' width='6' height='12' rx='3'/%3E%3Cpath d='M5 11a7 7 0 0 0 14 0M12 18v4'/%3E%3C/svg%3E") center / contain no-repeat; animation: wakeMic 1.8s ease-in-out infinite; }
+@keyframes wakeMic { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) { .wake-line.mic::before { animation: none; } }

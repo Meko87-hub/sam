@@ -691,10 +691,10 @@
     if (!text) {
       if (wakeBlocked) { text = 'Коснитесь экрана, чтобы ДайФу начал слушать.'; warn = true; }
       else if (wakeNet) { text = 'Нет связи с распознаванием речи: ДайФу сейчас не слышит.'; warn = true; }
-      else if (wakeRunning) { text = 'ДайФу слушает. Скажите: «Привет, ДайФу».'; }
+      else if (wakeRunning) { text = 'Скажите: «Привет, ДайФу»'; }
       else { text = 'ДайФу сейчас не слушает.'; }
     }
-    line.textContent = text; line.classList.toggle('warn', warn);
+    line.textContent = text; line.classList.toggle('warn', warn); line.classList.toggle('mic', !wakeMsg && !warn && wakeRunning);   /* значок микрофона — только пока помощник слушает */
     var b = $('wakeBtn');
     b.setAttribute('aria-checked', wakeOn ? 'true' : 'false');
     b.disabled = !Rec;
