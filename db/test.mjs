@@ -2182,12 +2182,29 @@ await db.exec(fs.readFileSync('71-biz-cabinet.txt','utf8'));
   const shopAd = (await db.query(`select id from public.posts where shop=$1 and sub='Автосалоны › Автосалоны' limit 1`,[mixed])).rows[0].id;
   ok('86: объявление страницы — только на полки самой страницы', /только на полку, где стоит сама страница/.test((await q(OP86,`select public.post_move($1,'food','Рестораны › Рестораны')`,[shopAd])).error || '') && !(await q(OP86,`select public.post_move($1,'auto','Автосалоны › Аренда авто')`,[shopAd])).error);
   ok('86: в списке оператора перенесённое помечено', (await q(OP86,`select * from public.op_posts('диван')`)).rows[0].moved === true);
+  // ---- файл 87: Сцена — занятые даты и приглашения
+  const m87 = fs.readFileSync('87-stage.txt','utf8').replace(/notify[^;]*;/,'');
+  await db.exec(m87); await db.exec(m87);
+  const stg = (await q(U,`insert into public.posts (person, topic, sub, title, body, photo, city) values ($1,'fun','Праздники и той › Ведущие','Ведущий на той','Веду на двух языках',$2,'Ашхабад') returning id`,[U, ph])).rows[0].id;
+  const day = (await db.query(`select to_char(current_date + 20,'YYYY-MM-DD') d, to_char(current_date + 21,'YYYY-MM-DD') d2`)).rows[0];
+  ok('87: артист отмечает занятый день, его видят все', JSON.stringify((await q(U,`select public.stage_busy_set($1::date, true) j`,[day.d])).rows[0].j) === JSON.stringify([day.d]) && JSON.stringify((await q(O,`select public.stage_days($1) j`,[U])).rows[0].j) === JSON.stringify([day.d]));
+  ok('87: занятые дни по объявлению', JSON.stringify((await q(O,`select public.stage_post_days($1) j`,[stg])).rows[0].j) === JSON.stringify([day.d]));
+  ok('87: прошедший день отметить нельзя', /Выберите дату/.test((await q(U,`select public.stage_busy_set(current_date - 1, true)`)).error || ''));
+  ok('87: на занятый день пригласить нельзя', /уже занят/.test((await q(O,`select public.stage_invite($1,$2::date,'Той','100–200','Зал или ресторан')`,[stg, day.d])).error || ''));
+  ok('87: себя пригласить нельзя', /ваше объявление/.test((await q(U,`select public.stage_invite($1,$2::date,'Той','100–200','Зал')`,[stg, day.d2])).error || ''));
+  ok('87: без ответов на вопросы и на сегодня — нельзя', /Ответьте на все вопросы/.test((await q(O,`select public.stage_invite($1,$2::date,'','','')`,[stg, day.d2])).error || '') && /с завтрашнего дня/.test((await q(O,`select public.stage_invite($1,current_date,'Той','50','Дом')`,[stg])).error || ''));
+  const inv = await q(O,`select public.stage_invite($1,$2::date,'Той','100–200','Зал или ресторан') j`,[stg, day.d2]);
+  ok('87: приглашение принято: кому писать и что', !inv.error && inv.rows[0].j.person === U && inv.rows[0].j.shop === null && inv.rows[0].j.day === day.d2 && inv.rows[0].j.event === 'Той' && inv.rows[0].j.title === 'Ведущий на той', inv.error || JSON.stringify(inv.rows));
+  ok('87: второй раз на тот же день — нельзя', /уже приглашали/.test((await q(O,`select public.stage_invite($1,$2::date,'Той','100–200','Зал')`,[stg, day.d2])).error || ''));
+  ok('87: объявление не со Сцены пригласить нельзя', /на Сцене уже нет/.test((await q(O,`select public.stage_invite($1,$2::date,'Той','50','Дом')`,[mine, day.d2])).error || ''));
+  ok('87: приглашение видят только клиент и артист', (await q(O,`select * from public.stage_invites`)).rows.length === 1 && (await q(U,`select * from public.stage_invites`)).rows.length === 1 && (await q(OP86,`select * from public.stage_invites`)).rows.length === 0);
+  ok('87: артист снимает занятый день', JSON.stringify((await q(U,`select public.stage_busy_set($1::date, false) j`,[day.d])).rows[0].j) === '[]');
   await q(O,`delete from public.shops where id=$1`,[mixed]);
 }
 
 const chkSql = fs.readFileSync('00-check.txt','utf8');
 const c1 = (await db.query(chkSql)).rows;
-ok('проверка: 86 файлов, все выполнены', c1.length === 86 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
+ok('проверка: 87 файлов, все выполнены', c1.length === 87 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
 await db.exec(`drop function public.terms_mine(); drop function public.wallet_me(); drop function public.wallet_move(uuid,numeric,text,text); drop function public.topup_request(numeric,text); drop function public.topup_cancel(bigint); drop function public.topup_paid(bigint,boolean); drop function public.boost_pay_wallet(uuid); drop function public.wallet_total(); drop table public.topups, public.wallet_tx, public.wallets cascade;`);
 const c2 = (await db.query(chkSql)).rows;
 ok('проверка видит пропуски: 21 не полностью, 20 не выполнен', c2.find(r => r['файл'] === 'файл 21')['итог'].startsWith('⚠️') && c2.find(r => r['файл'] === 'файл 21')['чего не хватает'] === 'terms_mine' && c2.find(r => r['файл'] === 'файл 20')['итог'].startsWith('❌'), JSON.stringify(c2.slice(-2)));

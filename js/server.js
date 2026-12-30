@@ -171,6 +171,10 @@
     /* Рейтинги людей и страниц: { people: { id: [средняя, сколько] }, shops: { … } } */
     ratingsFor: function (people, shops) { return rpcN('ratings_for', { ppeople: people || [], pshops: shops || [] }).then(function (r) { return r || { people: {}, shops: {} }; }); },
     /* заказы товаров страницы для пульта (файл 84) */
+    /* Сцена (файл 87): занятые дни артиста и приглашение на праздник */
+    stageDays: function (post) { return rpcN('stage_post_days', { ppost: post }).then(function (l) { return l || []; }); },
+    stageBusySet: function (day, on) { return rpcN('stage_busy_set', { d: day, v: !!on }).then(function (l) { return l || []; }); },
+    stageInvite: function (post, d) { return rpcN('stage_invite', { ppost: post, pday: d.day, pevent: d.event, pguests: d.guests, pplace: d.place }); },
     myPostMoves: function () { return rpcN('my_post_moves', {}).then(function (l) { return l || []; }); },
     shopGoods: function (shop) { return rpcN('shop_goods', { s: shop }).then(function (l) { return l || []; }); },
     orderSet: function (id, status, reply) { return rpcN('order_set', { pid: id, pstatus: status, preply: reply || null }); },

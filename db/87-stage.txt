@@ -1,0 +1,100 @@
+-- ДайФу, файл 87: «Сцена» — занятые даты артиста и приглашения на праздник.
+-- Артист — любой человек или страница дела с объявлением на полках «Музыканты», «Ведущие»,
+-- «Шоу-программы и артисты», «Аниматоры». Приглашение проверяется здесь и уходит артисту обычным сообщением в чат.
+-- Файл можно выполнять повторно.
+
+create table if not exists public.stage_busy (
+  artist uuid not null references auth.users (id) on delete cascade,
+  day date not null,
+  primary key (artist, day)
+);
+alter table public.stage_busy enable row level security;
+revoke all on public.stage_busy from anon, authenticated;
+grant select on public.stage_busy to authenticated;
+drop policy if exists stage_busy_read on public.stage_busy;
+create policy stage_busy_read on public.stage_busy for select to authenticated using (true);
+
+create table if not exists public.stage_invites (
+  id bigint generated always as identity primary key,
+  at timestamptz not null default now(),
+  post uuid references public.posts (id) on delete set null,
+  artist uuid not null references auth.users (id) on delete cascade,
+  shop uuid references public.shops (id) on delete set null,
+  client uuid not null references auth.users (id) on delete cascade,
+  day date not null,
+  event text not null default '',
+  guests text not null default '',
+  place text not null default ''
+);
+create index if not exists stage_invites_client on public.stage_invites (client, at desc);
+create index if not exists stage_invites_artist on public.stage_invites (artist, day);
+alter table public.stage_invites enable row level security;
+revoke all on public.stage_invites from anon, authenticated;
+grant select on public.stage_invites to authenticated;
+drop policy if exists stage_invites_read on public.stage_invites;
+create policy stage_invites_read on public.stage_invites for select to authenticated using (client = auth.uid() or artist = auth.uid());
+
+-- полка «Сцены»?
+create or replace function public.is_stage(ptopic text, psub text) returns boolean
+language sql immutable as $$
+  select ptopic = 'fun' and psub in ('Праздники и той › Музыканты', 'Праздники и той › Ведущие', 'Праздники и той › Шоу-программы и артисты', 'Праздники и той › Аниматоры');
+$$;
+
+-- занятые дни артиста: их видит каждый, кто собирается пригласить
+create or replace function public.stage_days(part uuid) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(to_char(day, 'YYYY-MM-DD') order by day), '[]'::jsonb) from public.stage_busy where artist = part and day >= current_date;
+$$;
+
+-- занятые дни по объявлению: приложению не нужно знать, чья это страница
+create or replace function public.stage_post_days(ppost uuid) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select public.stage_days(coalesce(p.person, (select owner from public.shops where id = p.shop))) from public.posts p where p.id = ppost;
+$$;
+
+-- артист отмечает и снимает свой занятый день
+create or replace function public.stage_busy_set(d date, v boolean) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid();
+begin
+  if me is null then raise exception 'нужно войти'; end if;
+  if d is null or d < current_date or d > current_date + 550 then raise exception 'Выберите дату: от сегодня и не дальше чем на полтора года.'; end if;
+  delete from public.stage_busy where artist = me and day < current_date;
+  if coalesce(v, false) then
+    if (select count(*) from public.stage_busy where artist = me) >= 300 then raise exception 'Отмечено слишком много дат: не больше 300.'; end if;
+    insert into public.stage_busy (artist, day) values (me, d) on conflict do nothing;
+  else
+    delete from public.stage_busy where artist = me and day = d;
+  end if;
+  return public.stage_days(me);
+end $$;
+
+-- приглашение: проверка и запись. Возвращает, кому писать: человеку или странице дела.
+create or replace function public.stage_invite(ppost uuid, pday date, pevent text, pguests text, pplace text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); x public.posts; art uuid; ev text := left(btrim(coalesce(pevent, '')), 40); gs text := left(btrim(coalesce(pguests, '')), 30); pl text := left(btrim(coalesce(pplace, '')), 60);
+begin
+  if me is null then raise exception 'нужно войти'; end if;
+  if not exists (select 1 from public.people where id = me) then raise exception 'Сначала заполните свою страницу.'; end if;
+  select * into x from public.posts where id = ppost and not hidden;
+  if x.id is null or not public.is_stage(x.topic, x.sub) then raise exception 'Этого артиста на Сцене уже нет.'; end if;
+  art := coalesce(x.person, (select owner from public.shops where id = x.shop));
+  if art is null then raise exception 'Этого артиста на Сцене уже нет.'; end if;
+  if art = me then raise exception 'Это ваше объявление.'; end if;
+  if x.shop is not null and public.shop_can(x.shop) then raise exception 'Вы сотрудник этой страницы.'; end if;
+  if pday is null or pday <= current_date or pday > current_date + 550 then raise exception 'Выберите дату праздника: с завтрашнего дня и не дальше чем на полтора года.'; end if;
+  if ev = '' or gs = '' or pl = '' then raise exception 'Ответьте на все вопросы: какой праздник, сколько гостей и где.'; end if;
+  if exists (select 1 from public.stage_busy where artist = art and day = pday) then raise exception 'На этот день артист уже занят. Выберите другую дату.'; end if;
+  if exists (select 1 from public.blocks where blocker = art and blocked = me) then raise exception 'Этот человек ограничил переписку.'; end if;
+  if exists (select 1 from public.stage_invites where client = me and post = ppost and day = pday) then raise exception 'Вы уже приглашали этого артиста на этот день. Ответ придёт в чат.'; end if;
+  if (select count(*) from public.stage_invites where client = me and at > now() - interval '1 day') >= 10 then raise exception 'За сутки можно отправить не больше 10 приглашений.'; end if;
+  insert into public.stage_invites (post, artist, shop, client, day, event, guests, place) values (ppost, art, x.shop, me, pday, ev, gs, pl);
+  return jsonb_build_object('person', case when x.shop is null then art end, 'shop', x.shop, 'title', x.title,
+    'day', to_char(pday, 'YYYY-MM-DD'), 'event', ev, 'guests', gs, 'place', pl);
+end $$;
+
+revoke all on function public.stage_days(uuid), public.stage_post_days(uuid), public.stage_busy_set(date, boolean), public.stage_invite(uuid, date, text, text, text) from public, anon;
+grant execute on function public.stage_days(uuid), public.stage_post_days(uuid), public.stage_busy_set(date, boolean), public.stage_invite(uuid, date, text, text, text) to authenticated;
+grant execute on function public.is_stage(text, text) to authenticated;
+
+notify pgrst, 'reload schema';

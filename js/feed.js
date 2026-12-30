@@ -272,6 +272,13 @@
     if (cartBtn) { btns.splice(Math.min(1, btns.length), 0, cartBtn); }
     /* позвонить по объявлению: кнопка появляется, только если автор принимает звонки от меня */
     if (isAd && mine.indexOf(p.id) < 0 && window.APP_CALL && window.APP_CALL.button) { btns.push(shop ? window.APP_CALL.button('shop', { id: shop.id, name: shop.name, photo: urlOnly(shop.url) }) : window.APP_CALL.button('man', man)); }
+    /* артист со Сцены: первой стоит «Пригласить», у своего объявления — «Мои занятые даты» */
+    if (STG && STG.is(p)) {
+      var own = mine.indexOf(p.id) >= 0;
+      btns.forEach(function (b0) { b0.classList.remove('main'); });
+      if (own) { btns.unshift(action('Мои занятые даты', function () { STG.dates(p, true); }, true)); }
+      else { var fd = action('Свободные даты', function () { STG.dates(p, false, name); }); btns.unshift(fd); var inv = action('Пригласить', function () { STG._man = man || null; STG.invite(p, shop ? { shop: shop } : { man: man }); }, true); inv.classList.add('sg-invite'); btns.unshift(inv); }
+    }
     var rateOf = (isAd && window.APP_RATING) ? (shop ? ['shop', shop.id] : (man && man.id ? ['man', man.id] : null)) : null;
     var wideOf = function (f) { var z = /_(\d+)x(\d+)\./.exec(f || ''); return !!z && +z[1] > +z[2] * 1.150; };
     var c = card({ key: p.id, logo: p.vurl && p.shop && (p.facts || []).some(function (x) { return x && x[0] === '_logo'; }) ? p.shop : '', link: plink(p), photo: p.url, video: p.vurl || '', wide: wideOf(p.photo), more: (p.more || []).map(function (x) { return { url: x.url, wide: wideOf(x.file) }; }), title: isAd ? (p.title || tp.name) : name, tag: shop ? 'Дело' : '', gold: !!shop,
@@ -340,7 +347,7 @@
     pool = (data.posts || []).filter(function (x) { return gone.indexOf(x.id) < 0; }).map(function (x) {
       var c = postCard(x); if (!c) { return null; }
       var promo = (x.facts || []).some(function (f) { return f && (f[0] === '_promo' || f[0] === '_old'); });
-      return { el: c, id: x.id, topic: x.topic, person: x.person, shopId: x.shop, promo: promo, v: !!x.vurl, bare: !!x.sub && !x.vurl && (!x.url || (x.facts || []).some(function (f) { return f && f[0] === '_illus'; })) && !promo && mine.indexOf(x.id) < 0, t: new Date(x.created_at).getTime() + Math.min(liked[x.topic] || 0, 5) * H6 };
+      return { el: c, id: x.id, topic: x.topic, person: x.person, shopId: x.shop, promo: promo, stage: !!STG && STG.is(x), skind: STG ? STG.kind(x) : '', v: !!x.vurl, bare: !!x.sub && !x.vurl && (!x.url || (x.facts || []).some(function (f) { return f && f[0] === '_illus'; })) && !promo && mine.indexOf(x.id) < 0, t: new Date(x.created_at).getTime() + Math.min(liked[x.topic] || 0, 5) * H6 };
     }).filter(Boolean).sort(function (a, b) { return b.t - a.t; });
     /* фото и видео со страниц дел встают в ленту по времени вместе с публикациями */
     (data.media || []).forEach(function (m) { var mc = mediaCard(m); if (mc) { seen[m.shop] = 1; pool.push({ el: mc, topic: '', shopId: m.shop, v: !!m.vurl, t: new Date(m.created_at).getTime() }); } });
@@ -362,7 +369,8 @@
   }
   /* ---------- вкладки: Друзья · Подписки · Для вас · Акции, флажок «Избранное» ---------- */
   var pool = [], people = null, tab = load('feed.tab', 'all'), savedMode = false, follows = { people: [], shops: [] }, friends = [], saves = [], feedOff = false;
-  if (['friends', 'subs', 'all', 'promo'].indexOf(tab) < 0) { tab = 'all'; }
+  if (['friends', 'subs', 'all', 'stage', 'promo'].indexOf(tab) < 0) { tab = 'all'; }
+  var STG = window.APP_STAGE;
   var SHORT = { food: 'Еда', grocery: 'Продукты', malls: 'Торговые центры', clothes: 'Одежда', beauty: 'Красота', health: 'Здоровье', home: 'Дом', tech: 'Техника', build: 'Стройка', masters: 'Мастера', auto: 'Авто', realty: 'Недвижимость', gifts: 'Подарки', services: 'Услуги', sport: 'Спорт', fun: 'Развлечения', kids: 'Дети', jobs: 'Работа', travel: 'Путешествия', biz: 'Для дела', pets: 'Животные', neighbors: 'Соседи', life: 'Город' };
   /* интересы из страницы человека («спорт», «машины») превращаются в темы ленты */
   var WORDS = { auto: /маш|авто|car|руль/i, sport: /спорт|футбол|бег|фитнес|тенн|бокс/i, food: /еда|кух|готов|плов|ресторан|кафе/i, beauty: /красот|макияж|ногт|маник|бьюти/i, clothes: /одежд|мод|стил/i, travel: /путеш|туризм|поезд/i, realty: /недвиж|квартир|дом/i, tech: /техн|гаджет|телефон|комп/i, kids: /дет|учёб|учеб|школ/i, pets: /живот|собак|кош|кот/i, fun: /развлеч|кино|музык|игр/i, jobs: /работ|ваканс/i };
@@ -376,6 +384,7 @@
     if (savedMode) { return !!x.id && saves.indexOf(x.id) >= 0; }
     if (tab === 'all') { return true; }
     if (tab === 'promo') { return !!x.promo; }
+    if (tab === 'stage') { return !!x.stage && (!STG.filter() || x.skind === STG.filter()); }
     if (tab === 'friends') { return !!x.person && friends.indexOf(x.person) >= 0; }
     if (tab === 'subs') { var t = interests(); return (!!x.person && follows.people.indexOf(x.person) >= 0) || (!!x.shopId && follows.shops.indexOf(x.shopId) >= 0) || (!!x.id && t.indexOf(x.topic) >= 0); }
     return true;
@@ -384,11 +393,12 @@
     Array.prototype.forEach.call($('fdTabs').children, function (b) { var on = !savedMode && b.getAttribute('data-tab') === tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
     $('fdTabs').classList.toggle('dim', savedMode); $('fdSaved').classList.toggle('on', savedMode); $('fdSaved').setAttribute('aria-pressed', savedMode ? 'true' : 'false');
   }
-  Array.prototype.forEach.call($('fdTabs').children, function (b) { b.addEventListener('click', function () { tab = b.getAttribute('data-tab'); save('feed.tab', tab); savedMode = false; tabs(); render(); list.scrollTop = 0; if (tab === 'friends') { loadFriends(); } }); });
+  Array.prototype.forEach.call($('fdTabs').children, function (b) { b.addEventListener('click', function () { tab = b.getAttribute('data-tab'); save('feed.tab', tab); savedMode = false; tabs(); render(); list.scrollTop = 0; if (tab === 'friends') { loadFriends(); } if (tab === 'stage' && STG) { STG.intro(); } }); });
   $('fdSaved').addEventListener('click', function () { savedMode = !savedMode; tabs(); render(); list.scrollTop = 0; });
   $('fdFind').addEventListener('click', function () { go('find'); });
   function render() {
     quiet(); playing = null; list.textContent = '';
+    if (STG) { var sb = $('fdStage'); if (!sb) { sb = el('div', 'fd-stagebar'); sb.id = 'fdStage'; $('feed').appendChild(sb); } STG.bar(sb, tab === 'stage' && !savedMode, function () { render(); list.scrollTop = 0; }); }
     var shown = pool.filter(inTab);
     /* «Для вас»: люди идут в ленту за видео. Сначала всё с видео, потом остальное. Объявление без своего фото и видео (в том числе с картинкой раздела) в ленту
        не попадает: оно стоит на своей полке в каталоге и находится поиском. */
@@ -403,10 +413,12 @@
     var T = savedMode ? ['Избранное пока пусто', 'Нажмите на флажок справа у публикации — она сохранится здесь.']
       : tab === 'friends' ? ['Здесь публикации друзей', 'Друзья — это люди, с которыми вы переписывались или которых закрепили. Найдите знакомых в разделе «Чаты».']
       : tab === 'subs' ? ['Здесь ваши подписки и интересы', 'Нажмите «+» на фото автора, чтобы подписаться. А интересы — спорт, машины — укажите на своей странице.']
+      : tab === 'stage' ? (STG && STG.filter() ? ['Здесь пока никого', 'В этом виде артистов ещё нет. Посмотрите «Все» или выйдите первым.'] : ['Сцена открывается', 'Здесь будут артисты города: певцы, музыканты, ведущие, шоу. Вы артист? Выйдите первым — вас увидят все, кто готовит праздник.'])
       : tab === 'promo' ? ['Акций пока нет', 'Здесь будут скидки и распродажи от магазинов и мастеров города.'] : ['Здесь пока пусто', 'Станьте первым: ваша публикация будет здесь наверху.'];
     var btns = [];
     if (tab === 'friends' && !savedMode) { btns.push(action('Чаты', function () { go('chats'); }, true)); }
     if (tab === 'subs' && !savedMode) { btns.push(action('Указать интересы', function () { fromFeed = true; go('me'); if (window.APP_ME && window.APP_ME.edit) { window.APP_ME.edit(); } }, true)); }
+    if (tab === 'stage' && !savedMode && STG && canPost) { btns.push(action('Выйти на Сцену', function () { STG.join(); }, true)); }
     if (savedMode || tab === 'all') { if (canPost) { btns.push(action('Опубликовать', function () { close(); window.APP_ADS.open(); }, true)); } }
     var c = card({ key: 'empty-' + tab + savedMode, title: T[0], body: T[1], buttons: btns }); c.classList.add('fd-emptytab'); var sd = c.querySelector('.fd-side'); if (sd) { sd.remove(); } return c;
   }

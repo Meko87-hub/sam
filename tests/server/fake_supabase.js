@@ -687,6 +687,22 @@ rows = rows.filter(function (r) { return r.id === u.id; });
           var rated = rd.orders.filter(function (x) { return x.stars; });
           return Promise.resolve({ data: { people: agg(rated.filter(function (x) { return !x.shop && (args.ppeople || []).indexOf(x.seller) >= 0; }), 'seller'), shops: agg(rated.filter(function (x) { return x.shop && (args.pshops || []).indexOf(x.shop) >= 0; }), 'shop') }, error: null });
         }
+        if (name === 'stage_post_days' || name === 'stage_busy_set' || name === 'stage_invite') {
+          if (localStorage.getItem('fake.no87') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + name } }); }
+          var sd = db(), su = me(); sd.stage_busy = sd.stage_busy || []; sd.stage_invites = sd.stage_invites || [];
+          var artOf = function (pid) { var p0 = (sd.posts || []).filter(function (x) { return x.id === pid; })[0]; if (!p0) { return null; } return p0.person || ((sd.shops || []).filter(function (x) { return x.id === p0.shop; })[0] || {}).owner || null; };
+          var daysOf = function (a) { return sd.stage_busy.filter(function (x) { return x.artist === a; }).map(function (x) { return x.day; }).sort(); };
+          var bad = function (m) { return Promise.resolve({ data: null, error: { code: 'P0001', message: m } }); };
+          if (name === 'stage_post_days') { return Promise.resolve({ data: daysOf(artOf(args.ppost)), error: null }); }
+          if (!su) { return bad('нужно войти'); }
+          if (name === 'stage_busy_set') { sd.stage_busy = sd.stage_busy.filter(function (x) { return !(x.artist === su.id && x.day === args.d); }); if (args.v) { sd.stage_busy.push({ artist: su.id, day: args.d }); } put(sd); return Promise.resolve({ data: daysOf(su.id), error: null }); }
+          var sp = (sd.posts || []).filter(function (x) { return x.id === args.ppost; })[0], sa = artOf(args.ppost);
+          if (!sp || !sa) { return bad('Этого артиста на Сцене уже нет.'); } if (sa === su.id) { return bad('Это ваше объявление.'); }
+          if (daysOf(sa).indexOf(args.pday) >= 0) { return bad('На этот день артист уже занят. Выберите другую дату.'); }
+          if (sd.stage_invites.some(function (x) { return x.client === su.id && x.post === args.ppost && x.day === args.pday; })) { return bad('Вы уже приглашали этого артиста на этот день. Ответ придёт в чат.'); }
+          sd.stage_invites.push({ post: args.ppost, artist: sa, shop: sp.shop || null, client: su.id, day: args.pday, event: args.pevent, guests: args.pguests, place: args.pplace }); put(sd);
+          return Promise.resolve({ data: { person: sp.shop ? null : sa, shop: sp.shop || null, title: sp.title, day: args.pday, event: args.pevent, guests: args.pguests, place: args.pplace }, error: null });
+        }
         if (name === 'my_post_moves') {
           if (localStorage.getItem('fake.no86') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.my_post_moves' } }); }
           var md = db(), mu = me(), mine86 = (md.post_moves || []).filter(function (m) { return mu && m.person === mu.id && !m.seen; }); mine86.forEach(function (m) { m.seen = true; }); if (mine86.length) { put(md); }

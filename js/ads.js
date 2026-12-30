@@ -458,7 +458,7 @@
     var url = URL.createObjectURL(f), v = document.createElement('video'), done = false, mine = st;
     function fail(t) { if (done) { return; } done = true; URL.revokeObjectURL(url); if (st === mine) { info(t, true); } }
     v.muted = true; v.playsInline = true; v.preload = 'auto';
-    v.onloadedmetadata = function () { if (v.duration && isFinite(v.duration) && v.duration > 60.500) { fail('Ролик длиннее 60 секунд. Обрежьте его в галерее телефона и выберите снова.'); } };
+    v.onloadedmetadata = function () { var onStage = !!(window.APP_STAGE && st.topic && st.sub && st.comm && window.APP_STAGE.is({ topic: st.topic.id, sub: st.comm.n + ' › ' + st.sub.n })); if (onStage && v.duration && isFinite(v.duration) && v.duration > 40.500) { fail('На Сцене ролик — до 40 секунд. Обрежьте его в галерее телефона и выберите снова.'); return; } if (v.duration && isFinite(v.duration) && v.duration > 60.500) { fail('Ролик длиннее 60 секунд. Обрежьте его в галерее телефона и выберите снова.'); } };
     v.onloadeddata = function () { if (done) { return; } try { v.currentTime = Math.min(0.500, (v.duration || 1) / 2); } catch (e) { fail('Это видео не открылось. Попробуйте другое.'); } };
     v.onseeked = function () {
       if (done || !v.videoWidth) { return; }
