@@ -170,17 +170,31 @@
   /* Люди в ленте не занимают весь экран своим фото: личное фото — не публикация. Новые люди стоят одной скромной карточкой. */
   /* Люди города: большие стеклянные карточки в один ряд, листаются вбок. Касание по карточке — страница человека,
      кнопка внизу — подписаться, не заходя на страницу. */
+  /* почему человек в списке: только настоящая причина из базы (файл 88) */
+  function whyText(p) {
+    var w = p.why, n = +p.n || 0;
+    if (w === 'inviter') { return 'Позвал вас в ДайФу'; } if (w === 'invitee') { return 'Пришёл по вашей ссылке'; }
+    if (w === 'chat') { return 'Вы переписывались'; } if (w === 'follows_you') { return 'Подписан на вас'; }
+    if (w === 'mutual' && n) { var m10 = n % 10, m100 = n % 100; return n + ' ' + (m10 === 1 && m100 !== 11 ? 'общий знакомый' : 'общих знакомых'); }
+    return '';
+  }
+  var maybe = [], maybeAsked = false, cityPeople = [];
   function peopleCard(list) {
     var c = el('article', 'fd-card fd-people'); c.style.background = tint('люди');
-    var t = el('div', 'fd-text'); t.appendChild(el('div', 'fd-who', 'Люди вашего города')); t.appendChild(el('div', 'fd-sub', 'Откройте страницу или подпишитесь одним касанием'));
-    var row = el('div', 'fd-faces'), me = load('me.profile', {}) || {};
-    list.filter(function (p) { return p.id !== me.id; }).slice(0, 12).forEach(function (p) {
+    /* сначала те, с кем есть настоящая связь; затем новые люди города */
+    var me = load('me.profile', {}) || {}, ids = {}, all = [];
+    maybe.concat(list).forEach(function (p) { if (p && p.id && p.id !== me.id && !ids[p.id]) { ids[p.id] = 1; all.push(p); } });
+    var known = all.some(function (p) { return p.why; });
+    var t = el('div', 'fd-text'); t.appendChild(el('div', 'fd-who', known ? 'Возможно, вы знакомы' : 'Люди вашего города')); t.appendChild(el('div', 'fd-sub', 'Откройте страницу или подпишитесь одним касанием'));
+    var row = el('div', 'fd-faces');
+    all.slice(0, 12).forEach(function (p) {
       var card = el('div', 'fd-face'); card.setAttribute('data-man', p.id || '');
       var open = el('button', 'fd-face-open'); open.type = 'button'; open.setAttribute('aria-label', 'Открыть страницу: ' + (p.name || 'человек'));
       var pic = el('span', 'fd-face-pic'); if (p.photo) { var im = el('img'); im.src = p.photo; im.alt = ''; im.decoding = 'async'; pic.appendChild(im); } else { pic.textContent = (p.name || 'Я').charAt(0).toUpperCase(); }
       open.appendChild(pic); open.appendChild(el('b', 'fd-face-n', p.name || 'Без имени'));
       if (p.handle) { open.appendChild(el('span', 'fd-face-h', '@' + p.handle)); }
       if (p.city) { open.appendChild(el('i', 'fd-face-c', p.city)); }
+      var wy = whyText(p) || (known ? 'Новый в городе' : ''); if (wy) { open.appendChild(el('em', 'fd-face-w' + (p.why ? ' real' : ''), wy)); }
       open.addEventListener('click', function () { fromFeed = true; window.APP_ME.show(p); }); card.appendChild(open);
       var fb = el('button', 'fd-face-follow'); fb.type = 'button';
       var paint = function () { var on = follows.people.indexOf(p.id) >= 0; fb.classList.toggle('on', on); fb.textContent = on ? 'Вы подписаны' : 'Подписаться'; fb.setAttribute('aria-pressed', on ? 'true' : 'false'); };
@@ -192,6 +206,12 @@
       });
       card._paint = paint; paint(); card.appendChild(fb); row.appendChild(card);
     });
+    /* последняя карточка — позвать своих: ссылка, QR, СМС или контакты телефона */
+    if (window.APP_AUTH && window.APP_AUTH.invite) {
+      var iv = el('button', 'fd-face fd-face-invite'); iv.type = 'button'; iv.id = 'fdInvite';
+      iv.appendChild(el('span', 'fd-face-plus', '+')); iv.appendChild(el('b', 'fd-face-n', 'Позвать знакомых')); iv.appendChild(el('i', 'fd-face-c', 'Ссылка, QR-код или контакты телефона'));
+      iv.addEventListener('click', function () { window.APP_AUTH.invite(); }); row.appendChild(iv);
+    }
     t.appendChild(row); c.appendChild(t); c._repaint = function () { Array.prototype.forEach.call(row.children, function (x) { if (x._paint) { x._paint(); } }); }; return c;
   }
   function emptyCard() {
@@ -367,7 +387,8 @@
     (data.media || []).forEach(function (m) { var mc = mediaCard(m); if (mc) { seen[m.shop] = 1; pool.push({ el: mc, topic: '', shopId: m.shop, v: !!m.vurl, t: new Date(m.created_at).getTime() }); } });
     pool.sort(function (a, b) { return (b.t || 0) - (a.t || 0); });
     data.shops.filter(function (x) { return !seen[x.id]; }).forEach(function (x) { pool.push({ el: shopCard(x), topic: '', shopId: x.id }); });
-    people = data.people.length ? peopleCard(data.people) : null;
+    cityPeople = data.people || []; people = (cityPeople.length || maybe.length) ? peopleCard(cityPeople) : null;
+    if (SRV.peopleMaybe && !maybeAsked) { maybeAsked = true; SRV.peopleMaybe().then(function (l) { maybe = l || []; if (maybe.length) { people = peopleCard(cityPeople); if (tab === 'all' && !savedMode) { render(); } } }, function () { /* без файла 88 остаются люди города */ }); }
     tabs(); render(); loadCounts(); loadMine(); if (tab === 'friends') { loadFriends(); }
     openLinked();
   }

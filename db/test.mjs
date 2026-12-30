@@ -2199,12 +2199,28 @@ await db.exec(fs.readFileSync('71-biz-cabinet.txt','utf8'));
   ok('87: объявление не со Сцены пригласить нельзя', /на Сцене уже нет/.test((await q(O,`select public.stage_invite($1,$2::date,'Той','50','Дом')`,[mine, day.d2])).error || ''));
   ok('87: приглашение видят только клиент и артист', (await q(O,`select * from public.stage_invites`)).rows.length === 1 && (await q(U,`select * from public.stage_invites`)).rows.length === 1 && (await q(OP86,`select * from public.stage_invites`)).rows.length === 0);
   ok('87: артист снимает занятый день', JSON.stringify((await q(U,`select public.stage_busy_set($1::date, false) j`,[day.d])).rows[0].j) === '[]');
+  // ---- файл 88: возможно, вы знакомы; приглашение по ссылке
+  const m88 = fs.readFileSync('88-maybe-know.txt','utf8').replace(/notify[^;]*;/,'');
+  await db.exec(m88); await db.exec(m88);
+  const mk88 = async (mail, h, n) => { const id = (await db.query(`insert into auth.users (email) values ($1) returning id`,[mail])).rows[0].id; await db.query(`insert into public.people (id, handle, name, city) values ($1,$2,$3,'Ашхабад')`,[id,h,n]); return id; };
+  const K1 = await mk88('k1@x','kone_88','Первый'), K2 = await mk88('k2@x','ktwo_88','Второй'), K3 = await mk88('k3@x','kthree_88','Третий'), K4 = await mk88('k4@x','kfour_88','Четвёртый');
+  ok('88: у нового человека знакомых нет', (await q(K1,`select * from public.people_maybe()`)).rows.length === 0);
+  await db.query(`insert into public.invites (invitee, inviter, via) values ($1,$2,'sms')`,[K2,K1]);
+  const a1 = (await q(K1,`select * from public.people_maybe()`)).rows, a2 = (await q(K2,`select * from public.people_maybe()`)).rows;
+  ok('88: позвавший видит приглашённого, приглашённый — позвавшего', a1.length === 1 && a1[0].id === K2 && a1[0].why === 'invitee' && a2.length === 1 && a2[0].id === K1 && a2[0].why === 'inviter' && a2[0].handle === 'kone_88', JSON.stringify([a1,a2]));
+  await db.query(`insert into public.follows (who, person) values ($1,$2)`,[K1,K2]);
+  ok('88: на кого уже подписан — в списке нет', (await q(K1,`select * from public.people_maybe()`)).rows.length === 0);
+  await db.query(`insert into public.follows (who, person) values ($1,$2), ($3,$4)`,[K2,K3,K4,K1]);
+  const a3 = (await q(K1,`select * from public.people_maybe()`)).rows;
+  ok('88: «подписан на вас» и «общий знакомый» с числом', a3.length === 2 && a3[0].id === K4 && a3[0].why === 'follows_you' && a3[1].id === K3 && a3[1].why === 'mutual' && a3[1].n === 1, JSON.stringify(a3));
+  await db.query(`insert into public.blocks (blocker, blocked) values ($1,$2)`,[K3,K1]);
+  ok('88: кто ограничил переписку — в списке нет', (await q(K1,`select * from public.people_maybe()`)).rows.map(r => r.id).join() === K4);
   await q(O,`delete from public.shops where id=$1`,[mixed]);
 }
 
 const chkSql = fs.readFileSync('00-check.txt','utf8');
 const c1 = (await db.query(chkSql)).rows;
-ok('проверка: 87 файлов, все выполнены', c1.length === 87 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
+ok('проверка: 88 файлов, все выполнены', c1.length === 88 && c1.every(r => r['итог'].startsWith('✅')), JSON.stringify(c1.filter(r => !r['итог'].startsWith('✅'))));
 await db.exec(`drop function public.terms_mine(); drop function public.wallet_me(); drop function public.wallet_move(uuid,numeric,text,text); drop function public.topup_request(numeric,text); drop function public.topup_cancel(bigint); drop function public.topup_paid(bigint,boolean); drop function public.boost_pay_wallet(uuid); drop function public.wallet_total(); drop table public.topups, public.wallet_tx, public.wallets cascade;`);
 const c2 = (await db.query(chkSql)).rows;
 ok('проверка видит пропуски: 21 не полностью, 20 не выполнен', c2.find(r => r['файл'] === 'файл 21')['итог'].startsWith('⚠️') && c2.find(r => r['файл'] === 'файл 21')['чего не хватает'] === 'terms_mine' && c2.find(r => r['файл'] === 'файл 20')['итог'].startsWith('❌'), JSON.stringify(c2.slice(-2)));

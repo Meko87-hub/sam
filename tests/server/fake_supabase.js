@@ -703,6 +703,10 @@ rows = rows.filter(function (r) { return r.id === u.id; });
           sd.stage_invites.push({ post: args.ppost, artist: sa, shop: sp.shop || null, client: su.id, day: args.pday, event: args.pevent, guests: args.pguests, place: args.pplace }); put(sd);
           return Promise.resolve({ data: { person: sp.shop ? null : sa, shop: sp.shop || null, title: sp.title, day: args.pday, event: args.pevent, guests: args.pguests, place: args.pplace }, error: null });
         }
+        if (name === 'people_maybe') {
+          if (localStorage.getItem('fake.no88') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.people_maybe' } }); }
+          var pm = db(), pu = me(); return Promise.resolve({ data: pu ? ((pm.maybe || {})[pu.id] || []) : [], error: null });
+        }
         if (name === 'my_post_moves') {
           if (localStorage.getItem('fake.no86') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.my_post_moves' } }); }
           var md = db(), mu = me(), mine86 = (md.post_moves || []).filter(function (m) { return mu && m.person === mu.id && !m.seen; }); mine86.forEach(function (m) { m.seen = true; }); if (mine86.length) { put(md); }

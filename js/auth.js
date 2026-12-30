@@ -375,7 +375,7 @@
   var qrLib = null;
   function loadScript(src) { return new Promise(function (ok, bad) { var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = bad; document.head.appendChild(s); }); }
   function needQr() { return window.qrcode ? Promise.resolve() : (qrLib || (qrLib = loadScript('js/vendor/qrcode.js'))); }
-  /* QR-код: светлая карточка, точки со скруглением, буква «С» в центре. Уровень H выдерживает значок в середине. */
+  /* QR-код: светлая карточка, точки со скруглением, буква «Д» в центре. Уровень H выдерживает значок в середине. */
   function drawQr(text) {
     var cv = $('invQr'), g = cv.getContext('2d'), W = cv.width;
     return needQr().then(function () {
@@ -398,7 +398,7 @@
       var orb = g.createRadialGradient(W / 2 - m * 0.18, W / 2 - m * 0.2, 2, W / 2, W / 2, m / 2);
       orb.addColorStop(0, '#E0F2FE'); orb.addColorStop(0.45, '#38BDF8'); orb.addColorStop(1, '#1E3A8A');
       g.fillStyle = orb; g.beginPath(); g.arc(W / 2, W / 2, m / 2, 0, Math.PI * 2); g.fill();
-      g.fillStyle = '#fff'; g.font = '800 ' + Math.round(m * 0.52) + 'px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('С', W / 2, W / 2 + 2);
+      g.fillStyle = '#fff'; g.font = '800 ' + Math.round(m * 0.52) + 'px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Д', W / 2, W / 2 + 2);
     });
   }
   function round(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
@@ -616,6 +616,18 @@
   });
   $('invCopy').addEventListener('click', function () { copy(link('share'), 'Ссылка скопирована.'); });
   $('invSms').addEventListener('click', function () { window.location.href = 'sms:?body=' + encodeURIComponent(inviteText() + link('sms')); });
+  /* Позвать из контактов: телефон сам показывает список, человек отмечает знакомых, и открывается СМС с готовым приглашением.
+     Номера не попадают ни в приложение, ни на сервер. Работает там, где браузер умеет выбирать контакты (Chrome на Android). */
+  var canPick = !!(navigator.contacts && navigator.contacts.select && window.isSecureContext !== false);
+  $('invPick').hidden = !canPick; $('invPickNote').hidden = !canPick;
+  $('invPick').addEventListener('click', function () {
+    if (!canPick) { return; }
+    navigator.contacts.select(['tel'], { multiple: true }).then(function (list) {
+      var nums = []; (list || []).forEach(function (c) { var t = String(((c && c.tel) || [])[0] || '').replace(/[^+\d]/g, ''); if (t.length >= 5 && nums.indexOf(t) < 0) { nums.push(t); } });
+      if (!nums.length) { toast('Никто не выбран.'); return; }
+      window.location.href = 'sms:' + nums.slice(0, 20).join(',') + '?body=' + encodeURIComponent(inviteText() + link('sms'));
+    }).catch(function () { toast('Контакты не открылись. Отправьте ссылку кнопкой «Поделиться».'); });
+  });
   $('invScan').addEventListener('click', scan);
   $('scX').addEventListener('click', stopScan);
 

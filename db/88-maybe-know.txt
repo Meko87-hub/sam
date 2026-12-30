@@ -1,0 +1,35 @@
+-- ДайФу, файл 88: «Возможно, вы знакомы».
+-- Список строится только по настоящим связям: кто кого позвал по ссылке (таблица invites из файла 18), с кем переписывались,
+-- кто подписан на вас, общие знакомые. Телефонные контакты на сервер не попадают, номеров в базе нет.
+-- Файл можно выполнять повторно.
+
+-- Возможные знакомые: только по настоящим связям. why — причина, n — сколько общих знакомых.
+create or replace function public.people_maybe()
+returns table (id uuid, name text, handle text, city text, photo text, why text, n integer)
+language plpgsql stable security definer set search_path = public as $$
+#variable_conflict use_column
+declare me uuid := auth.uid();
+begin
+  if me is null then return; end if;
+  return query
+  with mine as (select f.person as pid from public.follows f where f.who = me and f.person is not null),
+  cand as (
+    select i.inviter as pid, 'inviter' as why, 0 as n, 1 as rank from public.invites i where i.invitee = me
+    union all select i.invitee, 'invitee', 0, 2 from public.invites i where i.inviter = me
+    union all select case when c.a = me then c.b else c.a end, 'chat', 0, 3 from public.chats c where (c.a = me or c.b = me) and c.shop is null
+    union all select f.who, 'follows_you', 0, 4 from public.follows f where f.person = me
+    union all select f2.person, 'mutual', count(*)::integer, 5 from public.follows f2 join mine m on m.pid = f2.who where f2.person is not null group by f2.person
+  ),
+  best as (select distinct on (c.pid) c.pid, c.why, c.n, c.rank from cand c where c.pid is not null and c.pid <> me order by c.pid, c.rank, c.n desc)
+  select p.id, p.name, p.handle, p.city, p.photo, b.why, b.n
+  from best b join public.people p on p.id = b.pid
+  where not exists (select 1 from mine m where m.pid = b.pid)
+    and not exists (select 1 from public.blocks x where (x.blocker = me and x.blocked = b.pid) or (x.blocker = b.pid and x.blocked = me))
+  order by b.rank, b.n desc, p.seen_at desc nulls last
+  limit 12;
+end $$;
+
+revoke all on function public.people_maybe() from public, anon;
+grant execute on function public.people_maybe() to authenticated;
+
+notify pgrst, 'reload schema';

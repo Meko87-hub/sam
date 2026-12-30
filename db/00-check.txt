@@ -654,6 +654,7 @@ with want(f, kind, name, tbl) as (values
 ('87','F','stage_invite',''),
 ('87','P','stage_busy_read','stage_busy'),
 ('87','P','stage_invites_read','stage_invites'),
+('88','F','people_maybe',''),
 ('17','Q','messages_read (новая версия)','messages'),
 ('18','K','виды сообщений (файл, место, контакт, звонок)','messages'),
 ('22','G','сторож на сообщениях','messages'),
