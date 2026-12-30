@@ -168,17 +168,31 @@
       buttons: [action('Открыть', function () { fromFeed = true; window.APP_BIZ.view(p); }, true)] });
   }
   /* Люди в ленте не занимают весь экран своим фото: личное фото — не публикация. Новые люди стоят одной скромной карточкой. */
+  /* Люди города: большие стеклянные карточки в один ряд, листаются вбок. Касание по карточке — страница человека,
+     кнопка внизу — подписаться, не заходя на страницу. */
   function peopleCard(list) {
     var c = el('article', 'fd-card fd-people'); c.style.background = tint('люди');
-    var t = el('div', 'fd-text'); t.appendChild(el('div', 'fd-who', 'Новые люди в городе')); t.appendChild(el('div', 'fd-sub', 'Коснитесь, чтобы открыть страницу или написать'));
-    var row = el('div', 'fd-faces');
-    list.slice(0, 8).forEach(function (p) {
-      var b = el('button', 'fd-face'); b.type = 'button';
+    var t = el('div', 'fd-text'); t.appendChild(el('div', 'fd-who', 'Люди вашего города')); t.appendChild(el('div', 'fd-sub', 'Откройте страницу или подпишитесь одним касанием'));
+    var row = el('div', 'fd-faces'), me = load('me.profile', {}) || {};
+    list.filter(function (p) { return p.id !== me.id; }).slice(0, 12).forEach(function (p) {
+      var card = el('div', 'fd-face'); card.setAttribute('data-man', p.id || '');
+      var open = el('button', 'fd-face-open'); open.type = 'button'; open.setAttribute('aria-label', 'Открыть страницу: ' + (p.name || 'человек'));
       var pic = el('span', 'fd-face-pic'); if (p.photo) { var im = el('img'); im.src = p.photo; im.alt = ''; im.decoding = 'async'; pic.appendChild(im); } else { pic.textContent = (p.name || 'Я').charAt(0).toUpperCase(); }
-      b.appendChild(pic); b.appendChild(el('span', '', p.name)); if (p.city) { b.appendChild(el('i', '', p.city)); }
-      b.addEventListener('click', function () { fromFeed = true; window.APP_ME.show(p); }); row.appendChild(b);
+      open.appendChild(pic); open.appendChild(el('b', 'fd-face-n', p.name || 'Без имени'));
+      if (p.handle) { open.appendChild(el('span', 'fd-face-h', '@' + p.handle)); }
+      if (p.city) { open.appendChild(el('i', 'fd-face-c', p.city)); }
+      open.addEventListener('click', function () { fromFeed = true; window.APP_ME.show(p); }); card.appendChild(open);
+      var fb = el('button', 'fd-face-follow'); fb.type = 'button';
+      var paint = function () { var on = follows.people.indexOf(p.id) >= 0; fb.classList.toggle('on', on); fb.textContent = on ? 'Вы подписаны' : 'Подписаться'; fb.setAttribute('aria-pressed', on ? 'true' : 'false'); };
+      fb.addEventListener('click', function (e) {
+        e.stopPropagation(); if (feedOff) { toast('Подписки включатся после обновления базы.'); return; }
+        var put = follows.people.indexOf(p.id) < 0; follows.people = follows.people.filter(function (x) { return x !== p.id; }); if (put) { follows.people.push(p.id); } paint(); pool.forEach(function (x) { paintFollow(x.el); });
+        if (put) { toast('Вы подписались: ' + (p.name || 'человек') + '. Публикации — во вкладке «Подписки».'); }
+        SRV.follow('person', p.id, put).catch(function (er) { follows.people = follows.people.filter(function (x) { return x !== p.id; }); if (!put) { follows.people.push(p.id); } paint(); toast(er && er.noFn ? 'Подписки включатся после обновления базы.' : 'Не получилось: нет связи.'); });
+      });
+      card._paint = paint; paint(); card.appendChild(fb); row.appendChild(card);
     });
-    t.appendChild(row); c.appendChild(t); return c;
+    t.appendChild(row); c.appendChild(t); c._repaint = function () { Array.prototype.forEach.call(row.children, function (x) { if (x._paint) { x._paint(); } }); }; return c;
   }
   function emptyCard() {
     var c = emptyBase(); c.classList.add('fd-sky');
