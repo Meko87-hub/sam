@@ -82,7 +82,6 @@
     'Прицепы': { 'Schmitz': [], 'Krone': [], 'Kögel': [], 'Wielton': [], 'Kässbohrer': [], 'МАЗ': [], 'НефАЗ': [], 'Тонар': [], 'СЗАП': [], 'ОдАЗ': [], 'Курганские прицепы': [] },
     'Электромобили': { 'Tesla': ['Model 3', 'Model Y', 'Model S', 'Model X'], 'BYD': ['Song Plus', 'Han', 'Tang', 'Qin Plus', 'Yuan Plus', 'Seal', 'Dolphin'], 'Zeekr': ['001', '007', '009', 'X'], 'Li Auto': ['L6', 'L7', 'L8', 'L9'], 'Toyota': ['Prius', 'bZ4X', 'Camry Hybrid', 'RAV4 Hybrid'], 'Lexus': ['RX Hybrid', 'NX Hybrid', 'ES Hybrid', 'UX 300e'], 'Hyundai': ['Ioniq 5', 'Ioniq 6', 'Kona Electric', 'Sonata Hybrid'], 'Kia': ['EV6', 'EV9', 'Niro'], 'Nissan': ['Leaf', 'Ariya'], 'Volkswagen': ['ID.3', 'ID.4', 'ID.6'], 'Mercedes-Benz': ['EQC', 'EQE', 'EQS'], 'BMW': ['i3', 'i4', 'iX', 'iX3'], 'Audi': ['e-tron', 'Q4 e-tron'], 'Changan': ['Deepal', 'Lumin'], 'Geely': ['Geometry C', 'Galaxy'], 'Hongqi': ['E-HS9', 'E-QM5'], 'Xiaomi': ['SU7'], 'Nio': [], 'Xpeng': [], 'Avatr': [], 'Voyah': [], 'Chery': ['eQ', 'Tiggo 8 Pro e+'] }
   };
-  var CUR = ['TMT', 'USD', 'EUR', 'RUB', 'KZT', 'UZS', 'AZN', 'TRY', 'CNY', 'AED', 'KGS', 'TJS', 'BYN', 'AMD', 'GEL'];
   var COLORS = [['Белый', '#F8FAFC'], ['Чёрный', '#111827'], ['Серебристый', '#C0C7D1'], ['Серый', '#6B7280'], ['Синий', '#2563EB'], ['Голубой', '#7DD3FC'], ['Красный', '#DC2626'], ['Бордовый', '#7F1D1D'], ['Зелёный', '#16A34A'], ['Бежевый', '#E7D7B9'], ['Коричневый', '#7C4A21'], ['Золотистый', '#D4AF37'], ['Жёлтый', '#FACC15'], ['Оранжевый', '#F97316'], ['Фиолетовый', '#7C3AED'], ['Розовый', '#F472B6']];
   var CITIES = ['Ашхабад', 'Аркадаг', 'Мары', 'Туркменабат', 'Дашогуз', 'Балканабат', 'Туркменбаши', 'Аваза', 'Теджен', 'Байрамали', 'Сердар', 'Керки', 'Бюзмеин'];
   var COND = ['Новое', 'Как новое', 'Хорошее', 'Требует ремонта'], REPAIR = ['Евроремонт', 'Хороший ремонт', 'Обычный', 'Без ремонта'], OWNER = { k: 'Кто вы', q: 'Кто подаёт объявление?', t: 'pick', i: 'user', o: ['Хозяин', 'Родственник хозяина'], hint: 'Здесь объявления только напрямую от хозяев. Посредников участники отмечают, и такие объявления скрываются.' };
@@ -170,5 +169,6 @@
     if (own) { return typeof own === 'string' ? FORMS[own] : own; }
     return FORMS[BYSUB[sub] || BY[comm] || (SERVICE[topic] ? 'service' : 'goods')];
   }
-  window.APP_FORMS = { pick: pick, currencies: CUR, colors: COLORS, forms: FORMS, cars: CARS, makes: MAKES, swap: SWAP, loan: LOAN };
+  window.APP_FORMS = { pick: pick, get currencies() { return window.APP_REGION.curs(); },   // своя валюта всегда первая
+    colors: COLORS, forms: FORMS, cars: CARS, makes: MAKES, swap: SWAP, loan: LOAN };
 }());

@@ -33,6 +33,8 @@
     Q.prototype.order = function (k, o) { this.ord = [k, o && o.ascending === false ? -1 : 1]; return this; };
     Q.prototype.limit = function (n) { this.lim = n; return this; };
     Q.prototype.run = function () {
+      /* учётные записи лежат словарём по id: читать можно только свою, как в настоящей базе */
+      if (this.t === 'accounts') { var ad = db(), au = me(), ar = au && (ad.accounts || {})[au.id]; return { data: ar ? [Object.assign({ id: au.id }, ar)] : [], error: null }; }
       if (localStorage.getItem('fake.offline') === '1') { return { data: null, error: { message: 'Failed to fetch' } }; }
       if (this.op !== 'select' && this.t !== 'misses' && !regd()) { return { data: null, error: { code: 'P0001', message: 'Сначала зарегистрируйтесь: войдите по номеру или почте и примите условия.' } }; }
       var d = db(); d[this.t] = d[this.t] || []; var rows = d[this.t], u = me(), self = this, hit = function (r) { return self.f.every(function (f) { return f(r); }); };

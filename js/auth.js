@@ -56,7 +56,18 @@
 
   /* ---------- состояние ---------- */
   var reg = false, method = 'phone', cc = CC[0], sent = null, againTimer = null, place = { country: '', region: '', city: '', otherCountry: false, otherCity: false }, pendingOk = null;
-  function refresh() { if (!ONLINE) { return Promise.resolve(false); } return SRV.registered().then(function (r) { reg = r; return r; }); }
+  function refresh() { if (!ONLINE) { return Promise.resolve(false); } return SRV.registered().then(function (r) { reg = r; if (r) { recall(); } return r; }); }
+  /* Страна сменилась — цены по умолчанию считаем в новой валюте: прежний выбор относился к прежней стране. */
+  function setLand(country, was) {
+    var R = window.APP_REGION; if (!R || !country) { return; } R.land(country);
+    if (was && was !== country) { try { window.localStorage.removeItem('ads.cur'); window.localStorage.removeItem('biz.cur'); } catch (e) { /* закрыто */ } }
+  }
+  /* Вошли на новом устройстве: страна и город берутся из учётной записи, заново их не спрашиваем. */
+  var asked = false;
+  function recall() {
+    if (asked || get('me.place', null) || !SRV.accountPlace) { return; } asked = true;
+    SRV.accountPlace().then(function (p) { if (!p || !p.country || get('me.place', null)) { return; } put('me.place', p); setLand(p.country, ''); }).catch(function () { asked = false; });
+  }
 
   /* ---------- окно входа ---------- */
   function step(id) { ['auStart', 'auLogin', 'auPass', 'auCode', 'auPlace', 'auPerm'].forEach(function (s) { $(s).hidden = s !== id; }); $('auth').scrollTop = 0; }
@@ -279,8 +290,8 @@
     var ch = chosen(), city = ch.city, country = ch.country;
     if (!city || !country) { return; }
     var p = { country: country, region: place.region, city: city };
-    put('me.place', p);
-    var c = byName(country); if (c && c.reg && window.APP_REGION && window.APP_REGION.set) { window.APP_REGION.set(c.reg); }
+    var was = (get('me.place', null) || {}).country || ''; put('me.place', p);
+    setLand(country, was);
     if (window.APP_ME && window.APP_ME.setCity) { window.APP_ME.setCity(city); }
     var contact = sent || pendingOk || {};
     $('auDone').disabled = true;

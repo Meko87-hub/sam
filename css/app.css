@@ -2691,7 +2691,7 @@ html.au-wait .au { animation: none; }
 .cart-btn { position: relative; color: #E2E8F0; }
 .cart-btn[hidden] { display: none; }
 .cart-n { position: absolute; top: -5px; right: -5px; min-width: 20px; height: 20px; padding: 0 5px; display: flex; align-items: center; justify-content: center; border-radius: 10px; background: #FBBF24; color: #0B1026; font-style: normal; font-size: 12px; font-weight: 800; }
-#cartComm { margin-left: auto; }
+#cmTop { position: relative; } #cartComm { right: 0; top: calc(100% + 6px); z-index: 6; }
 .fd-btn.cart-add { border-color: #FBBF24; color: #FDE68A; }
 .fd-post.has-cap:not(.ad-one *) .fd-btns .fd-btn.cart-add { display: block; min-width: 0; white-space: nowrap; }
 .ad-one .fd-btns .fd-btn.cart-add { flex: 1 0 100%; order: -1; }

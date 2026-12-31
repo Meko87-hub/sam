@@ -16,7 +16,7 @@
   function toast(t) { if (window.APP_SAM) { window.APP_SAM.toast(t); } }
   function err(e) { return (e && e.message) || 'Не получилось. Проверьте связь и попробуйте ещё раз.'; }
   function many(n, a, b, c) { var m = n % 100, k = n % 10; return n + ' ' + (m > 10 && m < 20 ? c : (k === 1 ? a : (k > 1 && k < 5 ? b : c))); }
-  function cur(c) { return !c || c === 'TMT' ? 'ман.' : c; }
+  function cur(c) { return window.APP_REGION.sign(c); }
   function num(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' '); }
   /* сумма: если в заказе цены в разных валютах, считаем каждую отдельно */
   function total(lines) { var s = {}, out = []; lines.forEach(function (l) { if (l.price) { s[l.cur || 'TMT'] = (s[l.cur || 'TMT'] || 0) + l.price * l.qty; } }); Object.keys(s).forEach(function (c) { out.push(num(s[c]) + ' ' + cur(c)); }); return out.join(' + '); }
@@ -208,7 +208,7 @@
   function ymd(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
   function openEvent() {
     if (!page || own || !info) { return; } if (info.event) { openStatus(info.event); return; } if (!info.evt) { return; }
-    if (!evS) { evS = sheet('dnEvent'); } evVenue = null; evBusy = []; if (!evq.date) { evq.date = ymd(new Date(Date.now() + 7 * 864e5)); } try { evq.cur = window.localStorage.getItem('biz.cur') || 'TMT'; } catch (e) { evq.cur = 'TMT'; }
+    if (!evS) { evS = sheet('dnEvent'); } evVenue = null; evBusy = []; if (!evq.date) { evq.date = ymd(new Date(Date.now() + 7 * 864e5)); } try { evq.cur = window.localStorage.getItem('biz.cur') || window.APP_REGION.cur(); } catch (e) { evq.cur = window.APP_REGION.cur(); }
     drawEventSheet(); evS.hidden = false; evS.firstChild.scrollTop = 0;
     var p = page; if (SRV.shopBusyList) { SRV.shopBusyList(p.id).then(function (l) { if (page === p && evS && !evS.hidden) { evBusy = l || []; evBusyNote(); } }).catch(function () { /* без файла 73 — без предупреждения */ }); }
     if (SRV.shopVenue) { SRV.shopVenue(p.id).then(function (v) { if (page === p && evS && !evS.hidden) { evVenue = v || {}; if (!(evVenue.extra || []).length || evVenue.extra.indexOf('outside') < 0) { evq.outside = false; } drawEventSheet(); } }).catch(function () { /* без сведений — общий список событий */ }); }
@@ -236,7 +236,7 @@
     }
     var l4 = el('label', 'mf-l', 'Бюджет на одного гостя — по желанию'); l4.setAttribute('for', 'dnEvBudget'); c.appendChild(l4);
     var br = el('div', 'mf-price'), bi = el('input'); bi.type = 'text'; bi.id = 'dnEvBudget'; bi.inputMode = 'numeric'; bi.maxLength = 7; bi.placeholder = '150'; bi.value = evq.budget; bi.addEventListener('input', function () { var v = bi.value.replace(/[^0-9]/g, '').slice(0, 7); if (v !== bi.value) { bi.value = v; } evq.budget = v; });
-    var bs = el('select'); bs.id = 'dnEvCur'; bs.setAttribute('aria-label', 'Валюта'); ((window.APP_FORMS && window.APP_FORMS.currencies) || ['TMT', 'USD', 'EUR', 'RUB']).forEach(function (x) { var o = document.createElement('option'); o.value = x; o.textContent = x; bs.appendChild(o); }); bs.value = evq.cur; if (bs.value !== evq.cur) { bs.value = 'TMT'; } bs.addEventListener('change', function () { evq.cur = bs.value; }); br.appendChild(bi); br.appendChild(bs); c.appendChild(br);
+    var bs = el('select'); bs.id = 'dnEvCur'; bs.setAttribute('aria-label', 'Валюта'); window.APP_REGION.curs(evq.cur).forEach(function (x) { var o = document.createElement('option'); o.value = x; o.textContent = x; bs.appendChild(o); }); bs.value = evq.cur; if (bs.value !== evq.cur) { bs.value = 'TMT'; } bs.addEventListener('change', function () { evq.cur = bs.value; }); br.appendChild(bi); br.appendChild(bs); c.appendChild(br);
     var l5 = el('label', 'mf-l', 'Пожелания'); l5.setAttribute('for', 'dnEvNote'); c.appendChild(l5);
     var ta = el('textarea'); ta.id = 'dnEvNote'; ta.maxLength = 200; ta.rows = 2; ta.placeholder = 'Нужны сцена и тамада, отдельный стол для детей…'; ta.value = evq.note; ta.addEventListener('input', function () { evq.note = ta.value; }); c.appendChild(ta);
     var nt = el('p', 'mf-note'); nt.id = 'dnEvErr'; nt.hidden = true; c.appendChild(nt);

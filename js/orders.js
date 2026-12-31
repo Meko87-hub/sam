@@ -116,7 +116,7 @@
       var mark = function () { Array.prototype.slice.call(row.children).forEach(function (c) { var on = c.textContent === ans[f.k]; c.classList.toggle('on', on); c.setAttribute('aria-pressed', on ? 'true' : 'false'); }); };
       f.o.forEach(function (v) { var c = el('button', 'ors-chip', v); c.type = 'button'; c.addEventListener('click', function () { ans[f.k] = ans[f.k] === v ? '' : v; if (inp) { inp.value = ''; } mark(); }); row.appendChild(c); });
       box.appendChild(row);
-      if (f.own) { inp = el('input', 'ors-in'); inp.type = 'text'; inp.maxLength = 40; inp.placeholder = f.own; inp.setAttribute('data-own', f.k); if (ans[f.k] && f.o.indexOf(ans[f.k]) < 0) { inp.value = ans[f.k].replace(/^Платная: /, ''); }
+      if (f.own) { inp = el('input', 'ors-in'); inp.type = 'text'; inp.maxLength = 40; inp.placeholder = f.own.replace('TMT', window.APP_REGION.cur()); inp.setAttribute('data-own', f.k); if (ans[f.k] && f.o.indexOf(ans[f.k]) < 0) { inp.value = ans[f.k].replace(/^Платная: /, ''); }
         inp.addEventListener('input', function () { var v = inp.value.trim(); ans[f.k] = v ? (f.k === 'ship' ? 'Платная: ' + v : v) : ''; mark(); }); box.appendChild(inp); }
       mark();
     });

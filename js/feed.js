@@ -157,7 +157,7 @@
     if (o.body) { t.appendChild(el('p', 'fd-body', o.body)); }
     if (o.price) { t.appendChild(el('div', 'fd-price', o.price)); }
     if (o.facts && o.facts.length) { var fl = el('div', 'fd-facts'); o.facts.forEach(function (x) { var r = el('span', 'fd-fact'); r.appendChild(el('i', '', x[0])); r.appendChild(document.createTextNode(' ' + x[1])); fl.appendChild(r); }); t.appendChild(fl); }
-    if (o.lines && o.lines.length) { var ul = el('div', 'fd-lines'); o.lines.forEach(function (x) { var r = el('div', 'fd-line'); r.appendChild(el('span', '', x.t)); if (x.p) { r.appendChild(el('strong', '', window.APP_BIZ && window.APP_BIZ.price ? window.APP_BIZ.price(x) : 'от ' + x.p + ' ман.')); } ul.appendChild(r); }); t.appendChild(ul); }
+    if (o.lines && o.lines.length) { var ul = el('div', 'fd-lines'); o.lines.forEach(function (x) { var r = el('div', 'fd-line'); r.appendChild(el('span', '', x.t)); if (x.p) { r.appendChild(el('strong', '', window.APP_BIZ && window.APP_BIZ.price ? window.APP_BIZ.price(x) : 'от ' + x.p + ' ' + window.APP_REGION.sign(x.c))); } ul.appendChild(r); }); t.appendChild(ul); }
     if (o.buttons && o.buttons.length) { var bs = el('div', 'fd-btns'); o.buttons.forEach(function (b) { bs.appendChild(b); }); t.appendChild(bs); }
     c.appendChild(t);
     return c;
@@ -691,8 +691,8 @@
     var b = pop('Мои купоны'); b.appendChild(el('p', 'fd-sheet-empty', 'Загружаю…'));
     SRV.myCoupons().then(function (l) {
       b.textContent = ''; if (l === null) { b.appendChild(el('p', 'fd-sheet-empty', 'Купоны включатся после обновления базы.')); return; }
-      var total = 0, cur = 'TMT'; l.forEach(function (k) { if (k.used_at && k.saved) { total += +k.saved; cur = k.cur || cur; } });
-      var pig = el('div', 'cp-pig'); pig.appendChild(el('span', '', 'Вы сэкономили с ДайФу')); pig.appendChild(el('strong', '', money(total, cur))); b.appendChild(pig);
+      var by = {}; l.forEach(function (k) { if (k.used_at && k.saved) { var c = k.cur || 'TMT'; by[c] = (by[c] || 0) + +k.saved; } });   // разные валюты не складываем
+      var pig = el('div', 'cp-pig'); pig.appendChild(el('span', '', 'Вы сэкономили с ДайФу')); pig.appendChild(el('strong', '', Object.keys(by).map(function (c) { return money(by[c], c); }).join(' + ') || money(0, window.APP_REGION.cur()))); b.appendChild(pig);
       if (!l.length) { b.appendChild(el('p', 'fd-sheet-empty', 'Купонов пока нет. Загляните во вкладку «Акции» в ленте.')); return; }
       l.forEach(function (k) {
         var r = el('div', 'cp-row' + (k.used_at ? ' used' : '')), t = el('div', 'cp-t');
@@ -772,7 +772,9 @@
       b.textContent = '';
       var top = el('div', 'wl-top'), ic = el('span', 'wl-ic'); ic.innerHTML = WICON; top.appendChild(ic);
       var sum = el('div', 'wl-sum'); sum.appendChild(el('span', '', 'На счету')); var big = el('strong', '', money(w.balance, 'TMT')); big.id = 'wlBalance'; sum.appendChild(big); top.appendChild(sum); b.appendChild(top);
-      var add = el('button', 'wl-main', 'Пополнить'); add.type = 'button'; add.id = 'wlAdd'; add.addEventListener('click', function () { topup(); }); b.appendChild(add);
+      var add = el('button', 'wl-main', 'Пополнить'); add.type = 'button'; add.id = 'wlAdd'; add.addEventListener('click', function () { topup(); });
+      /* деньги принимает оператор в манатах: в других странах пополнить пока нельзя, и кнопка не должна обещать лишнего */
+      b.appendChild(window.APP_REGION.cur() === 'TMT' ? add : el('p', 'fd-sheet-rule', 'Пополнение в вашей стране пока недоступно. Публиковать объявления можно бесплатно.'));
       (w.wait || []).forEach(function (t) {
         var r = el('div', 'wl-wait'), tt = el('div', 'wl-t'); tt.appendChild(el('strong', '', '+' + money(t.amount, 'TMT') + ' · ждёт оператора')); tt.appendChild(el('span', '', (t.method === 'cash' ? 'Наличными' : 'Переводом') + ' · ' + dayText(t.created_at))); r.appendChild(tt);
         var c = el('button', 'wl-x', 'Отменить'); c.type = 'button'; c.addEventListener('click', function () { if (!c.dataset.sure) { c.dataset.sure = '1'; c.textContent = 'Точно?'; return; } c.disabled = true; SRV.topupCancel(t.id).then(function () { wallet(); }).catch(function () { c.disabled = false; toast('Нет связи.'); }); }); r.appendChild(c);

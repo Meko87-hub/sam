@@ -11,7 +11,7 @@ W=[('realty','realty-2',1),('travel','travel-9',1),('fun','fun-4',1),('sport','s
 assert sorted(x[0] for x in W if x[0]!='DOOR')==sorted(g)
 win=''
 for i,(k,p,on) in enumerate(W):
-    if k=='DOOR': win+='<a class="door" href="../" style="--i:%d"><span>Войти</span></a>\n'%i; continue
+    if k=='DOOR': win+='<a class="door" href="../?in=1" style="--i:%d"><span>Войти</span></a>\n'%i; continue
     win+='<button type="button" class="win%s" data-g="%s" style="--i:%d" aria-label="%s"><img src="../img/tiles/%s.webp" alt="" width="480" height="480"%s></button>\n'%(' lit' if on else '',k,i,e(g[k]['n']),p,'' if i<12 else ' loading="lazy"')
 info={k:[x['n'],[s['n'] for s in x['s']]] for k,x in g.items()}
 order=['food','fun','beauty','masters','auto','realty','jobs','clothes','grocery','home','tech','build','gifts','services','health','kids','sport','travel','biz','pets','neighbors','malls']
@@ -109,7 +109,7 @@ page='''<!DOCTYPE html>
   <p>Заведите страницу и поставьте ссылку на неё в Instagram. Гости сами выберут день и время, а вам придёт готовая заявка.</p>
   <ul><li><b>Один пульт</b> для броней, записей и заказов. Видно, на что ещё не ответили.</li><li><b>Календарь.</b> Занятый день закрывается, и на него больше не пишут.</li><li><b>Команда.</b> Администратору и мастерам даёте свой доступ, переписка общая.</li><li><b>QR-код</b> страницы для столов, витрины и визиток.</li></ul>
   <p>Страница бесплатная. Комиссия 3% берётся только с купонов, если вы сами запустили акцию.</p>
-  <a class="btn line" href="../">Открыть свою страницу</a></div>
+  <a class="btn line" href="../?in=1">Открыть свою страницу</a></div>
 </section>
 
 <section class="get" id="skachat">
@@ -118,7 +118,7 @@ page='''<!DOCTYPE html>
     <p>Файл лежит на нашем сайте daifu.one. Он небольшой и просит у телефона одно разрешение: показывать уведомления. Камера, микрофон и место включаются, только когда вы сами их разрешите.</p>
     <a class="btn seal big" href="../download/sam.apk" download="daifu.apk">Скачать ДайФу для Android</a>
     <ol><li>Нажмите «Скачать» и откройте файл.</li><li>Телефон спросит, можно ли ставить приложения из браузера. Разрешите.</li><li>Нажмите «Установить». На экране появится значок DAIFU.</li></ol>
-    <p>Не хотите ставить? <a href="../">Откройте в браузере</a>, там всё то же самое.</p></div>
+    <p>Не хотите ставить? <a href="../?in=1">Откройте в браузере</a>, там всё то же самое.</p></div>
     <div class="facts"><img class="qr" src="img/qr.svg" width="180" height="180" alt="QR-код со ссылкой на эту страницу"><p class="qr-t">Наведите камеру телефона, чтобы открыть эту страницу на нём.</p>
     <dl><div><dt>Размер</dt><dd id="fSize">5 МБ</dd></div><div><dt>Обновлено</dt><dd id="fDate">31 декабря 2026</dd></div><div><dt>Подходит</dt><dd>Android 7 и новее, нужен Chrome</dd></div><div><dt>Цена</dt><dd>бесплатно</dd></div></dl>
     <details><summary>Отпечаток подписи, для тех, кто проверяет</summary><code>'''+fp+'''</code></details></div>

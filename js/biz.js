@@ -348,12 +348,14 @@
     $('bizAdd').disabled = draft.items.length >= 12;
   }
   /* ---------- валюта цены ---------- */
-  function curName(c) { return !c || c === 'TMT' ? 'ман.' : c; }
+  function curName(c) { return window.APP_REGION.sign(c); }
   function price(it) { return 'от ' + String(it.p).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' ' + curName(it.c); }
   function fillCur() {
-    var s = $('bizCur'), list = (window.APP_FORMS && window.APP_FORMS.currencies) || ['TMT', 'USD', 'EUR', 'RUB'], keep = '';
+    var s = $('bizCur'), list, keep = '', R = window.APP_REGION;
     try { keep = window.localStorage.getItem('biz.cur') || ''; } catch (e) { keep = ''; }
-    var last = (draft.items || []).filter(function (x) { return x.p; }).slice(-1)[0], want = (last && (last.c || 'TMT')) || keep || 'TMT';
+    var last = (draft.items || []).filter(function (x) { return x.p; }).slice(-1)[0], here = draft.country ? R.curOf(draft.country) : R.cur();
+    /* сначала валюта уже вписанных цен; страница в другой стране — её валюта; иначе то, что человек выбирал раньше */
+    var want = (last && (last.c || 'TMT')) || (here !== R.cur() ? here : keep) || here; list = R.curs(want);
     s.textContent = ''; list.forEach(function (c) { var o = document.createElement('option'); o.value = c; o.textContent = c; s.appendChild(o); }); s.value = list.indexOf(want) >= 0 ? want : list[0];
   }
   function addItem() {
@@ -361,7 +363,7 @@
     if (t.length < 2) { $('bizItem').focus(); return false; }
     if (draft.items.length >= 12) { info('Не больше 12 строк: оставьте главное.', true); return false; }
     if (draft.items.some(function (x) { return x.t.toLowerCase() === t.toLowerCase(); })) { info('Такая строка уже есть.', true); return false; }
-    var c = $('bizCur').value || 'TMT'; try { window.localStorage.setItem('biz.cur', c); window.localStorage.setItem('ads.cur', JSON.stringify(c)); } catch (e) { /* закрыто */ }
+    var c = $('bizCur').value || window.APP_REGION.cur(); try { window.localStorage.setItem('biz.cur', c); window.localStorage.setItem('ads.cur', JSON.stringify(c)); } catch (e) { /* закрыто */ }
     draft.items.push(p ? (c === 'TMT' ? { t: t, p: p } : { t: t, p: p, c: c }) : { t: t }); $('bizItem').value = ''; $('bizPrice').value = ''; info('');
     drawItems(); $('bzItems').classList.remove('need'); progress(); $('bizItem').focus(); return true;
   }
@@ -438,7 +440,8 @@
   var prevCountry = '';
   function setCountry(name) {
     var was = prevCountry; prevCountry = name; draft.country = name; $('bizCountry').value = name; $('bizCountry').classList.remove('bad');
-    if (was && was !== name && W && !W.city(name, draft.city)) { draft.city = ''; $('bizCity').value = ''; }   // сменили страну — прежний город к ней не относится
+    if (was && was !== name && W && !W.city(name, draft.city)) { draft.city = ''; $('bizCity').value = ''; }
+    if (was !== name) { fillCur(); }   // сменили страну — прежний город к ней не относится
     $('bzWhere').classList.remove('need'); info(''); progress();
   }
   $('bizCountry').addEventListener('input', function () { prevCountry = draft.country || prevCountry; draft.country = ''; this.classList.remove('bad'); acList(this, $('bizCountryList'), W ? W.countries(this.value, 6) : [], function (it) { setCountry(it.ru); $('bizCity').focus(); }); progress(); });

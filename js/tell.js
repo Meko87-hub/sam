@@ -68,7 +68,7 @@
   function price(text) {
     var t = norm(text); if (/договорн|по договор/.test(t)) { return { deal: true }; }
     var list = nums(text), i, j;
-    for (i = 0; i < list.length; i += 1) { for (j = 0; j < CURW.length; j += 1) { if (CURW[j][1].test(list[i].after)) { return { price: list[i].v, cur: CURW[j][0], at: list[i] }; } } }
+    for (i = 0; i < list.length; i += 1) { for (j = 0; j < CURW.length; j += 1) { if (CURW[j][1].test(list[i].after)) { return { price: list[i].v, cur: window.APP_REGION ? window.APP_REGION.heard(CURW[j][0]) : CURW[j][0], at: list[i] }; } } }
     if (/^\s*\$/.test('')) { return null; }
     for (i = 0; i < list.length; i += 1) { if (/(цена|стоит|стоимость|прошу|отдам за|продам за|продаю за|за)\s*$/.test(list[i].before) && !/^\s*(год|км|кило|м2|м²|кв|сот|этаж|комн|мест|гб|гиг)/.test(list[i].after)) { return { price: list[i].v, cur: '', at: list[i] }; } }
     return null;

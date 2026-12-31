@@ -61,7 +61,7 @@
   function mount() {
     /* в ленте — кружок под значками справа сверху: в самой строке места нет, вкладки сжимаются */
     var top = document.querySelector('#feed .fd-top'); if (top && !document.getElementById('cartFeed')) { top.appendChild(badge('cartFeed', 'cart-float')); }
-    var head = document.querySelector('#comm .cm-head'); if (head && !document.getElementById('cartComm')) { head.appendChild(badge('cartComm')); }
+    var head = document.getElementById('cmTop'); if (head && !document.getElementById('cartComm')) { head.appendChild(badge('cartComm', 'cart-float')); }   // в «Объявлениях» — такой же кружок, как в ленте
     paint();
   }
   function paint() {

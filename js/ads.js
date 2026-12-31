@@ -412,7 +412,7 @@
   var MIC_ERR = { 'not-allowed': 'Микрофон закрыт. Разрешите доступ к микрофону в настройках браузера или напишите текстом.', 'service-not-allowed': 'Микрофон закрыт. Разрешите доступ к микрофону или напишите текстом.', 'audio-capture': 'Микрофон не найден. Напишите текстом.', network: 'Для распознавания речи нужен интернет. Напишите текстом.', 'no-speech': 'Ничего не слышно. Нажмите микрофон и скажите ещё раз.', 'language-not-supported': 'Браузер не распознаёт русскую речь. Напишите текстом.' };
   function micStop() { if (rec && hearing) { try { rec.stop(); } catch (e) { /* уже остановлено */ } } }
   function tell(A) {
-    head('mic', 'Расскажите, что хотите опубликовать', 'Например: «Продаю Тойоту Камри 2015 года, белая, автомат, 150 тысяч манат». Или: «Сдаю двухкомнатную квартиру надолго, с мебелью».');
+    head('mic', 'Расскажите, что хотите опубликовать', 'Например: «Продаю Тойоту Камри 2015 года, белая, автомат, 9 тысяч долларов». Или: «Сдаю двухкомнатную квартиру надолго, с мебелью».');
     var box = el('div', 'po-tellbox'), ta = el('textarea', 'bz-in'); ta.id = 'poTellText'; ta.rows = 4; ta.maxLength = 500; ta.placeholder = Rec ? 'Нажмите микрофон и говорите, или напишите здесь' : 'Напишите одним сообщением. На телефоне можно нажать микрофон на клавиатуре.'; ta.value = st.voice || '';
     ta.addEventListener('input', function () { $('poSend').disabled = !ta.value.trim(); });
     if (Rec) {
@@ -696,7 +696,7 @@
     var hasPage = !!(window.APP_ME && window.APP_ME.ready && window.APP_ME.ready()), shops = window.APP_BIZ ? window.APP_BIZ.work() : [];
     if (!hasPage && !shops.length) { toast('Сначала заполните свою страницу: имя и @имя. Так люди увидят, кто автор.'); $('comm').hidden = true; window.APP_ME.edit(); return; }
     var from = []; if (hasPage) { from.push({ id: '', name: 'От себя' }); } shops.forEach(function (x) { from.push({ id: x.id, name: x.name }); });
-    st = { ph: 'topic', qi: 0, topic: null, comm: null, sub: null, form: null, plain: false, ans: {}, price: null, deal: false, cur: load('ads.cur', 'TMT'), unit: '', place: load('ads.place', null), pp: 'c', pd: {}, pics: [], vf: null, video: null, vdur: 0, text: '', who: from[0].id, from: from, pre: false, read: null }; sending = false;
+    st = { ph: 'topic', qi: 0, topic: null, comm: null, sub: null, form: null, plain: false, ans: {}, price: null, deal: false, cur: load('ads.cur', window.APP_REGION.cur()), unit: '', place: load('ads.place', null), pp: 'c', pd: {}, pics: [], vf: null, video: null, vdur: 0, text: '', who: from[0].id, from: from, pre: false, read: null }; sending = false;
     if (pre && pre.topic) {
       var g = groups().filter(function (x) { return x.id === pre.topic; })[0], c = g ? g.s.filter(function (x) { return x.n === pre.comm; })[0] : null, u = c ? c.u.filter(function (x) { return x.n === pre.sub; })[0] : null;
       if (c) { st.topic = g; st.comm = c; st.pre = true; if (u) { st.sub = u; st.form = F.pick(g.id, c.n, u.n); st.ph = 'q'; } else { st.ph = 'sub'; } }

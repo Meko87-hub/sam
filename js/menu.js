@@ -12,7 +12,7 @@
   function OR() { return window.APP_DINE || null; }
   function toast(t) { if (window.APP_SAM) { window.APP_SAM.toast(t); } }
   function many(n, a, b, c) { var m = n % 100, k = n % 10; return n + ' ' + (m > 10 && m < 20 ? c : (k === 1 ? a : (k > 1 && k < 5 ? b : c))); }
-  function money(d) { return d.price ? String(d.price).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' ' + (!d.cur || d.cur === 'TMT' ? 'ман.' : d.cur) : ''; }
+  function money(d) { return d.price ? String(d.price).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' ' + window.APP_REGION.sign(d.cur) : ''; }
   function url(path) { return path ? SRV.shopMediaUrl(path) : ''; }
   function byCat() { var map = {}; menu.items.forEach(function (d) { (map[d.cat] = map[d.cat] || []).push(d); }); return menu.cats.filter(function (c) { return map[c]; }).map(function (c) { return { name: c, list: map[c] }; }); }
   function err(e) { return (e && e.message) || 'Не получилось. Проверьте связь и попробуйте ещё раз.'; }
@@ -159,8 +159,6 @@
       '<p class="mf-note" id="mfNote" hidden></p>' +
       '<button type="button" class="pf-main" id="mfSave">Сохранить</button><button type="button" class="pf-ghost" id="mfMore">Сохранить и добавить ещё</button><button type="button" class="mf-del" id="mfDel" hidden>Удалить из меню</button>';
     form.appendChild(c); document.body.appendChild(form);
-    var list = (window.APP_FORMS && window.APP_FORMS.currencies) || ['TMT', 'USD', 'EUR', 'RUB'];
-    list.forEach(function (x) { var o = document.createElement('option'); o.value = x; o.textContent = x; $('mfCur').appendChild(o); });
     $('mfX').addEventListener('click', closeForm);
     $('mfPic').addEventListener('click', function () { $('mfFile').click(); });
     $('mfFile').addEventListener('change', function () { var f = this.files && this.files[0]; this.value = ''; if (f) { shrink(f); } });
@@ -202,7 +200,8 @@
     $('mfH').textContent = d ? 'Изменить блюдо' : 'Новое блюдо'; $('mfTitle').value = d ? d.title : ''; $('mfCat').value = d ? d.cat : (cat || (menu.cats.length === 1 ? menu.cats[0] : ''));
     $('mfPrice').value = d && d.price ? String(d.price) : ''; $('mfPortion').value = d ? d.portion : ''; $('mfBody').value = d ? d.body : '';
     var keep = ''; try { keep = window.localStorage.getItem('biz.cur') || ''; } catch (e) { keep = ''; }
-    var last = menu.items[menu.items.length - 1], want = d ? d.cur : ((last && last.cur) || keep || 'TMT'); $('mfCur').value = want; if ($('mfCur').value !== want) { $('mfCur').value = 'TMT'; }
+    var last = menu.items[menu.items.length - 1], want = d ? d.cur : ((last && last.cur) || keep || window.APP_REGION.cur());
+    $('mfCur').textContent = ''; window.APP_REGION.curs(want).forEach(function (x) { var o = document.createElement('option'); o.value = x; o.textContent = x; $('mfCur').appendChild(o); }); $('mfCur').value = want;
     $('mfDel').hidden = !d; $('mfDel').textContent = 'Удалить из меню'; $('mfDel').removeAttribute('data-sure'); $('mfMore').hidden = !!d; $('mfSave').disabled = false; $('mfMore').disabled = false; $('mfSave').textContent = 'Сохранить';
     drawCats(); drawPic(); form.hidden = false; form.firstChild.scrollTop = 0;
   }
@@ -217,7 +216,7 @@
     busy = true; $('mfSave').disabled = true; $('mfMore').disabled = true; $('mfSave').textContent = 'Сохраняю…'; note('');
     var up = pic && pic.blob ? SRV.shopMediaUpload(page.id, pic.blob, 'menu-' + Date.now() + '.jpg', 'image/jpeg') : Promise.resolve(pic && pic.gone ? '' : old);
     up.then(function (path) {
-      var d = { id: cur ? cur.id : null, cat: c, title: t, body: $('mfBody').value.trim(), price: parseInt($('mfPrice').value, 10) || 0, cur: $('mfCur').value || 'TMT', portion: $('mfPortion').value.replace(/\s+/g, ' ').trim(), photo: path, off: cur ? cur.off : false };
+      var d = { id: cur ? cur.id : null, cat: c, title: t, body: $('mfBody').value.trim(), price: parseInt($('mfPrice').value, 10) || 0, cur: $('mfCur').value || window.APP_REGION.cur(), portion: $('mfPortion').value.replace(/\s+/g, ' ').trim(), photo: path, off: cur ? cur.off : false };
       return SRV.shopDishSave(page.id, d).then(function () { if (old && old !== path && SRV.shopFileRemove) { SRV.shopFileRemove(old); } try { window.localStorage.setItem('biz.cur', d.cur); window.localStorage.setItem('ads.cur', JSON.stringify(d.cur)); } catch (e) { /* закрыто */ } });
     }).then(function () {
       busy = false; lastCat = c; var was = !!cur; closeForm(); toast(was ? 'Сохранено' : 'Добавлено в меню');

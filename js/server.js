@@ -315,6 +315,7 @@
     isRegistered: function () { return rpcN('is_registered', {}).then(function (v) { return v === true; }).catch(function () { return undefined; }); },
     termsAccept: function (v, dev) { return rpcN('terms_accept', { v: v, dev: dev || '' }); },
     termsMine: function () { return rpcN('terms_mine', {}).catch(function (e) { if (e && e.noFn) { return undefined; } throw e; }); },
+    accountPlace: function () { return ready().then(function (u) { return client.from('accounts').select('country,region,city').eq('id', u.id); }).then(function (r) { if (r.error) { throw r.error; } return (r.data && r.data[0]) || null; }); },
     accountSave: function (d) { return rpcN('account_save', { country: d.country || '', region: d.region || '', city: d.city || '', phone: d.phone || '', email: d.email || '' }).then(function (r) { return (r && r[0]) || { phone_ok: false, email_ok: false }; }); },
     inviteAccept: function (handle, via) { return rpcN('invite_accept', { h: handle, via: via || 'link' }); },
     myInvites: function () { return rpcN('my_invites', {}); },

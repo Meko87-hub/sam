@@ -15,10 +15,11 @@
   };
   var CHK = ['', 'Бюджетно', 'Средние цены', 'Премиум'], ORDER = ['events', 'out', 'feats', 'cuisine', 'extra'];
   function st(k) { return SETS[k].store || k; }
-  function blank() { return { nohall: false, seats: 0, banquet: 0, events: [], feats: [], cuisine: [], extra: [], chk: 0, bprice: 0, bcur: 'TMT' }; }
+  function blank() { return { nohall: false, seats: 0, banquet: 0, events: [], feats: [], cuisine: [], extra: [], chk: 0, bprice: 0, bcur: window.APP_REGION.cur() }; }
   function many(n, a, b, c) { var m = n % 100, k = n % 10; return n + ' ' + (m > 10 && m < 20 ? c : (k === 1 ? a : (k > 1 && k < 5 ? b : c))); }
   function num(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' '); }
-  function cur(c) { return !c || c === 'TMT' ? 'ман.' : c; }
+  function cur(c) { return window.APP_REGION.sign(c); }
+  function fillB(want) { var s = $('vnBcur'); s.textContent = ''; window.APP_REGION.curs(want).forEach(function (x) { var o = document.createElement('option'); o.value = x; o.textContent = x; s.appendChild(o); }); s.value = want; }
   function label(set, code) { var r = SETS[set].list.filter(function (x) { return x[0] === code; })[0]; return r ? r[1] : ''; }
   var d = blank(), on = false, forId = null, built = false;
 
@@ -36,15 +37,15 @@
     var g3 = el('div', 'vn-group'); g3.id = 'vnBpBox'; g3.innerHTML = '<b>Банкет: цена на одного гостя, от</b><div class="vn-price"><input type="text" class="bz-in" id="vnBprice" inputmode="numeric" maxlength="7" placeholder="150" autocomplete="off" aria-label="Цена банкета на гостя"><select class="bz-in bz-cur" id="vnBcur" aria-label="Валюта"></select></div>'; body.appendChild(g3);
     body.appendChild(el('p', 'bz-hint', 'Отмечайте только то, что у вас действительно есть: по этим отметкам гости будут вас искать.'));
     box.appendChild(body);
-    ((window.APP_FORMS && window.APP_FORMS.currencies) || ['TMT', 'USD', 'EUR', 'RUB']).forEach(function (x) { var o = document.createElement('option'); o.value = x; o.textContent = x; $('vnBcur').appendChild(o); });
+    fillB(window.APP_REGION.cur());
     digits($('vnSeats'), 4); digits($('vnBanq'), 4); digits($('vnBprice'), 7); $('vnBcur').addEventListener('change', read);
     $('vnNoHall').addEventListener('click', function () { d.nohall = !d.nohall; paint(); if (window.APP_BIZ && window.APP_BIZ.progress) { window.APP_BIZ.progress(); } });
   }
-  function read() { d.seats = parseInt($('vnSeats').value, 10) || 0; d.banquet = parseInt($('vnBanq').value, 10) || 0; d.bprice = parseInt($('vnBprice').value, 10) || 0; d.bcur = $('vnBcur').value || 'TMT'; if (d.seats) { $('bzVenue').classList.remove('need'); } if (window.APP_BIZ && window.APP_BIZ.progress) { window.APP_BIZ.progress(); } }
+  function read() { d.seats = parseInt($('vnSeats').value, 10) || 0; d.banquet = parseInt($('vnBanq').value, 10) || 0; d.bprice = parseInt($('vnBprice').value, 10) || 0; d.bcur = $('vnBcur').value || window.APP_REGION.cur(); if (d.seats) { $('bzVenue').classList.remove('need'); } if (window.APP_BIZ && window.APP_BIZ.progress) { window.APP_BIZ.progress(); } }
   function paint() {
     if (!built) { return; }
     $('vnSeats').value = d.seats ? String(d.seats) : ''; $('vnBanq').value = d.banquet ? String(d.banquet) : ''; $('vnBprice').value = d.bprice ? String(d.bprice) : '';
-    $('vnBcur').value = d.bcur || 'TMT'; if ($('vnBcur').value !== d.bcur) { $('vnBcur').value = 'TMT'; }
+    fillB(d.bcur || 'TMT');
     $('vnNoHall').classList.toggle('on', d.nohall); $('vnNoHall').setAttribute('aria-checked', d.nohall ? 'true' : 'false');
     $('vnSeats').disabled = d.nohall; $('vnBanq').disabled = d.nohall; $('vnForm').classList.toggle('nohall', d.nohall); if (d.nohall) { $('bzVenue').classList.remove('need'); }
     ORDER.forEach(function (k) {
@@ -58,7 +59,7 @@
     var box = $('bzVenue'); if (!box) { return; } on = !!(isFood && OK); box.hidden = !on; renum(); if (!on) { return; }
     build();
     if (forId !== (shopId || 'new')) {
-      forId = shopId || 'new'; d = blank(); try { d.bcur = window.localStorage.getItem('biz.cur') || 'TMT'; } catch (e) { d.bcur = 'TMT'; } paint();
+      forId = shopId || 'new'; d = blank(); try { d.bcur = window.localStorage.getItem('biz.cur') || window.APP_REGION.cur(); } catch (e) { d.bcur = window.APP_REGION.cur(); } paint();
       if (shopId) { var id = shopId; SRV.shopVenue(id).then(function (r) { if (forId !== id || !r) { return; } var b = blank(), k; for (k in b) { if (r[k] !== undefined && r[k] !== null) { b[k] = r[k]; } } d = b; paint(); }).catch(function (e) { if (e && e.noFn) { OK = false; on = false; box.hidden = true; renum(); } }); }
     } else { paint(); }
   }
@@ -104,7 +105,11 @@
   }
   /* ---------- подбор заведения: гости, событие, удобства, кухня ---------- */
   var fp = null, fq = { guests: 0, event: '', need: [], cuisine: [], chk: 0, all: false }, ft = null, fseq = 0, fmore = false, fcu = false;
-  var GUESTS = [0, 10, 30, 50, 100, 200, 300, 500], PRICES = [0, 150, 250, 400, 600];
+  var GUESTS = [0, 10, 30, 50, 100, 200, 300, 500], 
+    /* ступени цены банкета на гостя: у каждой валюты свои круглые числа; валюты нет в списке — ищем в долларах */
+    STEPS = { TMT: [150, 250, 400, 600], USD: [20, 40, 70, 120], EUR: [20, 40, 70, 120], RUB: [2000, 3500, 5500, 9000], KZT: [10000, 20000, 30000, 50000], UZS: [200000, 350000, 600000, 1000000], AZN: [30, 60, 100, 150], TRY: [1000, 2000, 3500, 6000],
+      CNY: [150, 300, 500, 900], AED: [100, 200, 350, 600], KGS: [1500, 3000, 5000, 8000], TJS: [200, 400, 700, 1200], BYN: [60, 120, 200, 350], AMD: [8000, 15000, 25000, 40000], GEL: [60, 120, 200, 350] };
+  function findCur() { var c = window.APP_REGION.cur(); return STEPS[c] ? c : 'USD'; }
   /* «Нужно»: удобства и выезд вместе — так гостю проще */
   var NEED = [['feats', 'parking'], ['feats', 'cabins'], ['feats', 'kidsroom'], ['feats', 'terrace'], ['feats', 'music'], ['feats', 'stage'], ['feats', 'prayer'], ['feats', 'smoking'], ['extra', 'halal'], ['extra', 'outside'], ['extra', 'fieldkitchen'], ['extra', 'officelunch'], ['extra', 'officedinner'], ['extra', 'buffet'], ['extra', 'allday'], ['extra', 'delivery']];
   function anyLabel(code) { var out = ''; Object.keys(SETS).forEach(function (k) { var l = label(k, code); if (l) { out = l; } }); return out; }
@@ -143,7 +148,7 @@
     list.forEach(function (n) { chip(g, n ? 'от ' + n : 'Любое', fq.guests === n, function () { fq.guests = n; }, n); });
     var e = $('vfEvent'); e.textContent = ''; chip(e, 'Любое', !fq.event, function () { fq.event = ''; }, ''); SETS.events.list.forEach(function (x) { chip(e, x[1], fq.event === x[0], function () { fq.event = fq.event === x[0] ? '' : x[0]; }, x[0]); });
     var dd = $('vfDay'), td = new Date(); dd.min = td.getFullYear() + '-' + ('0' + (td.getMonth() + 1)).slice(-2) + '-' + ('0' + td.getDate()).slice(-2); if (dd.value !== fq.day) { dd.value = fq.day; } $('vfDayAny').classList.toggle('on', !fq.day); $('vfDayAny').setAttribute('aria-pressed', fq.day ? 'false' : 'true');
-    var pr = $('vfPrice'); pr.textContent = ''; PRICES.forEach(function (n) { chip(pr, n ? 'до ' + n + ' ман.' : 'Любая', fq.max === n, function () { fq.max = n; }, n); });
+    var pr = $('vfPrice'); pr.textContent = ''; var fc = findCur(); [0].concat(STEPS[fc]).forEach(function (n) { chip(pr, n ? 'до ' + num(n) + ' ' + cur(fc) : 'Любая', fq.max === n, function () { fq.max = n; }, n); });
     var nd = $('vfNeed'); nd.textContent = ''; (fmore ? NEED : NEED.slice(0, 8)).forEach(function (x) { var key = x[0] + ':' + x[1]; chip(nd, anyLabel(x[1]), fq.need.indexOf(key) >= 0, function () { var i = fq.need.indexOf(key); if (i >= 0) { fq.need.splice(i, 1); } else { fq.need.push(key); } }, x[1]); });
     if (!fmore) { var mb = el('button', 'vn-chip more', 'Ещё: выезд, кейтеринг…'); mb.type = 'button'; mb.id = 'vfMore'; mb.addEventListener('click', function () { fmore = true; paintFind(); }); nd.appendChild(mb); }
     var c = $('vfCuisine'); c.textContent = ''; if (!fcu) { var cb = el('button', 'vn-chip more', 'Любая — выбрать'); cb.type = 'button'; cb.id = 'vfCuMore'; cb.addEventListener('click', function () { fcu = true; paintFind(); }); c.appendChild(cb); } else SETS.cuisine.list.forEach(function (x) { chip(c, x[1], fq.cuisine.indexOf(x[0]) >= 0, function () { var i = fq.cuisine.indexOf(x[0]); if (i >= 0) { fq.cuisine.splice(i, 1); } else { fq.cuisine.push(x[0]); } }, x[0]); });
@@ -153,7 +158,7 @@
     window.clearTimeout(ft); var res = $('vfRes'), seq = (fseq += 1);
     ft = window.setTimeout(function () {
       var want = { events: fq.event ? [fq.event] : [], feats: [], extra: [], cuisine: fq.cuisine.slice() }; fq.need.forEach(function (k) { var p = k.split(':'); want[p[0]].push(p[1]); });
-      SRV.shopVenueFind(fq.all ? '' : myCity(), fq.guests, fq.chk, want, fq.day, fq.max, 'TMT').then(function (list) {
+      SRV.shopVenueFind(fq.all ? '' : myCity(), fq.guests, fq.chk, want, fq.day, fq.max, findCur()).then(function (list) {
         if (seq !== fseq) { return; } res.textContent = ''; list = list || [];
         if (list.old && (fq.day || fq.max)) { var on0 = el('p', 'vf-old', 'Дата и цена пока не учитываются: нужно обновление базы.'); on0.id = 'vfOld'; res.appendChild(on0); }
         var cnt = el('p', 'vf-count', list.length ? 'Подходит: ' + many(list.length, 'заведение', 'заведения', 'заведений') : ''); cnt.id = 'vfCount'; res.appendChild(cnt);
