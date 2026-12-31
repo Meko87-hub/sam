@@ -4078,3 +4078,10 @@ html, body { touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; text-siz
 .po-opt.sum.shelf { min-height: 44px; font-size: 14px; text-align: left; } .po-opt.sum.shelf u { margin-left: 10px; color: #7DD3FC; text-underline-offset: 3px; white-space: nowrap; }
 @media (min-width: 700px) { #poA.po-tiles { grid-template-columns: repeat(4, 1fr); } }
 @media (prefers-reduced-motion: reduce) { .po-tr i, .po-pic img { transition: none; } }
+/* ---------- Ноутбук: тонкая тёмная полоса прокрутки вместо белой ---------- */
+@media (hover: hover) and (pointer: fine) {
+  *::-webkit-scrollbar { width: 8px; height: 8px; background: transparent; }
+  *::-webkit-scrollbar-thumb { border-radius: 8px; background: rgba(125,211,252,0.28); } *::-webkit-scrollbar-thumb:hover { background: rgba(125,211,252,0.5); }
+  *::-webkit-scrollbar-track, *::-webkit-scrollbar-corner { background: transparent; }
+}
+#pfBody::-webkit-scrollbar { display: none; }   /* своя страница: посреди неба полосе не место, колесо и касание листают как раньше */
