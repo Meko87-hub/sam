@@ -73,6 +73,9 @@ try:
     ok('ДайФу закрыт: телефон показал звонок с кнопками', any(x['t']=='Мерет' and x['b']=='Входящий звонок' and 'Нажмите' not in x['b'] and x['ri'] and x['a']==['Ответить','Отклонить'] for x in nots), nots)
     sync(A,B); B.goto(U+'?chat='+chat_id); B.wait_for_timeout(2500)
     ok('нажатие на уведомление открывает этот чат', B.is_visible('#chat') and 'Мерет' in B.inner_text('#chName') and 'chat=' not in B.url, B.url)
+    # подписки на сервере стёрли (переезд на новый адрес): телефон сам возвращает свою при следующем запуске
+    _d=db(B); _d['push_subs']=[]; B.evaluate("v=>localStorage.setItem('fake.db',v)",json.dumps(_d)); B.goto(U); B.wait_for_timeout(2500)
+    ok('стёртая подписка вернулась при запуске, ровно одна', len(db(B).get('push_subs',[]))==1, str(db(B).get('push_subs')))
     # выход отписывает телефон
     B.evaluate("APP_PUSH.off()"); B.wait_for_timeout(500); ok('при выходе подписка удаляется', not any(s['endpoint']=='https://fcm.example/send/xyz' for s in db(B).get('push_subs',[])))
     # функция notify ещё не подключена на сервере: понятное сообщение, а не «файл 19»

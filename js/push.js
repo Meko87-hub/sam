@@ -14,12 +14,14 @@
 
   function state() { if (!SUP) { return 'unsupported'; } if (Notification.permission === 'denied') { return 'denied'; } return on ? 'on' : 'off'; }
   function save(sub) { var j = sub.toJSON(); return SRV.pushSave(j.endpoint, j.keys.p256dh, j.keys.auth).then(function () { put('push.saved', j.endpoint); }); }
+  var told = false;    // подписка подтверждена серверу в этом запуске
   var quiet = false;   // идёт тихая подписка: плашку не показываем
   function refresh() {
     if (!reg) { paint(); return; }
     reg.pushManager.getSubscription().then(function (s) {
       on = !!s && Notification.permission === 'granted';
-      if (on && get('push.saved', '') !== s.endpoint) { save(s).catch(function () {}); }
+      /* один раз за запуск подтверждаем подписку серверу: если её там стёрли или потеряли, она вернётся сама */
+      if (on && !told) { told = true; save(s).catch(function () { told = false; }); }
       /* Телефон уже разрешил уведомления, а подписки нет (после выхода она снимается): подписываемся сами,
          без вопросов и без плашки. Спрашивать человека второй раз незачем. */
       if (!s && Notification.permission === 'granted' && !quiet) {
@@ -102,7 +104,7 @@
   if (SUP) {
     navigator.serviceWorker.register('sw.js').then(function (r) { reg = r; refresh(); }).catch(function () { SUP = false; paint(); });
     navigator.serviceWorker.addEventListener('message', function (e) { if (e.data && e.data.open) { route(e.data.open); } if (e.data && e.data.update) { fresh(); } });
-    window.addEventListener('sam:auth', function () { put('push.saved', null); refresh(); });
+    window.addEventListener('sam:auth', function () { told = false; put('push.saved', null); refresh(); });
   }
   (function fromUrl() {
     if (!/[?&](chat|call)=/.test(window.location.search)) { return; }
