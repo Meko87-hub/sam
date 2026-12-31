@@ -15,7 +15,7 @@ function tidy(cache, stamp) {                                 // убираем 
 }
 function freshPage(cache, key, oldText) {
   return fetch(key, { cache: 'no-cache' }).then(function (res) {
-    if (!res || !res.ok) { return null; }
+    if (!res || !res.ok || res.redirected) { return null; }   // адрес переехал: чужую страницу в память не кладём, иначе она не откроется
     var copy = res.clone();
     return res.clone().text().then(function (text) {
       return cache.put(key, copy).then(function () {
