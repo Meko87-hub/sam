@@ -35,7 +35,7 @@ self.addEventListener('fetch', function (e) {
   var scope = new URL(self.registration.scope).pathname, path = url.pathname;
   if (path.indexOf(scope) !== 0) { return; }
   var rel = path.slice(scope.length);
-  if (/^(download\/|operator\.html|terms\.html|sw\.js|\.well-known\/)/.test(rel)) { return; }
+  if (/^(download\/|welcome\/|operator\.html|terms\.html|sw\.js|\.well-known\/)/.test(rel)) { return; }
   var isPage = req.mode === 'navigate' || rel === '' || rel === 'index.html';
   if (isPage) {
     var key = scope + 'index.html';
