@@ -145,7 +145,7 @@
                 <data android:scheme="https"
                     android:host="@string/hostName"
                 
-                    android:pathPrefix="/sam/"
+                    android:pathPrefix="/"
                 
                 />
             </intent-filter>

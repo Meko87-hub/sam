@@ -13,7 +13,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const URL_ = Deno.env.get('SUPABASE_URL') ?? '';
 const SERVICE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
-const SITE = Deno.env.get('SAM_SITE') ?? 'https://meko87-hub.github.io/sam/';
+const SITE = Deno.env.get('SAM_SITE') ?? 'https://daifu.one/';
 const db = createClient(URL_, SERVICE, { auth: { persistSession: false, autoRefreshToken: false } });
 
 const CORS = {
