@@ -30,6 +30,6 @@ try:
     # вход на новом устройстве
     A=page(''); A.evaluate("""()=>{}""")
     A.evaluate("(async()=>{await APP_SERVER.accountSave({country:'Казахстан',region:'',city:'Алматы',email:'a@b.cc'})})()"); A.wait_for_timeout(300)
-    r=A.evaluate("(async()=>{try{return await Promise.race([APP_SERVER.accountPlace(),new Promise(r=>setTimeout(()=>r("долго"),4000))])}catch(e){return String(e.message)}})()"); ok('место читается из учётной записи',isinstance(r,dict) and r.get('country')=='Казахстан',str(r)); A.context.close()
+    r=A.evaluate("(async()=>{try{return await Promise.race([APP_SERVER.accountPlace(),new Promise(r=>setTimeout(()=>r('долго'),4000))])}catch(e){return String(e.message)}})()"); ok('место читается из учётной записи',isinstance(r,dict) and r.get('country')=='Казахстан',str(r)); A.context.close()
 finally: srv.terminate()
 print('ошибок:',bad)
