@@ -40,7 +40,7 @@ try:
     A.screenshot(path='shots/terms_view.png'); A.click('#tvBack'); A.wait_for_timeout(200); ok('назад — снова вход', A.is_hidden('#termsView') and A.is_visible('#auth'))
     A.check('#auTerms'); ok('с галочкой кнопка включена', A.is_enabled('#auGo'))
     A.click('#auGo'); A.wait_for_timeout(500)
-    d=D(A); ok('согласие записано на сервере: редакция и устройство', len(d.get('terms_log',[]))==1 and d['terms_log'][0]['ver']=='2026-12-18' and len(d['terms_log'][0]['device'])>10)
+    d=D(A); ok('согласие записано на сервере: редакция и устройство', len(d.get('terms_log',[]))==1 and d['terms_log'][0]['ver']=='2026-12-31' and len(d['terms_log'][0]['device'])>10)
     A.fill('#auOtp','123456'); A.wait_for_timeout(700); A.click('#auRegion .au-chip >> text=Марыйский велаят'); A.wait_for_timeout(150); A.click('#auCity .au-chip >> text=Мары'); A.wait_for_timeout(150)
     for i in range(3):
         ch=A.locator('#auRegion .au-chip, #auCity .au-chip')
@@ -60,7 +60,7 @@ try:
     ok('новая редакция: окно «Мы обновили условия»', A.is_visible('#termsAsk') and A.is_disabled('#taOk')); A.screenshot(path='shots/terms_ask.png')
     A.evaluate("window.APP_NAV.back()"); ok('назад не закрывает', A.is_visible('#termsAsk'))
     A.check('#taCheck'); A.click('#taOk'); A.wait_for_timeout(600)
-    ok('принял — окно закрыто, записано', A.is_hidden('#termsAsk') and any(x['ver']=='2026-12-18' for x in D(A)['terms_log']))
+    ok('принял — окно закрыто, записано', A.is_hidden('#termsAsk') and any(x['ver']=='2026-12-31' for x in D(A)['terms_log']))
     # сервис кодов не подключён: пускает с неподтверждённым контактом
     B=user(extra="localStorage.setItem('auth.test','true');localStorage.setItem('fake.sms','off')"); B.wait_for_timeout(600)
     (B.is_visible('#auNew') and B.click('#auNew')); (B.is_visible('#auPhone') or B.click('#auTabs [data-m=phone]')); B.fill('#auPhone','65123457'); B.check('#auTerms'); B.click('#auGo'); B.wait_for_timeout(600)
