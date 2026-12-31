@@ -37,7 +37,7 @@
   function pos() { return st.ph === 'topic' || st.ph === 'tell' ? 0 : (st.ph === 'comm' ? 1 : (st.ph === 'sub' ? 2 : (st.ph === 'q' ? 3 + st.qi : total() - 1))); }
   function opt(text, on, fn, extra) { var b = el('button', 'po-opt' + (on ? ' on' : '') + (extra ? ' ' + extra : ''), text); b.type = 'button'; b.addEventListener('click', fn); return b; }
   function go(ph, qi) { st.ph = ph; st.qi = qi || 0; info(''); draw(); $('poBody').scrollTop = 0; }
-  function answered(q) { return q.t === 'price' ? (st.deal || typeof st.price === 'number') : !!st.ans[q.k]; }
+  function answered(q) { return q.t === 'price' ? (st.deal || typeof st.price === 'number') : (q.parts ? q.parts.some(function (x) { return !!st.ans[x.k]; }) : !!st.ans[q.k]); }
   /* после «Расскажи ДайФу» уже понятые ответы не переспрашиваем: они видны вверху и правятся касанием */
   function nextQ() { var i = st.qi + 1; if (st.voice) { while (i < qs().length && answered(qs()[i])) { i += 1; } } if (i < qs().length) { go('q', i); } else { go('final'); } }
   function answer(k, v) { if (v === '' || v === null || v === undefined) { delete st.ans[k]; } else { st.ans[k] = String(v); } }
@@ -48,7 +48,7 @@
   function sum() {
     var box = $('poSum'); box.textContent = '';
     if (st.topic && st.ph !== 'topic') { box.appendChild(opt([st.topic.n || st.topic.name, st.comm ? st.comm.n : '', st.sub && !(st.topic.id === 'jobs' && st.ph === 'q' && qs()[st.qi] && qs()[st.qi].t === 'profs') ? st.sub.n : ''].filter(Boolean).join(' › '), false, function () { go('topic'); }, 'sum shelf')); }
-    qs().forEach(function (q, i) { var v = q.t === 'price' ? priceText() : st.ans[q.k]; if (v && !(st.ph === 'q' && st.qi === i)) { box.appendChild(opt(q.k + ': ' + v, false, function () { go('q', i); }, 'sum')); } });
+    qs().forEach(function (q, i) { if (st.ph === 'q' && st.qi === i) { return; } (q.parts || [q]).forEach(function (x) { var v = q.t === 'price' ? priceText() : st.ans[x.k]; if (v) { box.appendChild(opt(x.k + ': ' + v, false, function () { go('q', i); }, 'sum')); } }); });
     box.hidden = !box.children.length || st.ph === 'final' || st.ph === 'place';
   }
   function priceText() { return st.deal ? 'Договорная' : (typeof st.price === 'number' ? String(st.price).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' ' + st.cur : ''); }
@@ -195,6 +195,31 @@
       foot(true, true, 'Дальше');
       st.read = function () { var v = bi.value.trim(); if (!v && pre && known.slice(0, 12).indexOf(pre) >= 0) { v = pre; } answer(q.k, v ? canon(v) : v); return true; };
       if (!known.length) { window.setTimeout(function () { bi.focus(); }, 60); }
+      return;
+    }
+    /* несколько коротких вопросов на одном экране: у каждого свой ряд кнопок; x.max > 1 — можно отметить несколько */
+    if (q.t === 'group') {
+      A.className = 'po-group'; foot(true, true, 'Дальше'); st.read = function () { return true; };
+      q.parts.forEach(function (x) {
+        var max = x.max || 1, got = st.ans[x.k] ? st.ans[x.k].split(', ').filter(Boolean) : [], lab = el('p', 'po-lab'), row = el('div', 'po-opts tight'); row.setAttribute('data-k', x.k); row.setAttribute('role', 'group'); row.setAttribute('aria-label', x.k);
+        var say = function () { lab.textContent = x.q + (max > 1 ? ' · ' + (got.length ? got.length + ' из ' + max : 'до ' + max) : ''); };
+        var fill = function () { row.textContent = ''; x.o.forEach(function (o) { var on = got.indexOf(o) >= 0, b = opt(o, on, function () {
+          if (on) { got.splice(got.indexOf(o), 1); } else if (max === 1) { got = [o]; } else if (got.length < max) { got.push(o); } else { info('Можно отметить не больше ' + max + '. Снимите одну, чтобы выбрать другую.'); return; }
+          info(''); answer(x.k, got.join(', ')); say(); fill(); }); b.setAttribute('aria-pressed', on ? 'true' : 'false'); row.appendChild(b); }); };
+        say(); fill(); A.appendChild(lab); A.appendChild(row);
+      });
+      return;
+    }
+    /* языки: у каждого языка три уровня; касание по уровню отмечает язык, повторное — снимает */
+    if (q.t === 'langs') {
+      A.className = 'po-langs'; foot(true, true, 'Дальше'); st.read = function () { return true; };
+      var lv = {}; String(cur).split(', ').forEach(function (x) { var i = x.indexOf(': '); if (i > 0) { lv[x.slice(0, i)] = x.slice(i + 2); } });
+      var saveL = function () { answer(q.k, q.o.filter(function (n) { return lv[n]; }).map(function (n) { return n + ': ' + lv[n]; }).join(', ')); };
+      q.o.forEach(function (n) {
+        var r = el('div', 'po-lang'); r.setAttribute('data-lang', n); r.appendChild(el('strong', '', n)); var bx = el('div', 'po-lang-lv');
+        var fillL = function () { bx.textContent = ''; r.classList.toggle('on', !!lv[n]); q.lv.forEach(function (l) { var b = opt(l, lv[n] === l, function () { if (lv[n] === l) { delete lv[n]; } else { lv[n] = l; } saveL(); fillL(); }); b.setAttribute('aria-pressed', lv[n] === l ? 'true' : 'false'); b.setAttribute('aria-label', n + ': ' + l); bx.appendChild(b); }); };
+        fillL(); r.appendChild(bx); A.appendChild(r);
+      });
       return;
     }
     /* профессии: пишут первые буквы и выбирают из подсказок; до q.max штук, первые q.main — основные */
@@ -477,7 +502,7 @@
     LG.km(a, b).then(function (km) { if (st === mine && st.ans['Откуда'] === a && st.ans['Куда'] === b && km) { st.ans['Расстояние'] = '≈ ' + String(km).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' км'; } }, function () { /* без расстояния */ });
   }
   function facts() {
-    if (st.promo) { return [['_promo', '1'], ['_old', String(st.ans['Было'] || '')], ['Срок', st.ans['Срок'] || ''], ['Купонов', st.ans['Купонов'] || '']].filter(function (x) { return x[1]; }); } var out = []; qs().forEach(function (q) { if (q.t === 'price') { if (st.deal) { out.push(['Цена', 'Договорная']); } return; } if (st.ans[q.k]) { out.push([q.k, st.ans[q.k]]); if (q.k === 'Куда' && st.ans['Расстояние']) { out.push(['Расстояние', st.ans['Расстояние']]); } } }); if (st.unit && typeof st.price === 'number') { out.push(['_unit', st.unit]); } return out; }
+    if (st.promo) { return [['_promo', '1'], ['_old', String(st.ans['Было'] || '')], ['Срок', st.ans['Срок'] || ''], ['Купонов', st.ans['Купонов'] || '']].filter(function (x) { return x[1]; }); } var out = []; qs().forEach(function (q) { if (q.t === 'price') { if (st.deal) { out.push(['Цена', 'Договорная']); } return; } if (q.parts) { q.parts.forEach(function (x) { if (st.ans[x.k]) { out.push([x.k, st.ans[x.k]]); } }); return; } if (st.ans[q.k]) { out.push([q.k, st.ans[q.k]]); if (q.k === 'Куда' && st.ans['Расстояние']) { out.push(['Расстояние', st.ans['Расстояние']]); } } }); if (st.unit && typeof st.price === 'number') { out.push(['_unit', st.unit]); } return out; }
   function title() { var t = ''; try { t = st.form.head(st.ans, st.sub.n) || ''; } catch (e) { t = ''; } t = String(t).replace(/^[\s,·:]+|[\s,·:]+$/g, ''); return (t || st.sub.n).slice(0, 120); }
 
   /* Ролик: до 60 секунд и до 50 МБ. Из него берётся кадр — он станет обложкой и покажется, пока ролик грузится. */

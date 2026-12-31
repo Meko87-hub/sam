@@ -72,7 +72,7 @@ try:
     # ---- страна, регион, город ----
     A.evaluate("window.APP_ADS.open({topic:'jobs',comm:'Ищу работу',sub:'Водители'})"); A.wait_for_timeout(300)
     A.click('#poProfAc .po-ac-b >> nth=0'); A.wait_for_timeout(150); A.click('#poSend'); A.wait_for_timeout(200)   # профессия обязательна
-    for _ in range(7): A.click('#poSkip'); A.wait_for_timeout(120)
+    for _ in range(8): A.click('#poSkip'); A.wait_for_timeout(120)
     ok('место взято со страницы: страна и город', A.inner_text('#poWhere strong')=='Туркменистан › Ашхабад', A.inner_text('#poWhere')); A.screenshot(path='shots/ad_where.png')
     A.click('#poWhere'); A.wait_for_timeout(200); ok('шаг: страна, 12 стран и «Другая»', Q(A)=='В какой стране?' and A.locator('#poA .po-opt').count()==13 and A.locator('#poA .po-opt.on').inner_text()=='Туркменистан'); A.screenshot(path='shots/ad_country.png')
     tap(A,'Туркменистан'); ok('шаг: регион, 6 регионов', 'какой регион' in Q(A) and A.locator('#poA .po-opt').count()==6); tap(A,'Марыйский велаят')
@@ -82,10 +82,10 @@ try:
     A.click('#poWhere'); tap(A,'Россия'); ok('страна без регионов: сразу города', Q(A)=='Какой город или посёлок?' and 'Казань' in A.locator('#poA .po-opt').all_inner_texts()); tap(A,'Другой город или посёлок'); A.fill('#poIn','Елабуга'); A.evaluate("(function(){var b=document.getElementById('poIllus'); if(b&&document.getElementById('poSend').disabled){b.click();}})()"); A.wait_for_timeout(450); A.click('#poSend'); A.wait_for_timeout(200)
     ok('свой город пишется руками', A.inner_text('#poWhere strong')=='Россия › Елабуга'); A.evaluate("(function(){var b=document.getElementById('poIllus'); if(b&&document.getElementById('poSend').disabled){b.click();}})()"); A.wait_for_timeout(450); A.click('#poSend'); A.wait_for_timeout(1400)
     w=[q for q in D(A)['posts'] if q['topic']=='jobs'][0]; ok('место на сервере', w['city']=='Елабуга' and ['_country','Россия'] in w['facts'] and not any(f[0]=='_region' for f in w['facts']), str(w)[:200])
-    ok('чужая страна видна в строке объявления', 'Россия, Елабуга' in A.inner_text('.cm-ad'), A.inner_text('.cm-ad')[:90])
+    ok('чужая страна видна в строке объявления', 'Россия, Елабуга' in A.inner_text('.cm-job'), A.inner_text('.cm-job')[:90])
     A.evaluate("window.APP_ADS.open({topic:'jobs',comm:'Ищу работу',sub:'Водители'})"); A.wait_for_timeout(300); A.click('#poWhere') if False else None
     A.click('#poProfAc .po-ac-b >> nth=0'); A.wait_for_timeout(150); A.click('#poSend'); A.wait_for_timeout(200)
-    for _ in range(7): A.click('#poSkip'); A.wait_for_timeout(120)
+    for _ in range(8): A.click('#poSkip'); A.wait_for_timeout(120)
     ok('место запомнено для следующего объявления', A.inner_text('#poWhere strong')=='Россия › Елабуга'); A.click('#poWhere'); tap(A,'Туркменистан'); tap(A,'город Ашхабад'); ok('регион с одним городом не спрашивает город', A.inner_text('#poWhere strong')=='Туркменистан › Ашхабад')
     A.evaluate("for(var i=0;i<16;i++)window.APP_NAV.back()"); A.wait_for_timeout(300); A.evaluate("window.APP_FEED.go('feed')"); A.wait_for_timeout(300)
     # ---- попутчики ----
@@ -131,17 +131,18 @@ try:
     # ---- сбои ----
     A.evaluate("window.APP_ADS.open({topic:'jobs',comm:'Ищу работу',sub:'Водители'})"); A.wait_for_timeout(300); ok('с полки «Работа» сразу вопрос о профессиях: профессии этой полки', Q(A)=='Кем вы можете работать?' and 'Водитель-экспедитор' in A.locator('#poProfAc .po-ac-b').all_inner_texts())
     A.click('#poProfAc .po-ac-b >> text="Водитель легкового автомобиля"'); A.wait_for_timeout(150); A.click('#poSend'); A.wait_for_timeout(200)
-    for v in ['3–5 лет','Полный день','Среднее специальное']: tap(A,v)
     for _ in range(4): A.click('#poSkip'); A.wait_for_timeout(150)
+    tap(A,'Полный день')
+    for _ in range(3): A.click('#poSkip'); A.wait_for_timeout(150)
     A.wait_for_timeout(100); A.evaluate("localStorage.setItem('fake.offline','1')"); A.evaluate("(function(){var b=document.getElementById('poIllus'); if(b&&document.getElementById('poSend').disabled){b.click();}})()"); A.wait_for_timeout(450); A.click('#poSend'); A.wait_for_timeout(900)
     ok('без связи: ответы на месте, можно повторить', A.is_visible('#post') and 'Нет связи' in A.inner_text('#poInfo') and 'Ищу работу: водитель легкового автомобиля' in A.inner_text('.po-review'))
     A.evaluate("localStorage.removeItem('fake.offline')"); A.evaluate("(function(){var b=document.getElementById('poIllus'); if(b&&document.getElementById('poSend').disabled){b.click();}})()"); A.wait_for_timeout(450); A.click('#poSend'); A.wait_for_timeout(1400); ok('повтор публикует', any(q['title']=='Ищу работу: водитель легкового автомобиля' for q in D(A)['posts']))
     O=user("localStorage.setItem('fake.noads','1');localStorage.setItem('me.profile',JSON.stringify({handle:'old_db',name:'Старая база',city:'Ашхабад',photo:'',tags:[],synced:''}))"); O.wait_for_timeout(2500)
     O.evaluate("window.APP_ADS.open({topic:'jobs',comm:'Ищу работу',sub:'Водители'})"); O.wait_for_timeout(300)
     O.click('#poProfAc .po-ac-b >> nth=0'); O.wait_for_timeout(150); O.click('#poSend'); O.wait_for_timeout(200)
-    for _ in range(7): O.click('#poSkip'); O.wait_for_timeout(120)
+    for _ in range(8): O.click('#poSkip'); O.wait_for_timeout(120)
     O.evaluate("(function(){var b=document.getElementById('poIllus'); if(b&&document.getElementById('poSend').disabled){b.click();}})()"); O.wait_for_timeout(450); O.click('#poSend'); O.wait_for_timeout(1000); ok('база без обновления: понятная строка', 'после обновления базы' in O.inner_text('#poInfo'), O.inner_text('#poInfo'))
-    O.evaluate("for(var i=0;i<9;i++)window.APP_NAV.back()"); O.wait_for_timeout(400); ok('лента на старой базе работает', O.is_hidden('#post') and O.is_visible('#feed'))
+    O.evaluate("for(var i=0;i<12;i++)window.APP_NAV.back()"); O.wait_for_timeout(400); ok('лента на старой базе работает', O.is_hidden('#post') and O.is_visible('#feed'))
     T=user(w=800,h=1280,extra="localStorage.setItem('me.profile',JSON.stringify({handle:'tab',name:'Планшет',city:'Ашхабад',photo:'',tags:[],synced:''}))"); T.wait_for_timeout(2500); T.evaluate("window.APP_ADS.open()"); T.wait_for_timeout(300)
     ok('планшет: вбок не ползёт', T.evaluate("document.documentElement.scrollWidth-innerWidth")==0); T.screenshot(path='shots/ad_tab.png')
     ok('телефон: вбок не ползёт', A.evaluate("document.documentElement.scrollWidth-innerWidth")==0)

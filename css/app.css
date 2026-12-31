@@ -4049,3 +4049,16 @@ html, body { touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; text-siz
 .po-prof i { font-style: normal; font-size: 19px; line-height: 1; color: #BAE6FD; }
 .po-ac-b.own { border-style: dashed; color: #CBD5E1; }
 #poA > .po-profs + .po-lab { margin: 8px 0 0; }
+/* ---------- Работа: несколько вопросов на экране и языки с уровнем ---------- */
+.po-group { display: flex; flex-direction: column; gap: 10px; } .po-group .po-lab { margin: 6px 0 0; color: #BAE6FD; } .po-group .po-opts.tight { gap: 8px; } .po-group .po-opts.tight .po-opt { min-height: 44px; }
+.po-langs { display: flex; flex-direction: column; gap: 8px; }
+.po-lang { display: flex; flex-direction: column; gap: 6px; padding: 10px 10px 8px 12px; border-radius: 16px; border: 1px solid rgba(148,163,184,0.22); background: rgba(8,14,40,0.45); }
+.po-lang.on { border-color: rgba(233,217,166,0.5); background: rgba(233,217,166,0.07); } .po-lang strong { font-size: 15.5px; color: #E2E8F0; }
+.po-lang-lv { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; } .po-lang-lv .po-opt { min-height: 44px; padding: 0 4px; justify-content: center; border-radius: 12px; font-size: 14px; }
+/* ---------- Работа: карточки вакансий и резюме ---------- */
+.cm-jobs { display: flex; flex-direction: column; gap: 10px; }
+.cm-job { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.16); background: linear-gradient(180deg, rgba(255,255,255,0.09), rgba(255,255,255,0.025)); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); color: #E2E8F0; font: inherit; text-align: left; }
+.cm-job-h { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; } .cm-job-h strong { font-size: 17px; color: #F8FAFC; min-width: 0; } .cm-job-h em { flex: 0 0 auto; font-style: normal; font-size: 15px; font-weight: 700; color: #FDE68A; } .cm-job-h em.none { font-size: 12.5px; font-weight: 500; color: #94A3B8; }
+.cm-job-p { display: flex; flex-wrap: wrap; gap: 6px; } .cm-job-p i { font-style: normal; font-size: 12.5px; padding: 3px 10px; border-radius: 999px; border: 1px solid rgba(125,211,252,0.3); color: #BAE6FD; } .cm-job-p i.n { border-style: dashed; color: #94A3B8; }
+.cm-job-f { font-size: 13.5px; color: #CBD5E1; } .cm-job-w { font-size: 12.5px; color: #94A3B8; }
+@media (min-width: 700px) { #cmJobTop, #cmJobQBox { width: min(100%, 640px); align-self: center; } .cm-jobs { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); } }
