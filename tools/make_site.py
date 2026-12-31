@@ -50,7 +50,7 @@ page='''<!DOCTYPE html>
 <header class="top">
   <a class="logo" href="#" aria-label="ДайФу, в начало"><img src="img/mark.webp" width="44" height="44" alt=""><span>DAIFU</span></a>
   <button type="button" class="burger" aria-expanded="false" aria-controls="menu">Меню</button>
-  <nav id="menu"><a href="#zachem">Зачем ДайФу</a><a href="#kak">Как это работает</a><a href="#razdely">Разделы</a><a href="#biznes">Для бизнеса</a><a href="#pravila">Безопасность</a><a href="#voprosy">Вопросы</a></nav>
+  <nav id="menu"><a href="#rolik">Ролик</a><a href="#zachem">Зачем ДайФу</a><a href="#kak">Как это работает</a><a href="#razdely">Разделы</a><a href="#biznes">Для бизнеса</a><a href="#pravila">Безопасность</a><a href="#voprosy">Вопросы</a></nav>
   <a class="btn seal small" href="#skachat">Скачать</a>
 </header>
 <main id="main">
@@ -59,6 +59,7 @@ page='''<!DOCTYPE html>
     <h1>Напрямую к&nbsp;нужному человеку</h1>
     <p>ДайФу сводит тех, кто продаёт, с теми, кто ищет: вещи, мастера, залы, работу. Договариваетесь сами, без посредников.</p>
     <div class="acts"><a class="btn seal" href="../?join=1">Зарегистрироваться</a><a class="btn line" href="#skachat">Скачать для Android</a></div>
+    <a class="watch" id="watch" href="#rolik">Смотреть ролик, полторы минуты</a>
     <p class="fine">Бесплатно, в любой стране. Хватит почты, номер телефона не нужен.</p>
   </div>
   <div class="block">
@@ -66,6 +67,14 @@ page='''<!DOCTYPE html>
 '''+win+'''    </div>
     <div class="plate" aria-live="polite"><strong id="plName"></strong><span id="plList"></span></div>
   </div>
+</section>
+
+<section class="film" id="rolik">
+  <h2>Одна история за полторы минуты</h2>
+  <div class="scr" id="scr"><video id="vid" poster="img/rolik.webp" width="1600" height="900" preload="none" playsinline aria-label="Ролик о ДайФу: Лея начинает печь торты дома и открывает свою кондитерскую"></video>
+    <button type="button" class="play" id="play"><i aria-hidden="true"></i><span>Смотреть ролик</span></button>
+    <div class="fin" id="fin" hidden><p>Эта дверь открыта и для вас</p><a class="btn seal big" href="../?join=1">Зарегистрироваться</a><button type="button" class="again" id="again">Посмотреть ещё раз</button></div></div>
+  <p class="fine">1 минута 36 секунд, со звуком. Люди и истории вымышлены, экраны приложения настоящие.</p>
 </section>
 
 <section class="why" id="zachem">

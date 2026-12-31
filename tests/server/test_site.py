@@ -20,6 +20,9 @@ try:
     ls=A.evaluate("[...new Set([...document.querySelectorAll('a[href]')].map(a=>a.href))]"); miss=[l for l in ls if A.request.get(l).status>=400]; ok('ссылки живые',not miss,str(miss))
     ids=A.evaluate("[...document.querySelectorAll('a[href^=\"#\"]')].map(a=>a.getAttribute('href').slice(1)).filter(i=>i&&!document.getElementById(i))"); ok('пункты меню ведут на свои места',ids==[],str(ids))
     ok('файл и дата из сборки',A.inner_text('#fSize')=='5 МБ' and '2026' in A.inner_text('#fDate'))
+    ok('ролик не грузится сам',not A.locator('#vid').get_attribute('src')); A.locator('#rolik').scroll_into_view_if_needed(); A.click('#play'); A.wait_for_timeout(2500)
+    ok('ролик играет со звуком',A.evaluate("(function(){var v=document.getElementById('vid');return v.currentTime>0.5&&!v.muted&&/720/.test(v.src)&&Math.round(v.duration)===96&&v.controls})()"),A.evaluate("[vid.currentTime,vid.error&&vid.error.message,vid.src].join(' ')"))
+    A.evaluate("vid.dispatchEvent(new Event('ended'))"); ok('в конце зовёт зарегистрироваться',A.is_visible('#fin a')); A.locator('#rolik').screenshot(path='wip/fin.png'); A.evaluate("vid.pause()")
     for w in (360,390,820,1024):
         A.set_viewport_size({'width':w,'height':800}); A.wait_for_timeout(200); ok('%d px: вбок не ползёт'%w,A.evaluate("document.documentElement.scrollWidth-innerWidth")<=0)
     A.set_viewport_size({'width':390,'height':844}); A.evaluate("scrollTo(0,0)"); A.click('.burger'); ok('меню открывается',A.is_visible('#menu')); A.screenshot(path='wip/site_menu.png'); A.click('#menu a[href="#biznes"]'); A.wait_for_timeout(300); ok('пункт закрывает меню и ведёт к разделу',A.is_hidden('#menu') and 0<=A.locator('#biznes').bounding_box()['y']<200); A.evaluate("(async()=>{for(let y=0;y<document.body.scrollHeight;y+=400){scrollTo(0,y);await new Promise(r=>setTimeout(r,50))}scrollTo(0,0)})()"); A.wait_for_timeout(600); A.screenshot(path='wip/site_m.png',full_page=True)
