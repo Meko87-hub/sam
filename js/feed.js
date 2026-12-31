@@ -295,7 +295,9 @@
   function postCard(p) {
     var shop = p.shop ? shopsById[p.shop] : null, man = p.person ? peopleById[p.person] : null; if (!shop && !man) { return null; }
     var size = /_(\d+)x(\d+)\./.exec(p.photo || '') || [0, 3, 4], tp = topic(p.topic), btns = [], isAd = !!p.sub, name = shop ? shop.name : man.name;
-    var facts = (p.facts || []).filter(function (x) { return x && x[0] && x[0].charAt(0) !== '_' && x[1]; }), unit = ((p.facts || []).filter(function (x) { return x && x[0] === '_unit'; })[0] || [])[1] || '';
+    var facts = (p.facts || []).filter(function (x) { return x && x[0] && x[0].charAt(0) !== '_' && x[1] && !(p.topic === 'jobs' && x[0] === 'Район'); }), unit = ((p.facts || []).filter(function (x) { return x && x[0] === '_unit'; })[0] || [])[1] || '';
+    /* работа: страна, регион и город — тремя отдельными строками */
+    if (p.topic === 'jobs' && isAd) { var hid = function (k) { return ((p.facts || []).filter(function (x) { return x && x[0] === k; })[0] || [])[1] || ''; }, fp = window.APP_PLACE && p.city ? window.APP_PLACE.find(p.city) : null; [['Страна', hid('_country') || (fp ? fp.country : '')], ['Регион', hid('_region') || (fp ? fp.region : '')], ['Город', p.city || '']].forEach(function (x) { if (x[1]) { facts.push(x); } }); }
     var price = typeof p.price === 'number' ? ((unit === 'от' ? 'от ' : '') + String(p.price).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' ' + (p.cur || '') + (unit && unit !== 'от' ? ' ' + unit : '')) : '';
     if (shop) { btns.push(action('Открыть страницу', function () { leave(); window.APP_BIZ.view(shop); }, true)); }
     else if (mine.indexOf(p.id) >= 0 && p.vurl) { btns.push(action('Видео для TikTok', function () { shareVideo(isAd ? (p.title || name) : name, p.vurl, plink(p)); }, true)); }

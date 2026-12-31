@@ -199,6 +199,34 @@
       if (!known.length) { window.setTimeout(function () { bi.focus(); }, 60); }
       return;
     }
+    /* место одним экраном, три отдельные строки: страна, регион, город. Все три обязательны — по ним объявление находят. */
+    if (q.t === 'where') {
+      var PW = window.APP_PLACE, w0 = where(), pd = st.wd || (st.wd = { country: w0.country || '', region: w0.region || '', city: w0.city || '', oc: false, ot: false });
+      var clean = function (v) { return String(v || '').replace(/[^A-Za-zА-Яа-яЁёÄäÖöÜüÇçŞşŇňÝýŽž .\-]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40); };
+      A.className = 'po-place'; foot(false, true, 'Дальше');
+      var paintW = function () {
+        A.textContent = ''; var known = PW.countries(), regs = pd.country ? PW.regions(pd.country) : [], cits = pd.country ? PW.cities(pd.country, pd.region) : [];
+        var sect = function (id, label, val) { var sx = el('div', 'po-place-s' + (val ? ' ok' : '')); sx.id = id; var h = el('p', 'po-lab'); h.appendChild(document.createTextNode(label)); if (val) { h.appendChild(el('b', '', val)); } sx.appendChild(h); A.appendChild(sx); return sx; };
+        var chips = function (host, list, cur, pick, other, otherOn) { var r = el('div', 'po-opts tight'); list.forEach(function (n) { r.appendChild(opt(n, cur === n && !otherOn, function () { pick(n); })); }); if (other) { r.appendChild(opt(other, !!otherOn, function () { pick(null); }, 'other')); } host.appendChild(r); };
+        var field = function (host, id, ph, val, set) { var i = input(ph, val, null, 40); i.id = id; i.addEventListener('input', function () { set(clean(i.value)); }); host.appendChild(i); return i; };
+        var s1 = sect('poPlC', 'Страна', pd.country);
+        chips(s1, known, pd.country, function (n) { if (n === null) { pd.oc = true; pd.country = ''; } else { pd.oc = false; pd.country = n; } pd.region = ''; pd.city = ''; pd.ot = false; paintW(); if (n === null) { try { $('poPlCIn').focus(); } catch (e) { /* поля нет */ } } }, 'Другая страна', pd.oc);
+        if (pd.oc) { field(s1, 'poPlCIn', 'Напишите страну', pd.country, function (v) { pd.country = v; }); }
+        if (!pd.country && !pd.oc) { return; }
+        var s2 = sect('poPlR', 'Регион', regs.length ? pd.region : '');
+        if (regs.length) { chips(s2, regs, pd.region, function (n) { pd.region = n; pd.city = ''; pd.ot = false; var one = PW.cities(pd.country, n); if (one.length === 1) { pd.city = one[0]; } paintW(); }); if (!pd.region) { return; } }
+        else { field(s2, 'poPlRIn', 'Область, край или велаят', pd.region, function (v) { pd.region = v; }); }
+        var s3 = sect('poPlT', 'Город или посёлок', cits.length && !pd.ot ? pd.city : '');
+        if (cits.length) { chips(s3, cits, pd.city, function (n) { if (n === null) { pd.ot = true; pd.city = ''; } else { pd.ot = false; pd.city = n; } paintW(); if (n === null) { try { $('poPlTIn').focus(); } catch (e) { /* поля нет */ } } }, 'Другой город или посёлок', pd.ot); }
+        if (!cits.length || pd.ot) { field(s3, 'poPlTIn', 'Напишите город или посёлок', pd.city, function (v) { pd.city = v; }); }
+      };
+      paintW();
+      st.read = function () {
+        if (!pd.country) { info('Укажите страну.', true); return false; } if (!pd.region) { info('Укажите регион: область, край или велаят.', true); return false; } if (!pd.city) { info('Укажите город или посёлок.', true); return false; }
+        st.place = { country: pd.country, region: pd.region, city: pd.city }; save('ads.place', st.place); return true;
+      };
+      return;
+    }
     /* несколько коротких вопросов на одном экране: у каждого свой ряд кнопок; x.max > 1 — можно отметить несколько */
     if (q.t === 'group') {
       A.className = 'po-group'; foot(true, true, 'Дальше'); st.read = function () { return true; };
