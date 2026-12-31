@@ -22,8 +22,17 @@ try:
     ok('файл и дата из сборки',A.inner_text('#fSize')=='5 МБ' and '2026' in A.inner_text('#fDate'))
     for w in (360,390,820,1024):
         A.set_viewport_size({'width':w,'height':800}); A.wait_for_timeout(200); ok('%d px: вбок не ползёт'%w,A.evaluate("document.documentElement.scrollWidth-innerWidth")<=0)
-    A.set_viewport_size({'width':390,'height':844}); A.evaluate("scrollTo(0,0)"); A.click('.burger'); ok('меню открывается',A.is_visible('#menu')); A.screenshot(path='wip/site_menu.png'); A.click('#menu a >> nth=2'); A.wait_for_timeout(300); ok('пункт закрывает меню и ведёт к разделу',A.is_hidden('#menu') and 0<=A.locator('#biznes').bounding_box()['y']<200); A.evaluate("(async()=>{for(let y=0;y<document.body.scrollHeight;y+=400){scrollTo(0,y);await new Promise(r=>setTimeout(r,50))}scrollTo(0,0)})()"); A.wait_for_timeout(600); A.screenshot(path='wip/site_m.png',full_page=True)
+    A.set_viewport_size({'width':390,'height':844}); A.evaluate("scrollTo(0,0)"); A.click('.burger'); ok('меню открывается',A.is_visible('#menu')); A.screenshot(path='wip/site_menu.png'); A.click('#menu a[href="#biznes"]'); A.wait_for_timeout(300); ok('пункт закрывает меню и ведёт к разделу',A.is_hidden('#menu') and 0<=A.locator('#biznes').bounding_box()['y']<200); A.evaluate("(async()=>{for(let y=0;y<document.body.scrollHeight;y+=400){scrollTo(0,y);await new Promise(r=>setTimeout(r,50))}scrollTo(0,0)})()"); A.wait_for_timeout(600); A.screenshot(path='wip/site_m.png',full_page=True)
     ok('ошибок нет',not er,str(er[:4]))
+    import re as _re
+    A.set_viewport_size({'width':1440,'height':900}); A.goto(U+'welcome/'); A.wait_for_timeout(600); raw=A.content(); ok('нигде нет города и страны запуска',not _re.search('ашхабад|туркмен|манат|махтумкули|для тоя|и той',raw,_re.I)); A.screenshot(path='wip/site_d1.png')
+    # «Зарегистрироваться» ведёт сразу на регистрацию, обычное открытие — на вход
+    F=open('sam/tests/server/fake_supabase.js',encoding='utf-8').read()
+    for q,want in (('?join=1','auStart'),('','auLogin')):
+        y=b.new_context(viewport={'width':390,'height':844},has_touch=True); y.route('**/js/vendor/supabase.js*',lambda r:r.fulfill(body=F,content_type='application/javascript')); y.add_init_script("localStorage.setItem('auth.test','true')")
+        J=y.new_page(); J.goto(U+q); J.wait_for_timeout(2600); ok('открытие «%s» показывает %s'%(q,want),J.is_visible('#'+want) and 'join' not in J.url,J.url); 
+        if q: ok('регистрация по почте, без номера',J.is_visible('#auEmail') and J.is_hidden('#auPhoneBox') and J.is_hidden('#auTabs')); J.screenshot(path='wip/join.png')
+        y.close()
     # приложение уже открывали: его фоновый помощник не должен подменять сайт собой
     B=x.new_page(); B.goto(U); B.wait_for_timeout(3000); B.reload(); B.wait_for_timeout(1500); B.goto(U+'welcome/'); B.wait_for_timeout(800); ok('после приложения сайт открывается сайтом',B.locator('.win').count()==22,B.title())
     og=b.new_context(viewport={'width':1200,'height':630}).new_page(); og.goto(U+'welcome/'); og.add_style_tag(content='.top{display:none!important}.hero{padding-top:40px!important}.acts,.fine{display:none!important}.lead{padding-bottom:200px!important}'); og.wait_for_timeout(2600); og.screenshot(path='sam/welcome/img/og.jpg',type='jpeg',quality=85)

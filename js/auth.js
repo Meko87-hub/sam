@@ -82,7 +82,11 @@
     $('auth').classList.toggle('now', document.documentElement.classList.contains('au-wait'));
     $('auth').hidden = false; document.documentElement.classList.add('au-open'); unwait();
     if (opts.place) { step('auPlace'); drawPlace(); }
-    else if (join) { step('auStart'); setMethod(reg ? method : 'email'); }
+    else if (join) {
+      step('auStart'); setMethod(reg ? method : 'email');
+      /* с сайта: там обещано «хватит почты», поэтому вкладку «Телефон» не показываем (СМС пока не подключены) */
+      $('auTabs').hidden = JOIN && !reg; if (JOIN && !reg) { $('auLead').textContent = 'Укажите почту. Пришлём код, потом придумаете пароль.'; }
+    }
     else { showLogin(); }
   }
   function unwait() { document.documentElement.classList.remove('au-wait'); }
@@ -479,6 +483,9 @@
   var termsNext = null;
   function askTerms(next) { termsNext = next || null; $('taCheck').checked = false; $('taOk').disabled = true; $('taNote').textContent = ''; $('termsAsk').hidden = false; document.documentElement.classList.add('au-open'); }
   /* Вход обязателен. Без SMS и почты на сервере (ещё не подключены) пускаем с сохранённым, но не подтверждённым контактом. */
+  /* С сайта по кнопке «Зарегистрироваться» (?join=1) новый человек попадает сразу на регистрацию, а не на вход. Кто уже вошёл, метку не заметит. */
+  var JOIN = /[?&]join=1(?:&|$)/.test(window.location.search);
+  if (JOIN) { try { var ju = new URL(window.location.href); ju.searchParams.delete('join'); window.history.replaceState(null, '', ju.pathname + ju.search + ju.hash); } catch (e) { /* адрес остался как был */ } }
   function gate(r) {
     /* Главное слово — за сервером: он знает, есть ли у человека учётная запись и согласие с условиями. */
     SRV.isRegistered().then(function (v) {
@@ -491,7 +498,7 @@
       }
       /* база ещё без проверки (до файла 22): верим отметкам на устройстве */
       if (get('auth.pending', null) && get('terms.ver', '') === TERMS) { unwait(); return; }
-      open();
+      open({ join: JOIN });
     });
   }
   /* Сервер не считает человека зарегистрированным: доводим регистрацию до конца */

@@ -1,9 +1,11 @@
 import json,html
 c=json.load(open('/home/claude/wip/catalog.json')); G=c if isinstance(c,list) else c['groups']
 g={x['id']:x for x in G}; e=html.escape
+for x in G:
+    for q in x['s']: q['n']=q['n'].replace('Праздники и той','Праздники')
 # окна сверху вниз: (раздел, картинка, свет при входе)
-W=[('realty','realty-2',1),('travel','travel-4',1),('fun','fun-4',1),('sport','sport-2',0),('tech','tech-2',1),('kids','kids-2',1),
-('jobs','jobs-6',1),('clothes','clothes-1',1),('beauty','beauty-4',1),('home','home-3',0),('gifts','gifts-5',1),('pets','pets-1',1),
+W=[('realty','realty-2',1),('travel','travel-9',1),('fun','fun-4',1),('sport','sport-2',0),('tech','tech-2',1),('kids','kids-2',1),
+('jobs','jobs-6',1),('clothes','clothes-1',1),('beauty','beauty-4',1),('home','home-3',0),('gifts','gifts-6',1),('pets','pets-1',1),
 ('auto','auto-1',1),('health','health-7',0),('build','build-3',1),('masters','masters-4',1),('biz','biz-1',0),('neighbors','neighbors-7',1),
 ('food','food-1',1),('grocery','grocery-3',1),('DOOR','',1),('malls','malls-9',1),('services','services-3',1)]
 assert sorted(x[0] for x in W if x[0]!='DOOR')==sorted(g)
@@ -15,10 +17,10 @@ info={k:[x['n'],[s['n'] for s in x['s']]] for k,x in g.items()}
 order=['food','fun','beauty','masters','auto','realty','jobs','clothes','grocery','home','tech','build','gifts','services','health','kids','sport','travel','biz','pets','neighbors','malls']
 PIC=dict(food='food-12',fun='fun-6',beauty='beauty-1',masters='masters-3',auto='auto-2',realty='realty-1',jobs='jobs-2',clothes='clothes-2',grocery='grocery-1',home='home-2',tech='tech-6',build='build-1',gifts='gifts-1',services='services-6',health='health-1',kids='kids-4',sport='sport-4',travel='travel-2',biz='biz-3',pets='pets-2',neighbors='neighbors-3',malls='malls-2')
 direc=''.join('<div class="fl"><img src="../img/tiles/%s.webp" alt="" width="480" height="480" loading="lazy"><dt>%s</dt><dd>%s</dd></div>\n'%(PIC[k],e(g[k]['n']),e(', '.join(s['n'].lower() if s['n'].split()[0] not in('IT',) else s['n'] for s in g[k]['s']).replace('реклама, it','реклама, IT'))) for k in order)
-T=[('prazdnik','Готовлю праздник','Заявка на свадьбу: заведение ответило, что готово принять 250 гостей',['Напишите дату, сколько будет гостей и какой бюджет.','Зал или ресторан отвечает в течение суток: свободно ли и по какой цене.','Детали обсуждаете в чате. Платите напрямую заведению.'],'Для тоя здесь же ведущие, музыканты, торты и украшение зала.'),
+T=[('prazdnik','Готовлю праздник','Заявка на свадьбу: заведение ответило, что готово принять 250 гостей и день свободен',['Напишите дату, сколько будет гостей и какой бюджет.','Зал или ресторан отвечает в течение суток: свободно ли и по какой цене.','Детали обсуждаете в чате. Платите напрямую заведению.'],'Здесь же ведущие, музыканты, торты и украшение зала.'),
 ('master','Записаться к мастеру','Запись в салон: выбор услуги, дня и свободного времени',['Выберите услугу и свободное время. Занятые часы не показываются.','Мастер подтверждает запись. Если передумали, отмените её прямо в приложении.','Можно попросить выезд на дом.'],'Парикмахеры, салоны, массаж и другие мастера, которые принимают по времени.'),
 ('prodat','Купить или продать','Новое объявление: выбор раздела по картинкам',['Выберите раздел по картинке.','Ответьте на вопросы касанием и добавьте фото. Писать длинный текст не нужно.','Покупатели напишут вам в чат. Номер телефона никто не увидит.'],'От дивана и коляски до машины и квартиры.'),
-('rabota','Найти работу','Вакансии: бухгалтер подходит, совпало 9 из 9 условий',['Отметьте до 10 профессий, опыт, языки и зарплату. Имя в анкете не указывается.','ДайФу сравнит её с вакансиями и покажет, сколько условий совпало.','Подошло? Пишите работодателю в чат.'],'Работодатель так же видит, кто из соискателей ему подходит.'),
+('rabota','Найти работу','Вакансии: бухгалтер подходит, совпало 8 из 8 условий',['Отметьте до 10 профессий, опыт, языки и зарплату. Имя в анкете не указывается.','ДайФу сравнит её с вакансиями и покажет, сколько условий совпало.','Подошло? Пишите работодателю в чат.'],'Работодатель так же видит, кто из соискателей ему подходит.'),
 ('chat','Общаться','Чат с открыткой ко дню рождения',['Пишите, отправляйте фото и голосовые.','Звоните голосом и с видео прямо из приложения.','К праздникам отправляйте открытки с вашим именем.'],'Есть каналы и группы по интересам.')]
 tabs=''.join('<button type="button" role="tab" id="t-%s" aria-controls="p-%s" aria-selected="%s"%s>%s</button>'%(k,k,'true' if i==0 else 'false','' if i==0 else ' tabindex="-1"',e(n)) for i,(k,n,*_) in enumerate(T))
 pan=''.join('<div class="pan" role="tabpanel" id="p-%s" aria-labelledby="t-%s"%s><div class="phone"><img src="img/%s.webp" width="780" height="1688" alt="%s"%s></div><div class="say"><ol>%s</ol><p>%s</p></div></div>\n'%(k,k,'' if i==0 else ' hidden',k,e(alt),' loading="lazy"',''.join('<li>%s</li>'%e(s) for s in st),e(x)) for i,(k,n,alt,st,x) in enumerate(T))
@@ -27,18 +29,18 @@ FAQ=[('Почему Android предупреждает, когда я ставл
 ('Можно пользоваться без установки?','Да. Откройте daifu.one в браузере и войдите. Приложение удобнее тем, что у него свой значок и свои уведомления.'),
 ('Есть версия для iPhone?','Отдельного приложения пока нет. Откройте daifu.one в Safari.'),
 ('Сколько это стоит?','Искать, писать, звонить, подавать объявления и вести страницу заведения можно бесплатно. Платное только продвижение, по желанию, цена видна заранее.'),
-('Почему нужна регистрация?','Чтобы за каждым объявлением и сообщением стоял человек, на которого можно пожаловаться. Смотреть ленту и каталог можно и так.'),
-('В моём городе работает?','Приложение открывается везде. Первые заведения и мастера появляются в Ашхабаде, с него мы начинаем.')]
+('Почему нужна регистрация?','Чтобы за каждым объявлением и сообщением стоял человек, на которого можно пожаловаться. Поэтому без входа приложение не открывается. Хватит электронной почты и пароля.'),
+('В моей стране работает?','Да, ДайФу открывается в любой стране. При регистрации вы называете свою страну и город. Мы только начинаем, поэтому объявлений рядом с вами пока может быть мало. Можете стать первым в своём городе.')]
 faq=''.join('<details><summary>%s</summary><p>%s</p></details>\n'%(e(q),e(a)) for q,a in FAQ)
 page='''<!DOCTYPE html>
 <html lang="ru">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ДайФу: весь город за одной дверью</title>
-<meta name="description" content="Приложение для города: заведения и залы для тоя, запись к мастерам, объявления, работа, чаты и звонки. Бесплатно для Android и в браузере.">
+<title>ДайФу: напрямую к нужному человеку</title>
+<meta name="description" content="ДайФу сводит тех, кто продаёт, с теми, кто ищет: вещи, мастера, залы, работа. Без посредников, в любой стране. Бесплатно для Android и в браузере.">
 <meta name="theme-color" content="#070D1A">
-<meta property="og:type" content="website"><meta property="og:title" content="ДайФу: весь город за одной дверью"><meta property="og:description" content="Заведения, мастера, объявления, работа и общение в одном приложении."><meta property="og:image" content="https://daifu.one/welcome/img/og.jpg"><meta property="og:url" content="https://daifu.one/welcome/">
+<meta property="og:type" content="website"><meta property="og:title" content="ДайФу: напрямую к нужному человеку"><meta property="og:description" content="Вещи, мастера, залы и работа. Договариваетесь сами, без посредников."><meta property="og:image" content="https://daifu.one/welcome/img/og.jpg"><meta property="og:url" content="https://daifu.one/welcome/">
 <link rel="icon" href="../assets/icon-192.png">
 <link rel="preload" href="fonts/forum-cyrillic-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
@@ -48,16 +50,16 @@ page='''<!DOCTYPE html>
 <header class="top">
   <a class="logo" href="#" aria-label="ДайФу, в начало"><img src="img/mark.webp" width="44" height="44" alt=""><span>DAIFU</span></a>
   <button type="button" class="burger" aria-expanded="false" aria-controls="menu">Меню</button>
-  <nav id="menu"><a href="#kak">Как это работает</a><a href="#razdely">Разделы</a><a href="#biznes">Для бизнеса</a><a href="#pravila">Безопасность</a><a href="#voprosy">Вопросы</a></nav>
+  <nav id="menu"><a href="#zachem">Зачем ДайФу</a><a href="#kak">Как это работает</a><a href="#razdely">Разделы</a><a href="#biznes">Для бизнеса</a><a href="#pravila">Безопасность</a><a href="#voprosy">Вопросы</a></nav>
   <a class="btn seal small" href="#skachat">Скачать</a>
 </header>
 <main id="main">
 <section class="hero">
   <div class="lead">
-    <h1>Весь город за&nbsp;одной дверью</h1>
-    <p>Выбрать зал для тоя, записаться к мастеру, продать машину, найти работу. И сразу договориться в чате.</p>
-    <div class="acts"><a class="btn seal" href="#skachat">Скачать для Android</a><a class="btn line" href="../">Открыть в браузере</a></div>
-    <p class="fine">Бесплатно. Запускаемся в Ашхабаде.</p>
+    <h1>Напрямую к&nbsp;нужному человеку</h1>
+    <p>ДайФу сводит тех, кто продаёт, с теми, кто ищет: вещи, мастера, залы, работу. Договариваетесь сами, без посредников.</p>
+    <div class="acts"><a class="btn seal" href="../?join=1">Зарегистрироваться</a><a class="btn line" href="#skachat">Скачать для Android</a></div>
+    <p class="fine">Бесплатно, в любой стране. Хватит почты, номер телефона не нужен.</p>
   </div>
   <div class="block">
     <div class="house" id="house">
@@ -66,11 +68,17 @@ page='''<!DOCTYPE html>
   </div>
 </section>
 
+<section class="why" id="zachem">
+  <div class="why-l"><h2>Зачем мы сделали ДайФу</h2>
+  <p>Между продавцом и покупателем часто стоит третий. Он берёт свою долю, и цена растёт. В ДайФу вы пишете сразу тому, кто продаёт или делает.</p></div>
+  <ul><li><b>Цена остаётся вашей</b>С продажи по объявлению мы не берём ничего.</li><li><b>Оценки настоящие</b>Заведение оценивает только тот, кто сам сделал заказ или пришёл по записи.</li><li><b>За хорошую работу выбирают</b>Чем лучше мастер работает, тем выше его оценка. Её видят все.</li></ul>
+</section>
+
 <section class="how" id="kak">
   <h2>С чем вы пришли?</h2>
   <div class="tabs" role="tablist" aria-label="Что вам нужно">'''+tabs+'''</div>
   '''+pan+'''
-  <p class="fine">На экранах настоящее приложение, имена и заведения вымышлены для примера.</p>
+  <p class="fine">На экранах настоящее приложение, имена, заведения и вакансии вымышлены для примера.</p>
 </section>
 
 <section class="voice">
@@ -116,8 +124,10 @@ page='''<!DOCTYPE html>
 
 <section class="faq" id="voprosy"><h2>Вопросы</h2>
 '''+faq+'''</section>
+
+<section class="last"><h2>Начните с одного объявления или&nbsp;поиска</h2><a class="btn seal big" href="../?join=1">Зарегистрироваться</a></section>
 </main>
-<footer><img src="img/mark.webp" width="72" height="72" alt="" loading="lazy"><p>Имя ДайФу записывается иероглифами <span lang="zh">带福</span>: «приносить удачу».</p><p class="fine">© 2026 ДайФу, Ашхабад</p></footer>
+<footer><img src="img/mark.webp" width="72" height="72" alt="" loading="lazy"><p>Имя ДайФу записывается иероглифами <span lang="zh">带福</span>: «приносить удачу».</p><p class="fine">© 2026 ДайФу</p></footer>
 <script>window.DOM='''+json.dumps(info,ensure_ascii=False,separators=(',',':'))+''';</script>
 <script src="site.js"></script>
 </body>
