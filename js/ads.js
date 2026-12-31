@@ -47,7 +47,7 @@
 
   function sum() {
     var box = $('poSum'); box.textContent = '';
-    if (st.topic && st.ph !== 'topic') { box.appendChild(opt([st.topic.n || st.topic.name, st.comm ? st.comm.n : '', st.sub ? st.sub.n : ''].filter(Boolean).join(' › '), false, function () { go('topic'); }, 'sum shelf')); }
+    if (st.topic && st.ph !== 'topic') { box.appendChild(opt([st.topic.n || st.topic.name, st.comm ? st.comm.n : '', st.sub && !(st.topic.id === 'jobs' && st.ph === 'q' && qs()[st.qi] && qs()[st.qi].t === 'profs') ? st.sub.n : ''].filter(Boolean).join(' › '), false, function () { go('topic'); }, 'sum shelf')); }
     qs().forEach(function (q, i) { var v = q.t === 'price' ? priceText() : st.ans[q.k]; if (v && !(st.ph === 'q' && st.qi === i)) { box.appendChild(opt(q.k + ': ' + v, false, function () { go('q', i); }, 'sum')); } });
     box.hidden = !box.children.length || st.ph === 'final' || st.ph === 'place';
   }
@@ -166,6 +166,8 @@
       return;
     }
     if (st.ph === 'sub') {
+      /* работа: полку человек не выбирает — её задаёт первая профессия */
+      if (st.topic.id === 'jobs' && window.APP_JOBS && F.pick('jobs', st.comm.n, st.comm.u[0].n).q.some(function (x) { return x.t === 'profs'; })) { st.sub = st.sub || st.comm.u[0]; st.form = F.pick('jobs', st.comm.n, st.sub.n); if (st.voice) { useVoice(); } else { go('q', 0); } return; }
       head('grid', st.comm.n + ': какая полка?', 'Чем точнее полка, тем быстрее объявление найдут.'); foot(false, false); A.className = 'po-opts';
       st.comm.u.forEach(function (u) { A.appendChild(opt(u.n, st.sub === u, function () { st.sub = u; st.form = F.pick(st.topic.id, st.comm.n, u.n); if (st.voice) { useVoice(); } else { go('q', 0); } })); });
       return;
@@ -194,6 +196,35 @@
       st.read = function () { var v = bi.value.trim(); if (!v && pre && known.slice(0, 12).indexOf(pre) >= 0) { v = pre; } answer(q.k, v ? canon(v) : v); return true; };
       if (!known.length) { window.setTimeout(function () { bi.focus(); }, 60); }
       return;
+    }
+    /* профессии: пишут первые буквы и выбирают из подсказок; до q.max штук, первые q.main — основные */
+    if (q.t === 'profs' && window.APP_JOBS) {
+      var J = window.APP_JOBS, max = q.max || 10, chosen = cur ? cur.split(', ').filter(Boolean) : [];
+      var tags = el('div', 'po-profs'); tags.id = 'poProfs'; var cnt = el('p', 'po-lab'); cnt.id = 'poProfN';
+      var pin = input(max > 1 ? 'Первые буквы: прод, вод, бух…' : 'Первые буквы профессии', '', null, 40); pin.id = 'poProfIn'; var pac = el('div', 'po-ac'); pac.id = 'poProfAc';
+      var keep = function () {
+        answer(q.k, chosen.join(', '));
+        /* полка — по сфере первой профессии: человек её не выбирает */
+        var sp = chosen.length ? J.sphere(chosen[0]) : '', u = sp && st.comm ? st.comm.u.filter(function (x) { return x.n === sp || (sp === 'Без опыта и подработка' && x.n === 'Разовая работа'); })[0] : null;
+        if (u) { st.sub = u; }
+      };
+      var add = function (n) { if (!n || chosen.length >= max || chosen.some(function (x) { return x.toLowerCase() === n.toLowerCase(); })) { return; } chosen.push(n); pin.value = ''; keep(); paint(); try { pin.focus(); } catch (e) { /* поле скрыто */ } };
+      var paint = function () {
+        tags.textContent = '';
+        chosen.forEach(function (n, i) { var b = el('button', 'po-prof' + (max > 1 && i < (q.main || 0) ? ' main' : ''), n); b.type = 'button'; b.setAttribute('aria-label', 'Убрать: ' + n); b.appendChild(el('i', '', '×')); b.addEventListener('click', function () { chosen.splice(i, 1); keep(); paint(); }); tags.appendChild(b); });
+        var full = chosen.length >= max; pin.hidden = full;
+        cnt.textContent = max > 1 ? (chosen.length ? 'Выбрано ' + chosen.length + ' из ' + max + (q.main && chosen.length ? ' · первые ' + Math.min(q.main, chosen.length) + ' — основные' : '') : '') : ''; cnt.hidden = !cnt.textContent;
+        pac.textContent = ''; if (full) { $('poSend').disabled = false; return; }
+        var v = pin.value.trim(), hits = v.length > 1 ? J.find(v, 6, chosen) : (chosen.length ? [] : J.of(st.sub ? st.sub.n : '', 8));
+        if (!hits.length && v.length < 2 && !chosen.length) { hits = ['Продавец', 'Водитель легкового автомобиля', 'Бухгалтер', 'Повар', 'Охранник', 'Швея', 'Курьер', 'Администратор']; }
+        hits.forEach(function (n) { var b = el('button', 'po-ac-b', n); b.type = 'button'; b.addEventListener('click', function () { add(n); }); pac.appendChild(b); });
+        var mine = v.length > 2 && !J.exact(v) ? J.own(v) : ''; if (mine && hits.indexOf(mine) < 0) { var ob = el('button', 'po-ac-b own', 'Добавить: «' + mine + '»'); ob.type = 'button'; ob.addEventListener('click', function () { add(mine); }); pac.appendChild(ob); }
+        $('poSend').disabled = !chosen.length;
+      };
+      pin.addEventListener('input', paint); A.appendChild(tags); A.appendChild(cnt); A.appendChild(pin); A.appendChild(pac);
+      foot(false, true, 'Дальше'); paint();
+      st.read = function () { var v = pin.value.trim(); if (v && chosen.length < max) { var e = J.exact(v) || (J.find(v, 1, chosen)[0]) || J.own(v); if (e && !chosen.length) { add(e); } } if (!chosen.length) { info('Выберите хотя бы одну профессию'); return false; } keep(); return true; };
+      window.setTimeout(function () { try { pin.focus(); } catch (e) { /* поле скрыто */ } }, 60); return;
     }
     if (q.t === 'pick') {
       var list = q.dep ? (q.map[st.ans[q.dep]] || null) : q.o;
@@ -575,7 +606,7 @@
     if (st.ph === 'tell') { micStop(); go('topic'); return; }
     if (st.ph === 'place') { if (st.pp === 't' && st.pd.country) { st.pp = window.APP_PLACE.regions(st.pd.country).length ? 'r' : 'c'; info(''); draw(); } else if (st.pp === 'r') { st.pp = 'c'; info(''); draw(); } else { go('final'); } return; }
     if (st.ph === 'final') { if (st.plain) { go(st.topic.id === 'life' ? 'topic' : 'comm'); } else { go('q', qs().length - 1); } return; }
-    if (st.ph === 'q') { if (st.qi > 0) { go('q', st.qi - 1); } else if (st.pre) { shut(); } else if (st.promo) { st.promo = false; reopen(); } else { go('sub'); } return; }
+    if (st.ph === 'q') { if (st.qi > 0) { go('q', st.qi - 1); } else if (st.pre) { shut(); } else if (st.promo) { st.promo = false; reopen(); } else if (st.topic && st.topic.id === 'jobs' && qs()[0] && qs()[0].t === 'profs') { st.sub = null; go('comm'); } else { go('sub'); } return; }
     if (st.ph === 'sub') { if (st.pre) { shut(); } else { go('comm'); } return; }
     if (st.ph === 'comm') { go('topic'); return; }
     shut();

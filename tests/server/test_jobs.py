@@ -1,0 +1,51 @@
+from playwright.sync_api import sync_playwright
+import subprocess, time, json
+FAKE=open('sam/tests/server/fake_supabase.js',encoding='utf-8').read()
+srv=subprocess.Popen(['python3','-m','http.server','8894','--directory','sam'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); time.sleep(0.8)
+U='http://localhost:8894/index.html'; bad=0; errs=[]
+def ok(n,c,i=''):
+    global bad; bad+=(not c); print('ok ' if c else 'BAD',n,'' if c else i)
+def D(pg): return json.loads(pg.evaluate("localStorage.getItem('fake.db')") or '{}')
+def setdb(pg,d): pg.evaluate("v=>localStorage.setItem('fake.db',v)",json.dumps(d))
+def side(pg): return pg.evaluate("document.documentElement.scrollWidth-document.documentElement.clientWidth")
+try:
+  with sync_playwright() as p:
+    b=p.chromium.launch(channel='chrome',args=['--no-sandbox']); ctx=b.new_context(viewport={'width':390,'height':844},has_touch=True)
+    ctx.route('**/js/vendor/supabase.js*',lambda r:r.fulfill(body=FAKE,content_type='application/javascript'))
+    A=ctx.new_page(); A.on('pageerror',lambda e:errs.append(str(e))); A.goto(U); A.wait_for_timeout(200)
+    A.evaluate("localStorage.setItem('orb.told','true'); localStorage.setItem('intro.off','1')"); A.reload(); A.wait_for_timeout(900)
+    A.evaluate("document.getElementById('meBtn').click()"); A.wait_for_timeout(200); A.click('#pfEdit'); A.wait_for_timeout(200)
+    A.fill('#meName','Мерет'); A.fill('#meCity','Ашхабад'); A.fill('#meHandle','meret_a'); A.wait_for_timeout(2600); A.click('#meEditClose'); A.wait_for_timeout(400)
+    Q=lambda: A.inner_text('#poQ')
+    A.evaluate("window.APP_ADS.open({topic:'jobs',comm:'Ищу работу'})"); A.wait_for_timeout(600)
+    ok('ищу работу: сразу вопрос о профессиях, без выбора полки', Q()=='Кем вы можете работать?' and A.is_visible('#poProfIn'), Q())
+    ok('пока пусто — ходовые профессии кнопками, «Дальше» выключено', A.locator('#poProfAc .po-ac-b').count()>=6 and A.is_disabled('#poSend'))
+    A.fill('#poProfIn','шоф'); A.wait_for_timeout(200); ok('«шоф» → водитель в правильном написании', A.locator('#poProfAc .po-ac-b').first.inner_text()=='Водитель легкового автомобиля', A.inner_text('#poProfAc'))
+    A.click('#poProfAc .po-ac-b >> nth=0'); A.wait_for_timeout(200)
+    ok('профессия стала меткой, поле очищено, счёт', A.locator('.po-prof').count()==1 and A.input_value('#poProfIn')=='' and 'Выбрано 1 из 10' in A.inner_text('#poProfN') and not A.is_disabled('#poSend'), A.inner_text('#poProfN'))
+    for w in ['бух','прод','охр']:
+        A.fill('#poProfIn',w); A.wait_for_timeout(150); A.click('#poProfAc .po-ac-b >> nth=0'); A.wait_for_timeout(150)
+    ok('первые три — основные, четвёртая обычная', A.locator('.po-prof.main').count()==3 and A.locator('.po-prof').count()==4)
+    A.fill('#poProfIn','бух'); A.wait_for_timeout(150); ok('уже выбранное не предлагается второй раз', 'Бухгалтер' not in A.locator('#poProfAc .po-ac-b').all_inner_texts(), A.inner_text('#poProfAc'))
+    A.fill('#poProfIn','дрессировщик'); A.wait_for_timeout(200); ok('нет в словаре — «Добавить: …»', A.locator('#poProfAc .own').inner_text()=='Добавить: «Дрессировщик»', A.inner_text('#poProfAc')); A.click('#poProfAc .own'); A.wait_for_timeout(150)
+    A.fill('#poProfIn','звоните 99365123456'); A.wait_for_timeout(200); ok('номер телефона профессией не становится', A.locator('#poProfAc .own').count()==0)
+    A.fill('#poProfIn',''); A.screenshot(path='wip/job1.png')
+    for w in ['пова','свар','няня','курь','швея']:
+        A.fill('#poProfIn',w); A.wait_for_timeout(150); A.click('#poProfAc .po-ac-b >> nth=0'); A.wait_for_timeout(150)
+    ok('десять — поле ввода прячется', A.locator('.po-prof').count()==10 and A.is_hidden('#poProfIn') and 'Выбрано 10 из 10' in A.inner_text('#poProfN'))
+    A.click('.po-prof >> nth=9'); A.wait_for_timeout(150); ok('касание по метке убирает её, поле возвращается', A.locator('.po-prof').count()==9 and A.is_visible('#poProfIn'))
+    ok('вбок не ползёт', side(A)<=0); A.screenshot(path='wip/job2.png')
+    ok('на экране профессий полка в строке пути не показана', 'Торговля' not in A.inner_text('#poBody'))
+    A.click('#poSend'); A.wait_for_timeout(300); ok('дальше — следующий вопрос анкеты, полка по первой профессии', Q()=='Какой у вас опыт?' and 'Ищу работу › Водители' in A.inner_text('#poBody'), A.inner_text('#poBody')[:120])
+    st=A.evaluate("JSON.stringify(window.APP_ADS.state ? window.APP_ADS.state() : null)")
+    A.click('#poBack') if A.locator('#poBack').count() else A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(300)
+    ok('назад: профессии на месте', Q()=='Кем вы можете работать?' and A.locator('.po-prof').count()==9, Q())
+    A.evaluate("window.APP_ADS.open({topic:'jobs',comm:'Ищу сотрудников'})"); A.wait_for_timeout(600)
+    ok('ищу сотрудников: «Кого ищете?» — одна профессия', Q()=='Кого ищете?' and A.is_visible('#poProfIn'), Q())
+    A.fill('#poProfIn','швея'); A.wait_for_timeout(150); A.click('#poProfAc .po-ac-b >> nth=0'); A.wait_for_timeout(200)
+    ok('после одной профессии поле прячется, счёта нет', A.locator('.po-prof').count()==1 and A.is_hidden('#poProfIn') and A.is_hidden('#poProfN')); A.screenshot(path='wip/job3.png')
+    A.click('#poSend'); A.wait_for_timeout(300); ok('дальше — опыт, полка «Швеи и ателье»', Q()=='Какой нужен опыт?' and 'Швеи и ателье' in A.inner_text('#poBody'), A.inner_text('#poBody')[:120])
+    ok('ошибок страницы нет', not errs, str(errs))
+finally:
+  srv.terminate()
+print('ошибок:',bad)
