@@ -464,7 +464,8 @@
     }
     var w = where(), wb = el('button', 'po-where'); wb.type = 'button'; wb.id = 'poWhere'; var wi = el('span', 'po-where-ic'); wi.innerHTML = icon('pin'); wb.appendChild(wi);
     var wt = el('span', 'po-where-t'); wt.appendChild(el('i', '', 'Где')); wt.appendChild(el('strong', '', w.city ? window.APP_PLACE.line(w) : 'Укажите страну и город')); wb.appendChild(wt); wb.appendChild(el('em', '', w.city ? 'Изменить' : 'Указать'));
-    wb.addEventListener('click', function () { st.pd = { country: w.country, region: w.region, city: w.city }; st.pp = 'c'; go('place'); }); A.appendChild(wb);
+    wb.addEventListener('click', function () { var wq = -1; qs().forEach(function (x, i) { if (x.t === 'where') { wq = i; } }); if (wq >= 0) { go('q', wq); return; }   /* у работы место — свой обязательный вопрос: страна, регион, город */
+      st.pd = { country: w.country, region: w.region, city: w.city }; st.pp = 'c'; go('place'); }); A.appendChild(wb);
     /* Фото и видео: до 9 фото и один ролик. Первое фото — обложка; если есть ролик, обложкой становится кадр из него. */
     var media = el('div', 'po-media'); media.id = 'poMedia';
     function mtile(src, label, onX) { var t = el('div', 'po-mt'); var im = el('img'); im.src = src; im.alt = ''; t.appendChild(im); if (label) { t.appendChild(el('b', '', label)); } var x = el('button', 'po-mx', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Убрать'); x.addEventListener('click', onX); t.appendChild(x); media.appendChild(t); }

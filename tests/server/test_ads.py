@@ -70,9 +70,8 @@ try:
     A.click('#poSum .po-opt >> text="Марка: победа"'); A.wait_for_timeout(200); ok('касание по ответу возвращает к вопросу', Q(A)=='Какая марка?')
     A.evaluate("window.APP_NAV.back();window.APP_NAV.back();window.APP_NAV.back();window.APP_NAV.back();window.APP_NAV.back()"); A.wait_for_timeout(300); ok('«назад» по шагам закрывает мастер', A.is_hidden('#post'))
     # ---- страна, регион, город ----
-    A.evaluate("window.APP_ADS.open({topic:'jobs',comm:'Ищу работу',sub:'Водители'})"); A.wait_for_timeout(300)
-    A.click('#poProfAc .po-ac-b >> nth=0'); A.wait_for_timeout(150); A.click('#poSend'); A.wait_for_timeout(200)   # профессия обязательна
-    [(A.click('#poSkip'), A.wait_for_timeout(120)) for _ in range(4)]; A.click('#poSend'); A.wait_for_timeout(150); [(A.click('#poSkip'), A.wait_for_timeout(120)) for _ in range(4)]
+    A.evaluate("(function(){var g=window.APP_COMM.groups().filter(function(x){return x.id==='neighbors'})[0],c=g.s.filter(function(x){return x.n==='Отдам даром и помощь'})[0];window.APP_ADS.open({topic:'neighbors',comm:c.n,sub:c.u[0].n});})()"); A.wait_for_timeout(300)
+    [(A.click('#poSkip') if A.is_visible('#poSkip') else (A.fill('#poIn','Диван') if A.is_visible('#poIn') else None, A.click('#poSend')), A.wait_for_timeout(150)) for _ in range(8) if not A.is_visible('#poWhere')]
     ok('место взято со страницы: страна и город', A.inner_text('#poWhere strong')=='Туркменистан › Ашхабад', A.inner_text('#poWhere')); A.screenshot(path='shots/ad_where.png')
     A.click('#poWhere'); A.wait_for_timeout(200); ok('шаг: страна, 12 стран и «Другая»', Q(A)=='В какой стране?' and A.locator('#poA .po-opt').count()==13 and A.locator('#poA .po-opt.on').inner_text()=='Туркменистан'); A.screenshot(path='shots/ad_country.png')
     tap(A,'Туркменистан'); ok('шаг: регион, 6 регионов', 'какой регион' in Q(A) and A.locator('#poA .po-opt').count()==6); tap(A,'Марыйский велаят')
@@ -81,11 +80,10 @@ try:
     ok('место выбрано', A.inner_text('#poWhere strong')=='Туркменистан › Марыйский велаят › Байрамали')
     A.click('#poWhere'); tap(A,'Россия'); ok('страна без регионов: сразу города', Q(A)=='Какой город или посёлок?' and 'Казань' in A.locator('#poA .po-opt').all_inner_texts()); tap(A,'Другой город или посёлок'); A.fill('#poIn','Елабуга'); A.evaluate("(function(){var b=document.getElementById('poIllus'); if(b&&document.getElementById('poSend').disabled){b.click();}})()"); A.wait_for_timeout(450); A.click('#poSend'); A.wait_for_timeout(200)
     ok('свой город пишется руками', A.inner_text('#poWhere strong')=='Россия › Елабуга'); A.evaluate("(function(){var b=document.getElementById('poIllus'); if(b&&document.getElementById('poSend').disabled){b.click();}})()"); A.wait_for_timeout(450); A.click('#poSend'); A.wait_for_timeout(1400)
-    w=[q for q in D(A)['posts'] if q['topic']=='jobs'][0]; ok('место на сервере', w['city']=='Елабуга' and ['_country','Россия'] in w['facts'] and not any(f[0]=='_region' for f in w['facts']), str(w)[:200])
-    ok('чужая страна видна в строке объявления', 'Россия, Елабуга' in A.inner_text('.cm-job'), A.inner_text('.cm-job')[:90])
-    A.evaluate("window.APP_ADS.open({topic:'jobs',comm:'Ищу работу',sub:'Водители'})"); A.wait_for_timeout(300); A.click('#poWhere') if False else None
-    A.click('#poProfAc .po-ac-b >> nth=0'); A.wait_for_timeout(150); A.click('#poSend'); A.wait_for_timeout(200)
-    [(A.click('#poSkip'), A.wait_for_timeout(120)) for _ in range(4)]; A.click('#poSend'); A.wait_for_timeout(150); [(A.click('#poSkip'), A.wait_for_timeout(120)) for _ in range(4)]
+    w=[q for q in D(A)['posts'] if q['topic']=='neighbors'][0]; ok('место на сервере', w['city']=='Елабуга' and ['_country','Россия'] in w['facts'] and not any(f[0]=='_region' for f in w['facts']), str(w)[:200])
+    ok('чужая страна видна в строке объявления', 'Россия, Елабуга' in A.inner_text('.cm-ad'), A.inner_text('.cm-ad')[:90])
+    A.evaluate("(function(){var g=window.APP_COMM.groups().filter(function(x){return x.id==='neighbors'})[0],c=g.s.filter(function(x){return x.n==='Отдам даром и помощь'})[0];window.APP_ADS.open({topic:'neighbors',comm:c.n,sub:c.u[0].n});})()"); A.wait_for_timeout(300)
+    [(A.click('#poSkip') if A.is_visible('#poSkip') else (A.fill('#poIn','Диван') if A.is_visible('#poIn') else None, A.click('#poSend')), A.wait_for_timeout(150)) for _ in range(8) if not A.is_visible('#poWhere')]
     ok('место запомнено для следующего объявления', A.inner_text('#poWhere strong')=='Россия › Елабуга'); A.click('#poWhere'); tap(A,'Туркменистан'); tap(A,'город Ашхабад'); ok('регион с одним городом не спрашивает город', A.inner_text('#poWhere strong')=='Туркменистан › Ашхабад')
     A.evaluate("for(var i=0;i<16;i++)window.APP_NAV.back()"); A.wait_for_timeout(300); A.evaluate("window.APP_FEED.go('feed')"); A.wait_for_timeout(300)
     # ---- попутчики ----
