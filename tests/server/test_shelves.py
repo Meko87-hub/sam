@@ -26,7 +26,7 @@ try:
     def photo(pg):
         with pg.expect_file_chooser() as fc: pg.click('#poPhoto')
         fc.value.set_files('shots/src.jpg'); pg.wait_for_timeout(1200)
-    def tap(pg,text): pg.click(f'#poA .po-opt >> text="{text}"'); pg.wait_for_timeout(180)
+    def tap(pg,text): pg.click(f':is(#poA .po-opt, #poA .po-tr.u) >> text="{text}"'); pg.wait_for_timeout(180)
     Q=lambda pg: pg.inner_text('#poQ')
     A=user(); page(A,'Мерет','meret')
     # ---- каталог: новые подразделы стоят в конце, старые на своих местах ----

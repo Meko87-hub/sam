@@ -29,8 +29,8 @@ try:
     def pick(pg,f,wait=2500):
         with pg.expect_file_chooser() as fc: pg.click('#poPhoto')
         fc.value.set_files(f); pg.wait_for_timeout(wait)
-    PLAIN='#poA .po-tile >> text="Просто фото из жизни города"'
-    def tap(pg,text): pg.click(f'#poA .po-opt >> text="{text}"'); pg.wait_for_timeout(180)
+    PLAIN='#poA .po-more-b >> text="Просто фото из жизни города"'
+    def tap(pg,text): pg.click(f':is(#poA .po-opt, #poA .po-tr.u) >> text="{text}"'); pg.wait_for_timeout(180)
     A=user(); page(A,'Мерет','meret'); B=user(); sync(A,B); page(B,'Айка','ayka_g')
     # 1) самый старый: ролик
     A.click('#fdNew'); A.wait_for_timeout(400); A.click(PLAIN); A.wait_for_timeout(300); pick(A,'/tmp/alb/clip.mp4',3000); A.fill('#poText','Ролик из мастерской'); A.evaluate("(function(){var b=document.getElementById('poIllus'); if(b&&document.getElementById('poSend').disabled){b.click();}})()"); A.wait_for_timeout(450); A.click('#poSend'); A.wait_for_timeout(2500)

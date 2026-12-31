@@ -28,15 +28,15 @@
     if (!bad && st.video && (st.text || '').length > SHORT) { bad = 'У объявления с видео подпись короткая: до ' + SHORT + ' знаков. Сейчас ' + st.text.length + '.'; }
     return bad;
   }
-  function info(t, warn) { var n = $('poInfo'); n.textContent = t || ''; n.hidden = !t; n.classList.toggle('warn', !!warn); }
+  function info(t, warn) { var n = $('poInfo'); n.textContent = t || ''; n.hidden = !t; n.classList.toggle('warn', !!warn); var A = $('poA'); if (st && inTree()) { A.parentNode.insertBefore(n, A); } else { A.parentNode.insertBefore(n, A.nextSibling); } }   /* над плитками, иначе под ними строку не видно */
   function groups() { return window.APP_COMM.groups(); }
   /* Вопрос с меткой on задаётся только тому, кто так ответил на вопрос «Я»: опыт спрашиваем у мастера, а не у заказчика. */
   function asked(q) { var me = st.ans && st.ans['Я']; return !q.on || !me || me.indexOf(q.on) === 0; }
   function qs() { return st.form ? st.form.q.filter(asked) : []; }
-  function total() { return 3 + qs().length + 1; }
+  function total() { return 3 + (qs().length || 7) + 1; }   /* пока полка не выбрана, вопросов ещё не знаем: берём среднее, чтобы полоска не шла назад */
   function pos() { return st.ph === 'topic' || st.ph === 'tell' ? 0 : (st.ph === 'comm' ? 1 : (st.ph === 'sub' ? 2 : (st.ph === 'q' ? 3 + st.qi : total() - 1))); }
   function opt(text, on, fn, extra) { var b = el('button', 'po-opt' + (on ? ' on' : '') + (extra ? ' ' + extra : ''), text); b.type = 'button'; b.addEventListener('click', fn); return b; }
-  function go(ph, qi) { st.ph = ph; st.qi = qi || 0; info(''); draw(); $('poBody').scrollTop = 0; }
+  function go(ph, qi) { st.ph = ph; st.qi = qi || 0; info(''); draw(); if (inTree()) { toOpen(); } else { $('poBody').scrollTop = 0; } }
   function answered(q) { return q.t === 'price' ? (st.deal || typeof st.price === 'number') : (q.parts ? q.parts.some(function (x) { return !!st.ans[x.k]; }) : !!st.ans[q.k]); }
   /* после «Расскажи ДайФу» уже понятые ответы не переспрашиваем: они видны вверху и правятся касанием */
   function nextQ() { var i = st.qi + 1; if (st.voice) { while (i < qs().length && answered(qs()[i])) { i += 1; } } if (i < qs().length) { go('q', i); } else { go('final'); } }
@@ -47,9 +47,10 @@
 
   function sum() {
     var box = $('poSum'); box.textContent = '';
-    if (st.topic && st.ph !== 'topic') { box.appendChild(opt([st.topic.n || st.topic.name, st.comm ? st.comm.n : '', st.sub && !(st.topic.id === 'jobs' && st.ph === 'q' && qs()[st.qi] && qs()[st.qi].t === 'profs') ? st.sub.n : ''].filter(Boolean).join(' › '), false, function () { go('topic'); }, 'sum shelf')); }
+    if (st.topic && !inTree()) { var sb = opt([st.topic.n || st.topic.name, st.comm ? st.comm.n : '', st.sub && !(st.autoSub && st.ph === 'q' && qs()[st.qi] && qs()[st.qi].t === 'profs') ? st.sub.n : ''].filter(Boolean).join(' › '), false, function () { if (st.promo) { st.promo = false; reopen(); return; } st.voice = ''; st.pre = false; go(st.comm ? 'sub' : (st.plain && st.topic.id !== 'life' ? 'comm' : 'topic')); }, 'sum shelf'); sb.appendChild(el('u', '', 'Изменить')); box.appendChild(sb); }
+    if (inTree()) { box.hidden = true; return; }
     /* анкета о работе длинная: прежние ответы над вопросом не копим, иначе вопрос уезжает вниз; все ответы видны на последнем шаге */
-    if (st.ph === 'q' && st.topic && st.topic.id === 'jobs' && st.form && st.form.q.some(function (x) { return x.t === 'profs'; })) { return; }
+    if (st.ph === 'q' && st.topic && st.topic.id === 'jobs' && st.form && st.form.q.some(function (x) { return x.t === 'profs'; })) { box.hidden = !box.children.length; return; }
     qs().forEach(function (q, i) { if (st.ph === 'q' && st.qi === i) { return; } (q.parts || [q]).forEach(function (x) { var v = q.t === 'price' ? priceText() : st.ans[x.k]; if (v) { box.appendChild(opt(x.k + ': ' + v, false, function () { go('q', i); }, 'sum')); } }); });
     box.hidden = !box.children.length || st.ph === 'final' || st.ph === 'place';
   }
@@ -110,6 +111,59 @@
     if (r.c.n === 'Смартфоны и гаджеты') { return /айфон|iphone|смартфон|телефон/.test(low) ? r : null; }
     return null;
   }
+  /* ---------- куда поставить объявление: «матрёшка» с картинками ----------
+     Раздел (плитка) → подраздел → полка. Раскрыт всегда один раздел и один подраздел, остальные свёрнуты. Место у объявления одно, поэтому без галочек. */
+  function inTree() { return !!st && (st.ph === 'topic' || st.ph === 'comm' || st.ph === 'sub'); }
+  function toForm() { st.form = F.pick(st.topic.id, st.comm.n, st.sub.n); if (st.voice) { useVoice(); } else { go('q', 0); } }
+  function pic(src, svg) {
+    var h = el('span', 'po-pic'); h.setAttribute('aria-hidden', 'true'); h.innerHTML = svg || '';
+    if (src) { var im = el('img'); im.alt = ''; im.loading = 'lazy'; im.decoding = 'async'; im.onload = function () { h.classList.add('on'); }; im.onerror = function () { if (im.parentNode) { h.removeChild(im); } }; im.src = src; h.appendChild(im); }
+    return h;
+  }
+  /* раскрытое подъезжает к верху экрана: человек сразу видит, что открылось */
+  function toOpen() {
+    var t = $('poA').querySelector(st.ph === 'sub' ? '.po-tr.c.open' : '.po-tile.open'), body = $('poBody'); if (!t) { body.scrollTop = 0; return; }
+    body.scrollTop += t.getBoundingClientRect().top - body.getBoundingClientRect().top - 8;
+  }
+  /* свернули — плитка остаётся под пальцем, экран не прыгает */
+  function fold(ph, sel) { var y0 = $('poA').querySelector(sel).getBoundingClientRect().top; st.ph = ph; info(''); draw(); var t = $('poA').querySelector(sel.replace('.open', '')); if (t) { $('poBody').scrollTop += t.getBoundingClientRect().top - y0; } }
+  function row(cls, name, src, svg, n, on, fn) {
+    var b = el('button', 'po-tr ' + cls + (on ? ' open' : '')); b.type = 'button'; b.appendChild(pic(src, svg)); b.appendChild(el('strong', '', name));
+    if (n) { b.setAttribute('aria-expanded', on ? 'true' : 'false'); b.appendChild(el('small', '', String(n))); } b.appendChild(el('i', '', '›')); b.addEventListener('click', fn); return b;
+  }
+  function tree(A) {
+    var P = window.APP_COMM.pic, og = st.ph === 'topic' ? null : st.topic, oc = st.ph === 'sub' ? st.comm : null;
+    head('grid', 'Что вы предлагаете или ищете?', og ? '' : 'Коснитесь картинки, и раздел раскроется.'); foot(false, false); A.className = 'po-tiles';
+    $('poStep').textContent = !og ? 'Выберите раздел' : (!oc ? 'Теперь выберите подраздел' : 'И последнее: что именно');
+    groups().forEach(function (g) {
+      var on = og === g, b = el('button', 'po-tile' + (on ? ' open' : '')); b.type = 'button'; b.setAttribute('data-g', g.id); b.setAttribute('aria-expanded', on ? 'true' : 'false'); b.style.setProperty('--c', g.c);
+      b.appendChild(pic(P.group(g), g.i)); b.appendChild(el('strong', '', g.n));
+      b.addEventListener('click', function () { if (on) { fold('topic', '.po-tile[data-g="' + g.id + '"]'); return; } if (st.topic !== g) { st.comm = st.sub = st.form = null; st.ans = {}; } st.topic = g; st.plain = false; go('comm'); });
+      A.appendChild(b); if (!on) { return; }
+      var box = el('div', 'po-in'); box.style.setProperty('--c', g.c);
+      g.s.forEach(function (c) {
+        var co = oc === c, r = row('c', c.n, P.com(c), g.i, c.u.length, co, function () { if (co) { fold('comm', '.po-tr.c.open'); return; } if (st.comm !== c) { st.sub = st.form = null; st.ans = {}; } st.comm = c; st.plain = false; go('sub'); });
+        box.appendChild(r); if (!co) { return; }
+        c.u.forEach(function (u) { box.appendChild(row('u' + (st.sub === u ? ' on' : ''), u.n, P.sub(c, u), g.i, 0, false, function () { st.sub = u; st.autoSub = false; toForm(); })); });
+      });
+      var pl = el('button', 'po-plain', 'Просто фото по этой теме, без вопросов'); pl.type = 'button'; pl.addEventListener('click', function () { st.comm = st.sub = st.form = null; st.plain = true; go('final'); }); box.appendChild(pl);
+      A.appendChild(box);
+    });
+    /* редкое — в самом низу: акция и полки своей страницы, фото без объявления */
+    var ex = el('div', 'po-more'); ex.id = 'poMore'; ex.appendChild(el('b', '', 'Ещё'));
+    var own = st.from.filter(function (f) { return f.id; });
+    if (own.length) {
+      var pt = el('button', 'po-more-b po-promo', 'Акция или скидка'); pt.type = 'button';
+      pt.addEventListener('click', function () { st.promo = true; st.plain = false; st.topic = { id: 'promo', n: 'Акция' }; st.comm = { n: 'Акция', u: [] }; st.sub = { n: 'Акция' }; st.form = PROMO; st.ans = {}; st.from = own; st.who = own[0].id; go('q', 0); }); ex.appendChild(pt);
+    }
+    var l = el('button', 'po-more-b', 'Просто фото из жизни города'); l.type = 'button'; l.addEventListener('click', function () { st.topic = { id: 'life', n: 'Жизнь города' }; st.comm = st.sub = st.form = null; st.plain = true; go('final'); }); ex.appendChild(l);
+    own.forEach(function (f) {
+      var p = shopOf(f.id), pls = ((p && p.places) || []).map(byKey).filter(Boolean); if (!pls.length) { return; }
+      var bx = el('div', 'po-mine'); bx.setAttribute('data-shop', f.id); bx.appendChild(el('b', '', 'Полки страницы «' + f.name + '»'));
+      var rw = el('div', 'po-mine-r'); pls.forEach(function (x) { var m = el('button', 'po-mine-b', x.u ? x.u.n : x.c.n); m.type = 'button'; m.addEventListener('click', function () { jump(x, f.id); }); rw.appendChild(m); }); bx.appendChild(rw); ex.appendChild(bx);
+    });
+    A.appendChild(ex);
+  }
   function draw() {
     var A = $('poA'); A.textContent = ''; A.className = '';
     $('poBar').style.width = Math.round((pos() + 1) / total() * 100) + '%';
@@ -118,62 +172,8 @@
     sum();
     if (st.ph === 'place') { place(A); return; }
     if (st.ph === 'tell') { tell(A); return; }
-    if (st.ph === 'topic') {
-      head('grid', 'О чём объявление?', 'Выберите раздел. Объявление встанет на свою полку, и его легко найдут.'); foot(false, false); A.className = 'po-tiles';
-      if (st.from.some(function (f) { return f.id; })) {
-        var pt = el('button', 'po-tile po-promo'); pt.type = 'button'; pt.style.setProperty('--c', '#FDE68A'); var pic = el('span', 'cm-ic'); pic.innerHTML = icon('tag'); pt.appendChild(pic); pt.appendChild(el('strong', '', 'Акция или скидка')); pt.appendChild(el('span', 'po-tile-n', 'Купоны для покупателей'));
-        pt.addEventListener('click', function () { st.promo = true; st.plain = false; st.topic = { id: 'promo', n: 'Акция' }; st.comm = { n: 'Акция', u: [] }; st.sub = { n: 'Акция' }; st.form = PROMO; st.ans = {}; st.from = st.from.filter(function (f) { return f.id; }); st.who = st.from[0].id; go('q', 0); });
-        A.appendChild(pt);
-      }
-      /* напишите, что продаёте, — предложим полку одним касанием */
-      var gw = el('div', 'po-guess'); gw.id = 'poGuess'; var gi = el('input', 'bz-in'); gi.type = 'text'; gi.id = 'poGuessIn'; gi.maxLength = 80; gi.placeholder = 'Что продаёте или ищете? Например: сумка'; gi.setAttribute('aria-label', 'Что продаёте или ищете'); gi.setAttribute('autocomplete', 'off'); gi.value = st.hint || ''; gw.appendChild(gi);
-      var ga = el('div', 'po-ac'); ga.id = 'poAc'; gw.appendChild(ga);
-      var gr = el('div', 'po-guess-r'); gr.id = 'poGuessR'; gw.appendChild(gr);
-      var gh = el('p', 'po-guess-h'); gh.id = 'poGuessH'; gh.textContent = 'На своей полке объявление найдут те, кто ищет именно это. Объявление не на своей полке оператор перенесёт на подходящую.'; gw.appendChild(gh);
-      var showGuess = function () {
-        gr.textContent = ''; ga.textContent = ''; st.hint = gi.value; var v = gi.value.trim(), W = window.APP_SHELFWORDS;
-        /* готовые названия: одно касание вместо набора — и без ошибок в словах */
-        (W && v.length >= 2 ? W.complete(gi.value, 5) : []).forEach(function (t) { var c = el('button', 'po-ac-b', t); c.type = 'button'; c.addEventListener('click', function () { gi.value = t + ' '; showGuess(); gi.focus(); }); ga.appendChild(c); });
-        var list = v.length >= 3 ? guessList(gi.value, 4) : [];
-        if (!list.length) { if (v.length >= 4) { gr.appendChild(el('span', 'po-guess-no', 'Не узнал полку по этим словам. Добавьте слово или выберите раздел ниже.')); } return; }
-        gr.appendChild(el('span', 'po-guess-t', list.length === 1 ? 'Подходит полка' : 'Куда поставить? Выберите полку'));
-        list.forEach(function (g, i) {
-          var b = el('button', 'po-guess-go'); b.type = 'button'; if (i === 0) { b.id = 'poGuessGo'; } b.setAttribute('data-key', g.g.id + ':' + g.c.n + ' › ' + g.u.n);
-          b.appendChild(el('strong', '', g.u ? g.u.n : g.c.n)); b.appendChild(el('small', '', g.g.n + ' › ' + g.c.n)); b.appendChild(el('i', '', '→'));
-          b.addEventListener('click', function () { if (!st.text) { st.text = v.charAt(0).toUpperCase() + v.slice(1); } jump(g); }); gr.appendChild(b);
-        });
-        if (list.length > 1) { gr.appendChild(el('span', 'po-guess-more', 'Добавьте слово — список станет точнее: «сумка» → «сумка для тенниса».')); }
-      };
-      gi.addEventListener('input', showGuess); A.appendChild(gw); if (gi.value) { showGuess(); }
-      /* у страницы дела свои полки: одно касание — и объявление встаёт туда, где стоит страница */
-      st.from.filter(function (f) { return f.id; }).forEach(function (f) {
-        var p = shopOf(f.id), pl = ((p && p.places) || []).map(byKey).filter(Boolean); if (!pl.length) { return; }
-        var box = el('div', 'po-mine'); box.setAttribute('data-shop', f.id); box.appendChild(el('b', '', 'Полки страницы «' + f.name + '»'));
-        var row = el('div', 'po-mine-r'); pl.forEach(function (x) { var b = el('button', 'po-mine-b', x.u ? x.u.n : x.c.n); b.type = 'button'; b.addEventListener('click', function () { jump(x, f.id); }); row.appendChild(b); }); box.appendChild(row); A.appendChild(box);
-      });
-      if (!st.promo) {
-        var tt = el('button', 'po-tile po-tell'); tt.type = 'button'; tt.id = 'poTell'; var tic = el('span', 'cm-ic'); tic.innerHTML = icon('mic'); tt.appendChild(tic);
-        var ttx = el('span', 'po-tell-t'); ttx.appendChild(el('strong', '', 'Расскажи ДайФу')); ttx.appendChild(el('span', '', 'Скажите одной фразой — ДайФу сам найдёт полку и заполнит ответы')); tt.appendChild(ttx);
-        tt.addEventListener('click', function () { go('tell'); }); A.appendChild(tt);
-      }
-      groups().forEach(function (g) { var b = el('button', 'po-tile'); b.type = 'button'; b.style.setProperty('--c', g.c); var ic = el('span', 'cm-ic'); ic.innerHTML = g.i; b.appendChild(ic); b.appendChild(el('strong', '', g.n)); b.addEventListener('click', function () { st.topic = g; st.comm = st.sub = st.form = null; st.plain = false; st.ans = {}; go('comm'); }); A.appendChild(b); });
-      var l = el('button', 'po-tile'); l.type = 'button'; l.style.setProperty('--c', '#CBD5E1'); var li = el('span', 'cm-ic'); li.innerHTML = icon('pic'); l.appendChild(li); l.appendChild(el('strong', '', 'Просто фото из жизни города'));
-      l.addEventListener('click', function () { st.topic = { id: 'life', n: 'Жизнь города' }; st.comm = st.sub = st.form = null; st.plain = true; go('final'); }); A.appendChild(l);
-      return;
-    }
-    if (st.ph === 'comm') {
-      head('grid', st.topic.n + ': что именно?', ''); foot(false, false); A.className = 'po-list';
-      st.topic.s.forEach(function (c) { var b = el('button', 'cm-row'); b.type = 'button'; b.style.setProperty('--c', st.topic.c); b.appendChild(el('strong', '', c.n)); b.appendChild(el('span', 'cm-row-s', c.u.slice(0, 4).map(function (x) { return x.n; }).join(', '))); b.addEventListener('click', function () { st.comm = c; st.sub = null; st.plain = false; st.ans = {}; go('sub'); }); A.appendChild(b); });
-      var p = el('button', 'cm-row plain'); p.type = 'button'; p.appendChild(el('strong', '', 'Просто публикация с фото')); p.appendChild(el('span', 'cm-row-s', 'Новость или фото по этой теме, без вопросов')); p.addEventListener('click', function () { st.comm = st.sub = st.form = null; st.plain = true; go('final'); }); A.appendChild(p);
-      return;
-    }
-    if (st.ph === 'sub') {
-      /* работа: полку человек не выбирает — её задаёт первая профессия */
-      if (st.topic.id === 'jobs' && window.APP_JOBS && F.pick('jobs', st.comm.n, st.comm.u[0].n).q.some(function (x) { return x.t === 'profs'; })) { st.sub = st.sub || st.comm.u[0]; st.form = F.pick('jobs', st.comm.n, st.sub.n); if (st.voice) { useVoice(); } else { go('q', 0); } return; }
-      head('grid', st.comm.n + ': какая полка?', 'Чем точнее полка, тем быстрее объявление найдут.'); foot(false, false); A.className = 'po-opts';
-      st.comm.u.forEach(function (u) { A.appendChild(opt(u.n, st.sub === u, function () { st.sub = u; st.form = F.pick(st.topic.id, st.comm.n, u.n); if (st.voice) { useVoice(); } else { go('q', 0); } })); });
-      return;
-    }
+    if (st.ph === 'sub' && st.topic.id === 'jobs' && (st.pre || st.voice) && window.APP_JOBS) { st.sub = st.sub || st.comm.u[0]; st.autoSub = true; toForm(); return; }   /* плюс на экране «Работа» и голос: сферу задаёт первая профессия */
+    if (inTree()) { tree(A); return; }
     if (st.ph === 'final') { final(A); return; }
     var q = qs()[st.qi], cur = st.ans[q.k] || (q.t === 'text' && st.guess && st.guess[q.k]) || '';
     head(q.i, q.q, q.hint || '');
@@ -186,7 +186,7 @@
       /* сначала марки, которые уже были в вопросе этой полки, затем остальные из словаря */
       var known = (q.t === 'pick' && q.o ? q.o.slice() : []), low = function (x) { return String(x).toLowerCase(); }; if (!q.brand) { W.brandsOn(st.topic.id, st.comm.n, st.sub.n).forEach(function (n) { if (known.indexOf(n) < 0) { known.push(n); } }); }   /* q.brand — вопрос о марке машины: свой список */
       var canon = function (v) { var ex = W.brandExact(v), hit = known.filter(function (n) { return low(n) === low(v) || n === ex; })[0]; return hit || ex || v; };
-      var pre = cur || W.brandName(st.hint || '') || '';
+      var pre = cur || '';
       if (pre && !st.ans[q.k] && known.indexOf(pre) < 0 && !cur) { pre = ''; }   /* марка из подсказки годится, только если она бывает на этой полке */
       var bx = el('div', 'po-opts tight'); bx.id = 'poBrands';
       known.slice(0, 12).forEach(function (n) { bx.appendChild(opt(n, pre === n, function () { done(n); })); });
@@ -683,9 +683,9 @@
     if (st.ph === 'tell') { micStop(); go('topic'); return; }
     if (st.ph === 'place') { if (st.pp === 't' && st.pd.country) { st.pp = window.APP_PLACE.regions(st.pd.country).length ? 'r' : 'c'; info(''); draw(); } else if (st.pp === 'r') { st.pp = 'c'; info(''); draw(); } else { go('final'); } return; }
     if (st.ph === 'final') { if (st.plain) { go(st.topic.id === 'life' ? 'topic' : 'comm'); } else { go('q', qs().length - 1); } return; }
-    if (st.ph === 'q') { if (st.qi > 0) { go('q', st.qi - 1); } else if (st.pre) { shut(); } else if (st.promo) { st.promo = false; reopen(); } else if (st.topic && st.topic.id === 'jobs' && qs()[0] && qs()[0].t === 'profs') { st.sub = null; go('comm'); } else { go('sub'); } return; }
+    if (st.ph === 'q') { if (st.qi > 0) { go('q', st.qi - 1); } else if (st.pre) { shut(); } else if (st.promo) { st.promo = false; reopen(); } else if (st.voice && st.topic && st.topic.id === 'jobs') { st.sub = null; go('comm'); } else { go('sub'); } return; }
     if (st.ph === 'sub') { if (st.pre) { shut(); } else { go('comm'); } return; }
-    if (st.ph === 'comm') { go('topic'); return; }
+    if (st.ph === 'comm') { fold('topic', '.po-tile.open'); return; }
     shut();
   });
   /* назад с первого вопроса акции — снова к выбору раздела, с полным списком «от кого» */
@@ -701,7 +701,7 @@
       var g = groups().filter(function (x) { return x.id === pre.topic; })[0], c = g ? g.s.filter(function (x) { return x.n === pre.comm; })[0] : null, u = c ? c.u.filter(function (x) { return x.n === pre.sub; })[0] : null;
       if (c) { st.topic = g; st.comm = c; st.pre = true; if (u) { st.sub = u; st.form = F.pick(g.id, c.n, u.n); st.ph = 'q'; } else { st.ph = 'sub'; } }
     }
-    info(''); draw(); under = !$('comm').hidden; if (under) { $('comm').hidden = true; } $('post').hidden = false; $('poBody').scrollTop = 0;
+    info(''); draw(); under = !$('comm').hidden; if (under) { $('comm').hidden = true; } $('post').hidden = false; if (inTree()) { toOpen(); } else { $('poBody').scrollTop = 0; }
     /* фраза из разговора со ДайФу: «продам кроссовки 42 размер, 300 манат» — ответы заполняются сами */
     if (pre && pre.voice) { st.voice = String(pre.voice).replace(/^\s*((дай\s?фу|дайву|тайфу)[\s,!.]+)/i, '').trim(); st.text = st.voice.charAt(0).toUpperCase() + st.voice.slice(1); if (st.sub) { useVoice(); } else if (!st.comm) { heard(); } }
   }

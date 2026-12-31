@@ -26,15 +26,15 @@ try:
     def photo(pg):
         with pg.expect_file_chooser() as fc: pg.click('#poPhoto')
         fc.value.set_files('shots/src.jpg'); pg.wait_for_timeout(1200)
-    def tap(pg,text): pg.click(f'#poA .po-opt >> text="{text}"'); pg.wait_for_timeout(180)
+    def tap(pg,text): pg.click(f':is(#poA .po-opt, #poA .po-tr.u) >> text="{text}"'); pg.wait_for_timeout(180)
     Q=lambda pg: pg.inner_text('#poQ')
     A=user(); A.click('#fdNew'); A.wait_for_timeout(500); ok('без страницы объявление не подать', A.is_visible('#meEdit') and A.is_hidden('#post'))
     A.click('#meEditClose'); A.wait_for_timeout(200); A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(200); page(A,'Мерет','meret')
     # ---- автомобиль: вопросы и ответы касанием ----
     A.click('#fdNew'); A.wait_for_timeout(400)
-    ok('шаг 1: «Расскажи ДайФу» и разделы плитками', Q(A)=='О чём объявление?' and A.locator('#poA .po-tile').count()==24 and A.locator('#poA .po-tile').first.get_attribute('id')=='poTell' and A.is_hidden('#poFoot') and A.is_hidden('#orb')); A.screenshot(path='shots/ad_1.png')
-    A.click('#poA .po-tile >> text="Авто и транспорт"'); A.wait_for_timeout(200); A.click('#poA .cm-row >> text="Продажа автомобилей"'); A.wait_for_timeout(200)
-    ok('шаг 3: полки', 'какая полка' in Q(A) and A.locator('#poA .po-opt').count()==10); tap(A,'Легковые')
+    ok('шаг 1: 22 раздела плитками, поля и микрофона нет', Q(A)=='Что вы предлагаете или ищете?' and A.locator('#poA .po-tile').count()==22 and A.locator('#poA input, #poTell').count()==0 and A.is_hidden('#poFoot') and A.is_hidden('#orb')); A.screenshot(path='shots/ad_1.png')
+    A.click('#poA .po-tile >> text="Авто и транспорт"'); A.wait_for_timeout(200); A.click('#poA .po-tr.c >> text="Продажа автомобилей"'); A.wait_for_timeout(200)
+    ok('шаг 3: полки', A.locator('#poA .po-tr.u').count()==10); tap(A,'Легковые')
     ok('вопрос о кузове', Q(A)=='Какой кузов?'); tap(A,'Седан')
     ok('вопрос о марке: 12 ходовых марок кнопками и поле для другой', Q(A)=='Какая марка?' and A.locator('#poBrands .po-opt').count()==12 and A.is_visible('#poIn')); A.screenshot(path='shots/ad_brand.png'); tap(A,'Toyota')
     ms=A.locator('#poA .po-opt').all_inner_texts(); ok('модели выбранной марки', Q(A)=='Какая модель?' and ms[:4]==['Camry','Corolla','Land Cruiser','Land Cruiser Prado'] and 'Highlander' in ms, str(ms[:5])); A.screenshot(path='shots/ad_model.png'); tap(A,'Camry')
@@ -62,10 +62,10 @@ try:
     A.click('.cm-ad'); A.wait_for_timeout(400); t=A.inner_text('#adBody'); ok('объявление открывается целиком', A.is_visible('#adView') and 'Toyota Camry, 2018' in t and 'Один хозяин' in t and 'Мерет' in t and A.is_hidden('#orb'), t[:100]); A.screenshot(path='shots/ad_view.png')
     A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(300); ok('«назад» возвращает на полку', A.is_hidden('#adView') and A.is_visible('#comm'))
     ok('в сообществе с полками кнопки «Подать объявление» нет', A.locator('.cm-acts').count()==0); A.click('.cm-subs .cm-mini >> nth=0'); A.wait_for_timeout(300)
-    A.click('.cm-acts .pf-main'); A.wait_for_timeout(300); ok('«Подать объявление» в последнем подразделе сразу задаёт вопросы, полку не спрашивает', A.is_visible('#post') and 'какая полка' not in Q(A), Q(A)); ok('полка под мастером спрятана, тексты не накладываются', A.is_hidden('#comm')); A.screenshot(path='shots/ad_over.png'); A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(300); ok('«назад» закрывает мастер', A.is_hidden('#post') and A.is_visible('#comm')); A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(300)
+    A.click('.cm-acts .pf-main'); A.wait_for_timeout(300); ok('«Подать объявление» в последнем подразделе сразу задаёт вопросы, полку не спрашивает', A.is_visible('#post') and A.locator('#poA .po-tile').count()==0, Q(A)); ok('полка под мастером спрятана, тексты не накладываются', A.is_hidden('#comm')); A.screenshot(path='shots/ad_over.png'); A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(300); ok('«назад» закрывает мастер', A.is_hidden('#post') and A.is_visible('#comm')); A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(300)
     A.evaluate("window.APP_FEED.go('feed')"); A.wait_for_timeout(600); c=A.locator('.fd-card').first.inner_text(); ok('в ленте у объявления короткая подпись: название, цена, главное', 'Toyota Camry, 2018' in c and '15 000 USD' in c and A.locator('.fd-ad .fd-cap').count()>=1 and A.locator('.fd-ad .fd-fact').count()>=5 and not A.locator('.fd-ad .fd-fact').first.is_visible(), c[:120]); A.screenshot(path='shots/ad_feed.png')
     # ---- возврат к ответу и другая марка ----
-    A.click('#fdNew'); A.click('#poA .po-tile >> text="Авто и транспорт"'); A.click('#poA .cm-row >> text="Продажа автомобилей"'); tap(A,'Легковые'); tap(A,'Седан'); A.fill('#poIn','победа'); A.evaluate("(function(){var b=document.getElementById('poIllus'); if(b&&document.getElementById('poSend').disabled){b.click();}})()"); A.wait_for_timeout(450); A.click('#poSend'); A.wait_for_timeout(200)
+    A.click('#fdNew'); A.click('#poA .po-tile >> text="Авто и транспорт"'); A.click('#poA .po-tr.c >> text="Продажа автомобилей"'); tap(A,'Легковые'); tap(A,'Седан'); A.fill('#poIn','победа'); A.evaluate("(function(){var b=document.getElementById('poIllus'); if(b&&document.getElementById('poSend').disabled){b.click();}})()"); A.wait_for_timeout(450); A.click('#poSend'); A.wait_for_timeout(200)
     ok('своя марка: модель пишется руками', Q(A)=='Какая модель?' and A.is_visible('#poIn')); A.fill('#poIn','968'); A.evaluate("(function(){var b=document.getElementById('poIllus'); if(b&&document.getElementById('poSend').disabled){b.click();}})()"); A.wait_for_timeout(450); A.click('#poSend'); A.wait_for_timeout(200)
     A.click('#poSum .po-opt >> text="Марка: победа"'); A.wait_for_timeout(200); ok('касание по ответу возвращает к вопросу', Q(A)=='Какая марка?')
     A.evaluate("window.APP_NAV.back();window.APP_NAV.back();window.APP_NAV.back();window.APP_NAV.back();window.APP_NAV.back()"); A.wait_for_timeout(300); ok('«назад» по шагам закрывает мастер', A.is_hidden('#post'))
@@ -87,7 +87,7 @@ try:
     ok('место запомнено для следующего объявления', A.inner_text('#poWhere strong')=='Россия › Елабуга'); A.click('#poWhere'); tap(A,'Туркменистан'); tap(A,'город Ашхабад'); ok('регион с одним городом не спрашивает город', A.inner_text('#poWhere strong')=='Туркменистан › Ашхабад')
     A.evaluate("for(var i=0;i<16;i++)window.APP_NAV.back()"); A.wait_for_timeout(300); A.evaluate("window.APP_FEED.go('feed')"); A.wait_for_timeout(300)
     # ---- попутчики ----
-    A.click('#fdNew'); A.click('#poA .po-tile >> text="Авто и транспорт"'); A.click('#poA .cm-row >> text="Попутчики"'); tap(A,'Между городами')
+    A.click('#fdNew'); A.click('#poA .po-tile >> text="Авто и транспорт"'); A.click('#poA .po-tr.c >> text="Попутчики"'); tap(A,'Между городами')
     ok('попутчики: подразделы без названий городов', A.evaluate("window.APP_COMM.groups().filter(function(g){return g.id==='auto'})[0].s[1].u.map(function(u){return u.n||u}).join('|')")=='Между городами|Регулярные поездки|В аэропорт и на вокзал|К морю и на отдых|Посылки с попутчиком|За границу')
     tap(A,'Водитель: есть места')
     ok('откуда: поле с подсказкой и список стран', Q(A)=='Откуда едете?' and A.is_visible('#poIn') and A.locator('#poA .pt-list .po-opt').count()==12, Q(A))
@@ -109,7 +109,7 @@ try:
     A.fill('#lgTo','марыйский'); A.wait_for_timeout(450); n1=A.locator('#cmList .lg-list .cm-ad').count(); A.fill('#lgTo','Дашогуз'); A.wait_for_timeout(450); n2=A.locator('#cmList .lg-list .cm-ad').count(); A.fill('#lgTo',''); A.click('#lgBar [data-side=cargo]'); A.wait_for_timeout(300); n3=A.locator('#cmList .lg-list .cm-ad').count(); A.click('#lgBar [data-side=""]'); A.wait_for_timeout(200)
     ok('отбор: по региону находит, по другому городу — нет, «Пассажиры» — пусто', (n1,n2,n3)==(1,0,0), str((n1,n2,n3)))
     # ---- квартира: только хозяева, район с подсказками, договорная цена ----
-    A.evaluate("window.APP_ADS.open()"); A.click('#poA .po-tile >> text="Недвижимость"'); A.click('#poA .cm-row >> text="Продажа от хозяев"'); tap(A,'Квартиры')
+    A.evaluate("window.APP_ADS.open()"); A.click('#poA .po-tile >> text="Недвижимость"'); A.click('#poA .po-tr.c >> text="Продажа от хозяев"'); tap(A,'Квартиры')
     ok('первым спрашивает, хозяин ли', Q(A)=='Кто подаёт объявление?' and A.locator('#poA .po-opt').all_inner_texts()==['Хозяин','Родственник хозяина'] and 'Посредников' in A.inner_text('#poHint'))
     tap(A,'Хозяин'); tap(A,'3'); A.fill('#poIn','78'); A.evaluate("(function(){var b=document.getElementById('poIllus'); if(b&&document.getElementById('poSend').disabled){b.click();}})()"); A.wait_for_timeout(450); A.click('#poSend'); tap(A,'4'); tap(A,'Кирпичный'); tap(A,'Евроремонт'); tap(A,'С мебелью'); tap(A,'Документы готовы')
     A.fill('#poIn','мир'); A.wait_for_timeout(200); ok('район: подсказки справочника', 'Мир 2' in A.locator('#poA .bz-sug button').all_inner_texts()); A.click('#poA .bz-sug button >> text="Мир 2"'); A.wait_for_timeout(200)
@@ -117,7 +117,7 @@ try:
     photo(A); A.evaluate("(function(){var b=document.getElementById('poIllus'); if(b&&document.getElementById('poSend').disabled){b.click();}})()"); A.wait_for_timeout(450); A.click('#poSend'); A.wait_for_timeout(1500); fl=[q for q in D(A)['posts'] if q['topic']=='realty']
     ok('квартира на сервере с фото', len(fl)==1 and fl[0]['photo'] and fl[0].get('price') is None and ['Цена','Договорная'] in fl[0]['facts'] and ['Район','Мир 2'] in fl[0]['facts'])
     # ---- простая публикация ----
-    A.evaluate("window.APP_FEED.go('feed')"); A.click('#fdNew'); A.click('#poA .po-tile >> text="Просто фото из жизни города"'); A.wait_for_timeout(200)
+    A.evaluate("window.APP_FEED.go('feed')"); A.click('#fdNew'); A.click('#poA .po-more-b >> text="Просто фото из жизни города"'); A.wait_for_timeout(200)
     ok('простая публикация: без фото нельзя', A.is_disabled('#poSend') and 'фото' in A.inner_text('#poSend')); photo(A); A.fill('#poText','Закат над Копетдагом'); A.evaluate("(function(){var b=document.getElementById('poIllus'); if(b&&document.getElementById('poSend').disabled){b.click();}})()"); A.wait_for_timeout(450); A.click('#poSend'); A.wait_for_timeout(1500)
     pl=[q for q in D(A)['posts'] if q['topic']=='life']; ok('простая публикация уходит в ленту, не на полку', len(pl)==1 and not pl[0].get('sub') and A.is_hidden('#comm') and 'Закат' in A.locator('.fd-card').first.inner_text())
     # ---- чужой человек, жалоба, удаление ----

@@ -71,7 +71,7 @@ try:
     pb=A.locator('#cmPost').bounding_box(); sb=A.locator('#cmSearch').bounding_box(); tb=A.locator('#cmTabs').bounding_box()
     ok('плюс сверху справа, в одном ряду с лупой и вкладками', A.is_visible('#cmPost') and pb['x']>tb['x']+tb['width'] and abs(pb['y']-sb['y'])<2 and abs(pb['width']-50)<1 and pb['x']+pb['width']<=390, str(pb))
     ok('у плюса подпись для чтения с экрана', A.get_attribute('#cmPost','aria-label')=='Подать объявление'); A.screenshot(path='wip/seek5.png')
-    A.click('#cmPost'); A.wait_for_timeout(600); ok('плюс открывает подачу объявления', A.is_visible('#poGuessIn'), ''); A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(400)
+    A.click('#cmPost'); A.wait_for_timeout(600); ok('плюс открывает подачу объявления', A.locator('#poA .po-tile').count()==22, ''); A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(400)
     A.set_viewport_size({'width':360,'height':740}); A.evaluate("window.APP_COMM.open()"); A.wait_for_timeout(300); ok('360px: три кнопки и вкладки помещаются', side(A)<=0 and A.locator('#cmTabs button').nth(1).evaluate("e=>e.scrollWidth<=e.clientWidth")); A.screenshot(path='wip/seek6.png')
     A.set_viewport_size({'width':360,'height':740}); A.evaluate("window.APP_FEED.go('find')"); A.wait_for_timeout(500); A.click('#cmSearch'); A.click('#cmTopicsBtn'); A.click('.cm-tr.g[data-g=auto] .cm-tr-go'); A.wait_for_timeout(200)
     ok('360px: вбок не ползёт, касание не меньше 44', side(A)<=0 and A.locator('.cm-ck').first.bounding_box()['height']>=44); A.screenshot(path='wip/seek4.png')

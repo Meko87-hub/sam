@@ -67,7 +67,7 @@ try:
     B.click('#bvAlbMark'); B.wait_for_timeout(200)
     # объявление от имени страницы
     B.evaluate("window.APP_BIZ.hide(); window.APP_FEED.go('feed')"); B.wait_for_timeout(600)
-    B.click('#fdNew'); B.wait_for_timeout(400); B.click('#poA .po-tile >> text="Авто и транспорт"'); B.wait_for_timeout(200); B.click('#poA .cm-row >> text="Логистика"'); B.wait_for_timeout(200); B.click('#poA .po-opt >> text="Тент и фура"'); B.wait_for_timeout(200)
+    B.click('#fdNew'); B.wait_for_timeout(400); B.click('#poA .po-tile >> text="Авто и транспорт"'); B.wait_for_timeout(200); B.click('#poA .po-tr.c >> text="Логистика"'); B.wait_for_timeout(200); B.click('#poA .po-opt >> text="Тент и фура"'); B.wait_for_timeout(200)
     for _ in range(12):
         if B.is_visible('#poText'): break
         B.click('#poSkip'); B.wait_for_timeout(150)

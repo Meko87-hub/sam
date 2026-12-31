@@ -26,15 +26,15 @@ try:
     def photo(pg):
         with pg.expect_file_chooser() as fc: pg.click('#poPhoto')
         fc.value.set_files('shots/src.jpg'); pg.wait_for_timeout(1200)
-    def tap(pg,text): pg.click(f'#poA .po-opt >> text="{text}"'); pg.wait_for_timeout(180)
+    def tap(pg,text): pg.click(f':is(#poA .po-opt, #poA .po-tr.u) >> text="{text}"'); pg.wait_for_timeout(180)
     Q=lambda pg: pg.inner_text('#poQ')
     A=user(); A.click('#fdNew'); A.wait_for_timeout(500); ok('без страницы объявление не подать', A.is_visible('#meEdit') and A.is_hidden('#post'))
     A.click('#meEditClose'); A.wait_for_timeout(200); A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(200); page(A,'Мерет','meret')
     # ---- автомобиль: вопросы и ответы касанием ----
     A.click('#fdNew'); A.wait_for_timeout(400)
-    ok('шаг 1: «Расскажи ДайФу» и разделы плитками', Q(A)=='О чём объявление?' and A.locator('#poA .po-tile').count()==24 and A.locator('#poA .po-tile').first.get_attribute('id')=='poTell' and A.is_hidden('#poFoot') and A.is_hidden('#orb')); A.screenshot(path='shots/ad_1.png')
+    ok('шаг 1: 22 раздела плитками, поля и микрофона нет', Q(A)=='Что вы предлагаете или ищете?' and A.locator('#poA .po-tile').count()==22 and A.locator('#poA input, #poTell').count()==0 and A.is_hidden('#poFoot') and A.is_hidden('#orb')); A.screenshot(path='shots/ad_1.png')
     names=A.locator('#poA .po-tile').all_inner_texts(); g=[n for n in names if 'доров' in n or 'едицин' in n][0]
-    A.click('#poA .po-tile >> text="%s"'%g.strip()); A.wait_for_timeout(200); A.click('#poA .cm-row >> text="Аптеки и оптика"'); A.wait_for_timeout(200); tap(A,'Аптеки рядом')
+    A.click('#poA .po-tile >> text="%s"'%g.strip()); A.wait_for_timeout(200); A.click('#poA .po-tr.c >> text="Аптеки и оптика"'); A.wait_for_timeout(200); tap(A,'Аптеки рядом')
     for _ in range(8):
         if Q(A)=='Когда работаете?': break
         if A.locator('#poA .po-opt').count(): A.locator('#poA .po-opt').first.click()

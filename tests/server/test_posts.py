@@ -31,7 +31,7 @@ try:
     A.click('#fdNew'); A.wait_for_timeout(500); ok('без страницы публиковать нельзя: открыты настройки', A.is_visible('#meEdit') and A.is_hidden('#post'))
     A.click('#meEditClose'); (A.click('#meClose') if A.is_visible('#meClose') else A.evaluate('window.APP_NAV.back()')); A.wait_for_timeout(200); page(A,'Мерет','meret')
     A.click('#fdNew'); A.wait_for_timeout(400)
-    ok('экран публикации: 24 плитки (с «Расскажи ДайФу»), сферы нет', A.is_visible('#post') and A.locator('#poA .po-tile').count()==24 and A.is_hidden('#orb')); A.click('#poA .po-tile >> text="Просто фото из жизни города"'); A.wait_for_timeout(200); ok('без фото кнопка выключена', A.is_disabled('#poSend') and A.locator('#poWho').count()==0)
+    ok('экран публикации: 22 плитки, сферы нет', A.is_visible('#post') and A.locator('#poA .po-tile').count()==22 and A.is_hidden('#orb')); A.click('#poA .po-more-b >> text="Просто фото из жизни города"'); A.wait_for_timeout(200); ok('без фото кнопка выключена', A.is_disabled('#poSend') and A.locator('#poWho').count()==0)
     photo(A); ok('фото выбрано', A.locator('#poMedia img').count()==1)
     A.fill('#poText','Закат над Копетдагом'); A.screenshot(path='shots/po_new.png')
     ok('теперь можно публиковать', A.is_enabled('#poSend')); A.click('#poSend'); A.wait_for_timeout(1500)
@@ -42,7 +42,7 @@ try:
     ok('у своей публикации корзина, а не жалоба', A.locator('.fd-post [aria-label="Удалить публикацию"]').count()==1 and A.locator('.fd-post [aria-label="Пожаловаться"]').count()==0 and A.locator('.fd-post .fd-btn').count()==0); A.screenshot(path='shots/po_feed.png')
     # дело
     A.evaluate("window.APP_BIZ.start()"); A.click('#bizKinds .bz-group >> text="Еда и кафе"'); A.click('#bizKinds .bz-kind-b >> nth=0'); A.fill('#bizItem','Плов'); A.click('#bizNext'); A.click('#bizNext'); A.fill('#bizName','Кафе «Айна»'); A.click('#bizNext'); A.wait_for_timeout(900); A.click('#bizViewClose'); A.wait_for_timeout(300); A.evaluate("window.APP_FEED.go('feed')"); A.wait_for_timeout(300)
-    A.click('#fdNew'); A.wait_for_timeout(300); A.click('#poA .po-tile >> text="Просто фото из жизни города"'); A.wait_for_timeout(200); ok('есть выбор «От кого»', A.is_visible('#poWho') and A.locator('#poWho .po-opt').all_inner_texts()==['От себя','Кафе «Айна»'])
+    A.click('#fdNew'); A.wait_for_timeout(300); A.click('#poA .po-more-b >> text="Просто фото из жизни города"'); A.wait_for_timeout(200); ok('есть выбор «От кого»', A.is_visible('#poWho') and A.locator('#poWho .po-opt').all_inner_texts()==['От себя','Кафе «Айна»'])
     photo(A); A.fill('#poText','Сегодня плов на углях'); A.click('#poWho .po-opt >> nth=1'); A.wait_for_timeout(150); A.click('#poSend'); A.wait_for_timeout(1500)
     ps=D(A)['posts']; ok('публикация от имени дела', len(ps)==2 and ps[1]['shop'] and not ps[1]['person'] and ps[1]['topic']=='life')
     t=A.locator('.fd-card').first.inner_text(); ok('в ленте от имени дела, с кнопкой', 'Кафе «Айна»' in t and 'Дело' in t and 'Открыть страницу' in t and 'Мерет' not in t, t[:90])
@@ -62,7 +62,7 @@ try:
     dl=A.locator('.fd-post').nth(1).locator('[aria-label="Удалить публикацию"]'); dl.click(); A.wait_for_timeout(300); dl.click(); A.wait_for_timeout(800)
     ok('автор удаляет публикацию в два касания, файл тоже', len(D(A)['posts'])==1 and A.locator('.fd-post').count()==1 and len([k for k in json.loads(A.evaluate("localStorage.getItem('fake.files')")) if k.startswith('posts:')])==1)
     # без связи
-    A.click('#fdNew'); A.click('#poA .po-tile >> text="Просто фото из жизни города"'); A.wait_for_timeout(200); photo(A); A.evaluate("localStorage.setItem('fake.offline','1')"); A.click('#poSend'); A.wait_for_timeout(900)
+    A.click('#fdNew'); A.click('#poA .po-more-b >> text="Просто фото из жизни города"'); A.wait_for_timeout(200); photo(A); A.evaluate("localStorage.setItem('fake.offline','1')"); A.click('#poSend'); A.wait_for_timeout(900)
     ok('без связи: экран остаётся, можно повторить', A.is_visible('#post') and 'Нет связи' in A.inner_text('#poInfo') and A.is_enabled('#poSend'))
     A.evaluate("localStorage.removeItem('fake.offline')"); A.evaluate("window.APP_NAV.back();window.APP_NAV.back()"); A.wait_for_timeout(300); ok('«назад» закрывает экран публикации', A.is_hidden('#post') and A.is_visible('#orbSphere'))
     # база без обновления

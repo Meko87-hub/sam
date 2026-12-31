@@ -27,7 +27,7 @@ try:
         with pg.expect_file_chooser() as fc: pg.click('#poPhoto')
         fc.value.set_files('shots/src.jpg'); pg.wait_for_timeout(1200)
     A=user(); page(A,'Мерет','meret')
-    A.click('#fdNew'); A.wait_for_timeout(400); A.click('#poA .po-tile >> text="Просто фото из жизни города"'); A.wait_for_timeout(300)
+    A.click('#fdNew'); A.wait_for_timeout(400); A.click('#poA .po-more-b >> text="Просто фото из жизни города"'); A.wait_for_timeout(300)
     photo(A); A.fill('#poText','Закат'); A.click('#poSend'); A.wait_for_timeout(1600)
     # кошелёк в «Я»
     A.evaluate("window.APP_FEED.go('me')"); A.wait_for_timeout(500)

@@ -26,7 +26,7 @@ try:
     def photo(pg):
         with pg.expect_file_chooser() as fc: pg.click('#poPhoto')
         fc.value.set_files('shots/src.jpg'); pg.wait_for_timeout(1200)
-    def tap(pg,text): pg.click(f'#poA .po-opt >> text="{text}"'); pg.wait_for_timeout(180)
+    def tap(pg,text): pg.click(f':is(#poA .po-opt, #poA .po-tr.u) >> text="{text}"'); pg.wait_for_timeout(180)
     Q=lambda pg: pg.inner_text('#poQ')
     def D(pg): return json.loads(pg.evaluate("localStorage.getItem('fake.db')") or '{}')
     A=user(); page(A,'Мерет','meret_lg')
@@ -40,7 +40,7 @@ try:
     ok('расстояние по ТР-4: Ашгабат — Мары 343 км, до Дашогуза 550; в другую страну — честно «нет»', km==[343,550,None], str(km))
     ok('города и аэропорты', A.evaluate("window.APP_LOGIST.suggest('city','стам',3)")==['Стамбул, Турция'] and A.evaluate("window.APP_LOGIST.suggest('air','asb',3)")==['Ашхабад (ASB), Туркменистан'])
     # ---- объявление: есть груз, крытый вагон
-    A.click('#fdNew'); A.wait_for_timeout(300); A.click('#poA .po-tile >> text="Авто и транспорт"'); A.wait_for_timeout(200); A.click('#poA .cm-row >> text="Логистика"'); A.wait_for_timeout(200); tap(A,'Крытый вагон')
+    A.click('#fdNew'); A.wait_for_timeout(300); A.click('#poA .po-tile >> text="Авто и транспорт"'); A.wait_for_timeout(200); A.click('#poA .po-tr.c >> text="Логистика"'); A.wait_for_timeout(200); tap(A,'Крытый вагон')
     ok('первый вопрос: что у вас — груз или транспорт', Q(A)=='Что у вас?' and A.locator('#poA .po-opt').all_inner_texts()==['Есть груз: ищу транспорт','Есть транспорт: ищу груз'], Q(A))
     tap(A,'Есть груз: ищу транспорт')
     ok('второй вопрос: чей груз, с пояснением про посредников', Q(A)=='Чей это груз?' and A.locator('#poA .po-opt').all_inner_texts()==['Собственник груза','Экспедитор: груз клиента'] and 'посредников' in A.inner_text('#post'), Q(A))
@@ -62,7 +62,7 @@ try:
     # ---- второе: есть транспорт, экспедитор, тент
     ok('после публикации открыт подраздел «Крытый вагон» с объявлением и отбором', A.is_visible('#comm') and A.inner_text('#cmTitle')=='Крытый вагон' and A.locator('#cmList .lg-list .cm-ad').count()==1 and A.is_visible('#lgBar'))
     A.evaluate("window.APP_FEED.go('feed')"); A.wait_for_timeout(600)
-    A.click('#fdNew'); A.wait_for_timeout(300); A.click('#poA .po-tile >> text="Авто и транспорт"'); A.wait_for_timeout(200); A.click('#poA .cm-row >> text="Логистика"'); A.wait_for_timeout(200); tap(A,'Тент и фура')
+    A.click('#fdNew'); A.wait_for_timeout(300); A.click('#poA .po-tile >> text="Авто и транспорт"'); A.wait_for_timeout(200); A.click('#poA .po-tr.c >> text="Логистика"'); A.wait_for_timeout(200); tap(A,'Тент и фура')
     tap(A,'Есть транспорт: ищу груз'); ok('перевозчика спрашивают: чей транспорт', Q(A)=='Чей транспорт?'); tap(A,'Экспедитор: транспорт партнёра')
     ok('для машин — город и страна', Q(A)=='Откуда везти?'); A.fill('#poIn','стам'); A.wait_for_timeout(400); A.locator('#poA .lg-sug button').first.click(); A.wait_for_timeout(300)
     A.fill('#poIn','Ашхабад'); A.wait_for_timeout(400); A.locator('#poA .lg-sug button').first.click(); A.wait_for_timeout(300)

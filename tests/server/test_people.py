@@ -29,7 +29,7 @@ try:
     def pick(pg,f,wait=2500):
         with pg.expect_file_chooser() as fc: pg.click('#poPhoto')
         fc.value.set_files(f); pg.wait_for_timeout(wait)
-    PLAIN='#poA .po-tile >> text="Просто фото из жизни города"'
+    PLAIN='#poA .po-more-b >> text="Просто фото из жизни города"'
     def me(pg): pg.evaluate("window.APP_NAV.back();window.APP_NAV.back()"); pg.evaluate("document.getElementById('meBtn').click()"); pg.wait_for_timeout(900)
     def rpc(pg,expr): return pg.evaluate("(async()=>{return await "+expr+"})()")
     rows=lambda pg: pg.evaluate("Array.prototype.map.call(document.querySelectorAll('#pplList .ppl-row'),function(r){var b=r.querySelector('.ppl-btn');return [r.querySelector('.ppl-txt b').textContent, r.querySelector('.ppl-sub').textContent, b.hidden?'':b.textContent]})")

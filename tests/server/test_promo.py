@@ -22,13 +22,13 @@ try:
     def page(pg,name,handle):
         pg.evaluate("document.getElementById('meBtn').click()"); pg.wait_for_timeout(200); pg.click('#pfEdit'); pg.wait_for_timeout(200)
         pg.fill('#meName',name); pg.fill('#meCity','Ашхабад'); pg.fill('#meHandle',handle); pg.wait_for_timeout(2300); pg.click('#meEditClose'); (pg.click('#meClose') if pg.is_visible('#meClose') else pg.evaluate('window.APP_NAV.back()')); pg.wait_for_timeout(300)
-    def tap(pg,t): pg.click(f'#poA .po-opt >> text="{t}"'); pg.wait_for_timeout(160)
+    def tap(pg,t): pg.click(f':is(#poA .po-opt, #poA .po-tr.u) >> text="{t}"'); pg.wait_for_timeout(160)
     # магазин
     A=user(); page(A,'Салон Айна','aynasalon')
     uid=A.evaluate("JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k=>k.indexOf('fake.user')===0)||'fake.user')||'{}').id")
     d=D(A); me=[x for x in d['people'] if x['handle']=='aynasalon'][0]['id']; d.setdefault('shops',[]).append({'id':'s1','owner':me,'name':'Салон «Айна»','kind':'barber','city':'Ашхабад','created_at':'2026-12-01T00:00:00Z'}); setD(A,d); A.reload(); A.wait_for_timeout(2500)
     A.click('#fdNew'); A.wait_for_timeout(400)
-    ok('у владельца дела первая плитка «Акция или скидка»', A.locator('#poA .po-tile').first.inner_text().startswith('Акция или скидка'))
+    ok('у владельца дела внизу есть «Акция или скидка»', A.inner_text('#poMore .po-promo')=='Акция или скидка')
     A.click('#poA .po-promo'); A.wait_for_timeout(200); ok('вопрос «Что по акции?»', A.inner_text('#poQ')=='Что по акции?')
     A.fill('#poIn','Мужская стрижка') if A.locator('#poIn').count() else A.locator('#poA input').fill('Мужская стрижка'); A.click('#poSend'); A.wait_for_timeout(200)
     A.locator('#poA input').fill('300'); A.click('#poSend'); A.wait_for_timeout(200)

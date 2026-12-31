@@ -29,7 +29,7 @@ try:
     def pick(pg,files,wait=3000):
         with pg.expect_file_chooser() as fc: pg.click('#poPhoto')
         fc.value.set_files(files); pg.wait_for_timeout(wait)
-    PLAIN='#poA .po-tile >> text="Просто фото из жизни города"'
+    PLAIN='#poA .po-more-b >> text="Просто фото из жизни города"'
     W=['/tmp/alb/p0.jpg','/tmp/alb/p1.jpg','/tmp/alb/p2.jpg','/tmp/alb/p3.jpg']; T=['/tmp/alb/t%d.jpg'%k for k in range(6)]
     A=user(); page(A,'Мерет','meret'); B=user(); sync(A,B); page(B,'Айка','ayka_g')
     A.click('#fdNew'); A.wait_for_timeout(400); A.click(PLAIN); A.wait_for_timeout(300)

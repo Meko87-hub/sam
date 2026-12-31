@@ -29,8 +29,8 @@ try:
     def pick(pg,f,wait=2500):
         with pg.expect_file_chooser() as fc: pg.click('#poPhoto')
         fc.value.set_files(f); pg.wait_for_timeout(wait)
-    PLAIN='#poA .po-tile >> text="Просто фото из жизни города"'
-    def tap(pg,text): pg.click(f'#poA .po-opt >> text="{text}"'); pg.wait_for_timeout(180)
+    PLAIN='#poA .po-more-b >> text="Просто фото из жизни города"'
+    def tap(pg,text): pg.click(f':is(#poA .po-opt, #poA .po-tr.u) >> text="{text}"'); pg.wait_for_timeout(180)
     A=user(); page(A,'Мерет','meret'); B=user(); sync(A,B); page(B,'Айка','ayka_g'); sync(B,A)
     A.evaluate("window.APP_ADS.open({topic:'masters',comm:'Мастера по дому',sub:'Электрики'})"); A.wait_for_timeout(400)
     for x in ['Предлагаю услугу','Повесить люстру','Сегодня','Материалы мастера','Даю гарантию','Выезд к клиенту','3–5 лет']: tap(A,x)
