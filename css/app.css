@@ -4040,3 +4040,5 @@ html, body { touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; text-siz
 .cm-tr-go i { font-style: normal; font-size: 13px; padding: 2px 8px; border-radius: 999px; background: rgba(148,163,184,0.16); } .cm-tr-go b { font-size: 20px; font-weight: 400; line-height: 1; transition: transform 0.2s; color: #7DD3FC; } .cm-tr-go.open b { transform: rotate(90deg); }
 .cm-found { display: flex; flex-direction: column; gap: 14px; } .cm-find-tip { text-align: center; }
 @media (min-width: 700px) { .cm-top, .cm-finder { width: min(100%, 640px); align-self: center; } }
+.cm-top.plus { grid-template-columns: 50px 1fr 50px; } .cm-top .rm-glass[hidden] { display: none; }
+@media (max-width: 370px) { .cm-top.plus { gap: 8px; } .cm-top.plus .rm-tabs { gap: 8px; } .cm-top.plus .rm-tabs button { padding: 0 6px; } }

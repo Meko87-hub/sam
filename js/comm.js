@@ -133,7 +133,7 @@
   function pages(n) { var m = n % 100, k = n % 10; return n + ' ' + (m > 10 && m < 20 ? 'страниц' : (k === 1 ? 'страница' : (k > 1 && k < 5 ? 'страницы' : 'страниц'))); }
   /* Два входа в один каталог. «Объявления» — здесь подают и добавляют своё дело. «Поиск» — только ищут и смотрят: кнопок подачи нет нигде. */
   var seek = false;
-  function head(title, sub, back) { $('cmPost').hidden = lvl !== 0 || seek; $('cmTitle').textContent = title; $('cmSub').textContent = sub || ''; $('cmSub').hidden = !sub; $('cmBack').hidden = !back; $('cmTop').hidden = lvl !== 0; $('cmFinder').hidden = lvl !== 0 || !finding; document.querySelector('#comm .cm-head').hidden = seek && lvl === 0;   /* в «Поиске» заголовка нет: сверху сразу кнопки */
+  function head(title, sub, back) { $('cmPost').hidden = lvl !== 0 || seek; $('cmTop').classList.toggle('plus', !seek); $('cmTitle').textContent = title; $('cmSub').textContent = sub || ''; $('cmSub').hidden = !sub; $('cmBack').hidden = !back; $('cmTop').hidden = lvl !== 0; $('cmFinder').hidden = lvl !== 0 || !finding; document.querySelector('#comm .cm-head').hidden = lvl === 0;   /* в «Поиске» заголовка нет: сверху сразу кнопки */
     $('cmBody').scrollTop = 0; }
   /* Картинки разделов: у раздела несколько вариантов, примерно раз в две секунды одна из видимых плиток плавно меняет свою. */
   var PICS = { food: 13, grocery: 17, malls: 10, clothes: 15, beauty: 9, health: 8, home: 7, tech: 8, build: 8, masters: 8, auto: 8, realty: 8, gifts: 8, services: 8, sport: 8, fun: 8, kids: 8, jobs: 8, travel: 9, biz: 8, pets: 8, neighbors: 8 }, picAt = {}, live = [], turn = 0;
