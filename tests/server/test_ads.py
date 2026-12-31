@@ -38,7 +38,7 @@ try:
     ok('вопрос о кузове', Q(A)=='Какой кузов?'); tap(A,'Седан')
     ok('вопрос о марке: 12 ходовых марок кнопками и поле для другой', Q(A)=='Какая марка?' and A.locator('#poBrands .po-opt').count()==12 and A.is_visible('#poIn')); A.screenshot(path='shots/ad_brand.png'); tap(A,'Toyota')
     ms=A.locator('#poA .po-opt').all_inner_texts(); ok('модели выбранной марки', Q(A)=='Какая модель?' and ms[:4]==['Camry','Corolla','Land Cruiser','Land Cruiser Prado'] and 'Highlander' in ms, str(ms[:5])); A.screenshot(path='shots/ad_model.png'); tap(A,'Camry')
-    ok('год: список лет', Q(A)=='Какой год выпуска?' and A.locator('#poA .po-opt').first.inner_text()=='2026'); A.screenshot(path='shots/ad_year.png'); tap(A,'2018')
+    ok('год: список лет', Q(A)=='Какой год выпуска?' and A.locator('#poA .po-opt').first.inner_text()==str(time.localtime().tm_year)); A.screenshot(path='shots/ad_year.png'); tap(A,'2018')
     ok('цвет с образцами', Q(A)=='Какой цвет?' and A.locator('#poA .po-opt.col i').count()==16); A.screenshot(path='shots/ad_color.png'); tap(A,'Белый')
     ok('пробег: число и км или мили', Q(A)=='Какой пробег?' and A.locator('#poA .po-opt').all_inner_texts()==['км','миль'] and A.is_visible('#poSend')); A.fill('#poIn','120000abc'); ok('в пробеге только цифры', A.input_value('#poIn')=='120000'); tap(A,'миль'); A.evaluate("(function(){var b=document.getElementById('poIllus'); if(b&&document.getElementById('poSend').disabled){b.click();}})()"); A.wait_for_timeout(450); A.click('#poSend'); A.wait_for_timeout(200)
     tap(A,'Автомат'); ok('можно пропустить вопрос', Q(A)=='На чём ездит?' and A.is_visible('#poSkip')); A.click('#poSkip'); A.wait_for_timeout(200); tap(A,'Отличное')
