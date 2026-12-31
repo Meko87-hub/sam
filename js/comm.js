@@ -133,7 +133,7 @@
   function pages(n) { var m = n % 100, k = n % 10; return n + ' ' + (m > 10 && m < 20 ? 'страниц' : (k === 1 ? 'страница' : (k > 1 && k < 5 ? 'страницы' : 'страниц'))); }
   /* Два входа в один каталог. «Объявления» — здесь подают и добавляют своё дело. «Поиск» — только ищут и смотрят: кнопок подачи нет нигде. */
   var seek = false;
-  function head(title, sub, back) { $('cmPost').hidden = lvl !== 0 || seek; $('cmTop').classList.toggle('plus', !seek); $('cmTitle').textContent = title; $('cmSub').textContent = sub || ''; $('cmSub').hidden = !sub; $('cmBack').hidden = !back; $('cmTop').hidden = lvl !== 0; $('cmFinder').hidden = lvl !== 0 || !finding; var job = lvl === 1 && !!grp && grp.id === 'jobs'; document.querySelector('#comm .cm-head').hidden = lvl === 0 || job; $('cmJobTop').hidden = !job; $('cmJobQBox').hidden = !job || !jobFind; $('cmJobNew').hidden = seek; $('cmJobTop').classList.toggle('plus', !seek);   /* в «Поиске» заголовка нет: сверху сразу кнопки */
+  function head(title, sub, back) { $('cmPost').hidden = lvl !== 0 || seek; $('cmTop').classList.toggle('plus', !seek); $('cmTitle').textContent = title; $('cmSub').textContent = sub || ''; $('cmSub').hidden = !sub; $('cmBack').hidden = !back; $('cmTop').hidden = lvl !== 0; $('cmFinder').hidden = lvl !== 0 || !finding; var job = lvl === 1 && !!grp && grp.id === 'jobs'; document.querySelector('#comm .cm-head').hidden = lvl === 0 || (job && !jobSph); $('cmJobTop').hidden = !job || !!jobSph; $('cmJobQBox').hidden = !job || !jobFind; $('cmJobNew').hidden = seek; $('cmJobTop').classList.toggle('plus', !seek);   /* в «Поиске» заголовка нет: сверху сразу кнопки */
     $('cmBody').scrollTop = 0; }
   /* Картинки разделов: у раздела несколько вариантов, примерно раз в две секунды одна из видимых плиток плавно меняет свою. */
   var PICS = { food: 13, grocery: 17, malls: 10, clothes: 15, beauty: 9, health: 8, home: 7, tech: 8, build: 8, masters: 8, auto: 8, realty: 8, gifts: 8, services: 8, sport: 8, fun: 8, kids: 8, jobs: 8, travel: 9, biz: 8, pets: 8, neighbors: 8 }, picAt = {}, live = [], turn = 0;
@@ -332,7 +332,7 @@
     if (!finding) { $('cmFind').value = ''; picks = {}; treeOpen = false; openG = {}; openC = {}; }
     treeDraw(); draw(); if (finding) { window.setTimeout(function () { try { $('cmFind').focus(); } catch (e) { /* поле ещё не на экране */ } }, 60); }
   }
-  var jobTab = 'vac', jobFind = false;
+  var jobTab = 'vac', jobFind = false, jobSph = '';
   function jobCard(p) {
     var fact = function (k) { var f = (p.facts || []).filter(function (x) { return x && x[0] === k && x[1]; })[0]; return f ? String(f[1]) : ''; };
     var cv = String(p.sub).indexOf('Ищу работу') === 0, profs = (fact('Профессии') || fact('Должность')).split(', ').filter(Boolean);
@@ -345,21 +345,33 @@
     b.addEventListener('click', function () { var d = (ads.jobs && ads.jobs.data) || {}; window.APP_FEED.view(p, { people: d.people, mine: d.mine, shops: shops }); });
     return b;
   }
+  /* «Работа»: сверху «Вакансии» и «Резюме», под ними плитки сфер — по ним проще и подать, и найти; ниже все объявления вкладки.
+     Плитка открывает одну сферу: её объявления и плюс, который сразу предлагает профессии этой сферы. */
   function jobsDraw(list) {
-    head('', '', false); loadAds('jobs');
+    var jc = grp.s.filter(function (c) { return c.n === (jobTab === 'cv' ? 'Ищу работу' : 'Ищу сотрудников'); })[0], ju = jobSph ? jc.u.filter(function (u) { return u.n === jobSph; })[0] : null;
+    if (jobSph && !ju) { jobSph = ''; }
+    head(jobSph, jobSph ? (jobTab === 'cv' ? 'Резюме' : 'Вакансии') : '', !!jobSph); loadAds('jobs');
     Array.prototype.forEach.call($('cmJobTabs').children, function (b) { var on = b.getAttribute('data-job') === jobTab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
     $('cmJobFind').classList.toggle('on', jobFind); $('cmJobFind').setAttribute('aria-expanded', jobFind ? 'true' : 'false');
-    var pre = jobTab === 'cv' ? 'Ищу работу › ' : 'Ищу сотрудников › ', all = ((ads.jobs || {}).list || []).filter(function (p) { return String(p.sub).indexOf(pre) === 0; });
-    var q = jobFind ? $('cmJobQ').value.trim().toLowerCase().replace(/ё/g, 'е') : '', J = window.APP_JOBS, names = q.length > 1 && J ? J.find(q, 12).map(function (n) { return n.toLowerCase().replace(/ё/g, 'е'); }) : [];
+    var pre = jc.n + ' › ', all = ((ads.jobs || {}).list || []).filter(function (p) { return jobSph ? p.sub === pre + jobSph : String(p.sub).indexOf(pre) === 0; });
+    var q = jobFind && !jobSph ? $('cmJobQ').value.trim().toLowerCase().replace(/ё/g, 'е') : '', J = window.APP_JOBS, names = q.length > 1 && J ? J.find(q, 12).map(function (n) { return n.toLowerCase().replace(/ё/g, 'е'); }) : [];
     var rows = q.length > 1 ? all.filter(function (p) { var t = ((p.title || '') + ' ' + (p.facts || []).map(function (x) { return x && x[1]; }).join(' ')).toLowerCase().replace(/ё/g, 'е'); return t.indexOf(q) >= 0 || names.some(function (n) { return t.indexOf(n) >= 0; }); }) : all;
-    list.className = 'cm-jobs';
-    if (!rows.length) {
-      var e = el('div', 'cm-empty');
-      if (all.length) { e.appendChild(el('strong', '', 'Ничего не нашлось')); e.appendChild(el('p', '', 'Попробуйте другую профессию или первые буквы покороче.')); }
-      else { e.appendChild(el('strong', '', jobTab === 'cv' ? 'Резюме пока нет' : 'Вакансий пока нет')); e.appendChild(el('p', '', seek ? 'Загляните позже: новые объявления появляются каждый день.' : (jobTab === 'cv' ? 'Ищете работу? Нажмите плюс и заполните анкету: это две минуты, отвечать касанием.' : 'Ищете сотрудника? Нажмите плюс и опишите, кто вам нужен.'))); }
-      list.appendChild(e); return;
+    list.className = 'cm-rows';
+    if (jobSph && ONLINE && !seek) { var top = el('div', 'cm-acts'); top.appendChild(btn(jobTab === 'cv' ? 'Подать резюме' : 'Подать вакансию', function () { window.APP_ADS.open({ topic: 'jobs', comm: jc.n, sub: jobSph }); }, true)); list.appendChild(top); }
+    if (!jobSph && q.length < 2) {
+      var grid = el('div', 'cm-grid cm-subs');
+      jc.u.forEach(function (u, i) { grid.appendChild(miniTile(u.n, note(0, adsOn(jc, u), ''), grp, subSrc(jc, i + 1), i, function () { jobSph = u.n; draw(); $('cmBody').scrollTop = 0; })); });
+      list.appendChild(grid);
+      if (rows.length) { list.appendChild(el('h3', 'cm-sec', jobTab === 'cv' ? 'Все резюме' : 'Все вакансии')); }
     }
-    rows.forEach(function (p) { list.appendChild(jobCard(p)); });
+    var box = el('div', 'cm-jobs'); rows.forEach(function (p) { box.appendChild(jobCard(p)); }); if (rows.length) { list.appendChild(box); }
+    if (!rows.length && (jobSph || q.length > 1 || !all.length)) {
+      var e = el('div', 'cm-empty');
+      if (q.length > 1) { e.appendChild(el('strong', '', 'Ничего не нашлось')); e.appendChild(el('p', '', 'Попробуйте другую профессию или первые буквы покороче.')); }
+      else if (jobSph) { e.appendChild(el('strong', '', 'Здесь пока пусто')); e.appendChild(el('p', '', seek ? 'В сфере «' + jobSph + '» пока нет объявлений. Загляните позже или посмотрите соседние сферы.' : 'Станьте первым в сфере «' + jobSph + '»: первое объявление видят все, кто сюда заходит.')); }
+      else { e.appendChild(el('strong', '', jobTab === 'cv' ? 'Резюме пока нет' : 'Вакансий пока нет')); e.appendChild(el('p', '', seek ? 'Загляните позже: новые объявления появляются каждый день.' : (jobTab === 'cv' ? 'Ищете работу? Нажмите плюс и заполните анкету: это две минуты, отвечать касанием.' : 'Ищете сотрудника? Нажмите плюс и опишите, кто вам нужен.'))); }
+      list.appendChild(e);
+    }
   }
   function draw() {
     var list = $('cmList'), chips = $('cmChips'); list.textContent = ''; list.className = ''; chips.hidden = true; chips.textContent = '';
@@ -375,7 +387,7 @@
       return;
     }
     /* «Работа» — один экран: «Вакансии» и «Резюме»; полки по сферам человек не листает */
-    if (grp && grp.id === 'jobs' && lvl > 0) { if (lvl === 2 && com) { jobTab = com.n === 'Ищу работу' ? 'cv' : 'vac'; } lvl = 1; com = sb = null; via = false; jobsDraw(list); return; }
+    if (grp && grp.id === 'jobs' && lvl > 0) { if (lvl === 2 && com) { jobTab = com.n === 'Ищу работу' ? 'cv' : 'vac'; jobSph = sb ? sb.n : ''; } lvl = 1; com = sb = null; via = false; jobsDraw(list); return; }
     if (lvl === 1) {
       head(grp.n, 'Выберите сообщество', true); list.className = 'cm-grid';
       /* еда: подбор заведения по числу гостей, событию и удобствам */
@@ -489,7 +501,7 @@
     if (!ONLINE || Date.now() - at < 60000) { return; }
     at = Date.now(); SRV.shops().then(function (l) { shops = l; if (!$('comm').hidden) { draw(); } }).catch(function () { at = 0; });
   }
-  function back() { if (lvl === 2 && sb) { sb = null; fromTiles = false; draw(); return true; } if (lvl === 2) { fromTiles = false; lvl = via ? 0 : 1; via = false; sb = null; draw(); return true; } if (lvl === 1 && grp && grp.id === 'jobs' && jobFind) { jobFind = false; $('cmJobQ').value = ''; draw(); return true; } if (lvl === 1) { lvl = 0; draw(); return true; } if (finding) { setFind(false); return true; } return false; }
+  function back() { if (lvl === 2 && sb) { sb = null; fromTiles = false; draw(); return true; } if (lvl === 2) { fromTiles = false; lvl = via ? 0 : 1; via = false; sb = null; draw(); return true; } if (lvl === 1 && grp && grp.id === 'jobs' && jobSph) { jobSph = ''; draw(); return true; } if (lvl === 1 && grp && grp.id === 'jobs' && jobFind) { jobFind = false; $('cmJobQ').value = ''; draw(); return true; } if (lvl === 1) { lvl = 0; jobSph = ''; jobFind = false; draw(); return true; } if (finding) { setFind(false); return true; } return false; }
   $('cmBack').addEventListener('click', back);
   $('cmFind').addEventListener('input', draw);
   Array.prototype.forEach.call($('cmTabs').children, function (b) { b.addEventListener('click', function () { tab = b.getAttribute('data-tab'); picked = true; if (finding) { setFind(false); } else { draw(); } }); });
@@ -500,7 +512,7 @@
   $('cmJobNew').addEventListener('click', function () { window.APP_ADS.open({ topic: 'jobs', comm: jobTab === 'cv' ? 'Ищу работу' : 'Ищу сотрудников' }); });
   $('cmTopicsBtn').addEventListener('click', function () { treeOpen = !treeOpen; treeDraw(); });
   window.APP_COMM = {
-    open: function (o) { seek = !!(o && o.find); lvl = 0; grp = com = sb = null; via = false; $('cmFind').value = ''; away = false; finding = false; picks = {}; treeOpen = false; $('cmSearch').classList.remove('on'); treeDraw(); draw(); $('comm').hidden = false; refresh(); loadAll(); },
+    open: function (o) { seek = !!(o && o.find); lvl = 0; grp = com = sb = null; via = false; $('cmFind').value = ''; away = false; jobSph = ''; jobFind = false; finding = false; picks = {}; treeOpen = false; $('cmSearch').classList.remove('on'); treeDraw(); draw(); $('comm').hidden = false; refresh(); loadAll(); },
     back: back, find: function (on) { if (!!on !== finding) { setFind(on); } },
     /* страница дела, открытая с полки, при закрытии возвращает на ту же полку */
     claim: function () { if (!away) { return false; } away = false; at = 0; $('comm').hidden = false; refresh(); draw(); return true; },
