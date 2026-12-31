@@ -46,8 +46,41 @@
   function exact(text) { var q = norm(text), hit = BYN[q]; if (hit) { return hit.n; } for (var i = 0; i < LIST.length; i += 1) { if (LIST[i].k.indexOf(q) >= 0) { return LIST[i].n; } } return ''; }
   /* Своя профессия, которой нет в словаре: только буквы, пробел и дефис — номера и ссылки сюда не попадают. */
   function own(text) { if (/https?:|www\.|\.[a-z]{2,}|@|\d{5,}/i.test(String(text || ''))) { return ''; } var v = String(text || '').replace(/[^A-Za-zА-Яа-яЁёÄäÖöÜüÇçŞşŇňÝýŽž \-]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40); return v.length < 3 ? '' : v.charAt(0).toUpperCase() + v.slice(1); }
+  /* ---------- Подбор: резюме и вакансия отвечают на одни вопросы, поэтому ответы можно честно сравнить ----------
+     В счёт идут только те пункты, на которые ответили обе стороны. Ничего не додумываем: нет ответа — пункт не считается. */
+  var EXP_R = { 'Без опыта': 0, 'До 1 года': 0, '1–3 года': 1, '3–5 лет': 3, '5–10 лет': 5, 'Больше 10 лет': 10, 'Больше 5 лет': 5 }, EXP_V = { 'Можно без опыта': 0, 'От 1 года': 1, 'От 3 лет': 3, 'От 5 лет': 5, 'От 10 лет': 10 };
+  var EDU = ['Среднее', 'Среднее специальное', 'Неоконченное высшее', 'Высшее', 'Учёная степень'], PC = ['Не владею', 'Телефон и мессенджеры', 'Офисные программы', 'Профессиональные программы'], AI = ['Не пользуюсь', 'Для текстов и поиска', 'Каждый день в работе', 'Настраиваю и автоматизирую'], LV = ['Понимаю', 'Говорю', 'Свободно'];
+  function fact(p, k) { var f = (p.facts || []).filter(function (x) { return x && x[0] === k && x[1]; })[0]; return f ? String(f[1]) : ''; }
+  function list(v) { return String(v || '').split(', ').filter(Boolean); }
+  function eq(a, b) { return !!a && !!b && norm(a) === norm(b); }
+  function langs(v) { var o = {}; list(v).forEach(function (x) { var i = x.indexOf(': '); if (i > 0) { o[x.slice(0, i)] = LV.indexOf(x.slice(i + 2)); } }); return o; }
+  function days(v) { var m = String(v || '').split('–').map(Number).filter(function (n) { return n > 0; }); return m.length ? [m[0], m[m.length - 1]] : null; }
+  function pay(p) { if (typeof p.price !== 'number') { return null; } var r = fact(p, '_rng'), to = +fact(p, '_to'); return { cur: p.cur || '', lo: r === 'to' ? 0 : p.price, hi: r === 'both' && to ? to : (r === 'from' ? Infinity : p.price) }; }
+  /* cv — резюме, vac — вакансия, pc и pv — их места { country, region, city }. Ответ: сколько совпало, из скольких, что не совпало. */
+  function match(cv, vac, pc, pv) {
+    var yes = [], no = [], put = function (name, ok) { (ok ? yes : no).push(name); };
+    var profs = list(fact(cv, 'Профессии')).map(norm), need = norm(fact(vac, 'Должность')), prof = !!need && profs.indexOf(need) >= 0;
+    if (need && profs.length) { put('профессия', prof); }
+    var mc = list(fact(cv, 'Переезд')), mv = list(fact(vac, 'Переезд'));
+    if (pc && pv && pc.city && pv.city) {
+      var sameCity = eq(pc.city, pv.city) && (!pc.country || !pv.country || eq(pc.country, pv.country)), sameCountry = eq(pc.country, pv.country), remote = mc.indexOf('Удалённо') >= 0 && mv.indexOf('Удалённо') >= 0;
+      if (sameCity) { put('место', true); }
+      else if (mc.length && mv.length) { put('место', remote || (sameCountry ? (mc.indexOf('В другом городе страны') >= 0 && mv.indexOf('Из другого города страны') >= 0) : (mc.indexOf('В другой стране') >= 0 && mv.indexOf('Из другой страны') >= 0))); }
+      else { put('место', false); }
+    }
+    var er = fact(cv, 'Опыт'), ev = fact(vac, 'Опыт'); if (er in EXP_R && ev in EXP_V) { put('опыт', EXP_R[er] >= EXP_V[ev]); }
+    var dr = EDU.indexOf(fact(cv, 'Образование')), dv = fact(vac, 'Образование'); if (dr >= 0 && dv) { put('образование', dv === 'Не важно' || dr >= EDU.indexOf(dv)); }
+    var lr = langs(fact(cv, 'Языки')), lvv = langs(fact(vac, 'Языки')), lk = Object.keys(lvv); if (lk.length && Object.keys(lr).length) { put('языки', lk.every(function (n) { return n in lr && lr[n] >= lvv[n]; })); }
+    var cr = PC.indexOf(fact(cv, 'Компьютер')), cvv = PC.indexOf(fact(vac, 'Компьютер')); if (cr >= 0 && cvv >= 0) { put('компьютер', cr >= cvv); }
+    var ar = AI.indexOf(fact(cv, 'ИИ')), av = AI.indexOf(fact(vac, 'ИИ')); if (ar >= 0 && av >= 0) { put('ИИ', ar >= av); }
+    var sr = list(fact(cv, 'Навыки')), sv = list(fact(vac, 'Навыки')); if (sr.length && sv.length) { put('навыки', sv.every(function (n) { return sr.indexOf(n) >= 0; })); }
+    var gr = list(fact(cv, 'График')), gv = list(fact(vac, 'График')); if (gr.length && gv.length) { put('график', gv.some(function (n) { return gr.indexOf(n) >= 0; })); }
+    var d1 = days(fact(cv, 'Дней в неделю')), d2 = days(fact(vac, 'Дней в неделю')); if (d1 && d2) { put('дни в неделю', d1[0] <= d2[1] && d2[0] <= d1[1]); }
+    var p1 = pay(cv), p2 = pay(vac); if (p1 && p2 && p1.cur && p1.cur === p2.cur) { put('зарплата', p2.hi >= p1.lo); }
+    return { n: yes.length, of: yes.length + no.length, no: no, prof: prof, fit: prof && no.length === 0 && yes.length > 1 };
+  }
   window.APP_JOBS = {
-    find: find, exact: exact, own: own,
+    find: find, exact: exact, own: own, match: match,
     sphere: function (name) { var it = BYN[norm(name)]; return it ? it.s : ''; },
     of: function (sphere, max) { return LIST.filter(function (it) { return it.s === sphere; }).slice(0, max || 8).map(function (it) { return it.n; }); },
     all: function () { return LIST.map(function (it) { return { n: it.n, s: it.s }; }); }, spheres: function () { return RAW.map(function (r) { return r.slice(0, r.indexOf(': ')); }); }

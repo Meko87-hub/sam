@@ -332,7 +332,7 @@
     if (!finding) { $('cmFind').value = ''; picks = {}; treeOpen = false; openG = {}; openC = {}; }
     treeDraw(); draw(); if (finding) { window.setTimeout(function () { try { $('cmFind').focus(); } catch (e) { /* поле ещё не на экране */ } }, 60); }
   }
-  var jobTab = 'vac', jobFind = false, jobSph = '', jobScope = 'city';
+  var jobTab = 'vac', jobFind = false, jobSph = '', jobScope = 'city', jobFit = false, jobSch = '', jobPay = false;
   try { jobScope = window.localStorage.getItem('jobs.scope') || 'city'; } catch (e0) { jobScope = 'city'; }
   /* Охват поиска работы. Место человека — то, что он указал в своём объявлении, иначе город его страницы. По сети (IP) место не определяется. */
   var SCOPES = [['city', 'Мой город'], ['region', 'Междугородный'], ['country', 'Межрегиональный'], ['world', 'Международный']];
@@ -365,11 +365,13 @@
     else { put('Все страны'); }
     put(' · найдено: ' + n); box.appendChild(note); list.appendChild(box);
   }
-  function jobCard(p) {
+  function jobCard(p, m) {
     var fact = function (k) { var f = (p.facts || []).filter(function (x) { return x && x[0] === k && x[1]; })[0]; return f ? String(f[1]) : ''; };
     var cv = String(p.sub).indexOf('Ищу работу') === 0, profs = (fact('Профессии') || fact('Должность')).split(', ').filter(Boolean);
     var b = el('button', 'cm-job'); b.type = 'button';
     var h = el('span', 'cm-job-h'); h.appendChild(el('strong', '', profs.length ? profs[0] : (p.title || 'Объявление'))); var pr = window.APP_FEED.price(p); h.appendChild(el('em', pr ? '' : 'none', pr || 'Зарплата по договорённости')); b.appendChild(h);
+    /* подбор по своей анкете: честный счёт и то, что не совпало */
+    if (m && m.of > 0) { var mb = el('span', 'cm-job-m' + (m.fit ? ' fit' : (m.prof ? '' : ' off'))); mb.appendChild(el('b', '', (m.fit ? 'Подходит · ' : '') + 'совпало ' + m.n + ' из ' + m.of)); if (m.no.length) { mb.appendChild(el('i', '', 'Не совпало: ' + m.no.join(', '))); } b.appendChild(mb); }
     if (profs.length > 1) { var more = el('span', 'cm-job-p'); profs.slice(1, 4).forEach(function (n) { more.appendChild(el('i', '', n)); }); if (profs.length > 4) { more.appendChild(el('i', 'n', '+' + (profs.length - 4))); } b.appendChild(more); }
     var bits = [cv ? fact('Возраст') : '', fact('Опыт'), fact('Образование'), fact('График')].filter(Boolean).join(' · '); if (bits) { b.appendChild(el('span', 'cm-job-f', bits)); }
     var lg = fact('Языки'); if (lg) { b.appendChild(el('span', 'cm-job-f', lg.split(', ').map(function (x) { return x.split(': ')[0]; }).join(', '))); }
@@ -391,17 +393,40 @@
     var rows = q.length > 1 ? all.filter(function (p) { var t = ((p.title || '') + ' ' + (p.facts || []).map(function (x) { return x && x[1]; }).join(' ')).toLowerCase().replace(/ё/g, 'е'); return t.indexOf(q) >= 0 || names.some(function (n) { return t.indexOf(n) >= 0; }); }) : all;
     list.className = 'cm-rows';
     if (jobSph && ONLINE && !seek) { var top = el('div', 'cm-acts'); top.appendChild(btn(jobTab === 'cv' ? 'Подать резюме' : 'Подать вакансию', function () { window.APP_ADS.open({ topic: 'jobs', comm: jc.n, sub: jobSph }); }, true)); list.appendChild(top); }
+    /* основа подбора: своя последняя анкета с другой стороны — резюме для вакансий, вакансия для резюме */
+    var J2 = window.APP_JOBS, mineIds = ((ads.jobs || {}).data || {}).mine || [], other = jobTab === 'cv' ? 'Ищу сотрудников › ' : 'Ищу работу › ';
+    var base = J2 && J2.match ? ((ads.jobs || {}).list || []).filter(function (p) { return mineIds.indexOf(p.id) >= 0 && String(p.sub).indexOf(other) === 0; })[0] : null, score = {};
+    if (base) { rows.forEach(function (p) { score[p.id] = jobTab === 'cv' ? J2.match(p, base, adPlace(p), adPlace(base)) : J2.match(base, p, adPlace(base), adPlace(p)); }); }
+    var factOf = function (p, k) { var f = (p.facts || []).filter(function (x) { return x && x[0] === k && x[1]; })[0]; return f ? String(f[1]) : ''; };
+    if (!base) { jobFit = false; }
+    rows = rows.filter(function (p) { return (!jobFit || (score[p.id] && score[p.id].fit)) && (!jobSch || factOf(p, 'График').split(', ').indexOf(jobSch) >= 0) && (!jobPay || typeof p.price === 'number'); });
+    if (base) { rows = rows.map(function (p, i) { return [p, i]; }).sort(function (a, b) { var x = score[a[0].id], y = score[b[0].id]; return ((y.fit ? 1 : 0) - (x.fit ? 1 : 0)) || ((y.prof ? 1 : 0) - (x.prof ? 1 : 0)) || (y.n - x.n) || (a[1] - b[1]); }).map(function (x) { return x[0]; }); }
     scopeBar(list, home, rows.length);
-    if (!jobSph && q.length < 2) {
+    if (jobFind) {
+      var fb = el('div', 'cm-brands'), tog = function (label, on, fn, id) { var c = el('button', 'cm-brand' + (on ? ' on' : ''), label); c.type = 'button'; if (id) { c.id = id; } c.setAttribute('aria-pressed', on ? 'true' : 'false'); c.addEventListener('click', fn); fb.appendChild(c); }; fb.id = 'cmJobF';
+      if (base) { tog('Только подходящие', jobFit, function () { jobFit = !jobFit; draw(); }, 'cmJobFit'); }
+      tog('Зарплата указана', jobPay, function () { jobPay = !jobPay; draw(); }, 'cmJobPay');
+      ['Полный день', 'Неполный день', 'Сменный', 'Вахта', 'Разовая работа'].forEach(function (g) { tog(g, jobSch === g, function () { jobSch = jobSch === g ? '' : g; draw(); }); });
+      list.appendChild(fb);
+    }
+    var tip = el('p', 'cm-job-tip'); tip.id = 'cmJobTip';
+    if (base) { var bn = factOf(base, 'Профессии') || factOf(base, 'Должность'); tip.textContent = (jobTab === 'cv' ? 'Подбор по вашей вакансии: ' : 'Подбор по вашему резюме: ') + bn.split(', ').slice(0, 2).join(', ') + '. Подходящие — сверху.'; list.appendChild(tip); }
+    else if (ONLINE && !seek && all.length) { tip.textContent = jobTab === 'cv' ? 'Подайте вакансию — и приложение покажет, какие резюме вам подходят.' : 'Заполните резюме — и приложение покажет, какие вакансии вам подходят.'; list.appendChild(tip); }
+    var filt = jobFit || jobSch || jobPay;
+    if (!jobSph && q.length < 2 && !filt) {
+      /* подходящие — над плитками, чтобы за ними не листать вниз */
+      var best = base ? rows.filter(function (p) { return score[p.id] && score[p.id].fit; }).slice(0, 3) : [];
+      if (best.length) { var bh = el('h3', 'cm-sec', 'Подходят вам'); bh.id = 'cmJobBest'; list.appendChild(bh); var bb = el('div', 'cm-jobs best'); best.forEach(function (p) { bb.appendChild(jobCard(p, score[p.id])); }); list.appendChild(bb); }
       var grid = el('div', 'cm-grid cm-subs'), inSph = function (u) { return all.filter(function (p) { return p.sub === pre + u.n; }).length; };
       jc.u.forEach(function (u, i) { grid.appendChild(miniTile(u.n, note(0, inSph(u), ''), grp, subSrc(jc, i + 1), i, function () { jobSph = u.n; draw(); $('cmBody').scrollTop = 0; })); });
       list.appendChild(grid);
       if (rows.length) { list.appendChild(el('h3', 'cm-sec', jobTab === 'cv' ? 'Все резюме' : 'Все вакансии')); }
     }
-    var box = el('div', 'cm-jobs'); rows.forEach(function (p) { box.appendChild(jobCard(p)); }); if (rows.length) { list.appendChild(box); }
-    if (!rows.length && (jobSph || q.length > 1 || !all.length)) {
+    var box = el('div', 'cm-jobs'); rows.forEach(function (p) { box.appendChild(jobCard(p, score[p.id])); }); if (rows.length) { list.appendChild(box); }
+    if (!rows.length && (jobSph || q.length > 1 || filt || !all.length)) {
       var e = el('div', 'cm-empty');
       if (q.length > 1) { e.appendChild(el('strong', '', 'Ничего не нашлось')); e.appendChild(el('p', '', 'Попробуйте другую профессию или первые буквы покороче.')); }
+      else if (filt && all.length) { e.appendChild(el('strong', '', 'По этим условиям ничего нет')); e.appendChild(el('p', '', 'Снимите одно из условий или расширьте охват поиска.')); }
       else if (every.length && jobScope !== 'world') { e.appendChild(el('strong', '', 'В этом охвате пусто')); e.appendChild(el('p', '', 'Расширьте поиск: «Междугородный», «Межрегиональный» или «Международный». В других местах объявлений: ' + every.length + '.')); }
       else if (jobSph) { e.appendChild(el('strong', '', 'Здесь пока пусто')); e.appendChild(el('p', '', seek ? 'В сфере «' + jobSph + '» пока нет объявлений. Загляните позже или посмотрите соседние сферы.' : 'Станьте первым в сфере «' + jobSph + '»: первое объявление видят все, кто сюда заходит.')); }
       else { e.appendChild(el('strong', '', jobTab === 'cv' ? 'Резюме пока нет' : 'Вакансий пока нет')); e.appendChild(el('p', '', seek ? 'Загляните позже: новые объявления появляются каждый день.' : (jobTab === 'cv' ? 'Ищете работу? Нажмите плюс и заполните анкету: это две минуты, отвечать касанием.' : 'Ищете сотрудника? Нажмите плюс и опишите, кто вам нужен.'))); }
@@ -536,13 +561,13 @@
     if (!ONLINE || Date.now() - at < 60000) { return; }
     at = Date.now(); SRV.shops().then(function (l) { shops = l; if (!$('comm').hidden) { draw(); } }).catch(function () { at = 0; });
   }
-  function back() { if (lvl === 2 && sb) { sb = null; fromTiles = false; draw(); return true; } if (lvl === 2) { fromTiles = false; lvl = via ? 0 : 1; via = false; sb = null; draw(); return true; } if (lvl === 1 && grp && grp.id === 'jobs' && jobSph) { jobSph = ''; draw(); return true; } if (lvl === 1 && grp && grp.id === 'jobs' && jobFind) { jobFind = false; $('cmJobQ').value = ''; draw(); return true; } if (lvl === 1) { lvl = 0; jobSph = ''; jobFind = false; draw(); return true; } if (finding) { setFind(false); return true; } return false; }
+  function back() { if (lvl === 2 && sb) { sb = null; fromTiles = false; draw(); return true; } if (lvl === 2) { fromTiles = false; lvl = via ? 0 : 1; via = false; sb = null; draw(); return true; } if (lvl === 1 && grp && grp.id === 'jobs' && jobSph) { jobSph = ''; draw(); return true; } if (lvl === 1 && grp && grp.id === 'jobs' && jobFind) { jobFind = false; jobFit = false; jobSch = ''; jobPay = false; $('cmJobQ').value = ''; draw(); return true; } if (lvl === 1) { lvl = 0; jobSph = ''; jobFind = false; draw(); return true; } if (finding) { setFind(false); return true; } return false; }
   $('cmBack').addEventListener('click', back);
   $('cmFind').addEventListener('input', draw);
   Array.prototype.forEach.call($('cmTabs').children, function (b) { b.addEventListener('click', function () { tab = b.getAttribute('data-tab'); picked = true; if (finding) { setFind(false); } else { draw(); } }); });
   $('cmSearch').addEventListener('click', function () { setFind(!finding); });
   Array.prototype.forEach.call($('cmJobTabs').children, function (b) { b.addEventListener('click', function () { jobTab = b.getAttribute('data-job'); draw(); $('cmBody').scrollTop = 0; }); });
-  $('cmJobFind').addEventListener('click', function () { jobFind = !jobFind; if (!jobFind) { $('cmJobQ').value = ''; } draw(); if (jobFind) { window.setTimeout(function () { try { $('cmJobQ').focus(); } catch (e) { /* поле ещё не на экране */ } }, 60); } });
+  $('cmJobFind').addEventListener('click', function () { jobFind = !jobFind; if (!jobFind) { $('cmJobQ').value = ''; jobFit = false; jobSch = ''; jobPay = false; } draw(); if (jobFind) { window.setTimeout(function () { try { $('cmJobQ').focus(); } catch (e) { /* поле ещё не на экране */ } }, 60); } });
   $('cmJobQ').addEventListener('input', function () { var l = $('cmList'); l.textContent = ''; jobsDraw(l); });
   $('cmJobNew').addEventListener('click', function () { window.APP_ADS.open({ topic: 'jobs', comm: jobTab === 'cv' ? 'Ищу работу' : 'Ищу сотрудников' }); });
   $('cmTopicsBtn').addEventListener('click', function () { treeOpen = !treeOpen; treeDraw(); });

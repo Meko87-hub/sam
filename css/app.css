@@ -4074,3 +4074,9 @@ html, body { touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; text-siz
 .cm-scope-b.on { border-color: rgba(125,211,252,0.8); background: linear-gradient(135deg, rgba(56,189,248,0.26), rgba(99,102,241,0.26)); color: #fff; }
 .cm-scope-n { margin: 0; font-size: 12.5px; color: #94A3B8; } .cm-scope-n b { color: #E2E8F0; font-weight: 600; }
 @media (min-width: 560px) { .cm-scope-r { grid-template-columns: repeat(4, 1fr); } }
+/* ---------- Работа: подбор ---------- */
+.cm-job-m { display: flex; flex-direction: column; gap: 2px; align-self: flex-start; padding: 6px 12px; border-radius: 12px; border: 1px solid rgba(148,163,184,0.35); background: rgba(15,23,42,0.5); }
+.cm-job-m b { font-size: 13.5px; font-weight: 700; color: #E2E8F0; } .cm-job-m i { font-style: normal; font-size: 12.5px; color: #CBD5E1; }
+.cm-job-m.fit { border-color: rgba(74,222,128,0.6); background: rgba(34,197,94,0.12); } .cm-job-m.fit b { color: #BBF7D0; }
+.cm-job-m.off b { color: #94A3B8; }
+.cm-job-tip { margin: 0; font-size: 13px; color: #BAE6FD; }

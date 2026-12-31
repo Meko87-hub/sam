@@ -119,6 +119,25 @@ try:
     A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(300); ok('назад — в каталог', A.locator('.cm-tile').count()==22 and A.is_hidden('#cmJobTop'))
     A.evaluate("window.APP_FEED.go('find')"); A.wait_for_timeout(400); A.click('#cmTabs button[data-tab=cat]'); A.wait_for_timeout(200); A.click('.cm-tile >> text="Работа"'); A.wait_for_timeout(500); ok('в «Поиске» плюса нет', A.is_visible('#cmJobFind') and A.is_hidden('#cmJobNew'))
     A.set_viewport_size({'width':360,'height':740}); A.wait_for_timeout(200); ok('360px: вбок не ползёт', side(A)<=0)
+    # ---- подбор ----
+    A.set_viewport_size({'width':390,'height':844}); d=D(A); me=[q for q in d['posts'] if q['topic']=='jobs'][0]['person']
+    vac=lambda i,prof,city,reg,facts,price: {'id':'vm-%d'%i,'created_at':'2026-12-3%dT05:00:00.000Z'%i,'author':me+'x','person':me,'shop':None,'topic':'jobs','sub':'Ищу сотрудников › Офис и бухгалтерия','title':prof,'facts':[['Должность',prof]]+facts+[['_unit','в месяц'],['_rng','from'],['_country','Туркменистан'],['_region',reg]],'price':price,'cur':'TMT','body':'','photo':'0'*32+'_600x800.jpg','city':city,'hidden':False}
+    d['posts']+= [vac(0,'Бухгалтер','Мары','Марыйский велаят',[['Опыт','От 3 лет'],['Образование','Высшее'],['Языки','Русский: Говорю'],['Компьютер','Офисные программы'],['График','Полный день'],['Дней в неделю','5']],3500),
+                  vac(1,'Бухгалтер','Ашхабад','город Ашхабад',[['Опыт','От 5 лет'],['Языки','Английский: Свободно'],['График','Вахта'],['Переезд','Из нашего города']],9000)]
+    setdb(A,d); A.evaluate("localStorage.setItem('jobs.scope','world')"); A.reload(); A.wait_for_timeout(1500); A.evaluate("window.APP_COMM.open()"); A.wait_for_timeout(400); A.click('#cmTabs button[data-tab=cat]'); A.wait_for_timeout(200); A.click('.cm-tile >> text="Работа"'); A.wait_for_timeout(1400)
+    ok('подходящая вакансия — над плитками, в блоке «Подходят вам»', A.locator('.cm-jobs.best .cm-job').count()==1 and A.locator('#cmJobBest').bounding_box()['y'] < A.locator('.cm-subs').bounding_box()['y'])
+    cards=A.locator('.cm-jobs:not(.best) .cm-job').all_inner_texts()
+    ok('вакансии: подбор по своему резюме, строка-пояснение', 'Подбор по вашему резюме' in A.inner_text('#cmJobTip') and len(cards)==3, A.inner_text('#cmList')[-300:])
+    ok('подходящая вакансия первой: «Подходит · совпало 9 из 9»', cards[0].startswith('Бухгалтер') and 'Подходит · совпало 9 из 9' in cards[0], cards[0])
+    ok('вторая: честный счёт и что не совпало', 'совпало 2 из 6' in cards[1] and 'Не совпало: место, опыт, языки, график' in cards[1], cards[1])
+    ok('чужая профессия — последней, сказано «профессия»', cards[2].startswith('Швея') and 'профессия' in cards[2], cards[2]); A.screenshot(path='wip/job15.png')
+    A.click('#cmJobFind'); A.wait_for_timeout(300); ok('в лупе условия: подходящие, зарплата, график', A.is_visible('#cmJobFit') and A.is_visible('#cmJobPay') and 'Вахта' in A.inner_text('#cmJobF'))
+    A.click('#cmJobFit'); A.wait_for_timeout(250); ok('«Только подходящие» оставляет одну, плитки прячутся', A.locator('.cm-job').count()==1 and A.locator('.cm-subs').count()==0); A.screenshot(path='wip/job16.png')
+    A.click('#cmJobFit'); A.click('#cmJobF .cm-brand >> text="Вахта"'); A.wait_for_timeout(250); ok('график «Вахта» — одна вакансия', A.locator('.cm-job').count()==1 and 'совпало 2 из 6' in A.inner_text('.cm-job'))
+    A.click('#cmJobF .cm-brand >> text="Сменный"'); A.wait_for_timeout(250); ok('нет таких — понятная строка', A.locator('.cm-job').count()==0 and 'По этим условиям ничего нет' in A.inner_text('#cmList'))
+    A.click('#cmJobFind'); A.wait_for_timeout(250); ok('крестик снимает условия', A.locator('.cm-jobs:not(.best) .cm-job').count()==3 and A.locator('.cm-subs .cm-mini').count()==18)
+    A.click('#cmJobTabs button[data-job=cv]'); A.wait_for_timeout(300); t=A.inner_text('#cmList'); ok('резюме: подбор по своей вакансии', 'Подбор по вашей вакансии: Швея' in t and 'профессия' in A.inner_text('.cm-job'), A.inner_text('.cm-job'))
+    ok('подбор: вбок не ползёт', side(A)<=0)
     ok('ошибок страницы нет', not errs, str(errs))
 finally:
   srv.terminate()
