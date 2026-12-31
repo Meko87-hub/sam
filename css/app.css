@@ -4013,3 +4013,30 @@ html, body { touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; text-siz
 .fd-face-invite .fd-face-c { white-space: normal; line-height: 1.3; }
 .inv-pick { width: 100%; min-height: 52px; margin-top: 10px; border-radius: 16px; border: 1px solid rgba(125,211,252,0.5); background: linear-gradient(135deg, rgba(56,189,248,0.28), rgba(99,102,241,0.24)); color: #F0F9FF; font: inherit; font-size: 16px; font-weight: 700; }
 .inv-pick-note { margin: 6px 0 0; font-size: 12.5px; line-height: 1.4; color: #94A3B8; text-align: center; }
+
+/* ---------- Поиск и объявления: стеклянный верх и темы-«матрёшка» ---------- */
+.cm-top { display: grid; grid-template-columns: 50px 1fr; align-items: center; gap: 10px; flex: 0 0 auto; } .cm-top[hidden] { display: none; }
+.cm-top .rm-glass { width: 50px; height: 50px; border-radius: 18px; }
+.cm-top .rm-tabs { justify-content: stretch; gap: 10px; } .cm-top .rm-tabs button { flex: 1 1 0; min-height: 46px; padding: 0 12px; font-size: 15px; font-weight: 600; }
+.cm-finder { display: flex; flex-direction: column; gap: 10px; flex: 0 0 auto; } .cm-finder[hidden] { display: none; }
+.cm-picked { display: flex; flex-wrap: wrap; gap: 6px; } .cm-picked[hidden] { display: none; }
+.cm-pick { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 8px 0 12px; border-radius: 999px; border: 1px solid rgba(125,211,252,0.45); background: rgba(56,189,248,0.14); color: #E0F2FE; font: inherit; font-size: 13.5px; font-weight: 600; }
+.cm-pick i { font-style: normal; font-size: 17px; line-height: 1; color: #BAE6FD; } .cm-pick.clear { padding: 0 12px; border-style: dashed; border-color: rgba(148,163,184,0.5); background: none; color: #94A3B8; font-weight: 500; }
+.cm-pick-more { align-self: center; font-size: 13px; color: #94A3B8; }
+.cm-tree { display: flex; flex-direction: column; max-height: 46vh; overflow-y: auto; padding: 6px; border-radius: 16px; border: 1px solid rgba(148,163,184,0.2); background: rgba(8,13,34,0.85); } .cm-tree[hidden] { display: none; }
+.cm-tr { display: grid; grid-template-columns: 44px 1fr auto; align-items: center; min-height: 48px; border-radius: 12px; } .cm-tr.on, .cm-tr.part { background: rgba(56,189,248,0.1); }
+.cm-tr.c { margin-left: 22px; min-height: 46px; } .cm-tr.u { margin-left: 44px; min-height: 44px; grid-template-columns: 44px 1fr; }
+.cm-tr.c, .cm-tr.u { border-left: 1px solid rgba(125,211,252,0.22); border-radius: 0 12px 12px 0; }
+.cm-ck { width: 44px; height: 44px; display: grid; place-items: center; border: 0; background: none; padding: 0; }
+.cm-ck::before { content: ""; width: 24px; height: 24px; border-radius: 8px; border: 1.5px solid rgba(148,163,184,0.6); background: rgba(15,23,42,0.6); box-sizing: border-box; }
+.cm-ck.on::before, .cm-ck.part::before { border-color: #7DD3FC; background: linear-gradient(135deg, #38BDF8, #6366F1); }
+.cm-ck.on::after { content: ""; position: absolute; width: 11px; height: 6px; border-left: 2.4px solid #fff; border-bottom: 2.4px solid #fff; transform: rotate(-45deg) translate(1px, -1px); }
+.cm-ck.part::after { content: ""; position: absolute; width: 12px; height: 2.6px; border-radius: 2px; background: #fff; }
+.cm-ck { position: relative; }
+.cm-tr-n { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; min-width: 0; min-height: 44px; padding: 0 4px; border: 0; background: none; color: #E2E8F0; font: inherit; font-size: 15.5px; text-align: left; }
+.cm-tr.g .cm-tr-n { font-weight: 700; color: #F8FAFC; } .cm-tr.u .cm-tr-n { font-size: 14.5px; color: #CBD5E1; }
+.cm-tr-n em { font-style: normal; font-size: 12px; font-weight: 500; color: #7DD3FC; }
+.cm-tr-go { display: inline-flex; align-items: center; gap: 6px; min-width: 56px; min-height: 44px; padding: 0 10px; justify-content: flex-end; border: 0; background: none; color: #94A3B8; font: inherit; }
+.cm-tr-go i { font-style: normal; font-size: 13px; padding: 2px 8px; border-radius: 999px; background: rgba(148,163,184,0.16); } .cm-tr-go b { font-size: 20px; font-weight: 400; line-height: 1; transition: transform 0.2s; color: #7DD3FC; } .cm-tr-go.open b { transform: rotate(90deg); }
+.cm-found { display: flex; flex-direction: column; gap: 14px; } .cm-find-tip { text-align: center; }
+@media (min-width: 700px) { .cm-top, .cm-finder { width: min(100%, 640px); align-self: center; } }

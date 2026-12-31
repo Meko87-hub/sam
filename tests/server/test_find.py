@@ -49,9 +49,9 @@ try:
     say('нужен сантехник'); ok('мастер — по-прежнему запрос', pg.is_visible('#assistant') and 'Сантехник' in pg.inner_text('#log'))
     say('отмена'); pg.evaluate("document.getElementById('closeAssistant') ? document.getElementById('closeAssistant').click() : (document.getElementById('assistant').hidden=true)")
     # поиск в Объявлениях
-    pg.evaluate("APP_FEED.go('find')"); pg.wait_for_timeout(300); pg.fill('#cmFind','кеды'); pg.wait_for_timeout(300)
+    pg.evaluate("APP_FEED.go('find')"); pg.wait_for_timeout(300); pg.evaluate("window.APP_COMM.find(true)"); pg.fill('#cmFind','кеды'); pg.wait_for_timeout(300)
     ok('поиск «кеды» в Объявлениях', 'Спортивная одежда' in pg.inner_text('#cmList'), pg.inner_text('#cmList')[:80])
-    pg.fill('#cmFind','кастрюля'); pg.wait_for_timeout(300); ok('поиск «кастрюля»', 'Посуда и кухня' in pg.inner_text('#cmList'))
+    pg.evaluate("window.APP_COMM.find(true)"); pg.fill('#cmFind','кастрюля'); pg.wait_for_timeout(300); ok('поиск «кастрюля»', 'Посуда и кухня' in pg.inner_text('#cmList'))
     # продажа: сразу подача объявления с разобранной фразой
     pg.evaluate("APP_FEED.go('feed'); document.getElementById('meBtn').click()"); pg.wait_for_timeout(300); pg.click('#pfEdit'); pg.wait_for_timeout(200)
     pg.fill('#meName','Мерет'); pg.fill('#meCity','Ашхабад'); pg.fill('#meHandle','meret'); pg.wait_for_timeout(2300); pg.click('#meEditClose'); pg.evaluate('window.APP_NAV.back()'); pg.wait_for_timeout(300)

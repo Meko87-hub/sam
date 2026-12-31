@@ -18,7 +18,7 @@ try:
         pg.evaluate("d=>{localStorage.setItem('fake.db',JSON.stringify(d));localStorage.setItem('orb.told','true');localStorage.setItem('me.profile',JSON.stringify({handle:'meko_dad',name:'Меко',city:'Ашхабад',photo:'',tags:[],synced:''}))}",DB)
         pg.reload(); pg.wait_for_timeout(900); pg.click('#orbSphere',force=True); pg.wait_for_timeout(500); pg.click('.orb-pl[data-go=new]'); pg.wait_for_timeout(900); pg.click('#cmTabs button[data-tab=cat]'); pg.wait_for_timeout(200); return pg
     A=user()
-    ok('22 группы плитками', A.locator('.cm-tile').count()==22 and A.is_visible('#cmFind') and A.is_hidden('#cmBack'))
+    ok('22 группы плитками', A.locator('.cm-tile').count()==22 and A.is_visible('#cmSearch') and A.is_hidden('#cmFind') and A.is_hidden('#cmBack'))
     ok('в группе видно число страниц', '2 страницы' in A.inner_text('.cm-tile >> nth=0'), A.inner_text('.cm-tile >> nth=0'))
     ok('плитки в два столбца, вбок не ползёт', side(A)==0 and A.evaluate("Math.round(document.querySelector('.cm-tile').getBoundingClientRect().width)")>=150); A.screenshot(path='shots/c_groups.png')
     A.click('.cm-tile >> nth=0'); A.wait_for_timeout(300)
@@ -31,8 +31,8 @@ try:
     A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(400); ok('«назад» возвращает на ту же полку', A.is_visible('#comm') and A.is_hidden('#bizView') and A.inner_text('#cmTitle')=='Кафе и рестораны')
     A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(250); ok('«назад»: к группе', A.inner_text('#cmTitle')=='Еда и рестораны' and A.is_visible('#comm'))
     A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(250); ok('«назад»: к плиткам', A.locator('.cm-tile').count()==22)
-    A.fill('#cmFind','плитк'); A.wait_for_timeout(250); t=A.inner_text('#cmList'); ok('поиск находит по подсообществу', 'Ремонт и отделка' in t and 'Отделка' in t and A.locator('.cm-tile').count()==0, t[:80])
-    A.fill('#cmFind','ыыы'); A.wait_for_timeout(200); ok('ничего не найдено: понятная строка', 'пока нет' in A.inner_text('#cmList'))
+    A.evaluate("window.APP_COMM.find(true)"); A.fill('#cmFind','плитк'); A.wait_for_timeout(250); t=A.inner_text('#cmList'); ok('поиск находит по подсообществу', 'Ремонт и отделка' in t and 'Отделка' in t and A.locator('.cm-tile').count()==0, t[:80])
+    A.evaluate("window.APP_COMM.find(true)"); A.fill('#cmFind','ыыы'); A.wait_for_timeout(200); ok('ничего не найдено: понятная строка', 'Ничего не нашлось' in A.inner_text('#cmList'))
     A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(250); ok('«назад» очищает поиск', A.locator('.cm-tile').count()==22 and A.is_visible('#comm'))
     A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(300); ok('«назад» с плиток закрывает раздел', A.is_hidden('#comm'))
     A.click('#orbSphere',force=True); A.wait_for_timeout(500); A.click('.orb-pl[data-go=new]'); A.wait_for_timeout(400); A.click('#cmTabs button[data-tab=cat]'); A.wait_for_timeout(200)
@@ -55,7 +55,7 @@ try:
     ok('«Объявления»: заголовок прежний, кнопка подачи в шапке есть', A.inner_text('#cmTitle')=='Объявления' and A.is_visible('#cmPost'))
     A.click('#cmTabs button[data-tab=cat]'); A.wait_for_timeout(200); A.click('.cm-tile >> text="Мастера для дома"'); A.click('.cm-mini >> nth=0'); A.wait_for_timeout(300); A.click('.cm-subs .cm-mini >> text="Электрики"'); A.wait_for_timeout(300)
     ok('«Объявления»: в последнем подразделе кнопки на месте', A.locator('.cm-acts button').count()==2)
-    A.fill('#cmFind','') if False else None
+    A.evaluate("window.APP_COMM.find(true)"); A.fill('#cmFind','') if False else None
     A.click('.cm-acts button >> text="Добавить своё дело"'); A.wait_for_timeout(400); ok('«Добавить своё дело» открывает мастер', A.is_visible('#biz')); A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(400); ok('отмена возвращает на полку', A.is_visible('#comm') and A.is_hidden('#biz'))
     sp=A.evaluate("Math.round(document.getElementById('orbSphere').getBoundingClientRect().top)"); bt=A.evaluate("(()=>{const b=document.getElementById('cmBody');b.scrollTop=1e6;return Math.round(document.getElementById('cmList').lastElementChild.getBoundingClientRect().bottom)})()")
     ok('кнопки не под сферой', bt<=sp, f'{bt} {sp}')

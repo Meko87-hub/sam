@@ -133,7 +133,8 @@
   function pages(n) { var m = n % 100, k = n % 10; return n + ' ' + (m > 10 && m < 20 ? 'страниц' : (k === 1 ? 'страница' : (k > 1 && k < 5 ? 'страницы' : 'страниц'))); }
   /* Два входа в один каталог. «Объявления» — здесь подают и добавляют своё дело. «Поиск» — только ищут и смотрят: кнопок подачи нет нигде. */
   var seek = false;
-  function head(title, sub, back) { $('cmPost').hidden = lvl !== 0 || seek; $('cmTitle').textContent = title; $('cmSub').textContent = sub || ''; $('cmSub').hidden = !sub; $('cmBack').hidden = !back; $('cmFindBox').hidden = lvl !== 0; $('cmTabs').hidden = lvl !== 0 || $('cmFind').value.trim().length > 1; $('cmBody').scrollTop = 0; }
+  function head(title, sub, back) { $('cmPost').hidden = lvl !== 0 || seek; $('cmTitle').textContent = title; $('cmSub').textContent = sub || ''; $('cmSub').hidden = !sub; $('cmBack').hidden = !back; $('cmTop').hidden = lvl !== 0; $('cmFinder').hidden = lvl !== 0 || !finding; document.querySelector('#comm .cm-head').hidden = seek && lvl === 0;   /* в «Поиске» заголовка нет: сверху сразу кнопки */
+    $('cmBody').scrollTop = 0; }
   /* Картинки разделов: у раздела несколько вариантов, примерно раз в две секунды одна из видимых плиток плавно меняет свою. */
   var PICS = { food: 13, grocery: 17, malls: 10, clothes: 15, beauty: 9, health: 8, home: 7, tech: 8, build: 8, masters: 8, auto: 8, realty: 8, gifts: 8, services: 8, sport: 8, fun: 8, kids: 8, jobs: 8, travel: 9, biz: 8, pets: 8, neighbors: 8 }, picAt = {}, live = [], turn = 0;
   function picUrl(g, k) { return 'img/tiles/' + g.id + '-' + (k + 1) + '.webp'; }
@@ -214,16 +215,10 @@
   function trend(list, chips) {
     var act = active(), fresh = allAds(), topics = [];
     act.forEach(function (a) { if (topics.indexOf(a.c.g) < 0) { topics.push(a.c.g); } });
-    if (tg && !topics.some(function (g) { return g.id === tg; })) { tg = ''; }
     if (!act.length && !fresh.length) {
       var e = el('div', 'cm-empty'); e.appendChild(el('strong', '', 'Пока тихо')); e.appendChild(el('p', '', 'Здесь появятся сообщества, где есть объявления и дела. Станьте первым или загляните в каталог.'));
       var bs = el('div', 'cm-btns'); if (ONLINE && !seek) { bs.appendChild(btn('Подать объявление', function () { window.APP_ADS.open(); }, true)); } bs.appendChild(btn('Открыть каталог', function () { tab = 'cat'; picked = true; draw(); }, false)); e.appendChild(bs); list.className = 'cm-rows'; list.appendChild(e); return;
     }
-    if (topics.length > 1) {
-      chips.hidden = false;
-      [{ id: '', n: 'Все', c: '#7DD3FC' }].concat(topics).forEach(function (g) { var c = el('button', 'cm-chip' + (tg === g.id ? ' on' : ''), g.n); c.type = 'button'; c.style.setProperty('--c', g.c); c.addEventListener('click', function () { tg = g.id; draw(); }); chips.appendChild(c); });
-    }
-    if (tg) { act = act.filter(function (a) { return a.c.g.id === tg; }); fresh = fresh.filter(function (p) { return p.topic === tg; }); }
     /* «В тренде» — только сами объявления: большие карточки одного размера, во всю ширину экрана. */
     if (!fresh.length) { list.className = 'cm-rows'; var e2 = el('div', 'cm-empty'); e2.appendChild(el('strong', '', 'Свежих объявлений пока нет')); e2.appendChild(el('p', '', 'Загляните в каталог: там дела и мастера по разделам.')); list.appendChild(e2); return; }
     list.className = 'cm-adgrid';
@@ -268,23 +263,84 @@
   function btn(text, fn, main) { var b = el('button', main ? 'pf-main' : 'pf-ghost', text); b.type = 'button'; b.addEventListener('click', fn); return b; }
   /* «Подать объявление» — тот же мастер, что и раньше открывался из меню */
   $('cmPost').addEventListener('click', function () { if (window.APP_FEED) { window.APP_FEED.go('post'); } });
+  /* ---------- поиск по лупе: строка и темы-«матрёшка» ----------
+     Раздел → подраздел → полка. У каждого уровня место для галочки и число вложенных, чтобы было видно, что внутри ещё есть.
+     Галочка на разделе отмечает всё внутри; отмечена часть — чёрточка и «выбрано 3 из 12». */
+  var finding = false, treeOpen = false, picks = {}, openG = {}, openC = {};
+  function leafKey(g, c, u) { return g.id + '|' + c.n + '|' + u.n; }
+  function leaves(g, c) { var out = []; (c ? [c] : g.s).forEach(function (cc) { cc.u.forEach(function (u) { out.push(leafKey(g, cc, u)); }); }); return out; }
+  function state(keys) { var n = keys.filter(function (k) { return picks[k]; }).length; return { n: n, all: keys.length, v: n === 0 ? 'off' : (n === keys.length ? 'on' : 'part') }; }
+  function setKeys(keys, on) { keys.forEach(function (k) { if (on) { picks[k] = 1; } else { delete picks[k]; } }); }
+  function pickCount() { return Object.keys(picks).length; }
+  function polok(n) { var a = n % 10, b = n % 100; return n + ' ' + (a === 1 && b !== 11 ? 'полка' : (a >= 2 && a <= 4 && (b < 12 || b > 14) ? 'полки' : 'полок')); }
+  function treeRow(cls, label, st, cnt, opened, onCheck, onOpen) {
+    var r = el('div', 'cm-tr ' + cls + (st.v !== 'off' ? ' ' + st.v : ''));
+    var ck = el('button', 'cm-ck ' + st.v); ck.type = 'button'; ck.setAttribute('role', 'checkbox'); ck.setAttribute('aria-checked', st.v === 'on' ? 'true' : (st.v === 'part' ? 'mixed' : 'false')); ck.setAttribute('aria-label', label); ck.addEventListener('click', onCheck); r.appendChild(ck);
+    var nm = el('button', 'cm-tr-n'); nm.type = 'button'; nm.appendChild(el('span', '', label));
+    if (st.v === 'part') { nm.appendChild(el('em', '', 'выбрано ' + st.n + ' из ' + st.all)); }
+    nm.addEventListener('click', onOpen || onCheck); r.appendChild(nm);
+    if (onOpen) { var ar = el('button', 'cm-tr-go' + (opened ? ' open' : '')); ar.type = 'button'; ar.setAttribute('aria-expanded', opened ? 'true' : 'false'); ar.setAttribute('aria-label', (opened ? 'Свернуть: ' : 'Раскрыть: ') + label); ar.appendChild(el('i', '', String(cnt))); ar.appendChild(el('b', '', '›')); ar.addEventListener('click', onOpen); r.appendChild(ar); }
+    return r;
+  }
+  function treeDraw() {
+    var host = $('cmTree'), n = pickCount(); host.textContent = ''; host.hidden = !treeOpen; $('cmTopicsBtn').classList.toggle('open', treeOpen); $('cmTopicsBtn').setAttribute('aria-expanded', treeOpen ? 'true' : 'false');
+    $('cmTopicsT').textContent = n ? 'Темы: выбрано ' + polok(n) : 'Выберите по теме';
+    /* выбранное — метками с крестиком: целый раздел, целый подраздел или отдельные полки */
+    var pk = $('cmPicked'); pk.textContent = ''; pk.hidden = !n;
+    if (n) {
+      var chips = [];
+      G.forEach(function (g) { var sg = state(leaves(g)); if (sg.v === 'on') { chips.push([g.n, leaves(g)]); return; } if (sg.v === 'off') { return; }
+        g.s.forEach(function (c) { var sc = state(leaves(g, c)); if (sc.v === 'on') { chips.push([c.n, leaves(g, c)]); } else if (sc.v === 'part') { c.u.forEach(function (u) { if (picks[leafKey(g, c, u)]) { chips.push([u.n, [leafKey(g, c, u)]]); } }); } }); });
+      chips.slice(0, 8).forEach(function (x) { var b = el('button', 'cm-pick', x[0]); b.type = 'button'; b.appendChild(el('i', '', '×')); b.setAttribute('aria-label', 'Убрать: ' + x[0]); b.addEventListener('click', function () { setKeys(x[1], false); treeDraw(); draw(); }); pk.appendChild(b); });
+      if (chips.length > 8) { pk.appendChild(el('span', 'cm-pick-more', 'и ещё ' + (chips.length - 8))); }
+      var cl = el('button', 'cm-pick clear', 'Снять все'); cl.type = 'button'; cl.id = 'cmPickClear'; cl.addEventListener('click', function () { picks = {}; treeDraw(); draw(); }); pk.appendChild(cl);
+    }
+    if (!treeOpen) { return; }
+    var again = function () { treeDraw(); draw(); };
+    G.forEach(function (g) {
+      var kg = leaves(g), sg = state(kg), og = !!openG[g.id];
+      var rg = treeRow('g', g.n, sg, g.s.length, og, function () { setKeys(kg, sg.v !== 'on'); again(); }, function () { openG[g.id] = !og; treeDraw(); }); rg.setAttribute('data-g', g.id); host.appendChild(rg);
+      if (!og) { return; }
+      g.s.forEach(function (c) {
+        var kc = leaves(g, c), sc = state(kc), ck = g.id + '|' + c.n, oc = !!openC[ck];
+        var rc = treeRow('c', c.n, sc, c.u.length, oc, function () { setKeys(kc, sc.v !== 'on'); again(); }, function () { openC[ck] = !oc; treeDraw(); }); rc.setAttribute('data-c', c.n); host.appendChild(rc);
+        if (!oc) { return; }
+        c.u.forEach(function (u) { var k = leafKey(g, c, u), su = state([k]); var ru = treeRow('u', u.n, su, 0, false, function () { setKeys([k], !picks[k]); again(); }, null); ru.setAttribute('data-u', u.n); host.appendChild(ru); });
+      });
+    });
+  }
+  function adPicked(p) { var i = String(p.sub).indexOf(' › '); return i > 0 && !!picks[p.topic + '|' + String(p.sub).slice(0, i) + '|' + String(p.sub).slice(i + 3)]; }
+  function findDraw(list, q) {
+    var n = pickCount(), has = q.length > 1;
+    if (!has && !n) { list.className = 'cm-rows'; list.appendChild(el('p', 'cm-none cm-find-tip', 'Напишите, что ищете, или отметьте темы — объявления появятся здесь.')); return; }
+    var rows = el('div', 'cm-rows'), grid = el('div', 'cm-adgrid');
+    if (has) {
+      var hit = []; G.forEach(function (g) { g.s.forEach(function (c) { if ((g.n + ' ' + c.n + ' ' + c.u.map(function (x) { return x.n; }).join(' ')).toLowerCase().replace(/ё/g, 'е').indexOf(q) >= 0) { hit.push(c); } }); });
+      /* «кеды», «кастрюля», «шаурма»: такого слова нет в названиях, но ДайФу знает, где это лежит */
+      if (window.APP_FIND) { window.APP_FIND.list(q, 4).reverse().forEach(function (p) { if (hit.indexOf(p.c) < 0) { hit.unshift(p.c); } }); }
+      if (n) { hit = hit.filter(function (c) { return state(leaves(c.g, c)).v !== 'off'; }); }
+      hit.forEach(function (c) { rows.appendChild(comRow(c, true)); });
+    }
+    /* сами объявления: в отмеченных темах и со словом из строки поиска */
+    var ads = allAds().filter(function (p) { return (!n || adPicked(p)) && (!has || ((p.title || '') + ' ' + (p.body || '') + ' ' + p.sub + ' ' + (p.facts || []).map(function (x) { return x && x[1]; }).join(' ')).toLowerCase().replace(/ё/g, 'е').indexOf(q) >= 0); });
+    if (n || ads.length) { ads.slice(0, 40).forEach(function (p, i) { var r = adCard(p, i); if (r) { grid.appendChild(r); } }); }
+    if (!rows.firstChild && !grid.firstChild) { list.className = 'cm-rows'; list.appendChild(el('p', 'cm-none', n && !has ? 'В отмеченных темах объявлений пока нет. Отметьте другие темы или загляните в каталог.' : 'Ничего не нашлось. Попробуйте другое слово или скажите ДайФу, что вам нужно.')); return; }
+    list.className = 'cm-found'; if (rows.firstChild) { list.appendChild(rows); } if (grid.firstChild) { list.appendChild(grid); }
+  }
+  function setFind(on) {
+    finding = !!on; $('cmSearch').classList.toggle('on', finding); $('cmSearch').setAttribute('aria-expanded', finding ? 'true' : 'false'); $('cmSearch').setAttribute('aria-label', finding ? 'Закрыть поиск' : 'Поиск');
+    if (!finding) { $('cmFind').value = ''; picks = {}; treeOpen = false; openG = {}; openC = {}; }
+    treeDraw(); draw(); if (finding) { window.setTimeout(function () { try { $('cmFind').focus(); } catch (e) { /* поле ещё не на экране */ } }, 60); }
+  }
   function draw() {
     var list = $('cmList'), chips = $('cmChips'); list.textContent = ''; list.className = ''; chips.hidden = true; chips.textContent = '';
     if (lvl === 0) {
       var q = $('cmFind').value.trim().toLowerCase().replace(/ё/g, 'е');
       head(seek ? 'Поиск' : 'Объявления', seek ? 'Товары и услуги города. Напишите, что ищете, или выберите раздел.' : 'Всё, что есть в городе, по полкам. Выберите, куда подать объявление.', false);
-      if (q.length > 1) {
-        var hit = []; G.forEach(function (g) { g.s.forEach(function (c) { if ((g.n + ' ' + c.n + ' ' + c.u.map(function (x) { return x.n; }).join(' ')).toLowerCase().replace(/ё/g, 'е').indexOf(q) >= 0) { hit.push(c); } }); });
-        /* «кеды», «кастрюля», «шаурма»: такого слова нет в названиях, но ДайФу знает, где это лежит */
-        if (window.APP_FIND) { window.APP_FIND.list(q, 4).reverse().forEach(function (p) { if (hit.indexOf(p.c) < 0) { hit.unshift(p.c); } }); }
-        list.className = 'cm-rows';
-        if (!hit.length) { list.appendChild(el('p', 'cm-none', 'Такого сообщества пока нет. Попробуйте другое слово или скажите ДайФу, что вам нужно.')); }
-        hit.forEach(function (c) { list.appendChild(comRow(c, true)); });
-        return;
-      }
+      if (finding) { Array.prototype.forEach.call($('cmTabs').children, function (b) { b.classList.remove('on'); b.setAttribute('aria-selected', 'false'); }); findDraw(list, q); return; }
       /* Пока человек сам не выбрал вкладку: «В тренде», если есть живое, иначе каталог — пустоту первым экраном не показываем. */
       if (!picked) { tab = active().length ? 'trend' : 'cat'; }
-      Array.prototype.forEach.call($('cmTabs').children, function (b) { var on = b.getAttribute('data-tab') === tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
+      Array.prototype.forEach.call($('cmTabs').children, function (b) { var on = !finding && b.getAttribute('data-tab') === tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
       if (tab === 'trend') { trend(list, chips); return; }
       list.className = 'cm-grid'; live = []; G.forEach(function (g, i) { list.appendChild(tile(g, i)); });
       return;
@@ -402,13 +458,15 @@
     if (!ONLINE || Date.now() - at < 60000) { return; }
     at = Date.now(); SRV.shops().then(function (l) { shops = l; if (!$('comm').hidden) { draw(); } }).catch(function () { at = 0; });
   }
-  function back() { if (lvl === 2 && sb) { sb = null; fromTiles = false; draw(); return true; } if (lvl === 2) { fromTiles = false; lvl = via ? 0 : 1; via = false; sb = null; draw(); return true; } if (lvl === 1) { lvl = 0; draw(); return true; } if ($('cmFind').value) { $('cmFind').value = ''; draw(); return true; } return false; }
+  function back() { if (lvl === 2 && sb) { sb = null; fromTiles = false; draw(); return true; } if (lvl === 2) { fromTiles = false; lvl = via ? 0 : 1; via = false; sb = null; draw(); return true; } if (lvl === 1) { lvl = 0; draw(); return true; } if (finding) { setFind(false); return true; } return false; }
   $('cmBack').addEventListener('click', back);
   $('cmFind').addEventListener('input', draw);
-  Array.prototype.forEach.call($('cmTabs').children, function (b) { b.addEventListener('click', function () { tab = b.getAttribute('data-tab'); picked = true; draw(); }); });
+  Array.prototype.forEach.call($('cmTabs').children, function (b) { b.addEventListener('click', function () { tab = b.getAttribute('data-tab'); picked = true; if (finding) { setFind(false); } else { draw(); } }); });
+  $('cmSearch').addEventListener('click', function () { setFind(!finding); });
+  $('cmTopicsBtn').addEventListener('click', function () { treeOpen = !treeOpen; treeDraw(); });
   window.APP_COMM = {
-    open: function (o) { seek = !!(o && o.find); lvl = 0; grp = com = sb = null; via = false; $('cmFind').value = ''; away = false; draw(); $('comm').hidden = false; refresh(); loadAll(); },
-    back: back,
+    open: function (o) { seek = !!(o && o.find); lvl = 0; grp = com = sb = null; via = false; $('cmFind').value = ''; away = false; finding = false; picks = {}; treeOpen = false; $('cmSearch').classList.remove('on'); treeDraw(); draw(); $('comm').hidden = false; refresh(); loadAll(); },
+    back: back, find: function (on) { if (!!on !== finding) { setFind(on); } },
     /* страница дела, открытая с полки, при закрытии возвращает на ту же полку */
     claim: function () { if (!away) { return false; } away = false; at = 0; $('comm').hidden = false; refresh(); draw(); return true; },
     groups: function () { return G; }, placeKey: placeKey,

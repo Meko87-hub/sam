@@ -1,0 +1,76 @@
+from playwright.sync_api import sync_playwright
+import subprocess, time, json
+FAKE=open('sam/tests/server/fake_supabase.js',encoding='utf-8').read()
+srv=subprocess.Popen(['python3','-m','http.server','8899','--directory','sam'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); time.sleep(0.8)
+U='http://localhost:8899/index.html'; bad=0; errs=[]
+def ok(n,c,i=''):
+    global bad; bad+=(not c); print('ok ' if c else 'BAD',n,'' if c else i)
+def D(pg): return json.loads(pg.evaluate("localStorage.getItem('fake.db')") or '{}')
+def setdb(pg,d): pg.evaluate("v=>localStorage.setItem('fake.db',v)",json.dumps(d))
+def side(pg): return pg.evaluate("document.documentElement.scrollWidth-document.documentElement.clientWidth")
+def sync(X,Y):
+    Y.evaluate("v=>{localStorage.setItem('fake.db',v[0]); if(v[1]!==null){localStorage.setItem('fake.seq',v[1])}}",[X.evaluate("localStorage.getItem('fake.db')"),X.evaluate("localStorage.getItem('fake.seq')")])
+def mk(b):
+    ctx=b.new_context(viewport={'width':390,'height':844},has_touch=True); ctx.route('**/js/vendor/supabase.js*',lambda r:r.fulfill(body=FAKE,content_type='application/javascript'))
+    pg=ctx.new_page(); pg.on('pageerror',lambda e:errs.append(str(e))); pg.goto(U); pg.wait_for_timeout(200)
+    pg.evaluate("localStorage.setItem('orb.told','true'); localStorage.setItem('intro.off','1')"); return pg
+def reg(pg,name,handle):
+    pg.reload(); pg.wait_for_timeout(900); pg.evaluate("document.getElementById('meBtn').click()"); pg.wait_for_timeout(200); pg.click('#pfEdit'); pg.wait_for_timeout(200)
+    pg.fill('#meName',name); pg.fill('#meCity','Ашхабад'); pg.fill('#meHandle',handle); pg.wait_for_timeout(2600); pg.click('#meEditClose'); pg.wait_for_timeout(400)
+def feed(pg): pg.reload(); pg.wait_for_timeout(1600); pg.evaluate("window.APP_FEED.go('feed')"); pg.wait_for_timeout(900)
+try:
+  with sync_playwright() as p:
+    b=p.chromium.launch(channel='chrome',args=['--no-sandbox'])
+    A=mk(b); reg(A,'Аман','aman_a')
+    d=D(A); aid=[x for x in d['people'] if x['handle']=='aman_a'][0]['id']
+    post=lambda i,topic,sub,t: {'id':'sk-%d'%i,'created_at':'2026-12-2%dT05:00:00.000Z'%i,'author':aid,'person':aid,'shop':None,'topic':topic,'sub':sub,'title':t,'facts':[],'price':100+i,'cur':'TMT','body':'Текст','photo':'0'*32+'_600x800.jpg','city':'Ашхабад','hidden':False}
+    d['posts']=[post(1,'auto','Автосервис › Шиномонтаж','Шиномонтаж у дома'),post(2,'auto','Автосервис › Мойка и химчистка','Мойка кузова'),post(3,'fun','Праздники и той › Ведущие','Ведущий на той'),post(4,'home','Мебель › Мягкая мебель','Диван угловой')]
+    setdb(A,d); A.reload(); A.wait_for_timeout(1500); A.evaluate("window.APP_FEED.go('find')"); A.wait_for_timeout(1200)
+    ok('заголовка и подписи нет', A.is_hidden('#cmTitle') and A.is_hidden('#cmSub'))
+    ok('строки поиска на экране нет, ряда тем нет', A.is_hidden('#cmFind') and A.locator('.cm-chip').count()==0)
+    ok('сверху лупа, Каталог слева, В тренде справа, плюса нет', A.locator('#cmTabs button').all_inner_texts()==['Каталог','В тренде'] and A.is_visible('#cmSearch') and A.is_hidden('#cmPost'))
+    bx=A.locator('#cmSearch').bounding_box(); t1=A.locator('#cmTabs button').nth(0).bounding_box(); t2=A.locator('#cmTabs button').nth(1).bounding_box()
+    ok('порядок слева направо и зазор между кнопками', bx['x']<t1['x']<t2['x'] and t2['x']-(t1['x']+t1['width'])>=8, str((bx,t1,t2)))
+    ok('кнопки чуть меньше, чем в каналах', bx['width']<=50.5 and t1['height']<=46.5 and t1['height']>=44)
+    ok('шрифт вкладок прежний 15px', A.evaluate("getComputedStyle(document.querySelector('#cmTabs button')).fontSize")=='15px')
+    ok('открыт тренд с объявлениями', A.locator('#cmTabs .on').inner_text()=='В тренде' and A.locator('.cm-adc').count()==4)
+    ok('вбок не ползёт', side(A)<=0); A.screenshot(path='wip/seek1.png')
+    A.click('#cmTabs button[data-tab=cat]'); A.wait_for_timeout(250); ok('каталог: 22 плитки', A.locator('.cm-tile').count()==22)
+    A.click('#cmSearch'); A.wait_for_timeout(300)
+    ok('лупа открывает строку и «Выберите по теме»', A.is_visible('#cmFind') and A.inner_text('#cmTopicsT')=='Выберите по теме' and A.is_hidden('#cmTree') and 'on' in A.get_attribute('#cmSearch','class'))
+    ok('подсказка вместо пустоты', 'Напишите, что ищете' in A.inner_text('#cmList'))
+    A.click('#cmTopicsBtn'); A.wait_for_timeout(250)
+    ok('матрёшка: 22 раздела с числом', A.locator('.cm-tr.g').count()==22 and A.locator('.cm-tr.c').count()==0 and A.locator('.cm-tr.g[data-g=auto] .cm-tr-go i').inner_text().isdigit())
+    A.screenshot(path='wip/seek2.png')
+    A.click('.cm-tr.g[data-g=auto] .cm-tr-go'); A.wait_for_timeout(200); nc=A.locator('.cm-tr.c').count()
+    ok('раздел раскрывается в подразделы', nc>=3 and A.locator('.cm-tr.u').count()==0, str(nc))
+    A.click('.cm-tr.c[data-c="Автосервис"] .cm-tr-go'); A.wait_for_timeout(200); nu=A.locator('.cm-tr.u').count()
+    ok('подраздел раскрывается в полки', nu>=3, str(nu))
+    A.click('.cm-tr.u[data-u="Шиномонтаж"] .cm-ck'); A.wait_for_timeout(300)
+    ok('галочка на полке: одно объявление', A.locator('.cm-adc').count()==1 and 'Шиномонтаж у дома' in A.inner_text('#cmList'))
+    ok('у раздела и подраздела чёрточка и «выбрано 1 из N»', 'part' in A.get_attribute('.cm-tr.g[data-g=auto] .cm-ck','class') and 'выбрано 1 из' in A.inner_text('.cm-tr.c[data-c="Автосервис"]') and A.get_attribute('.cm-tr.g[data-g=auto] .cm-ck','aria-checked')=='mixed')
+    ok('метка с крестиком и счёт на кнопке', A.locator('.cm-pick').first.inner_text().startswith('Шиномонтаж') and A.inner_text('#cmTopicsT')=='Темы: выбрано 1 полка')
+    A.screenshot(path='wip/seek3.png')
+    A.click('.cm-tr.c[data-c="Автосервис"] .cm-ck'); A.wait_for_timeout(300)
+    ok('галочка на подразделе отмечает все полки', A.locator('.cm-tr.u.on').count()==nu and A.locator('.cm-adc').count()==2 and A.locator('.cm-pick').first.inner_text().startswith('Автосервис'))
+    A.click('.cm-tr.g[data-g=auto] .cm-ck'); A.wait_for_timeout(300)
+    ok('галочка на разделе отмечает всё внутри', A.get_attribute('.cm-tr.g[data-g=auto] .cm-ck','aria-checked')=='true' and A.locator('.cm-pick').first.inner_text().startswith('Авто и транспорт') and A.locator('.cm-adc').count()==2)
+    A.fill('#cmFind','мойк'); A.wait_for_timeout(300)
+    ok('слово внутри отмеченных тем', A.locator('.cm-adc').count()==1 and 'Мойка кузова' in A.inner_text('#cmList'))
+    A.fill('#cmFind','диван'); A.wait_for_timeout(300); ok('слово из другой темы не показывается', A.locator('.cm-adc').count()==0)
+    A.click('#cmPickClear'); A.wait_for_timeout(300); ok('«Снять все»: слово ищется везде', A.locator('.cm-adc').count()==1 and A.is_hidden('#cmPicked') and 'Диван' in A.inner_text('#cmList'))
+    A.fill('#cmFind',''); A.click('.cm-tr.g[data-g=fun] .cm-ck'); A.wait_for_timeout(300); A.click('.cm-pick >> nth=0'); A.wait_for_timeout(300)
+    ok('крестик на метке снимает выбор', A.locator('.cm-pick').count()==0 and A.locator('.cm-tr.on').count()==0)
+    ok('вбок не ползёт с открытым списком', side(A)<=0)
+    A.click('.cm-tr.g[data-g=fun] .cm-ck'); A.wait_for_timeout(200); A.click('.cm-adc >> nth=0'); A.wait_for_timeout(500); ok('объявление открывается', A.is_visible('#adView')); A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(400)
+    ok('после возврата поиск на месте', A.is_visible('#cmFind') and A.locator('.cm-adc').count()==1)
+    A.click('#cmSearch'); A.wait_for_timeout(300); ok('крестик закрывает поиск и возвращает каталог', A.is_hidden('#cmFind') and A.locator('.cm-tile').count()==22 and A.locator('#cmTabs .on').inner_text()=='Каталог')
+    A.click('.cm-tile >> nth=0'); A.wait_for_timeout(300); ok('внутри раздела заголовок и «назад» есть, верх спрятан', A.is_visible('#cmTitle') and A.is_visible('#cmBack') and A.is_hidden('#cmTop'))
+    A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(300); A.evaluate("window.APP_COMM.open()"); A.wait_for_timeout(300)
+    ok('«Объявления»: заголовок и «Подать объявление» остались', A.inner_text('#cmTitle')=='Объявления' and A.is_visible('#cmPost') and A.is_visible('#cmSearch'))
+    A.set_viewport_size({'width':360,'height':740}); A.evaluate("window.APP_FEED.go('find')"); A.wait_for_timeout(500); A.click('#cmSearch'); A.click('#cmTopicsBtn'); A.click('.cm-tr.g[data-g=auto] .cm-tr-go'); A.wait_for_timeout(200)
+    ok('360px: вбок не ползёт, касание не меньше 44', side(A)<=0 and A.locator('.cm-ck').first.bounding_box()['height']>=44); A.screenshot(path='wip/seek4.png')
+    ok('ошибок страницы нет', not errs, str(errs))
+finally:
+  srv.terminate()
+print('ошибок:',bad)
