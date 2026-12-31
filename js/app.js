@@ -1064,7 +1064,7 @@
     /* Один раз подсказываем, что так можно: жест невидим, пока о нём не скажешь. */
     if (window.MutationObserver && !load('nav.told', false)) {
       var once = new MutationObserver(function () {
-        if (!shown('chat')) { return; }
+        if (!shown('chat') || document.documentElement.classList.contains('web')) { return; }
         once.disconnect(); save('nav.told', true);
         window.setTimeout(function () { showToast('Проведите пальцем вправо, чтобы вернуться назад. Влево — страница собеседника.'); }, 900);
       });

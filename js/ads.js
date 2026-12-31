@@ -458,7 +458,7 @@
     head('pic', ad ? 'Фото и описание' : 'Фото и подпись', ad ? 'Нужно хотя бы одно фото или видео: без него объявление не публикуется.' : 'Публикацию увидят все в ленте.');
     if (ad) {
       var s = el('div', 'po-review'); s.appendChild(el('strong', '', title()));
-      var pr = st.promo ? ((st.ans['Было'] ? '~' + st.ans['Было'] + '~ ' : '') + (st.ans['Стало'] || '') + ' ' + st.cur) : priceText(); if (st.promo && st.ans['Было'] && st.ans['Стало']) { pr = st.ans['Стало'] + ' ' + st.cur + ' вместо ' + st.ans['Было'] + ' · −' + Math.round((st.ans['Было'] - st.ans['Стало']) / st.ans['Было'] * 100) + '%'; } if (pr) { s.appendChild(el('span', 'po-price', pr + (st.unit && !st.deal ? ' ' + st.unit : ''))); }
+      var pr = st.promo ? ((st.ans['Было'] ? '~' + st.ans['Было'] + '~ ' : '') + (st.ans['Стало'] || '') + ' ' + st.cur) : priceText(); if (st.promo && st.ans['Было'] && st.ans['Стало']) { pr = st.ans['Стало'] + ' ' + st.cur + ' вместо ' + st.ans['Было'] + ' · −' + Math.round((st.ans['Было'] - st.ans['Стало']) / st.ans['Было'] * 100) + '%'; } if (pr) { s.appendChild(el('span', 'po-price', st.unit === 'от' && !st.deal ? 'от ' + pr : pr + (st.unit && !st.deal ? ' ' + st.unit : ''))); }
       var fl = el('div', 'fd-facts'); facts().filter(function (x) { return x[0].charAt(0) !== '_'; }).forEach(function (x) { var r = el('span', 'fd-fact'); r.appendChild(el('i', '', x[0])); r.appendChild(document.createTextNode(' ' + x[1])); fl.appendChild(r); }); s.appendChild(fl);
       var ed = opt('Изменить ответы', false, function () { go('q', 0); }, 'other'); s.appendChild(ed); A.appendChild(s);
     }
@@ -705,5 +705,6 @@
     /* фраза из разговора со ДайФу: «продам кроссовки 42 размер, 300 манат» — ответы заполняются сами */
     if (pre && pre.voice) { st.voice = String(pre.voice).replace(/^\s*((дай\s?фу|дайву|тайфу)[\s,!.]+)/i, '').trim(); st.text = st.voice.charAt(0).toUpperCase() + st.voice.slice(1); if (st.sub) { useVoice(); } else if (!st.comm) { heard(); } }
   }
-  window.APP_ADS = { open: open };
+  /* busy — объявление начато и ещё не подано: меню на ноутбуке переспросит, прежде чем уйти */
+  window.APP_ADS = { open: open, busy: function () { return !$('post').hidden && !!st && (st.ph !== 'topic' || !!st.topic); } };
 }());

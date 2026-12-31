@@ -1,0 +1,110 @@
+/* Веб-версия (ноутбук, компьютер). Всё под html.web: телефон и планшет этот файл не меняет. */
+.wb-side, .wb-top, .wb-step { display: none; }
+html.web { --wb: 248px; --wt: 68px; }
+html.web .app { margin: var(--wt) 0 0 var(--wb); width: calc(100% - var(--wb)); max-width: none; height: calc(100vh - var(--wt)); height: calc(100dvh - var(--wt)); padding: 0; }
+html.web .orb { display: none; }
+
+/* меню слева */
+html.web .wb-side { position: fixed; left: 0; top: 0; bottom: 0; z-index: 30; width: var(--wb); display: flex; flex-direction: column; gap: 6px; padding: 14px 14px 16px; overflow-y: auto; scrollbar-width: none; background: #070C1E; border-right: 1px solid rgba(148,163,184,0.14); color: #C9D6EE; }
+.wb-side::-webkit-scrollbar { display: none; }
+.wb-side button { font: inherit; }
+.wb-brand { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 2px 8px; border: 0; background: none; color: #F4EEDF; font-size: 23px !important; font-weight: 700; cursor: pointer; } .wb-brand img { width: 40px; height: 40px; border-radius: 50%; }
+.wb-add { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; margin: 10px 0 8px; padding: 0 12px; border: 0; border-radius: 14px; background: linear-gradient(135deg, #38BDF8, #6366F1); color: #fff; font-size: 15px; font-weight: 700; cursor: pointer; transition: filter 0.15s; } .wb-add:hover { filter: brightness(1.12); }
+.wb-nav { display: flex; flex-direction: column; gap: 2px; } .wb-more { margin-top: 10px; padding-top: 12px; border-top: 1px solid rgba(148,163,184,0.14); }
+.wb-i { position: relative; display: flex; align-items: center; gap: 13px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 12px; background: none; color: inherit; font-size: 15.5px !important; font-weight: 500 !important; text-align: left; cursor: pointer; }
+.wb-i svg { flex: 0 0 22px; opacity: 0.85; } .wb-i:hover { background: rgba(148,163,184,0.1); color: #fff; } .wb-i.on { background: rgba(56,189,248,0.16); color: #fff; font-weight: 650 !important; } .wb-i.on svg { color: #7DD3FC; opacity: 1; }
+.wb-i em, .wb-round em { min-width: 21px; height: 21px; padding: 0 6px; border-radius: 11px; background: #38BDF8; color: #04101F; font-size: 12.5px; font-weight: 700; font-style: normal; line-height: 21px; text-align: center; } .wb-i em { margin-left: auto; } .wb-i em[hidden], .wb-round[hidden] { display: none; }
+.wb-voice { flex: 0 0 auto; display: flex; align-items: center; gap: 12px; margin-top: auto; padding: 12px; border: 1px solid rgba(125,211,252,0.28); border-radius: 16px; background: rgba(56,189,248,0.07); color: #E6F0FF; text-align: left; cursor: pointer; } .wb-voice:hover { background: rgba(56,189,248,0.15); }
+.wb-voice i { flex: 0 0 40px; width: 40px; height: 40px; border-radius: 50%; background: radial-gradient(circle at 34% 30%, #E0F7FF 0%, #7DD3FC 34%, #2563EB 78%, #172554 100%); box-shadow: 0 0 18px rgba(56,189,248,0.55); } .wb-voice span { min-width: 0; display: flex; flex-direction: column; } .wb-voice strong { font-size: 15px; } .wb-voice small { font-size: 12.5px; line-height: 1.3; color: #9FB0CF; }
+.wb-side :focus-visible, .wb-top :focus-visible, .wb-step :focus-visible { outline: 2px solid #7DD3FC; outline-offset: 2px; }
+
+/* строка сверху */
+html.web .wb-find input:focus-visible { outline: none; } html.web .wb-find:focus-within { border-color: #7DD3FC; box-shadow: 0 0 0 1px #7DD3FC; }
+html.web .wb-top { position: fixed; left: var(--wb); right: 0; top: 0; z-index: 29; height: var(--wt); display: flex; align-items: center; gap: 20px; padding: 0 24px; background: #070C1E; border-bottom: 1px solid rgba(148,163,184,0.14); }
+.wb-find { flex: 1 1 auto; max-width: 640px; height: 46px; display: flex; align-items: center; gap: 10px; padding: 0 12px 0 16px; border-radius: 14px; border: 1px solid rgba(148,163,184,0.26); background: rgba(15,24,54,0.8); color: #9FB0CF; } .wb-find:focus-within { border-color: #7DD3FC; }
+.wb-find input { flex: 1 1 auto; min-width: 0; height: 100%; border: 0; background: none; color: #F1F5F9; font: inherit; font-size: 16px; outline: none; } .wb-find input::placeholder { color: #8FA0BF; } .wb-find input::-webkit-search-cancel-button { filter: invert(1); }
+.wb-find kbd { flex: 0 0 auto; min-width: 24px; height: 24px; display: grid; place-items: center; border-radius: 7px; border: 1px solid rgba(148,163,184,0.35); font: 600 13px/1 inherit; font-family: inherit; color: #9FB0CF; } .wb-find:focus-within kbd { visibility: hidden; }
+.wb-right { margin-left: auto; display: flex; align-items: center; gap: 12px; } .wb-round { position: relative; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border-radius: 50%; border: 1px solid rgba(148,163,184,0.28); background: rgba(15,24,54,0.8); color: #E2E8F0; cursor: pointer; } .wb-round:hover { border-color: #7DD3FC; } .wb-round em { position: absolute; top: -6px; right: -6px; background: #FBBF24; }
+.wb-me span { width: 100%; height: 100%; display: grid; place-items: center; border-radius: 50%; overflow: hidden; font-weight: 700; } .wb-me img { width: 100%; height: 100%; object-fit: cover; }
+
+/* пока человек не вошёл, меню не показываем */
+html.web.au-open .wb-side, html.web.au-open .wb-top, html.web.au-wait .wb-side, html.web.au-wait .wb-top, html.web.locked .wb-side, html.web.locked .wb-top { visibility: hidden; }
+/* отдельные окна открываются рядом с меню, а не поверх него */
+html.web .cartp, html.web .ppl, html.web .pt, html.web .dl, html.web .cdp { left: var(--wb); top: var(--wt); }
+html.web .orb-veil { display: none; }
+
+/* ---------- лента: слева снимок или видео, справа рассказ ---------- */
+html.web .feed { background: #050916; }
+html.web .fd-top { grid-template-columns: 1fr auto 1fr; padding: 10px 24px 8px; background: none; } html.web .fd-top .fd-new { display: none; } html.web .fd-top .ver { display: none; } html.web .fd-top .fd-tabs2 { grid-column: 2; } html.web .fd-top .fd-tools { grid-column: 3; justify-self: end; } html.web #fdFind { display: none; }
+html.web .fd-tabs2 button { font-size: 16px; padding: 8px 14px; cursor: pointer; }
+html.web .fd-list > .fd-card { --pw: clamp(320px, 27vw, 420px); background: none !important; }
+html.web .fd-list > .fd-card > .fd-photo { position: absolute; inset: 62px calc(var(--pw) + 48px) 24px 24px; width: auto; height: auto; border-radius: 22px; overflow: hidden; background: #0A1024; }
+html.web .fd-list > .fd-card > .fd-text { left: auto; right: 24px; top: 62px; bottom: 24px; width: var(--pw); box-sizing: border-box; padding: 26px 24px; gap: 14px; overflow-y: auto; border-radius: 22px; background: #0C1430; border: 1px solid rgba(148,163,184,0.16); text-shadow: none; }
+html.web .fd-list > .fd-card > .fd-side { right: calc(var(--pw) + 62px); bottom: 40px; }
+/* в ленте на ноутбуке места хватает: сразу весь рассказ, без короткой подписи */
+html.web .fd-list > .fd-post.has-cap .fd-text > .fd-cap { display: none; }
+html.web .fd-list > .fd-post.has-cap .fd-text > .fd-who, html.web .fd-list > .fd-post.has-cap .fd-text > .fd-sub, html.web .fd-list > .fd-post.has-cap .fd-text > .fd-body, html.web .fd-list > .fd-post.has-cap .fd-text > .fd-price, html.web .fd-list > .fd-post.has-cap .fd-text > .fd-lines { display: block; }
+html.web .fd-list > .fd-post.has-cap .fd-text > .fd-facts { display: grid; } html.web .fd-list > .fd-post.has-cap .fd-text > [hidden] { display: none !important; }
+html.web .fd-list .fd-text > .fd-who { order: 0; font-size: 26px; line-height: 1.2; font-weight: 700; } html.web .fd-list .fd-text > .fd-sub { order: 1; font-size: 14.5px; line-height: 1.4; color: #A9B8D4; } html.web .fd-list .fd-text > .fd-price { order: 2; } html.web .fd-list .fd-text > .fd-facts { order: 3; } html.web .fd-list .fd-text > .fd-body { order: 4; font-size: 16px; line-height: 1.55; -webkit-line-clamp: none; max-height: none; } html.web .fd-list .fd-text > .fd-lines { order: 5; }
+html.web .fd-list .fd-text > .fd-btns { order: 9; margin-top: auto; padding-top: 12px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; } html.web .fd-list > .fd-post.has-cap .fd-btns .fd-btn:nth-child(n+2) { display: block; } html.web .fd-list .fd-btns .fd-btn { min-width: 0 !important; width: 100%; min-height: 48px; } html.web .fd-list .fd-btns .fd-btn[hidden] { display: none !important; } html.web .fd-list .fd-btns .fd-btn.main { grid-column: 1 / -1; }
+/* пустая вкладка: рассказ посередине, а не у края рядом с пустым местом */
+html.web .fd-list > .fd-emptytab > .fd-text, html.web .fd-list > .fd-card:not(:has(> .fd-photo)) > .fd-text { right: 50%; transform: translateX(50%); top: 50%; bottom: auto; translate: 0 -60%; width: min(460px, 80%); text-align: center; align-items: center; }
+html.web .fd-list > .fd-emptytab > .fd-photo { display: none; } html.web .fd-list:has(> .fd-emptytab:only-child) ~ .wb-step { display: none; }
+html.web .feed .wb-step { position: absolute; z-index: 3; left: 40px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 10px; } .wb-step button { width: 46px; height: 46px; display: grid; place-items: center; border-radius: 50%; border: 1px solid rgba(255,255,255,0.3); background: rgba(5,9,22,0.6); color: #fff; cursor: pointer; } .wb-step button:hover { background: rgba(56,189,248,0.55); }
+
+/* ---------- разделы на всю ширину ---------- */
+html.web .page { padding: 20px 28px 0; } html.web .page.pf, html.web .page.chat, html.web .page.rm-room, html.web .page.al, html.web .page.st { padding: 0; }
+html.web[data-orb] .page:not(.chat) > .page-body { padding-bottom: 32px; } html.web[data-orb] .page:not(.chat) > .big-btn, html.web[data-orb] .page:not(.chat) > .bz-next, html.web[data-orb] .page:not(.chat) > .po-foot { margin-bottom: 20px; }
+html.web #comm > .page-body, html.web #groups > * { max-width: 1240px; } html.web #comm .cm-top, html.web #comm .cm-finder { align-self: flex-start; } html.web #cartComm { display: none; }
+html.web #comm .cm-grid { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 16px; } html.web .cm-tile { min-height: 168px; transition: transform 0.18s, border-color 0.18s; } html.web .cm-tile:hover { transform: translateY(-3px); border-color: rgba(125,211,252,0.6); }
+html.web .cm-adgrid { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 18px; } html.web .cm-adc { transition: transform 0.18s; cursor: pointer; } html.web .cm-adc:hover { transform: translateY(-3px); }
+html.web #groups .rm-top, html.web #groups .rm-finder { align-self: flex-start; } html.web .rm-body > .rm-card, html.web .rm-body > .rm-skel, html.web .rm-find, html.web .rm-body > .rm-h, html.web .rm-body > .rm-chips, html.web .rm-body > .rm-make, html.web .rm-body > .rm-hint { width: min(100%, 860px); align-self: flex-start; }
+html.web #post > * { max-width: 980px; } html.web #post > .po-foot, html.web #biz > .bz-next, html.web #meEdit > .big-btn { margin-bottom: 20px !important; }
+.wb-drop { position: fixed; z-index: 60; left: calc(var(--wb, 0px) + 14px); right: 14px; top: calc(var(--wt, 0px) + 14px); bottom: 14px; display: grid; place-items: center; border: 2px dashed #7DD3FC; border-radius: 24px; background: rgba(5,9,22,0.86); color: #fff; font-size: 22px; pointer-events: none; } .wb-drop[hidden] { display: none; } 
+
+/* ---------- страница объявления: снимок слева, цена и кнопки справа ---------- */
+html.web #adView { padding: 0; } html.web #adView .ad-close { position: absolute; z-index: 4; top: 18px; right: 24px; }
+html.web .ad-one > .fd-card { max-width: 1240px; width: calc(100% - 56px); min-height: 100%; height: auto; margin: 0 auto; padding: 24px 0 32px; box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(330px, 1fr); grid-template-rows: auto 1fr; column-gap: 32px; align-items: start; }
+html.web .ad-one > .fd-card > .fd-photo { grid-column: 1; grid-row: 1; width: 100%; height: auto; max-height: none; aspect-ratio: 4 / 3; max-height: calc(100vh - 240px); border-radius: 22px; }
+html.web .ad-one > .fd-card > .fd-text { grid-column: 2; grid-row: 1 / span 2; position: static; padding: 4px 60px 0 0; margin: 0; }
+html.web .ad-one > .fd-card > .fd-side { grid-column: 1; grid-row: 2; position: static; width: 100%; margin-top: 14px; border-radius: 18px; background: rgba(12,20,48,0.7); border: 1px solid rgba(148,163,184,0.16); }
+html.web .ad-one .fd-facts { grid-template-columns: 1fr; } html.web .ad-one .fd-fact { border-right: 0 !important; } html.web .ad-one .fd-fact:nth-child(2) { border-top: 1px solid rgba(148,163,184,0.14); }
+
+/* ---------- чаты: список слева, переписка справа ---------- */
+html.web { --pl: 380px; } html.web .page#people { right: auto; width: var(--pl); padding: 16px 12px 0; border-right: 1px solid rgba(148,163,184,0.14); background: #080E22; animation: none; } html.web #people > * { max-width: none; } html.web #people > .page-body { padding-top: 0; }
+html.web .app:has(> #chat:not([hidden])) > #people { display: flex !important; } html.web .page#chat { left: var(--pl); } html.web #people .pe-row { cursor: pointer; } html.web #people .pe-row.now { background: rgba(56,189,248,0.16); border-color: rgba(125,211,252,0.5); }
+.wb-empty { display: none; } html.web .app:has(> #people:not([hidden])):has(> #chat[hidden]) > .wb-empty { position: absolute; z-index: 5; inset: 0 0 0 var(--pl); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: #050916; color: #A9B8D4; text-align: center; } .wb-empty i { width: 84px; height: 84px; margin-bottom: 10px; border-radius: 50%; background: radial-gradient(circle at 34% 30%, #E0F7FF 0%, #7DD3FC 34%, #2563EB 78%, #172554 100%); opacity: 0.85; } .wb-empty strong { font-size: 21px; color: #F1F5F9; } .wb-empty p { margin: 0; font-size: 15.5px; }
+html.web #chat .ch-log { padding-left: max(24px, calc(50% - 420px)); padding-right: max(24px, calc(50% - 420px)); }
+html.web #cmFindBox { display: none; } html.web #cmJobTop, html.web #cmJobQBox { width: min(100%, 760px); align-self: flex-start; }
+/* работа: четыре охвата поиска в одну строку без обрезки */
+html.web #comm .cm-scope { grid-column: 1 / -1; width: 100%; max-width: none; align-self: flex-start; } html.web #comm .cm-scope-r { width: max-content; max-width: 100%; grid-template-columns: repeat(4, auto); } html.web .cm-scope-b { padding: 0 18px; } html.web .cm-scope-b { cursor: pointer; }
+html.web .rm-body > .rm-hint, html.web .rm-body > p { text-align: left; }
+
+/* ---------- страница человека: слева он сам, справа его публикации ---------- */
+@media (min-width: 1181px) {
+  html.web #pfBody, html.web #bizViewBody { width: 100%; max-width: 1320px; margin: 0 auto; box-sizing: border-box; display: grid; grid-template-columns: minmax(400px, 480px) minmax(0, 1fr); grid-auto-rows: max-content; align-content: start; column-gap: 36px; padding: 0 28px 32px; }
+  html.web #pfBody > *, html.web #bizViewBody > * { grid-column: 2; min-width: 0; max-width: none; width: 100%; } html.web #pfBody > .pf-hero, html.web #bizViewBody > .pf-hero { grid-column: 1; grid-row: 1 / span 12; align-self: start; min-height: 0; }
+  html.web #pfBody > .pf-tabs, html.web #bizViewBody > .pf-tabs { margin-top: 24px; } html.web #pfBody > .pf-biz { margin-top: 24px; } html.web #pfBody > .pf-biz:not([hidden]) ~ .pf-tabs { margin-top: 14px; }
+}
+html.web .bzp .bz-gal { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+html.web #pfGrid { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; border-radius: 0; overflow: visible; } html.web .pf-post { border-radius: 16px; transition: transform 0.18s; } html.web .pf-post:hover { transform: translateY(-3px); } html.web .pf-post-t { padding: 34px 12px 11px; } html.web .pf-post-t b, html.web .pf-post-t em { font-size: 14.5px; }
+@media (min-width: 1181px) {
+  /* звонок и сообщение — рядом с человеком, а не поверх его публикаций и цен */
+  html.web .pf .pf-rail.main.side { right: auto; left: calc(max(0px, (100% - 1320px) / 2) + 28px + min(480px, 100% - 456px) - 60px); top: 232px !important; bottom: auto; }
+  html.web .pf .pf-rail.rare { left: calc(max(0px, (100% - 1320px) / 2) + 14px); top: 92px; bottom: auto; } html.web .pf .pf-rail.rare .pf-rb { width: 80px; } html.web #pfBody > .pf-tabs, html.web #bizViewBody > .pf-tabs { background: #0A1230; } html.web .pf .pf-topacts { left: calc(max(0px, (100% - 1320px) / 2) + 14px); }
+  html.web .bzp .bz-hero h2.bz-name { font-size: 36px; } html.web #bizViewBody > .bz-about { margin-top: 26px; text-align: left; } html.web #bizViewBody > .bz-ownrow { margin-top: 22px; }
+}
+/* невысокий экран ноутбука: Земля меньше, чтобы имя, цифры и кнопки были видны сразу */
+@media (min-width: 1181px) and (max-height: 1000px) { html.web .pf .pf-ava { zoom: 0.8; } html.web .pf .pf-hero { padding-bottom: 0; } }
+
+/* ---------- настройки, звонки, корзина: одна спокойная колонка ---------- */
+html.web #settings > * { max-width: none; } html.web .st-row { cursor: pointer; } html.web .st-row:hover { background: rgba(148,163,184,0.08); }
+
+/* ---------- шторки снизу становятся окном посередине, меню остаётся под рукой ---------- */
+html.web .fd-sheet { left: var(--wb); z-index: 28; } html.web .fd-sheet-box { left: 50%; right: auto; top: 50%; bottom: auto; transform: translate(-50%, -50%); width: min(560px, calc(100% - 48px)); max-height: min(76vh, 760px); border-radius: 22px; border: 1px solid rgba(148,163,184,0.2); padding-bottom: 14px; animation: none; }
+
+/* узкий ноутбук: меню значками */
+@media (max-width: 1180px) {
+  html.web { --wb: 76px; } html.web .wb-side { padding: 14px 10px; align-items: center; } .wb-brand span, .wb-add span, .wb-i > span, .wb-voice span { display: none; } .wb-brand { padding: 0; } .wb-add, .wb-i { width: 52px; justify-content: center; padding: 0; } .wb-nav { align-items: center; } .wb-i em { position: absolute; top: 2px; right: 2px; } .wb-voice { padding: 6px; border-radius: 50%; }
+}
+@media (max-height: 800px) { .wb-i { min-height: 38px; } .wb-add { min-height: 42px; margin: 4px 0; } .wb-more { margin-top: 4px; padding-top: 6px; } .wb-voice { padding: 8px 10px; } }

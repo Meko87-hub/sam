@@ -56,6 +56,8 @@
     b.addEventListener('click', onTap);
     return b;
   }
+  /* На ноутбуке список чатов стоит рядом с перепиской, поэтому обновляется и при открытом чате. */
+  function listOn() { return !people.hidden || (!chat.hidden && !!window.APP_WEB && window.APP_WEB.on()); }
   function drawChats() {
     var box = $('peList'); box.textContent = '';
     /* у кого из друзей и подписок сегодня день рождения: нажал — сразу чат с ним */
@@ -83,7 +85,8 @@
       box.appendChild(strip);
     }
     chats.forEach(function (c) {
-      box.appendChild(swipeRow(c, row(c.other, (c.lastMine && c.lastText ? 'Вы: ' : '') + (oneLine(c.lastText) || 'Напишите первым'), c.lastText ? when(c.lastAt) : '', c.unread, function () { openChat(c.id, c.other); })));
+      var rw; box.appendChild(swipeRow(c, rw = row(c.other, (c.lastMine && c.lastText ? 'Вы: ' : '') + (oneLine(c.lastText) || 'Напишите первым'), c.lastText ? when(c.lastAt) : '', c.unread, function () { openChat(c.id, c.other); })));
+      if (cur && cur.id === c.id && !chat.hidden) { rw.classList.add('now'); }
     });
     var empty = $('peEmpty');
     empty.hidden = chats.length > 0 || !hasPage();
@@ -117,7 +120,8 @@
     }
     b.addEventListener('pointerup', end); b.addEventListener('pointercancel', function () { stopHold(); if (mode === 'x') { b.style.transition = ''; shut(item); } mode = ''; });
     b.addEventListener('pointerleave', function () { if (mode !== 'x') { stopHold(); } });
-    b.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    /* на ноутбуке правая кнопка мыши — то же, что долгое нажатие */
+    b.addEventListener('contextmenu', function (e) { e.preventDefault(); if (document.documentElement.classList.contains('web')) { stopHold(); shut(item); ask(c); } });
     /* после жеста касание не открывает чат; открытую строку первое касание просто закрывает */
     b.addEventListener('click', function (e) { if (eat || (item.classList.contains('open') && mode === '')) { if (!eat) { shut(item); } eat = false; e.stopImmediatePropagation(); e.preventDefault(); } }, true);
     return item;
@@ -138,7 +142,7 @@
     var keep = chats.slice(); chats = chats.filter(function (x) { return x.id !== c.id; }); if (opened) { opened = null; }
     if (fromChat) { stopPolling(); cur = null; openPeople(); } else { drawChats(); }
     return SRV.deleteChat(c.id).then(function () { toast('Чат удалён.'); loadChats(true); }).catch(function (e) {
-      chats = keep; if (!people.hidden && !$('peQ').value.trim()) { drawChats(); }
+      chats = keep; if (listOn() && !$('peQ').value.trim()) { drawChats(); }
       info(e && e.noFn ? 'Удаление чатов включится после обновления базы.' : 'Чат не удалился: нет связи с сервером. Попробуйте ещё раз.', true);
     });
   }
@@ -147,12 +151,14 @@
     $('dockPeople').classList.toggle('news', n > 0);
     return n;
   }
+  /* веб-версия: список рядом с перепиской, поэтому своё сообщение сразу видно и в нём */
+  function sentList() { if (listOn()) { loadChats(true); } }
   function loadChats(quiet) {
     if (!ONLINE || !hasPage()) { return Promise.resolve(); }
     return SRV.chats().then(function (list) {
       var before = seenUnread; chats = list;
       var n = badge();
-      if (!people.hidden && !$('peQ').value.trim()) { drawChats(); info(''); }
+      if (listOn() && !$('peQ').value.trim()) { drawChats(); info(''); }
       /* новое сообщение, а человек не в этом чате: говорим один раз */
       if (before >= 0 && n > before) {
         var fresh = list.filter(function (c) { return c.unread > 0 && !(cur && cur.id === c.id && !chat.hidden); })[0];
@@ -200,7 +206,7 @@
     people.hidden = false; drawChats();
     loadChats(); if (window.APP_BDAY) { window.APP_BDAY.refresh(); }
     window.clearInterval(listTimer);
-    listTimer = window.setInterval(function () { if (!document.hidden && (!people.hidden || chat.hidden)) { loadChats(true); } }, 12000);
+    listTimer = window.setInterval(function () { if (!document.hidden && (listOn() || chat.hidden)) { loadChats(true); } }, 12000);
   }
 
   /* ---------- переписка ---------- */
@@ -407,7 +413,7 @@
     b.addEventListener('pointermove', function (e) { if (pressTimer && (Math.abs(e.clientX - x0) > 9 || Math.abs(e.clientY - y0) > 9)) { stop(); } });
     ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (n) { b.addEventListener(n, stop); });
     b.addEventListener('pointerup', function () { window.setTimeout(function () { b.removeAttribute('data-held'); }, 350); });
-    b.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    b.addEventListener('contextmenu', function (e) { e.preventDefault(); if (document.documentElement.classList.contains('web') && !picking) { stop(); openReact(m, b, e.clientX, e.clientY); } });
     /* отпускание после долгого нажатия не должно открыть фото или запустить запись */
     b.addEventListener('click', function (e) { if (b.getAttribute('data-held')) { b.removeAttribute('data-held'); e.stopPropagation(); e.preventDefault(); } }, true);
   }
@@ -551,6 +557,7 @@
     $('chText').value = ''; grow(); sendDraw(); note('');
     $('chLog').textContent = ''; $('chLog').appendChild(el('div', 'ch-first', 'Загружаю переписку…'));
     chat.hidden = false;
+    if (listOn()) { $('peGate').hidden = true; $('peQ').disabled = false; drawChats(); if (!chats.length) { loadChats(true); } }
     SRV.messages(id, 0).then(function (list) {
       if (!cur || cur.id !== id) { return; }
       msgs = list; lastId = list.length ? list[list.length - 1].id : 0;
@@ -671,6 +678,7 @@
       localUrl[path] = extra.local;
       return SRV.sendMessage(id, text, { kind: kind, file: path, dur: extra.dur || 0, meta: extra.meta || null }, takeReply());
     }).then(function (m) {
+      sentList();
       if (!cur || cur.id !== id) { return; }
       var i = msgs.indexOf(tmp), node = $('chLog').querySelector('[data-id="' + tmp.id + '"]');
       drawn[m.id] = true; lastId = Math.max(lastId, m.id); m.local = extra.local;
@@ -739,6 +747,7 @@
     var id = cur.id, tmp = { id: 'tmp' + Date.now(), text: text, at: new Date().toISOString(), mine: true, read: false, pending: true, kind: kind, file: '', dur: 0, meta: meta };
     msgs.push(tmp); drawLog(true); burst();
     SRV.sendMessage(id, text, { kind: kind, meta: meta }, takeReply()).then(function (m) {
+      sentList();
       if (!cur || cur.id !== id) { return; }
       drawn[m.id] = true; lastId = Math.max(lastId, m.id); var i = msgs.indexOf(tmp);
       if (msgs.some(function (x) { return x.id === m.id; })) { if (i >= 0) { msgs.splice(i, 1); } } else if (i >= 0) { msgs[i] = m; }
@@ -988,6 +997,7 @@
     var id = cur.id, tmp = { id: 'tmp' + Date.now(), text: text, at: new Date().toISOString(), mine: true, read: false, pending: true, reply: rp ? rp.reply : null };
     msgs.push(tmp); drawLog(true); burst();
     SRV.sendMessage(id, text, null, rp).then(function (m) {
+      sentList();
       if (!cur || cur.id !== id) { return; }
       var i = msgs.indexOf(tmp);
       drawn[m.id] = true;   // это то же сообщение, что уже вылетело: второй раз не показываем

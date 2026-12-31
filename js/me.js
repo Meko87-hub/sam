@@ -542,13 +542,39 @@
   applyHand();
   $('meHand').addEventListener('click', function () { try { window.localStorage.setItem('app.hand', hand() === 'left' ? 'right' : 'left'); } catch (e) { /* хранилище закрыто */ } applyHand(); });
 
+  /* Публикации человека прямо на его странице: фото, название и цена. Скрытый список чужим не показываем. */
+  var wall = { p: null, list: null, d: null, why: '' }, wallSeq = 0;
+  function loadWall(p, own) {
+    if (p.demo || !ONLINE || (!own && !p.id)) { wall = { p: p, list: [], d: null, why: '' }; return; }
+    var my = wallSeq += 1; wall = { p: p, list: null, d: null, why: '' };
+    var stats = own ? Promise.resolve(null) : SRV.personStats(p.id).catch(function () { return null; });
+    Promise.all([own ? SRV.myId() : p.id, stats]).then(function (r) {
+      if (r[1] && (r[1].hide || []).indexOf('posts') >= 0) { return { hidden: true }; }
+      return SRV.posts('', r[0]).then(function (d) { return { d: d, list: d ? (d.list || []).filter(function (x) { return x.person === r[0]; }) : [] }; });
+    }).then(function (x) { if (my !== wallSeq) { return; } wall.list = x.list || []; wall.d = x.d || null; wall.why = x.hidden ? (p.name || 'Человек') + ' не показывает список своих публикаций.' : ''; if (shown === p && tab === 'posts') { drawTab(); } })
+      .catch(function () { if (my !== wallSeq) { return; } wall.list = []; wall.why = 'Публикации не загрузились. Проверьте связь и откройте страницу ещё раз.'; if (shown === p && tab === 'posts') { drawTab(); } });
+  }
+  function wallTile(x, i) {
+    var c = el('button', 'pf-post' + (x.url ? '' : ' txt')); c.type = 'button'; c.style.animationDelay = Math.min(i * 0.03, 0.3) + 's'; c.setAttribute('aria-label', x.title || x.body || 'Публикация');
+    if (x.url) { var im = el('img'); im.src = x.url; im.alt = ''; im.loading = 'lazy'; im.decoding = 'async'; c.appendChild(im); } else { c.appendChild(el('span', 'pf-post-x', x.body || x.title || 'Публикация')); }
+    if (x.vurl) { c.appendChild(el('i', 'pf-post-v', '▶')); }
+    var pr = window.APP_FEED && window.APP_FEED.price ? window.APP_FEED.price(x) : '';
+    if (x.title || pr) { var t = el('span', 'pf-post-t'); if (x.title) { t.appendChild(el('b', '', x.title)); } if (pr) { t.appendChild(el('em', '', pr)); } c.appendChild(t); }
+    c.addEventListener('click', function () { window.APP_FEED.view(x, wall.d); });
+    return c;
+  }
   function drawTab() {
-    var p = shown, own = !p.demo, grid = $('pfGrid'), pins = $('pfPins'), empty = $('pfEmpty');
+    var p = shown, own = !p.demo && !p.remote, grid = $('pfGrid'), pins = $('pfPins'), empty = $('pfEmpty');
     Array.prototype.forEach.call(view.querySelectorAll('[data-tab]'), function (b) { b.setAttribute('aria-selected', b.getAttribute('data-tab') === tab ? 'true' : 'false'); });
     grid.textContent = ''; pins.textContent = ''; grid.hidden = tab !== 'posts'; pins.hidden = tab !== 'pins'; empty.hidden = true;
     if (tab === 'posts') {
       (p.posts || []).forEach(function (cls, i) { var t = el('div', 'pf-tile ' + cls); t.style.animationDelay = (i * 0.04) + 's'; grid.appendChild(t); });
-      if (!(p.posts || []).length) { empty.hidden = false; empty.textContent = own ? 'Здесь будут ваши фото и видео. Публикации появятся на следующих шагах.' : 'Публикаций пока нет.'; }
+      if (!p.demo) {
+        if (wall.p !== p) { loadWall(p, own); }
+        (wall.list || []).forEach(function (x, i) { grid.appendChild(wallTile(x, i)); });
+        if (!wall.list) { empty.hidden = false; empty.textContent = 'Загружаю…'; }
+        else if (!wall.list.length) { empty.hidden = false; empty.textContent = wall.why || (own ? 'Здесь будут ваши объявления, фото и видео. Подайте первое: это бесплатно.' : 'Публикаций пока нет.'); }
+      }
     } else {
       drawPins(pins, p.pins || [], false);
       if (!(p.pins || []).length) { empty.hidden = false; empty.textContent = own ? 'Сюда можно закрепить свои лучшие публикации из Telegram, Instagram и TikTok. Нажмите «Изменить страницу».' : 'В витрине пока пусто.'; }
@@ -564,7 +590,7 @@
   /* живая Земля позади фото: включается при первом открытии страницы */
   var globeOn = false;
   function globe() { var g0 = $('pfGlobe'); if (globeOn && g0.querySelector('canvas')) { return; } globeOn = true; var g = g0; if (window.APP_GLOBE) { window.APP_GLOBE.mount(g); } else { g.classList.add('flat'); } }
-  function open() { globe(); hideOthers(); page.hidden = true; tab = 'posts'; drawView(me); view.hidden = false; $('pfBody').scrollTop = 0; space.style.setProperty('--sy', '0px'); }
+  function open() { wall.p = null; globe(); hideOthers(); page.hidden = true; tab = 'posts'; drawView(me); view.hidden = false; $('pfBody').scrollTop = 0; space.style.setProperty('--sy', '0px'); }
   function openDemo() { hideOthers(); page.hidden = true; tab = 'posts'; drawView(DEMO); view.hidden = false; $('pfBody').scrollTop = 0; }
   function openEdit() { hideOthers(); editing = ''; draw(); view.hidden = true; page.hidden = false; page.querySelector('.page-body').scrollTop = 0; }
   function close() {

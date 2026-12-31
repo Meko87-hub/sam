@@ -833,7 +833,7 @@
   /* Первое знакомство: сфера один раз сама раскрывает разделы. */
   /* в автоматических проверках знакомство не мешает нажатиям, если проверка не просит его явно */
   if (!load('orb.told', false) && (!navigator.webdriver || load('orb.force', false))) {
-    window.setTimeout(function () { if (orb.hidden || isOpen()) { return; } save('orb.told', true); open(); say('Это разделы. Коснитесь сферы ещё раз, чтобы сказать ДайФу.'); }, 1400);
+    window.setTimeout(function () { if (orb.hidden || isOpen() || document.documentElement.classList.contains('web')) { return; } save('orb.told', true); open(); say('Это разделы. Коснитесь сферы ещё раз, чтобы сказать ДайФу.'); }, 1400);
   }
 
   /* Город объявления; страна добавляется, только если она не та, где живёт читатель. */
