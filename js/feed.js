@@ -848,7 +848,13 @@
       }).catch(function () { if (window.APP_SAM) { window.APP_SAM.toast('Не получилось открыть. Проверьте связь.'); } return false; });
     },
     view: function (p, data) { (data.people || []).forEach(function (x) { peopleById[x.id] = x; }); (data.shops || []).forEach(function (x) { shopsById[x.id] = x; }); if (data.me) { peopleById[data.me.id] = data.me; } mine = data.mine || mine; var c = postCard(p); if (!c) { return; } var b = $('adBody'); b.textContent = ''; b.appendChild(c); $('adView').hidden = false; },
-    price: function (p) { var u = ((p.facts || []).filter(function (x) { return x && x[0] === '_unit'; })[0] || [])[1] || ''; return typeof p.price === 'number' ? ((u === 'от' ? 'от ' : '') + String(p.price).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' ' + (p.cur || '') + (u && u !== 'от' ? ' ' + u : '')) : ''; },
+    price: function (p) {
+      var fact = function (k) { return ((p.facts || []).filter(function (x) { return x && x[0] === k; })[0] || [])[1] || ''; }, sp = function (n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' '); };
+      var u = fact('_unit'), r = fact('_rng'), to = fact('_to'); if (typeof p.price !== 'number') { return ''; }
+      /* зарплата «от — до»: границы хранятся в цене и в скрытой строке объявления */
+      if (r) { return (r === 'both' && to ? sp(p.price) + '–' + sp(to) : (r === 'to' ? 'до ' : 'от ') + sp(p.price)) + ' ' + (p.cur || '') + (u && u !== 'от' ? ' ' + u : ''); }
+      return (u === 'от' ? 'от ' : '') + sp(p.price) + ' ' + (p.cur || '') + (u && u !== 'от' ? ' ' + u : '');
+    },
     ago: ago,
     /* экран, открытый из ленты, при закрытии возвращает в ленту */
     claim: function () { var f = fromFeed; fromFeed = false; if (f && adHeld) { adHeld = false; if (adUnder) { $(adUnder).hidden = false; adUnder = ''; } if ($('adBody').firstChild) { $('adView').hidden = false; } } else if (!f) { adHeld = false; adUnder = ''; } return f; } };

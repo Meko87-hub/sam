@@ -131,9 +131,7 @@ try:
     # ---- сбои ----
     A.evaluate("window.APP_ADS.open({topic:'jobs',comm:'Ищу работу',sub:'Водители'})"); A.wait_for_timeout(300); ok('с полки «Работа» сразу вопрос о профессиях: профессии этой полки', Q(A)=='Кем вы можете работать?' and 'Водитель-экспедитор' in A.locator('#poProfAc .po-ac-b').all_inner_texts())
     A.click('#poProfAc .po-ac-b >> text="Водитель легкового автомобиля"'); A.wait_for_timeout(150); A.click('#poSend'); A.wait_for_timeout(200)
-    for _ in range(4): A.click('#poSkip'); A.wait_for_timeout(150)
-    tap(A,'Полный день')
-    for _ in range(3): A.click('#poSkip'); A.wait_for_timeout(150)
+    for _ in range(8): A.click('#poSkip'); A.wait_for_timeout(150)
     A.wait_for_timeout(100); A.evaluate("localStorage.setItem('fake.offline','1')"); A.evaluate("(function(){var b=document.getElementById('poIllus'); if(b&&document.getElementById('poSend').disabled){b.click();}})()"); A.wait_for_timeout(450); A.click('#poSend'); A.wait_for_timeout(900)
     ok('без связи: ответы на месте, можно повторить', A.is_visible('#post') and 'Нет связи' in A.inner_text('#poInfo') and 'Ищу работу: водитель легкового автомобиля' in A.inner_text('.po-review'))
     A.evaluate("localStorage.removeItem('fake.offline')"); A.evaluate("(function(){var b=document.getElementById('poIllus'); if(b&&document.getElementById('poSend').disabled){b.click();}})()"); A.wait_for_timeout(450); A.click('#poSend'); A.wait_for_timeout(1400); ok('повтор публикует', any(q['title']=='Ищу работу: водитель легкового автомобиля' for q in D(A)['posts']))

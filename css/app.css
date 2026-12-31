@@ -4062,3 +4062,7 @@ html, body { touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; text-siz
 .cm-job-p { display: flex; flex-wrap: wrap; gap: 6px; } .cm-job-p i { font-style: normal; font-size: 12.5px; padding: 3px 10px; border-radius: 999px; border: 1px solid rgba(125,211,252,0.3); color: #BAE6FD; } .cm-job-p i.n { border-style: dashed; color: #94A3B8; }
 .cm-job-f { font-size: 13.5px; color: #CBD5E1; } .cm-job-w { font-size: 12.5px; color: #94A3B8; }
 @media (min-width: 700px) { #cmJobTop, #cmJobQBox { width: min(100%, 640px); align-self: center; } .cm-jobs { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); } }
+/* ---------- Работа: предупреждение, «от и до» ---------- */
+.po-warn { margin: 2px 0 0; padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(251,191,36,0.4); background: rgba(251,191,36,0.08); color: #FDE68A; font-size: 12.5px; line-height: 1.45; } .po-warn[hidden] { display: none; }
+.po-opts.span { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; } .po-opts.span .po-opt { padding: 0; justify-content: center; border-radius: 12px; }
+.po-range { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .po-range label { display: flex; flex-direction: column; gap: 4px; min-width: 0; } .po-range label span { font-size: 13px; color: var(--muted); } .po-range .bz-in { width: 100%; min-width: 0; }
