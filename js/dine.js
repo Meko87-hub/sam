@@ -403,7 +403,7 @@
         var mk = function (p, isStaff, n0) { var n = n0 || 0; sh.forEach(function (s) { if (s.shop === p.id) { n = Number(s.fresh) || 0; } });
           var r = el('button', 'dn-row' + (n ? ' live' : '')); r.type = 'button'; r.setAttribute('data-shop', p.id); var ic = el('i', 'dn-row-i', isStaff ? '🎧' : '🏪'); ic.setAttribute('aria-hidden', 'true'); r.appendChild(ic);
           var t = el('span', 'dn-row-t'); t.appendChild(el('b', '', p.name || 'Страница дела')); t.appendChild(el('span', '', isStaff ? 'Вы сотрудник · Пульт заказов' : 'Пульт заказов: заказы, брони и записи')); r.appendChild(t);
-          r.appendChild(el('em', 'dn-badge', n ? many(n, 'новый', 'новых', 'новых') : 'открыть')); r.addEventListener('click', function () { openShop(p); }); return { fresh: n, node: r }; };
+          r.appendChild(el('em', 'dn-badge', n ? many(n, 'новый', 'новых', 'новых') : 'открыть')); r.addEventListener('click', function () { if (window.APP_WEB && window.APP_WEB.on()) { window.APP_WEB.pult(p.id); return; } openShop(p); }); return { fresh: n, node: r }; };
         return pgs.map(function (p) { return mk(p, false); }).concat(st.filter(function (s) { return !pgs.some(function (p) { return p.id === s.id; }); }).map(function (s) { return mk({ id: s.id, name: s.name, kind: s.kind, items: [] }, true, Number(s.fresh) || 0); }));
       });
     });

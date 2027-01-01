@@ -236,8 +236,9 @@
     if (book && Date.now() - bookAt < 60000) { drawBook(); return; }
     if (!book) { box.textContent = ''; box.appendChild(el('p', 'dl-empty', 'Загружаю…')); }
     var my = (bookN += 1);
-    SRV.myId().then(function (id) { return Promise.all([pageAll(id, 'friends'), pageAll(id, 'following'), id]); }).then(function (r) {
-      if (my !== bookN) { return; } var by = {};
+    SRV.myId().then(function (id) { /* страницы дел после файла базы 82 приходят отдельным списком */
+      return Promise.all([pageAll(id, 'friends'), pageAll(id, 'following'), id, pageAll(id, 'biz').catch(function () { return []; })]); }).then(function (r) {
+      if (my !== bookN) { return; } r[1] = r[1].concat(r[3]); var by = {};
       r[0].forEach(function (x) { if (x.friend === 'ok') { by[x.id] = { id: x.id, shop: false, name: x.name, handle: x.handle, city: x.city, photo: x.photo, friend: true }; } });
       r[1].forEach(function (x) { if (!by[x.id]) { by[x.id] = { id: x.id, shop: x.what === 'shop', name: x.name, handle: x.handle, city: x.city, photo: x.photo, friend: false }; } });
       book = Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) { return String(a.name).localeCompare(String(b.name), 'ru', { sensitivity: 'base' }); });
@@ -430,6 +431,7 @@
   var pd = $('peDial'); if (pd) { pd.addEventListener('click', function () { open(($('peQ') && /^[\d\s]+$/.test($('peQ').value)) ? $('peQ').value : ''); }); }
 
   window.APP_DIAL = {
+    query: function (v) { if (tab !== 'book') { setTab('book'); } var q = $('dlQ'); q.value = v; q.dispatchEvent(new Event('input', { bubbles: true })); },
     open: open, close: close, menu: menu, card: card2, rich: rich, log: function () { open('', 'log'); }, book: function () { open('', 'book'); },
     back: function () {
       if (cardBox && !cardBox.hidden) { cardBox.hidden = true; return true; }

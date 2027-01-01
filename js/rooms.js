@@ -84,7 +84,7 @@
     if (list && list.length) { body.appendChild(el('h3', 'rm-h', w.mine)); list.forEach(function (r, i) { body.appendChild(card(r, i, true)); }); }
     else if (list === null) { body.appendChild(el('div', 'rm-skel')); }
     else if (mine.err) { body.appendChild(el('p', 'rm-note', mine.err)); }
-    if (list && !list.length && !mine.err) { body.appendChild(el('p', 'rm-note', (tab === 'group' ? 'У вас пока нет групп.' : 'У вас пока нет каналов.') + ' Нажмите лупу слева вверху, чтобы найти, или создайте ' + (tab === 'group' ? 'свою' : 'свой') + '.')); }
+    if (list && !list.length && !mine.err) { body.appendChild(el('p', 'rm-note', (tab === 'group' ? 'У вас пока нет групп.' : 'У вас пока нет каналов.') + (document.documentElement.classList.contains('web') ? ' Напишите название в строке поиска сверху или создайте ' : ' Нажмите лупу слева вверху, чтобы найти, или создайте ') + (tab === 'group' ? 'свою' : 'свой') + '.')); }
     var mk2 = el('button', 'rm-make big'); mk2.type = 'button'; mk2.id = 'rmMake'; mk2.textContent = '+ ' + w.make; mk2.addEventListener('click', function () { create(''); }); body.appendChild(mk2);
     body.appendChild(el('p', 'rm-foot-note', tab === 'channel' ? 'В канале пишете вы, подписчики читают. Подходит для новостей, магазина, мастера.' : 'В группе пишут все участники. Подходит для соседей, класса, команды.'));
   }
@@ -770,6 +770,6 @@
     if (!view.hidden) { closeRoom(); return true; }
     return false;
   }
-  window.APP_ROOMS = { open: open, back: back, claim: claim, find: function (kind, text) { open(kind, text); search(true); }, joinTop: joinTop, room: openRoom,
+  window.APP_ROOMS = { query: function (v, now) { if (!view.hidden) { open(tab); } if (v && !finding) { setFind(true, true); } input.value = v; if (!v && !sel.length) { setFind(false, true); } else { search(!!now); } }, topics: function () { if (finding && !topicsOpen) { topicsOpen = true; topicsDraw(); } }, open: open, back: back, claim: claim, find: function (kind, text) { open(kind, text); search(true); }, joinTop: joinTop, room: openRoom,
     _state: function () { return { tab: tab, q: q, found: Array.isArray(found) ? found.length : found, cur: cur && cur.id, role: cur && cur.role }; } };
 }());

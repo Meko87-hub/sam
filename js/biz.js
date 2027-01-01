@@ -114,7 +114,7 @@
   function refresh() {
     if (!ONLINE) { return Promise.resolve(); }
     loaded = true;
-    return SRV.myShops().then(function (list) { pages = list; off = false; keep(); if ($('pfBiz').getAttribute('data-own') === '1') { strip(); } return loadStaff().then(function () { if ((staff.length || invites.length || moves.length) && $('pfBiz').getAttribute('data-own') === '1') { strip(); } }); })
+    return SRV.myShops().then(function (list) { pages = list; off = false; keep(); if (window.APP_WEB) { window.APP_WEB.paint(); } if ($('pfBiz').getAttribute('data-own') === '1') { strip(); } return loadStaff().then(function () { if ((staff.length || invites.length || moves.length) && $('pfBiz').getAttribute('data-own') === '1') { strip(); } }); })
       .catch(function (e) { if (missing(e)) { off = true; pages = []; if ($('pfBiz').getAttribute('data-own') === '1') { strip(); $('pfBiz').hidden = true; } } else { loaded = false; } });
   }
 

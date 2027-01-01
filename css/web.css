@@ -101,7 +101,7 @@ html.web { --pl: 380px; } html.web .page#people { right: auto; width: var(--pl);
 html.web .app:has(> #chat:not([hidden])) > #people { display: flex !important; } html.web .page#chat { left: var(--pl); } html.web #people .pe-row { cursor: pointer; } html.web #people .pe-row.now { background: rgba(56,189,248,0.16); border-color: rgba(125,211,252,0.5); }
 .wb-empty { display: none; } html.web .app:has(> #people:not([hidden])):has(> #chat[hidden]) > .wb-empty { position: absolute; z-index: 5; inset: 0 0 0 var(--pl); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: #050916; color: #A9B8D4; text-align: center; } .wb-empty i { width: 84px; height: 84px; margin-bottom: 10px; border-radius: 50%; background: radial-gradient(circle at 34% 30%, #E0F7FF 0%, #7DD3FC 34%, #2563EB 78%, #172554 100%); opacity: 0.85; } .wb-empty strong { font-size: 21px; color: #F1F5F9; } .wb-empty p { margin: 0; font-size: 15.5px; }
 html.web #chat .ch-log { padding-left: max(24px, calc(50% - 420px)); padding-right: max(24px, calc(50% - 420px)); }
-html.web #cmFindBox { display: none; } html.web #cmJobTop, html.web #cmJobQBox { width: min(100%, 760px); align-self: flex-start; }
+html.web #cmFindBox { display: none; } 
 /* работа: четыре охвата поиска в одну строку без обрезки */
 html.web #comm .cm-scope { grid-column: 1 / -1; width: 100%; max-width: none; align-self: flex-start; } html.web #comm .cm-scope-r { width: max-content; max-width: 100%; grid-template-columns: repeat(4, auto); } html.web .cm-scope-b { padding: 0 18px; } html.web .cm-scope-b { cursor: pointer; }
 html.web .rm-body > .rm-hint, html.web .rm-body > p { text-align: left; }
@@ -221,6 +221,27 @@ html.web .ws-in small { font-size: 13.5px; } html.web .ws-in .cr-note { margin-b
 /* на ноутбуке: без мерцающего ореола у кода и без СМС, которую отсюда не отправить */
 html.web .ws-in .inv-ring, html.web .ws-in #invSms { display: none; } html.web .ws-in .inv-acts { grid-template-columns: repeat(3, 1fr); max-width: 460px; } html.web .ws-in .inv-qr { width: 220px; }
 /* второй шаг (близкие, проверка уведомлений, витрина номеров) открывается в правой части окна, со своей стрелкой назад */
-html.web.ws-open .ppl:not(.ws-in), html.web.ws-open .pt, html.web.ws-open .ns { z-index: 380; left: calc(50vw - var(--wsw) / 2 + 297px); top: calc(50vh - var(--wsh) / 2 + 1px); right: auto; bottom: auto; width: calc(var(--wsw) - 298px); height: calc(var(--wsh) - 2px); border-radius: 0 27px 27px 0; overflow: hidden; background: #0A1330; }
-html.web .ws-in .mn-ask { align-items: center; } html.web.ws-open .ns .mn-ask { align-items: center; }
+html.web.ws-open #callFam, html.web.ws-open #numShop, html.web.ws-open #pushTest { z-index: 380; left: calc(50vw - var(--wsw) / 2 + 297px); top: calc(50vh - var(--wsh) / 2 + 1px); right: auto; bottom: auto; width: calc(var(--wsw) - 298px); height: calc(var(--wsh) - 2px); border-radius: 0 27px 27px 0; overflow: hidden; background: #0A1330; }
+html.web .ws-in .mn-ask { align-items: center; } html.web.ws-open #numShop .mn-ask { align-items: center; }
 html.web.ws-open .toast { position: fixed; z-index: 500; left: 50vw; right: auto; bottom: 44px; transform: translateX(-50%); width: max-content; max-width: 480px; background: #16265C; font-size: 15px; }
+
+/* ---------- плавность: постоянные украшения на ноутбуке стоят ----------
+   Размытие стекла и вечно бегущие блики заставляли видеокарту перерисовывать весь экран без остановки, даже когда человек ничего не делает. */
+html.web *, html.web *::before, html.web *::after { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+html.web .pf-sky, html.web .pf-sky *, html.web .pf-sky::before, html.web .pf-sky::after, html.web .sky, html.web .twinkle, html.web .comet, html.web .rm-glass::before, html.web .rm-tabs button::before, html.web .pf-orbit, html.web .pf-flare, html.web .bz-name, html.web #bvName, html.web .cm-ph img, html.web .pe-row.unread .ch-ava, html.web .push-ic, html.web .orb-sphere, html.web .orb-sphere::after { animation: none !important; }
+html.web .pf-sky b, html.web .comet { display: none; }
+
+/* ---------- одна строка поиска: своих полей у разделов на ноутбуке нет ---------- */
+html.web #cmJobFind, html.web #cmJobQBox, html.web #people .pe-find, html.web #rmFind .rm-field, html.web #rmTopicsBtn, html.web #dlBook .dl-find, html.web #dnClFind { display: none !important; }
+html:not(.web) .wb-tx { display: none; }
+/* кнопки разделов с подписью вместо одинаковых значков */
+html.web .rm-glass:has(.wb-tx) { width: auto; height: 50px; min-width: 0; padding: 0 20px 0 15px; display: inline-flex; align-items: center; gap: 9px; border-radius: 25px; font-size: 15.5px; font-weight: 650; white-space: nowrap; } html.web .rm-glass .wb-tx { position: relative; } html.web .rm-glass:has(.wb-tx) svg { width: 20px; height: 20px; flex: 0 0 auto; }
+html.web #rmSearch .rm-ic-find, html.web #cmSearch .rm-ic-find { display: none; } html.web #rmSearch:not(.on), html.web #cmSearch:not(.on) { padding-left: 20px; }
+html.web #groups .rm-top, html.web #cmJobTop { display: flex; width: 100%; justify-content: flex-start; gap: 10px; } html.web #cmJobTop[hidden] { display: none; } html.web #groups .rm-tabs, html.web #cmJobTop .rm-tabs { order: 1; justify-content: flex-start; gap: 10px; } html.web #cmJobTop .rm-tabs button, html.web #groups .rm-tabs button { flex: 0 0 170px; } html.web #rmSearch { order: 2; } html.web #rmNew, html.web #cmJobNew { order: 3; margin-left: auto; background: linear-gradient(135deg, #2563EB, #4F46E5); border-color: rgba(125,211,252,0.55); color: #fff; } html.web #rmNew::before, html.web #cmJobNew::before { display: none; }
+/* фильтры работы переносятся на новую строку, а не обрезаются */
+html.web .cm-brands { flex-wrap: wrap; overflow: visible; max-width: none !important; width: auto !important; }
+html.web #cmJobF, html.web .cm-rows > .cm-scope { grid-column: 1 / -1; }
+/* ---------- звонки: вкладки сверху, набор помещается целиком вместе с кнопкой вызова ---------- */
+html.web .dl-head { display: none; } html.web .dl-tabs { order: -1; position: static; transform: none; align-self: center; flex: 0 0 auto; width: 420px; margin: 18px 0 6px; } html.web .dl-tab { min-height: 48px; flex-direction: row; gap: 8px; font-size: 14.5px; } html.web .dl-dot { position: static; }
+html.web .dl-pad { padding: 0 24px 16px; justify-content: center; } html.web .dl-screen { flex: 0 1 150px; min-height: 104px; } html.web .dl-log { padding-bottom: 28px; max-width: 720px; } html.web .dl-blist { padding-bottom: 28px !important; }
+@media (max-height: 860px) { html.web .dl-keys { grid-template-columns: repeat(3, 60px); gap: 8px 24px; margin: 6px 0 10px; } html.web .dl-key { width: 60px; height: 60px; font-size: 25px; } html.web .dl-acts { grid-template-columns: repeat(3, 60px); } html.web .dl-call { width: 66px; height: 66px; } html.web .dl-act { width: 50px; height: 50px; } html.web .dl-note { margin-top: 8px; } html.web .dl-screen { gap: 4px; } html.web .dl-match { min-height: 44px; } }

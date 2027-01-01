@@ -935,12 +935,13 @@
      Чат → список чатов → главный экран. С главного экрана «назад» закрывает приложение, как принято на телефоне. */
   (function () {
     var layers = Array.prototype.slice.call(document.querySelectorAll('.page, .assistant, .sheet'));
-    function covered() { return layers.some(function (n) { return !n.hidden; }); }
+    function covered() { return document.documentElement.classList.contains('ws-open') || layers.some(function (n) { return !n.hidden; }); }
     function shown(id) { var n = $(id); return n && !n.hidden; }
     function tap(id) { var n = $(id); if (n) { n.click(); } }
     /* Закрывает то, что сейчас сверху. Возвращает false, если закрывать нечего (мы на главном экране). */
     function back() {
       if (window.APP_VIEW && window.APP_VIEW.back()) { return true; }
+      if (window.APP_WEBSET && window.APP_WEBSET.back()) { return true; }
       if (window.APP_STAFF && window.APP_STAFF.back()) { return true; }
       if (window.APP_INBOX && window.APP_INBOX.back()) { return true; }
       if (window.APP_LOGO && window.APP_LOGO.back()) { return true; }
@@ -1000,16 +1001,18 @@
     }
     /* Кнопка «назад» телефона. Пока открыт любой экран поверх главного, в истории браузера лежит одна наша запись:
        кнопка снимает её, а мы закрываем верхний экран и, если под ним остался ещё один, кладём запись снова. */
-    var held = false, skip = false;
+    /* своих шагов назад может быть несколько подряд: считаем их, иначе второй принимался за нажатие человека и закрывал открытую страницу */
+    var held = false, skip = 0, skipAt = 0, isWeb = function () { return document.documentElement.classList.contains('web'); };
     function hold() {
       var c = covered();
       if (c && !held) { try { window.history.pushState({ sam: 1 }, ''); held = true; } catch (e) { /* история недоступна */ } }
-      else if (!c && held) { held = false; skip = true; window.history.back(); }
+      else if (!c && held && !isWeb()) { held = false; skip += 1; skipAt = Date.now(); window.history.back(); }
     }
     window.addEventListener('popstate', function () {
-      if (skip) { skip = false; return; }
-      held = false;
-      back();
+      if (skip > 0 && Date.now() - skipAt < 2000) { skip -= 1; return; }
+      skip = 0; held = false;
+      /* на ноутбуке запись остаётся и на главном: закрывать нечего — уходим по-настоящему */
+      if (!back() && isWeb()) { window.history.back(); return; }
       window.setTimeout(hold, 0);
     });
     if (window.MutationObserver) { var mo = new MutationObserver(function () { window.setTimeout(hold, 0); }); layers.forEach(function (n) { mo.observe(n, { attributes: true, attributeFilter: ['hidden'] }); }); }

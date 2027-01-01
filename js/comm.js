@@ -385,6 +385,7 @@
   function jobsDraw(list) {
     var jc = grp.s.filter(function (c) { return c.n === (jobTab === 'cv' ? 'Ищу работу' : 'Ищу сотрудников'); })[0], ju = jobSph ? jc.u.filter(function (u) { return u.n === jobSph; })[0] : null;
     if (jobSph && !ju) { jobSph = ''; }
+    if (webOn()) { jobFind = true; }   /* на ноутбуке фильтры видны всегда, ищет строка сверху */
     head(jobSph, jobSph ? (jobTab === 'cv' ? 'Резюме' : 'Вакансии') : '', !!jobSph); loadAds('jobs');
     Array.prototype.forEach.call($('cmJobTabs').children, function (b) { var on = b.getAttribute('data-job') === jobTab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
     $('cmJobFind').classList.toggle('on', jobFind); $('cmJobFind').setAttribute('aria-expanded', jobFind ? 'true' : 'false');
@@ -561,7 +562,8 @@
     if (!ONLINE || Date.now() - at < 60000) { return; }
     at = Date.now(); SRV.shops().then(function (l) { shops = l; if (!$('comm').hidden) { draw(); } }).catch(function () { at = 0; });
   }
-  function back() { if (lvl === 2 && sb) { sb = null; fromTiles = false; draw(); return true; } if (lvl === 2) { fromTiles = false; lvl = via ? 0 : 1; via = false; sb = null; draw(); return true; } if (lvl === 1 && grp && grp.id === 'jobs' && jobSph) { jobSph = ''; draw(); return true; } if (lvl === 1 && grp && grp.id === 'jobs' && jobFind) { jobFind = false; jobFit = false; jobSch = ''; jobPay = false; $('cmJobQ').value = ''; draw(); return true; } if (lvl === 1) { lvl = 0; jobSph = ''; jobFind = false; draw(); return true; } if (finding) { setFind(false); return true; } return false; }
+  function webOn() { return !!(window.APP_WEB && window.APP_WEB.on()); }
+  function back() { if (lvl === 2 && sb) { sb = null; fromTiles = false; draw(); return true; } if (lvl === 2) { fromTiles = false; lvl = via ? 0 : 1; via = false; sb = null; draw(); return true; } if (lvl === 1 && grp && grp.id === 'jobs' && jobSph) { jobSph = ''; draw(); return true; } if (lvl === 1 && grp && grp.id === 'jobs' && jobFind && !webOn()) { jobFind = false; jobFit = false; jobSch = ''; jobPay = false; $('cmJobQ').value = ''; draw(); return true; } if (lvl === 1) { lvl = 0; jobSph = ''; jobFind = false; draw(); return true; } if (finding) { setFind(false); return true; } return false; }
   $('cmBack').addEventListener('click', back);
   $('cmFind').addEventListener('input', draw);
   Array.prototype.forEach.call($('cmTabs').children, function (b) { b.addEventListener('click', function () { tab = b.getAttribute('data-tab'); picked = true; if (finding) { setFind(false); } else { draw(); } }); });
@@ -573,6 +575,7 @@
   $('cmTopicsBtn').addEventListener('click', function () { treeOpen = !treeOpen; treeDraw(); });
   window.APP_COMM = {
     open: function (o) { seek = !!(o && o.find); lvl = 0; grp = com = sb = null; via = false; $('cmFind').value = ''; away = false; jobSph = ''; jobFind = false; finding = false; picks = {}; treeOpen = false; $('cmSearch').classList.remove('on'); treeDraw(); draw(); $('comm').hidden = false; refresh(); loadAll(); },
+    jobQuery: function (v) { if (v && jobSph) { jobSph = ''; } $('cmJobQ').value = v; draw(); },
     back: back, find: function (on) { if (!!on !== finding) { setFind(on); } },
     /* страница дела, открытая с полки, при закрытии возвращает на ту же полку */
     claim: function () { if (!away) { return false; } away = false; at = 0; $('comm').hidden = false; refresh(); draw(); return true; },

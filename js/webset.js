@@ -33,11 +33,15 @@
     if (s && s.shut) { s.shut(); } n.hidden = true; if (n.id === 'invite') { root.classList.remove('au-open'); } root.classList.remove('st-open');
     n.classList.remove('ws-in'); if (m && m.parentNode) { m.parentNode.replaceChild(n, m); } busy = false;
   }
-  function take(id) { var n = $(id); if (!n) { return; } mark = document.createComment(id); n.parentNode.insertBefore(mark, n); host.appendChild(n); n.classList.add('ws-in'); node = n; watch.observe(n, { attributes: true, attributeFilter: ['hidden'] }); }
-  /* Экран закрылся сам (например, своей кнопкой) — показываем его снова. Открылся другой раздел — окно больше не нужно. */
-  var PAGES = ['comm', 'adView', 'chat', 'people', 'groups', 'room', 'me', 'bizView', 'post', 'biz', 'albums', 'dialPage'];
-  function pages() { return PAGES.filter(function (id) { var n = $(id); return n && !n.hidden; }); }
-  function check() { if (!shown() || busy) { return; } var b = was || []; if (pages().some(function (id) { return b.indexOf(id) < 0; })) { close(); return; } if (node && node.hidden && scr) { var s = scr; give(); show(s); } }
+  function take(id) { var n = $(id); if (!n) { return; } mark = document.createComment(id); n.parentNode.insertBefore(mark, n); host.appendChild(n); n.classList.add('ws-in'); node = n; }
+  /* Открылось что-то другое (раздел, чат, пульт заказов) — окно закрывается, чтобы ничего не лежало друг на друге.
+     Экран внутри закрылся своей кнопкой и ничего не открыл — показываем его снова. */
+  var PAGES = '.page, body > .ppl, body > .cartp, body > .dl, body > .cdp, body > .fv', MINE = { callFam: 1, numShop: 1, pushTest: 1 }, tm = 0;
+  function pages() { return Array.prototype.filter.call(document.querySelectorAll(PAGES), function (n) { return !n.hidden && !MINE[n.id] && !(win && win.contains(n)); }); }
+  function check() {
+    if (!shown() || busy) { return; } var b = was || []; if (pages().some(function (n) { return b.indexOf(n) < 0; })) { close(); return; }
+    if (node && node.hidden && scr) { window.clearTimeout(tm); tm = window.setTimeout(function () { if (shown() && node && node.hidden && scr) { var s = scr; give(); show(s); } }, 350); }
+  }
   var watch = new MutationObserver(function () { window.setTimeout(check, 0); });
   function show(s) {
     give(); scr = s; host.textContent = ''; host.scrollTop = 0; hS.textContent = s.d || ''; busy = true;
@@ -76,7 +80,6 @@
     var r = el('div', 'ws-r'), h = el('header', 'ws-h'), ht = el('div', 'ws-ht'); hT = el('h2'); hS = el('p'); ht.appendChild(hT); ht.appendChild(hS); h.appendChild(ht); tabsEl = el('div', 'ws-tabs'); tabsEl.setAttribute('role', 'tablist'); h.appendChild(tabsEl);
     var x = el('button', 'ws-x'); x.type = 'button'; x.id = 'wsX'; x.title = 'Закрыть (Esc)'; x.setAttribute('aria-label', 'Закрыть настройки'); x.innerHTML = svg(IC.x); x.addEventListener('click', close); h.appendChild(x); r.appendChild(h);
     host = el('div', 'ws-host'); host.id = 'wsHost'; r.appendChild(host); w.appendChild(r); document.body.appendChild(win);
-    PAGES.forEach(function (id) { var n = $(id); if (n) { watch.observe(n, { attributes: true, attributeFilter: ['hidden'] }); } });
     document.addEventListener('keydown', function (e) {
       if (!shown() || e.defaultPrevented) { return; }
       if (e.key === 'Escape') { if (over()) { return; } if (sub()) { e.preventDefault(); return; } var a = host.querySelector('.mn-ask:not([hidden])'); e.preventDefault(); if (a) { a.hidden = true; } else { close(); } return; }
@@ -88,8 +91,8 @@
   function open(k) {
     if (!on()) { return false; } if (!win) { build(); } if (!shown()) { focus = document.activeElement; was = pages(); }
     var me = A('APP_ME').card ? A('APP_ME').card() : {}, w = $('wsWho'), a = w.firstChild; a.textContent = ''; if (me.photo) { var im = el('img'); im.src = me.photo; im.alt = ''; a.appendChild(im); } else { a.textContent = (me.name || 'Я').charAt(0).toUpperCase(); } w.querySelector('strong').textContent = me.name || 'Моя страница';
-    win.hidden = false; root.classList.add('ws-open'); pick(k || 'me'); var b = nav.querySelector('.on'); if (b) { b.focus({ preventScroll: true }); } return true;
+    win.hidden = false; root.classList.add('ws-open'); watch.observe(document.body, { subtree: true, childList: false, attributes: true, attributeFilter: ['hidden'] }); pick(k || 'me'); var b = nav.querySelector('.on'); if (b) { b.focus({ preventScroll: true }); } return true;
   }
-  function close() { if (!shown()) { return; } subs(); give(); scr = item = null; host.textContent = ''; win.hidden = true; root.classList.remove('ws-open'); if (window.APP_WEB) { window.APP_WEB.paint(); } if (focus && focus.isConnected && focus.offsetParent) { focus.focus({ preventScroll: true }); } focus = null; }
+  function close() { if (!shown()) { return; } watch.disconnect(); window.clearTimeout(tm); subs(); give(); scr = item = null; host.textContent = ''; win.hidden = true; root.classList.remove('ws-open'); if (window.APP_WEB) { window.APP_WEB.paint(); } if (focus && focus.isConnected && focus.offsetParent) { focus.focus({ preventScroll: true }); } focus = null; }
   window.APP_WEBSET = { open: open, close: close, on: on, shown: shown, item: function () { return shown() && item ? item.k : ''; }, back: function () { if (!shown()) { return false; } close(); return true; } };
 }());

@@ -17,8 +17,10 @@
   };
   function shown(id) { var n = $(id); return !!n && !n.hidden; }
   /* Окна поверх разделов закрываем их же кнопками «назад», чтобы каждое убрало за собой. Раздел под ними не трогаем. */
-  var OVER = ['APP_WEBSET', 'APP_CART', 'APP_ORDERS', 'APP_PEOPLE', 'APP_SETTINGS', 'APP_DIAL', 'APP_CARDS', 'APP_ALBUMS', 'APP_MENU', 'APP_VIEW', 'APP_PUSHTEST', 'APP_INBOX', 'APP_DINE'];
-  function clear() { OVER.forEach(function (n) { var a = window[n], i = 0; while (a && a.back && i < 6 && a.back()) { i += 1; } }); if (shown('fdPop')) { $('fdPop').hidden = true; } }
+  var OVER = ['APP_WEBSET', 'APP_STAFF', 'APP_LOGO', 'APP_NUMSHOP', 'APP_NUM', 'APP_CALL', 'APP_CART', 'APP_ORDERS', 'APP_PEOPLE', 'APP_SETTINGS', 'APP_DIAL', 'APP_CARDS', 'APP_ALBUMS', 'APP_MENU', 'APP_VIEW', 'APP_PUSHTEST', 'APP_INBOX', 'APP_DINE'];
+  function clear() { OVER.forEach(function (n) { var a = window[n], i = 0; while (a && a.back && i < 6 && a.back()) { i += 1; } }); if (shown('fdPop')) { $('fdPop').hidden = true; }
+    /* страховка: ни одно окно не остаётся поверх нового раздела */
+    Array.prototype.forEach.call(document.querySelectorAll('body > .ppl:not([hidden]), body > .cartp:not([hidden]), body > .dl:not([hidden]), body > .cdp:not([hidden]), body > .pt:not([hidden]), body > .mn-sheet:not([hidden]), body > .ors:not([hidden]), .fd-send:not([hidden])'), function (n) { n.hidden = true; }); }
   /* Начатое объявление не теряем: первое нажатие предупреждает, второе уходит. */
   var sure = 0;
   function stay() {
@@ -29,7 +31,7 @@
   function go(k) {
     /* окно настроек ложится поверх: начатое объявление под ним остаётся на месте */
     if (k === 'wallet' || k === 'set') { clear(); window.APP_WEBSET.open(k === 'set' ? 'me' : k); return; }
-    if (stay()) { return; } clear(); var F = window.APP_FEED; if (!F) { return; }
+    if (stay()) { return; } clear(); wipe(); var F = window.APP_FEED; if (!F) { return; }
     if (k === 'jobs') { F.go('new'); window.APP_COMM.shelf('jobs'); }
     else if (k === 'saved') { F.go('feed'); var s = $('fdSaved'); if (s && s.getAttribute('aria-pressed') !== 'true') { s.click(); } }
     else if (k === 'orders' && (shown('post') || shown('biz') || shown('chat'))) { F.go('feed'); $('chat').hidden = true; window.setTimeout(function () { go(k); }, 0); return; }
@@ -42,14 +44,41 @@
     if (!ws && shown('settings')) { return 'set'; } if (shown('people') || shown('chat')) { return 'chats'; } if (shown('comm') || shown('adView')) { var j = $('cmJobTop'); return shown('comm') && j && !j.hidden ? 'jobs' : 'new'; }
     if (shown('groups') || shown('room')) { return 'comm'; } if (shown('bizView')) { return ''; } if (shown('me')) { return $('me').classList.contains('has-side') ? '' : 'me'; } if ((!ws && shown('meEdit')) || shown('biz')) { return 'me'; } var s = $('fdSaved'); return s && s.getAttribute('aria-pressed') === 'true' ? 'saved' : 'feed';
   }
+  function txt(n, t) { if (n.textContent !== t) { n.textContent = t; } }
+  function hid(n, h) { if (n.hidden !== h) { n.hidden = h; } }
+  function att(n, k, v) { if (n.getAttribute(k) !== v) { n.setAttribute(k, v); } }
+  /* ---------- поиск: одна строка на всю программу. Она ищет там, где человек сейчас, и сама говорит что ---------- */
+  var SCOPE = {
+    ads: { ph: 'Что ищете? Например, электрик или диван', a: 'Поиск по объявлениям' },
+    jobs: { ph: 'Какая профессия? Например, водитель', a: 'Поиск работы по профессии', put: function (v) { window.APP_COMM.jobQuery(v); } },
+    chats: { ph: 'Кого найти? Имя, @имя или номер', a: 'Поиск людей и чатов', put: function (v) { send('peQ', v); } },
+    comm: { ph: 'Название канала или группы', a: 'Поиск каналов и групп', put: function (v, now) { window.APP_ROOMS.query(v, now); } },
+    calls: { ph: 'Кому позвонить? Имя, @имя или номер', a: 'Поиск по контактам', put: function (v) { window.APP_DIAL.query(v); } },
+    clients: { ph: 'Найти клиента: имя или заметка', a: 'Поиск по клиентам', put: function (v) { send('dnClFind', v); } }
+  }, scopeNow = 'ads', jobMark = '';
+  function send(id, v) { var n = $(id); if (n && n.value !== v) { n.value = v; n.dispatchEvent(new Event('input', { bubbles: true })); } }
+  function scope() {
+    if (shown('dnShop') && $('dnClFind')) { return 'clients'; } if (shown('dialPage')) { return 'calls'; } if (document.querySelector('body > .ppl:not([hidden]), body > .cartp:not([hidden])') || shown('post') || shown('biz') || shown('bizView') || shown('me') || shown('adView')) { return 'ads'; }
+    if (shown('people') || shown('chat')) { return 'chats'; } if (shown('groups') || shown('room')) { return 'comm'; } if (shown('comm') && !$('cmJobTop').hidden) { return 'jobs'; } return 'ads';
+  }
+  function wipe() { var i = $('webFind'); if (!i || !i.value) { return; } i.value = ''; var s = SCOPE[scopeNow]; if (s.put && scope() === scopeNow) { s.put(''); } }
+  function finder() {
+    var k = scope(), i = $('webFind'), s = SCOPE[k]; if (!i) { return; }
+    if (k !== scopeNow) { if (i.value && document.activeElement !== i) { i.value = ''; } scopeNow = k; } att(i, 'placeholder', s.ph); att(i, 'aria-label', s.a);
+    /* кнопки разделов с подписями вместо одинаковых лупы и плюса */
+    var cv = !!document.querySelector('#cmJobTabs [data-job=cv].on'), g = $('groups').getAttribute('data-tab') === 'group'; label('cmJobNew', cv ? 'Разместить резюме' : 'Разместить вакансию'); label('rmNew', g ? 'Создать группу' : 'Создать канал'); label('rmSearch', 'Темы'); label('cmSearch', 'Темы');
+  }
+  function label(id, t) { var b = $(id), n = b && b.querySelector('.wb-tx'); if (!b) { return; } if (!n) { n = el('span', 'wb-tx'); b.appendChild(n); } txt(n, t); }
   function paint() {
-    if (!side) { return; } var k = now(), wk = window.APP_WEBSET ? window.APP_WEBSET.item() : ''; Object.keys(items).forEach(function (x) { var on = wk ? x === (wk === 'wallet' ? 'wallet' : 'set') : x === k; items[x].classList.toggle('on', on); if (on) { items[x].setAttribute('aria-current', 'page'); } else { items[x].removeAttribute('aria-current'); } });
-    var n = window.APP_CHAT && window.APP_CHAT.unread ? window.APP_CHAT.unread() : 0, b = items.chats.querySelector('em'); b.textContent = n > 99 ? '99+' : String(n); b.hidden = !n;
-    var c = window.APP_CART ? window.APP_CART.count() : 0, q = $('wbCart'); q.hidden = !c; q.querySelector('em').textContent = String(c);
+    if (!side) { return; } var k = now(), wk = window.APP_WEBSET ? window.APP_WEBSET.item() : ''; Object.keys(items).forEach(function (x) { var on = wk ? x === (wk === 'wallet' ? 'wallet' : 'set') : x === k, n = items[x]; if (n.classList.contains('on') !== on) { n.classList.toggle('on', on); } if (on !== n.hasAttribute('aria-current')) { if (on) { n.setAttribute('aria-current', 'page'); } else { n.removeAttribute('aria-current'); } } });
+    /* под окном настроек и под пультом глобус не крутим: его не видно, а ноутбук греется */
+    var over = root.classList.contains('ws-open') || !!document.querySelector('body > .ppl:not([hidden]), body > .cartp:not([hidden]), body > .dl:not([hidden])'); if (root.hasAttribute('data-over') !== over) { root.toggleAttribute('data-over', over); }
+    var n = window.APP_CHAT && window.APP_CHAT.unread ? window.APP_CHAT.unread() : 0, b = items.chats.querySelector('em'); txt(b, n > 99 ? '99+' : String(n)); hid(b, !n);
+    var c = window.APP_CART ? window.APP_CART.count() : 0, q = $('wbCart'); hid(q, !c); txt(q.querySelector('em'), String(c));
     who();
-    root.toggleAttribute('data-webfeed', k === 'feed' || k === 'saved');
+    var wf = k === 'feed' || k === 'saved'; if (root.hasAttribute('data-webfeed') !== wf) { root.toggleAttribute('data-webfeed', wf); }
     var t = shown('post') ? TITLE.post : (shown('adView') ? TITLE.ad : (TITLE[k] || (shown('bizView') ? TITLE.biz : TITLE.man))), h = top.querySelector('.wb-title'), an = shown('post') && window.APP_ADS.who ? window.APP_ADS.who() : ''; if (an) { t = ['Новое объявление', 'От имени: ' + an]; } if (shown('biz')) { t = ['Бизнес-страница', 'Заполните анкету: её увидят клиенты']; } else if (shown('bizView') && window.APP_BIZ.viewing && window.APP_BIZ.mine(window.APP_BIZ.viewing())) { var vn = window.APP_BIZ.viewing().name || ''; t = shown('dnShop') ? ['Пульт', vn] : (shown('inbox') ? ['Клиенты', vn] : TITLE.mybiz); } if (k === 'chats' && shown('chat')) { t = ['Чаты', 'Enter отправляет сообщение']; } if (h.firstChild.textContent !== t[0] || h.lastChild.textContent !== t[1]) { h.firstChild.textContent = t[0]; h.lastChild.textContent = t[1]; }
-    cats();
+    cats(); finder();
   }
   /* Что это за экран и что здесь делать — одной строкой, чтобы не гадать. */
   var TITLE = { feed: ['Лента', 'Листайте колёсиком или стрелками'], new: ['Объявления', 'Выберите раздел или листайте новые'], jobs: ['Работа', 'Вакансии и резюме рядом'], chats: ['Чаты', 'Выберите человека слева'], comm: ['Каналы и группы', 'Найдите свою или создайте'], calls: ['Звонки', 'Бесплатно внутри ДайФу'],
@@ -117,13 +146,13 @@
     /* открыл свою бизнес-страницу из другого места — значит, сейчас он бизнес; вернулся на личную — снова он сам */
     var v = B && B.viewing ? B.viewing() : null; if (v !== lastView) { if (v && B.mine(v) && v.id) { setAs(v.id); } else if (!v && lastView && shown('me') && !$('me').classList.contains('has-side')) { setAs(''); } lastView = v; }
     if (l.length !== had) { had = l.length; count(); }
-    var c = cur(), p = shownBiz(), nm = me.name || 'Моя страница', gold = !!c; root.toggleAttribute('data-biz', gold);
-    face(tileP.firstChild, me.photo, nm); tileP.children[1].textContent = nm; tileP.setAttribute('aria-pressed', gold ? 'false' : 'true'); tileP.title = 'Личная страница: ' + nm;
+    var c = cur(), p = shownBiz(), nm = me.name || 'Моя страница', gold = !!c; if (root.hasAttribute('data-biz') !== gold) { root.toggleAttribute('data-biz', gold); }
+    face(tileP.firstChild, me.photo, nm); txt(tileP.children[1], nm); att(tileP, 'aria-pressed', gold ? 'false' : 'true'); att(tileP, 'title', 'Личная страница: ' + nm);
     var t = tileB.firstChild, n = p ? news[p.id] || 0 : 0, em = t.lastChild; t.classList.toggle('new', !p); tileB.lastChild.hidden = !p;
-    if (p) { t.firstChild.classList.remove('plus'); face(t.firstChild, p.photo, p.name); t.children[1].textContent = p.name || 'Бизнес'; t.children[2].textContent = staffer(p) ? 'Сотрудник' : 'Бизнес'; t.title = 'Бизнес: ' + (p.name || ''); t.setAttribute('aria-pressed', gold ? 'true' : 'false'); }
-    else { t.firstChild.classList.add('plus'); t.firstChild.removeAttribute('data-f'); t.firstChild.textContent = '+'; t.children[1].textContent = 'Создать бизнес-страницу'; t.children[2].textContent = 'Бесплатно'; t.title = 'Создать бизнес-страницу'; t.removeAttribute('aria-pressed'); }
-    em.textContent = n > 99 ? '99+' : String(n); em.hidden = !n; t.setAttribute('aria-label', p ? 'Бизнес: ' + (p.name || '') + (n ? ', новых: ' + n : '') : 'Создать бизнес-страницу, бесплатно');
-    var w = $('wbMe'); if (w) { var a = w.lastChild; a.classList.toggle('gold', gold); face(a, gold ? c.photo : me.photo, gold ? c.name : nm); w.querySelector('strong').textContent = gold ? c.name : nm; w.querySelector('small').textContent = gold ? (staffer(c) ? 'Сотрудник' : 'Бизнес') : 'Личная страница'; w.title = 'Сейчас вы: ' + (gold ? c.name : nm); }
+    if (p) { t.firstChild.classList.remove('plus'); face(t.firstChild, p.photo, p.name); txt(t.children[1], p.name || 'Бизнес'); txt(t.children[2], staffer(p) ? 'Сотрудник' : 'Бизнес'); att(t, 'title', 'Бизнес: ' + (p.name || '')); att(t, 'aria-pressed', gold ? 'true' : 'false'); }
+    else { t.firstChild.classList.add('plus'); t.firstChild.removeAttribute('data-f'); txt(t.firstChild, '+'); txt(t.children[1], 'Создать бизнес-страницу'); txt(t.children[2], 'Бесплатно'); att(t, 'title', 'Создать бизнес-страницу'); t.removeAttribute('aria-pressed'); }
+    txt(em, n > 99 ? '99+' : String(n)); hid(em, !n); att(t, 'aria-label', p ? 'Бизнес: ' + (p.name || '') + (n ? ', новых: ' + n : '') : 'Создать бизнес-страницу, бесплатно');
+    var w = $('wbMe'); if (w) { var a = w.lastChild; a.classList.toggle('gold', gold); face(a, gold ? c.photo : me.photo, gold ? c.name : nm); txt(w.querySelector('strong'), gold ? c.name : nm); txt(w.querySelector('small'), gold ? (staffer(c) ? 'Сотрудник' : 'Бизнес') : 'Личная страница'); att(w, 'title', 'Сейчас вы: ' + (gold ? c.name : nm)); }
     [].forEach.call(acts.querySelectorAll('[data-b]'), function (b) { b.classList.toggle('on', shown(b.getAttribute('data-b') === 'orders' ? 'dnShop' : 'inbox')); });
     /* быстрые кнопки: у человека свои, у бизнеса свои */
     var sg = gold ? 'b' : 'p'; if (sg !== actSig) { actSig = sg; acts.textContent = ''; delete items.wallet; delete items.set; (gold ? [['orders', 'Пульт', 'Пульт: заказы, брони и записи клиентов', function () { work(function (x) { if (window.APP_DINE && window.APP_DINE.pult) { window.APP_DINE.pult(x); } }); }], ['chats', 'Клиенты', 'Чаты с клиентами', function () { work(function (x) { if (window.APP_INBOX) { window.APP_INBOX.open(x); } }); }]] : [['wallet', 'Кошелёк', 'Кошелёк', null], ['set', 'Настройки', 'Настройки', null]]).forEach(function (x) { var b = el('button', 'wb-act'); b.type = 'button'; b.title = x[2]; b.innerHTML = svg(IC[x[0]]); b.appendChild(el('span', '', x[1])); if (x[3]) { b.setAttribute('data-b', x[0]); b.addEventListener('click', x[3]); } else { b.setAttribute('data-k', x[0]); items[x[0]] = b; b.addEventListener('click', function () { go(x[0]); }); } acts.appendChild(b); }); }
@@ -142,8 +171,14 @@
     var f = el('form', 'wb-find'); f.setAttribute('role', 'search'); f.innerHTML = svg(IC.find); var i = el('input'); i.type = 'search'; i.id = 'webFind'; i.maxLength = 60; i.placeholder = 'Что ищете? Например, электрик или диван'; i.setAttribute('aria-label', 'Поиск по объявлениям'); i.autocomplete = 'off'; f.appendChild(i); f.appendChild(el('kbd', '', '/'));
     /* ищет строка сверху; второе такое же поле внутри раздела на ноутбуке спрятано */
     var put = function () { var c = $('cmFind'); if (c.value !== i.value) { c.value = i.value; c.dispatchEvent(new Event('input', { bubbles: true })); } };
-    f.addEventListener('submit', function (e) { e.preventDefault(); if (!i.value.trim() || stay()) { return; } clear(); window.APP_FEED.go('find'); $('cmFind').value = i.value; window.APP_COMM.find(true); $('cmBody').scrollTop = 0; paint(); });
-    i.addEventListener('input', function () { if (shown('comm') && $('cmSearch').classList.contains('on')) { put(); } });
+    f.addEventListener('submit', function (e) {
+      e.preventDefault(); var s = SCOPE[scope()], v = i.value.trim(); if (s.put) { s.put(v, true); return; } if (!v || stay()) { return; }
+      clear(); window.APP_FEED.go('find'); $('cmFind').value = v; window.APP_COMM.find(true); $('cmBody').scrollTop = 0; paint();
+    });
+    var wait = 0;
+    i.addEventListener('input', function () { var s = SCOPE[scope()]; if (s.put) { window.clearTimeout(wait); wait = window.setTimeout(function () { s.put(i.value.trim()); }, 160); return; } if (shown('comm') && $('cmSearch').classList.contains('on')) { put(); } });
+    i.addEventListener('keydown', function (e) { if (e.key === 'Escape') { if (i.value) { e.preventDefault(); e.stopPropagation(); i.value = ''; i.dispatchEvent(new Event('input')); } else { i.blur(); } } });
+    $('rmSearch').addEventListener('click', function () { if (root.classList.contains('web')) { window.APP_ROOMS.topics(); if (!$('rmSearch').classList.contains('on')) { i.value = ''; } } });
     $('cmSearch').addEventListener('click', function () { if (!root.classList.contains('web')) { return; } if ($('cmSearch').classList.contains('on')) { i.focus(); } else { i.value = ''; } });
     top.appendChild(f);
     var r = el('div', 'wb-right'), mk = function (k, t, short) { var b = el('button', 'wb-ti'); b.type = 'button'; b.setAttribute('data-k', k); b.title = t; b.innerHTML = svg(IC[k]); b.appendChild(el('span', '', short || t)); b.addEventListener('click', function () { go(k); }); items[k] = b; return b; };
@@ -156,12 +191,14 @@
     var st = el('div', 'wb-step'); [['up', 'Предыдущая', -1], ['down', 'Следующая', 1]].forEach(function (x) { var b = el('button'); b.type = 'button'; b.title = x[1]; b.setAttribute('aria-label', x[1] + ' публикация'); b.innerHTML = svg(IC[x[0]]); b.addEventListener('click', function () { step(x[2]); }); st.appendChild(b); }); $('feed').appendChild(st);
     var seen = function () { if (!root.classList.contains('web')) { return; } Array.prototype.forEach.call(document.querySelectorAll('#fdList > .fd-post, #adBody > .fd-post, #adBody .fd-post'), asks); }; ['fdList', 'adBody'].forEach(function (id) { new MutationObserver(seen).observe($(id), { childList: true, subtree: false }); }); seen();
     Array.prototype.forEach.call(document.querySelectorAll('#cmTabs button'), function (b) { new MutationObserver(paint).observe(b, { attributes: true, attributeFilter: ['class'] }); }); new MutationObserver(paint).observe($('cmSearch'), { attributes: true, attributeFilter: ['class'] }); new MutationObserver(paint).observe($('cmTop'), { attributes: true, attributeFilter: ['hidden'] });
-    var mo = new MutationObserver(paint); ['settings', 'people', 'chat', 'comm', 'adView', 'cmJobTop', 'groups', 'room', 'me', 'meEdit', 'biz', 'bizView', 'cartComm'].forEach(function (id) { var n = $(id); if (n) { mo.observe(n, { attributes: true, attributeFilter: ['hidden'] }); } });
+    var due = 0, soon = function () { if (!due) { due = window.setTimeout(function () { due = 0; paint(); }, 20); } };
+    var mo = new MutationObserver(soon); mo.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
+    document.addEventListener('click', function () { window.setTimeout(soon, 0); });
     ['dockPeople'].forEach(function (id) { mo.observe($(id), { attributes: true, attributeFilter: ['class'] }); }); mo.observe($('meBtnPic'), { childList: true, subtree: true, characterData: true }); if ($('fdSaved')) { mo.observe($('fdSaved'), { attributes: true, attributeFilter: ['aria-pressed'] }); }
     /* правая половина чатов, пока переписка не выбрана */
     var em = el('div', 'wb-empty'); em.id = 'webEmpty'; em.appendChild(el('i')); em.appendChild(el('strong', '', 'Выберите чат слева')); em.appendChild(el('p', '', 'Или найдите человека по имени, @имени или номеру.')); $('people').parentNode.insertBefore(em, $('people').nextSibling);
-    ['post', 'fdPop'].forEach(function (id) { var n = $(id); if (n) { mo.observe(n, { attributes: true, attributeFilter: ['hidden'] }); } });
-    window.setInterval(paint, 1500);
+    Array.prototype.forEach.call(document.querySelectorAll('#cmJobTabs button, #rmTabC, #rmTabG'), function (b) { b.addEventListener('click', function () { var s = SCOPE[scope()], v = $('webFind').value.trim(); soon(); if (v && s.put) { window.setTimeout(function () { s.put(v); }, 0); } }); });
+    window.setInterval(function () { if (!document.hidden) { paint(); } }, 3000);
     /* мышью можно перетащить снимок в объявление и в переписку; в переписку снимок ещё и вставляется через Ctrl+V */
     var drop = el('div', 'wb-drop'); drop.id = 'webDrop'; drop.hidden = true; drop.appendChild(el('strong', '')); document.body.appendChild(drop);
     var DOC = /\.(pdf|docx?|xlsx?|pptx?|txt|zip|rar)$/i;
@@ -188,5 +225,5 @@
   function apply() { var on = mq.matches && !off; root.classList.toggle('web', on); if (on && !side) { build(); } if (on) { paint(); } }
   if (mq.addEventListener) { mq.addEventListener('change', apply); } else if (mq.addListener) { mq.addListener(apply); }
   apply();
-  window.APP_WEB = { as: function () { return root.classList.contains('web') && cur() ? as : ''; }, count: count, on: function () { return root.classList.contains('web'); }, go: go, paint: paint };
+  window.APP_WEB = { pult: function (id) { var p = biz(id); if (!p || !window.APP_DINE) { return; } openPage(p); window.setTimeout(function () { window.APP_DINE.pult(p); }, 60); }, as: function () { return root.classList.contains('web') && cur() ? as : ''; }, count: count, on: function () { return root.classList.contains('web'); }, go: go, paint: paint };
 }());
