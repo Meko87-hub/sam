@@ -71,13 +71,27 @@
       if (l === null) { var n = el('div', 'cartp-empty'); n.appendChild(el('strong', '', 'Счёт включится после обновления базы')); n.appendChild(el('p', '', 'Нужен файл базы 90. Акция и ссылки уже работают, переходы записываются.')); body.appendChild(n); return; }
       var sum = { opened: 0, followed: 0, ordered: 0 }; l.forEach(function (x) { sum.opened += x.opened; sum.followed += x.followed; sum.ordered += x.ordered; });
       body.appendChild(three(sum));
+      var has91 = l.some(function (x) { return Array.isArray(x.given); });
+      if (has91 && l.some(function (x) { return x.given.length > x.used.length; })) {
+        var uf = el('form', 'brg-use'); uf.id = 'brgUse'; uf.appendChild(el('b', 'brg-l', 'Участник пришёл за наградой')); var ur = el('div', 'brg-userow'), ui = el('input'); ui.type = 'text'; ui.id = 'brgCode'; ui.maxLength = 6; ui.placeholder = 'Код из 6 знаков'; ui.autocomplete = 'off'; ui.setAttribute('aria-label', 'Код награды'); ur.appendChild(ui);
+        var ub = el('button', 'pf-main', 'Отметить'); ub.type = 'submit'; ur.appendChild(ub); uf.appendChild(ur); var un = el('p', 'brg-note'); un.id = 'brgUseNote'; un.setAttribute('role', 'status'); uf.appendChild(un);
+        uf.addEventListener('submit', function (ev) { ev.preventDefault(); var c = ui.value.trim(); if (c.length < 6) { un.textContent = 'Введите код из 6 знаков: он у участника в окне «Моя ссылка».'; return; } ub.disabled = true; SRV.bringRewardUse(shop.id, c).then(function (t) { toast('Награда отмечена как полученная: ' + t + '.'); table(shop); }, function (e) { ub.disabled = false; un.textContent = (e && e.message) || 'Не получилось: нет связи.'; }); });
+        body.appendChild(uf);
+      }
       if (!l.length) { var e = el('div', 'cartp-empty brg-none'); e.appendChild(el('strong', '', 'Пока никто не привёл гостей')); e.appendChild(el('p', '', 'Расскажите об акции сотрудникам, близким и постоянным клиентам: они берут свою ссылку на вашей странице кнопкой «Моя ссылка».')); body.appendChild(e); return; }
       body.appendChild(el('p', 'brg-cond', l.length + ' ' + pl(l.length, 'человек зовёт', 'человека зовут', 'человек зовут') + ' к вам гостей. Выше тот, чьи гости дошли до заказа.'));
       var box = el('div', 'brg-rows'); box.id = 'brgRows';
       l.forEach(function (x) {
         var r0 = el('div', 'brg-row'); r0.setAttribute('data-id', x.id); var av = el('span', 'cartp-ava'); if (/^(https?:|data:)/.test(x.photo || '')) { var im = el('img'); im.src = x.photo; im.alt = ''; av.appendChild(im); } else { av.textContent = String(x.name || '?').charAt(0).toUpperCase(); } r0.appendChild(av);
         var mid = el('span', 'brg-mid'); var nm = el('strong', '', x.name || 'Человек'); mid.appendChild(nm); var st = stepOf(x.ordered); if (st.got) { nm.appendChild(el('em', 'brg-badge', 'ступень ' + st.got)); }
-        mid.appendChild(el('span', '', 'открыли ' + x.opened + ' · подписались ' + x.followed + ' · заказали ' + x.ordered)); r0.appendChild(mid);
+        mid.appendChild(el('span', '', 'открыли ' + x.opened + ' · подписались ' + x.followed + ' · заказали ' + x.ordered));
+        if (has91) {
+          if (x.off) { mid.appendChild(el('span', 'brg-offn', 'Ссылка выключена: на неё пожаловались ' + x.spam + ' ' + pl(x.spam, 'человек', 'человека', 'человек') + '.')); } else if (x.spam) { mid.appendChild(el('span', 'brg-spamn', 'Жалоб на приглашения: ' + x.spam + '. После трёх ссылка выключится.')); }
+          x.given.forEach(function (g) { mid.appendChild(el('span', 'brg-given', 'Награда за ' + g + ' ' + pl(g, 'гостя', 'гостей', 'гостей') + (x.used.indexOf(g) >= 0 ? ' получена' : ' выдана, ждёт получения'))); });
+          var due = STEPS.filter(function (g) { return x.ordered >= g && x.given.indexOf(g) < 0; })[0];
+          if (due) { var gv = el('button', 'pf-main brg-give', 'Наградить за ' + due); gv.type = 'button'; gv.setAttribute('data-step', due); gv.addEventListener('click', function () { gv.disabled = true; SRV.bringReward(shop.id, x.id, due).then(function () { toast('Награда выдана. ' + (x.name || 'Участник') + ' увидит код в окне «Моя ссылка».'); table(shop); }, function (e) { gv.disabled = false; toast((e && e.message) || 'Не получилось: нет связи.'); }); }); r0.appendChild(gv); }
+        }
+        r0.appendChild(mid);
         var w = el('button', 'pf-ghost', 'Написать'); w.type = 'button'; w.addEventListener('click', function () { tbP.hidden = true; if (window.APP_WEBSET && window.APP_WEBSET.shown && window.APP_WEBSET.shown() && window.APP_WEBSET.close) { window.APP_WEBSET.close(); } if (window.APP_FEED && window.APP_FEED.leave) { window.APP_FEED.leave(); } if (window.APP_CHAT) { window.APP_CHAT.openWith({ id: x.id, name: x.name, handle: x.handle, photo: x.photo }); } }); r0.appendChild(w); box.appendChild(r0);
       });
       body.appendChild(box); body.appendChild(el('p', 'brg-rule', 'Награду вы выдаёте сами, как обещали в акции. Напишите человеку и поблагодарите: это лучший повод привести ещё.'));
@@ -127,6 +141,7 @@
     var two = el('div', 'brg-two'); [['Другу', b.gift], ['Вам', b.reward]].forEach(function (x) { var c = el('div', 'brg-win'); c.appendChild(el('small', '', x[0])); c.appendChild(el('b', '', x[1])); two.appendChild(c); }); body.appendChild(two);
     body.appendChild(el('p', 'brg-cond', 'Награда ваша, когда друг сделает ' + GOAL[b.goal][0] + '. Акция до ' + dateRu(b.until) + (daysLeft(b.until) <= 3 ? ' — осталось ' + (daysLeft(b.until) || 'меньше') + ' дн.' : '') + '.'));
     var sc = el('div'); body.appendChild(sc); if (SRV.bringMine) { SRV.bringMine(shop.id).then(function (c) { if (c && !shP.hidden) { sc.appendChild(score(c, b.goal)); } }, function () { /* счёт появится позже */ }); }
+    var rwb = el('div'); body.appendChild(rwb); if (SRV.bringRewardsMine) { SRV.bringRewardsMine(shop.id).then(function (l) { if (!l || !l.length || shP.hidden) { return; } var w = el('div', 'brg-rw'); w.id = 'brgRewards'; w.appendChild(el('b', 'brg-l', 'Мои награды')); l.forEach(function (x) { var c = el('div', 'brg-rwc' + (x.used_at ? ' used' : '')); c.appendChild(el('small', '', 'За ' + x.step + ' ' + pl(x.step, 'гостя', 'гостей', 'гостей'))); c.appendChild(el('b', '', x.reward)); if (x.used_at) { c.appendChild(el('span', '', 'Получена')); } else { c.appendChild(el('code', '', x.code)); c.appendChild(el('span', '', 'Покажите этот код в заведении.')); } w.appendChild(c); }); rwb.appendChild(w); }, function () { /* без наград */ }); }
     var qb = el('div', 'brg-qr'), cv = el('canvas'); cv.id = 'brgQr'; cv.width = cv.height = 440; qb.appendChild(cv); body.appendChild(qb);
     needQr().then(function () { var q = window.qrcode(0, 'M'); q.addData(url); q.make(); var n = q.getModuleCount(), pad = 20, cell = (440 - pad * 2) / n, x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 440, 440); x.fillStyle = '#0B1330'; for (var r = 0; r < n; r += 1) { for (var c = 0; c < n; c += 1) { if (q.isDark(r, c)) { x.fillRect(pad + c * cell, pad + r * cell, Math.ceil(cell), Math.ceil(cell)); } } } cv.setAttribute('data-ok', '1'); }, function () { qb.hidden = true; });
     var lk = el('div', 'brg-link'); lk.id = 'brgLink'; lk.textContent = url; body.appendChild(lk);
@@ -163,7 +178,9 @@
     if (!b.active) { return; }
     SRV.bringOpen(shop.id, r.ref).then(function (name) {
       if (!name || bx.getAttribute('data-shop') !== shop.id) { return; }
-      var h = el('div', 'brg-inv hello'); h.id = 'bvBringHello'; invite(h, shop.name, name, b.gift, b.goal); bx.parentNode.insertBefore(h, bx); bx.hidden = false;
+      var h = el('div', 'brg-inv hello'); h.id = 'bvBringHello'; invite(h, shop.name, name, b.gift, b.goal);
+      if (SRV.bringSpam) { var sp = el('button', 'brg-spam', 'Не знаю этого человека — это спам'); sp.type = 'button'; sp.id = 'bvBringSpam'; sp.addEventListener('click', function () { if (!sp.getAttribute('data-sure')) { sp.setAttribute('data-sure', '1'); sp.textContent = 'Нажмите ещё раз, чтобы пожаловаться'; window.setTimeout(function () { sp.removeAttribute('data-sure'); sp.textContent = 'Не знаю этого человека — это спам'; }, 4000); return; } sp.disabled = true; SRV.bringSpam(shop.id).then(function () { h.remove(); toast('Спасибо. Это приглашение не засчитано.'); }, function (e) { sp.disabled = false; toast(e && e.noFn ? 'Жалобы включатся после обновления базы.' : 'Не получилось: нет связи.'); }); }); h.appendChild(sp); }
+      bx.parentNode.insertBefore(h, bx); bx.hidden = false;
       var old = document.querySelectorAll('#bvBringHello'); if (old.length > 1) { old[0].remove(); }
       window.setTimeout(function () { if (h.scrollIntoView) { h.scrollIntoView({ block: 'center', behavior: 'smooth' }); } }, 500);   /* приглашение — первое, что видит гость */
     });

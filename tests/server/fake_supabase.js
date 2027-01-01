@@ -705,6 +705,21 @@ rows = rows.filter(function (r) { return r.id === u.id; });
           sd.stage_invites.push({ post: args.ppost, artist: sa, shop: sp.shop || null, client: su.id, day: args.pday, event: args.pevent, guests: args.pguests, place: args.pplace }); put(sd);
           return Promise.resolve({ data: { person: sp.shop ? null : sa, shop: sp.shop || null, title: sp.title, day: args.pday, event: args.pevent, guests: args.pguests, place: args.pplace }, error: null });
         }
+        if (['bring_reward', 'bring_reward_use', 'bring_rewards_mine', 'bring_spam_mark'].indexOf(name) >= 0) {
+          if (['fake.no89', 'fake.no90', 'fake.no91'].some(function (k) { return localStorage.getItem(k) === '1'; })) { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + name } }); }
+          var wd = db(), wu = me(), W9 = wd.bring_rewards = wd.bring_rewards || [], S9 = wd.bring_spam = wd.bring_spam || [], wsh = (wd.shops || []).filter(function (x) { return x.id === args.s; })[0], wown = !!wu && !!wsh && wsh.owner === wu.id;
+          var WE = function (m) { return Promise.resolve({ data: null, error: { code: 'P0001', message: m } }); }, WK = function (v) { put(wd); return Promise.resolve({ data: v, error: null }); };
+          if (name === 'bring_rewards_mine') { return WK(W9.filter(function (x) { return wu && x.shop === args.s && x.inviter === wu.id; }).sort(function (a, b) { return a.step - b.step; })); }
+          if (name === 'bring_spam_mark') { var wr = (wd.bring_refs || []).filter(function (x) { return wu && x.shop === args.s && x.guest === wu.id; })[0]; if (wr) { if (!S9.some(function (x) { return x.shop === args.s && x.inviter === wr.inviter && x.who === wu.id; })) { S9.push({ shop: args.s, inviter: wr.inviter, who: wu.id }); } wd.bring_refs = wd.bring_refs.filter(function (x) { return x !== wr; }); } return WK(null); }
+          if (name === 'bring_reward') {
+            if (!wown) { return WE('Награду выдаёт только владелец страницы.'); } var wb = (wd.bring || {})[args.s] || {}, wk = { order: ['pickup', 'hall'], book: ['table', 'event'], appt: ['appt'] }[wb.goal];
+            var wn = (wd.bring_refs || []).filter(function (x) { return x.shop === args.s && x.inviter === args.person && (wd.dine_orders || []).some(function (o) { return o.shop === args.s && o.buyer === x.guest && o.status === 'done' && (!wk || wk.indexOf(o.kind) >= 0) && o.created_at >= x.opened_at; }); }).length;
+            if (wn < args.st) { return WE('У участника пока меньше ' + args.st + ' гостей с выполненным заказом.'); } var wo = W9.filter(function (x) { return x.shop === args.s && x.inviter === args.person && x.step === args.st; })[0]; if (wo) { return WK(wo.code); }
+            var wc = Math.random().toString(16).slice(2, 8).toUpperCase(); W9.push({ shop: args.s, inviter: args.person, step: args.st, reward: wb.reward || 'Награда', code: wc, created_at: new Date().toISOString(), used_at: null }); return WK(wc);
+          }
+          if (!wown) { return WE('Отмечает только владелец страницы.'); } var wx = W9.filter(function (x) { return x.shop === args.s && x.code === String(args.c || '').trim().toUpperCase(); })[0];
+          if (!wx) { return WE('Такого кода у этой страницы нет.'); } if (wx.used_at) { return WE('Эта награда уже получена.'); } wx.used_at = new Date().toISOString(); return WK(wx.reward);
+        }
         if (name === 'bring_mine' || name === 'bring_table') {
           if (localStorage.getItem('fake.no89') === '1' || localStorage.getItem('fake.no90') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + name } }); }
           var cd = db(), cu = me(), cb = (cd.bring || {})[args.s] || {}, K9 = { order: ['pickup', 'hall'], book: ['table', 'event'], appt: ['appt'] }[cb.goal];
@@ -715,7 +730,7 @@ rows = rows.filter(function (r) { return r.id === u.id; });
           if (name === 'bring_mine') { return Promise.resolve({ data: [sum9(rows9.filter(function (x) { return cu && x.inviter === cu.id; }))], error: null }); }
           var csh = (cd.shops || []).filter(function (x) { return x.id === args.s; })[0]; if (!cu || !csh || csh.owner !== cu.id) { return Promise.resolve({ data: [], error: null }); }
           var by9 = {}; rows9.forEach(function (x) { (by9[x.inviter] = by9[x.inviter] || []).push(x); });
-          return Promise.resolve({ data: Object.keys(by9).map(function (k) { var p9 = (cd.people || []).filter(function (x) { return x.id === k; })[0] || {}, t9 = sum9(by9[k]); return { id: k, name: p9.name || '', handle: p9.handle || '', photo: p9.photo || '', opened: t9.opened, followed: t9.followed, ordered: t9.ordered, last_at: by9[k].map(function (x) { return x.at; }).sort().pop() }; }).sort(function (a, b) { return b.ordered - a.ordered || b.followed - a.followed || b.opened - a.opened; }), error: null });
+          return Promise.resolve({ data: Object.keys(by9).map(function (k) { var p9 = (cd.people || []).filter(function (x) { return x.id === k; })[0] || {}, t9 = sum9(by9[k]); var n91 = localStorage.getItem('fake.no91') === '1', rw9 = (cd.bring_rewards || []).filter(function (x) { return x.shop === args.s && x.inviter === k; }), sp9 = (cd.bring_spam || []).filter(function (x) { return x.shop === args.s && x.inviter === k; }).length; var o9x = { id: k, name: p9.name || '', handle: p9.handle || '', photo: p9.photo || '', opened: t9.opened, followed: t9.followed, ordered: t9.ordered, last_at: by9[k].map(function (x) { return x.at; }).sort().pop() }; if (!n91) { o9x.given = rw9.map(function (x) { return x.step; }); o9x.used = rw9.filter(function (x) { return x.used_at; }).map(function (x) { return x.step; }); o9x.spam = sp9; o9x.off = sp9 >= 3; } return o9x; }).sort(function (a, b) { return b.ordered - a.ordered || b.followed - a.followed || b.opened - a.opened; }), error: null });
         }
         if (name === 'bring_of' || name === 'bring_set' || name === 'bring_open') {
           if (localStorage.getItem('fake.no89') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + name } }); }
@@ -729,6 +744,7 @@ rows = rows.filter(function (r) { return r.id === u.id; });
             var o9 = B9[args.s] || {}; B9[args.s] = { gift: g9.slice(0, 120), reward: r9.slice(0, 120), goal: ['any', 'order', 'book', 'appt'].indexOf(args.goal) >= 0 ? args.goal : 'any', until: args.till || null, is_on: !!args.turn_on, first_on: o9.first_on || (args.turn_on ? new Date().toISOString() : null) }; put(gd); return Promise.resolve({ data: null, error: null });
           }
           var inv9 = (gd.people || []).filter(function (x) { return String(x.handle || '').toLowerCase() === String(args.ref || '').trim().toLowerCase(); })[0];
+          if (inv9 && (gd.bring_spam || []).filter(function (x) { return x.shop === args.s && x.inviter === inv9.id; }).length >= 3) { return Promise.resolve({ data: '', error: null }); }
           if (!gu || !args.ref || !act9(B9[args.s]) || !inv9 || inv9.id === gu.id || !sh9 || sh9.owner === gu.id || sh9.owner === inv9.id) { return Promise.resolve({ data: '', error: null }); }
           var old9 = R9.filter(function (x) { return x.shop === args.s && x.guest === gu.id; })[0]; if (old9) { var n9 = (gd.people || []).filter(function (x) { return x.id === old9.inviter; })[0]; return Promise.resolve({ data: n9 ? n9.name : '', error: null }); }
           if ((gd.follows || []).some(function (f) { return f.who === gu.id && f.shop === args.s; })) { return Promise.resolve({ data: '', error: null }); }

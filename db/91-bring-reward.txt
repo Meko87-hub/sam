@@ -1,0 +1,129 @@
+-- ДайФу, файл 91: акция «Приведи друга» — награда и защита от спама.
+-- Хозяин выдаёт награду за ступень (3, 10, 30 гостей с выполненным заказом): участник получает код и показывает его в заведении.
+-- Гость может отметить приглашение как спам. Три жалобы от разных людей — ссылка участника на этой странице выключается.
+-- Файл можно выполнять повторно. Сначала должны быть выполнены файлы 89 и 90.
+
+create table if not exists public.bring_rewards (
+  id bigint generated always as identity primary key,
+  shop uuid not null references public.shops(id) on delete cascade,
+  inviter uuid not null references public.people(id) on delete cascade,
+  step integer not null check (step in (3, 10, 30)),
+  reward text not null,
+  code text not null,
+  created_at timestamptz not null default now(),
+  used_at timestamptz,
+  unique (shop, inviter, step)
+);
+create table if not exists public.bring_spam (
+  shop uuid not null references public.shops(id) on delete cascade,
+  inviter uuid not null references public.people(id) on delete cascade,
+  who uuid not null references public.people(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (shop, inviter, who)
+);
+alter table public.bring_rewards enable row level security;
+alter table public.bring_spam enable row level security;
+revoke all on public.bring_rewards, public.bring_spam from anon, authenticated;
+
+-- Ссылка участника выключена, если на неё пожаловались трое разных людей.
+create or replace function public.bring_off(s uuid, inv uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select (select count(*) from public.bring_spam x where x.shop = s and x.inviter = inv) >= 3;
+$$;
+
+-- Гость открыл ссылку участника (новая версия: выключенная жалобами ссылка не работает).
+create or replace function public.bring_open(s uuid, ref text)
+returns text language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); inv uuid; nm text;
+begin
+  if me is null or coalesce(ref, '') = '' then return ''; end if;
+  if not exists (select 1 from public.bring b where b.shop = s and b.is_on and b.until is not null and b.until >= current_date) then return ''; end if;
+  select p.id, p.name into inv, nm from public.people p where lower(p.handle) = lower(btrim(ref)) limit 1;
+  if inv is null or inv = me then return ''; end if;
+  if public.bring_off(s, inv) then return ''; end if;
+  if exists (select 1 from public.shops x where x.id = s and x.owner in (me, inv)) then return ''; end if;
+  if exists (select 1 from public.blocks x where (x.blocker = me and x.blocked = inv) or (x.blocker = inv and x.blocked = me)) then return ''; end if;
+  if exists (select 1 from public.bring_refs r where r.shop = s and r.guest = me) then
+    select p.name into nm from public.bring_refs r join public.people p on p.id = r.inviter where r.shop = s and r.guest = me;
+    return coalesce(nm, '');
+  end if;
+  if exists (select 1 from public.follows f where f.who = me and f.shop = s) then return ''; end if;
+  insert into public.bring_refs (shop, guest, inviter) values (s, me, inv) on conflict do nothing;
+  return coalesce(nm, '');
+end $$;
+
+-- Гость отмечает приглашение как спам. Жаловаться может только тот, кто пришёл по этой ссылке. Его переход перестаёт считаться.
+create or replace function public.bring_spam_mark(s uuid)
+returns void language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); inv uuid;
+begin
+  if me is null then return; end if;
+  select r.inviter into inv from public.bring_refs r where r.shop = s and r.guest = me;
+  if inv is null then return; end if;
+  insert into public.bring_spam (shop, inviter, who) values (s, inv, me) on conflict do nothing;
+  delete from public.bring_refs r where r.shop = s and r.guest = me and r.ordered_at is null;
+end $$;
+
+-- Хозяин выдаёт награду за ступень. Только когда у участника хватает гостей с выполненным заказом; за ступень один раз.
+create or replace function public.bring_reward(s uuid, person uuid, st integer)
+returns text language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); n integer; txt text; c text;
+begin
+  if not exists (select 1 from public.shops x where x.id = s and x.owner = me) then raise exception 'Награду выдаёт только владелец страницы.'; end if;
+  if st not in (3, 10, 30) then raise exception 'Такой ступени нет.'; end if;
+  select count(r.ordered_at) into n from public.bring_refs r where r.shop = s and r.inviter = person;
+  if coalesce(n, 0) < st then raise exception 'У участника пока меньше % гостей с выполненным заказом.', st; end if;
+  select b.reward into txt from public.bring b where b.shop = s;
+  select w.code into c from public.bring_rewards w where w.shop = s and w.inviter = person and w.step = st;
+  if c is not null then return c; end if;
+  c := upper(substr(md5(random()::text || clock_timestamp()::text || person::text), 1, 6));
+  insert into public.bring_rewards (shop, inviter, step, reward, code) values (s, person, st, coalesce(nullif(txt, ''), 'Награда'), c);
+  return c;
+end $$;
+
+-- Хозяин отмечает, что участник получил награду по коду.
+create or replace function public.bring_reward_use(s uuid, c text)
+returns text language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); w public.bring_rewards%rowtype;
+begin
+  if not exists (select 1 from public.shops x where x.id = s and x.owner = me) then raise exception 'Отмечает только владелец страницы.'; end if;
+  select * into w from public.bring_rewards x where x.shop = s and x.code = upper(btrim(coalesce(c, '')));
+  if w.id is null then raise exception 'Такого кода у этой страницы нет.'; end if;
+  if w.used_at is not null then raise exception 'Эта награда уже получена.'; end if;
+  update public.bring_rewards set used_at = now() where id = w.id;
+  return w.reward;
+end $$;
+
+-- Мои награды на этой странице.
+create or replace function public.bring_rewards_mine(s uuid)
+returns table (step integer, reward text, code text, created_at timestamptz, used_at timestamptz)
+language sql stable security definer set search_path = public as $$
+  select w.step, w.reward, w.code, w.created_at, w.used_at from public.bring_rewards w where w.shop = s and w.inviter = auth.uid() order by w.step;
+$$;
+
+-- Таблица хозяина (новая версия): выданные ступени, полученные награды, жалобы.
+drop function if exists public.bring_table(uuid);
+create or replace function public.bring_table(s uuid)
+returns table (id uuid, name text, handle text, photo text, opened integer, followed integer, ordered integer, last_at timestamptz, given integer[], used integer[], spam integer, off boolean)
+language plpgsql stable security definer set search_path = public as $$
+#variable_conflict use_column
+begin
+  if not exists (select 1 from public.shops x where x.id = s and x.owner = auth.uid()) then return; end if;
+  return query
+  with t as (
+    select r.inviter as pid, count(*)::integer as o, count(r.followed_at)::integer as f, count(r.ordered_at)::integer as d,
+           max(greatest(r.opened_at, coalesce(r.followed_at, r.opened_at), coalesce(r.ordered_at, r.opened_at))) as la
+    from public.bring_refs r where r.shop = s group by r.inviter
+  ), sp as (select x.inviter as pid, count(*)::integer as n from public.bring_spam x where x.shop = s group by x.inviter),
+  ids as (select pid from t union select pid from sp)
+  select p.id, p.name, p.handle, p.photo, coalesce(t.o, 0), coalesce(t.f, 0), coalesce(t.d, 0), t.la,
+         coalesce((select array_agg(w.step order by w.step) from public.bring_rewards w where w.shop = s and w.inviter = p.id), '{}'),
+         coalesce((select array_agg(w.step order by w.step) from public.bring_rewards w where w.shop = s and w.inviter = p.id and w.used_at is not null), '{}'),
+         coalesce(sp.n, 0), coalesce(sp.n, 0) >= 3
+  from ids join public.people p on p.id = ids.pid left join t on t.pid = ids.pid left join sp on sp.pid = ids.pid
+  order by coalesce(t.d, 0) desc, coalesce(t.f, 0) desc, coalesce(t.o, 0) desc, t.la desc nulls last
+  limit 200;
+end $$;
+
+revoke all on function public.bring_off(uuid, uuid), public.bring_open(uuid, text), public.bring_spam_mark(uuid), public.bring_reward(uuid, uuid, integer), public.bring_reward_use(uuid, text), public.bring_rewards_mine(uuid), public.bring_table(uuid) from public, anon;
+grant execute on function public.bring_open(uuid, text), public.bring_spam_mark(uuid), public.bring_reward(uuid, uuid, integer), public.bring_reward_use(uuid, text), public.bring_rewards_mine(uuid), public.bring_table(uuid) to authenticated;

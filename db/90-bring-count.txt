@@ -41,6 +41,8 @@ language sql stable security definer set search_path = public as $$
 $$;
 
 -- Таблица хозяина: кто сколько привёл. Только владелец страницы.
+-- Если файл 91 уже выполнен, после повторного запуска этого файла выполните 91 ещё раз: в нём новая версия таблицы.
+drop function if exists public.bring_table(uuid);
 create or replace function public.bring_table(s uuid)
 returns table (id uuid, name text, handle text, photo text, opened integer, followed integer, ordered integer, last_at timestamptz)
 language plpgsql stable security definer set search_path = public as $$

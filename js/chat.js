@@ -1093,6 +1093,8 @@
     var text = $('chText').value.replace(/\s+$/, '').replace(/^\s+/, '');
     if (!text) { recStart(); return; }
     if (sending) { return; }
+    /* ссылку-приглашение акции «Приведи друга» отправляем только тому, кто нам уже писал: незнакомым она приходит как спам */
+    if (cur && cur.mode !== 'team' && /[?&]m=[A-Za-z0-9-]{6,40}\S*[?&]r=[A-Za-z0-9_.]{2,40}/.test(text) && !msgs.some(function (m) { return !m.mine; })) { toast('Приглашение можно отправить тому, кто вам уже писал. Незнакомым не отправляем: иначе это спам.'); return; }
     var keep = !$('chEmoji').hidden;
     $('chText').value = ''; grow(); sendDraw(); if (!keep) { $('chText').focus(); }
     post(text);

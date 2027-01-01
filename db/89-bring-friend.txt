@@ -58,6 +58,7 @@ language sql stable security definer set search_path = public as $$
   where b.shop = s and ((b.is_on and b.until is not null and b.until >= current_date) or exists (select 1 from public.shops x where x.id = s and x.owner = auth.uid()));
 $$;
 
+-- Если файл 91 уже выполнен, после повторного запуска этого файла выполните 91 ещё раз: в нём новая версия этой функции.
 -- Гость открыл ссылку участника. Засчитывается один раз и только новый для страницы человек:
 -- не хозяин, не сам участник, ещё не подписан и не отмечен раньше. Возвращает имя пригласившего.
 create or replace function public.bring_open(s uuid, ref text)

@@ -13,8 +13,8 @@ await db.exec(`
   create table public.dine_orders (id bigint generated always as identity primary key, shop uuid, buyer uuid, kind text, status text default 'new', created_at timestamptz default now());
 `);
 const F = n => fs.readFileSync('/home/claude/sam/db/' + n, 'utf8');
-for (const f of ['89-bring-friend.txt', '90-bring-count.txt', '89-bring-friend.txt', '90-bring-count.txt']) { try { await db.exec(F(f)); } catch (e) { ok('файл ' + f + ' выполняется (и повторно)', false, e.message); } }
-ok('файлы 89 и 90 выполняются дважды', bad === 0);
+for (const f of ['89-bring-friend.txt', '90-bring-count.txt', '91-bring-reward.txt', '89-bring-friend.txt', '90-bring-count.txt', '91-bring-reward.txt']) { try { await db.exec(F(f)); } catch (e) { ok('файл ' + f + ' выполняется (и повторно)', false, e.message); } }
+ok('файлы 89, 90 и 91 выполняются дважды', bad === 0);
 const U = (await db.query(`insert into auth.users (email) values ('o'),('i'),('g1'),('g2'),('g3') returning id`)).rows.map(r => r.id); const [O, I, G1, G2, G3] = U;
 await db.query(`insert into public.people values ($1,'Хозяин','owner',''),($2,'Керим','kerim',''),($3,'Гость1','g1',''),($4,'Гость2','g2',''),($5,'Гость3','g3','')`, U);
 const S = (await db.query(`insert into public.shops (owner,name) values ($1,'Кафе') returning id`, [O])).rows[0].id;
@@ -46,6 +46,31 @@ await q(`insert into public.dine_orders (shop,buyer,kind,status,created_at) valu
 r = await as(I, () => q(`select * from public.bring_mine($1)`, [S])); ok('бронь, сделанная до перехода по ссылке, не считается', r.rows[0].ordered === 1, r.rows);
 r = await as(O, () => q(`select * from public.bring_table($1)`, [S])); ok('таблица хозяина: Керим 2 / 1 / 1', r.rows?.length === 1 && r.rows[0].name === 'Керим' && r.rows[0].opened === 2 && r.rows[0].followed === 1 && r.rows[0].ordered === 1, r);
 r = await as(I, () => q(`select * from public.bring_table($1)`, [S])); ok('чужой таблицу не видит', r.rows?.length === 0, r);
+// файл 91: награда и жалобы
+const MORE = (await db.query(`insert into auth.users (email) values ('h1'),('h2'),('h3'),('h4'),('h5') returning id`)).rows.map(r => r.id);
+for (const [i, h] of MORE.entries()) { await q(`insert into public.people values ($1,$2,$3,'')`, [h, 'Ещё' + i, 'more' + i]); }
+r = await as(O, () => q(`select public.bring_reward($1,$2,3) as c`, [S, I])); ok('награда за ступень 3 не выдаётся при одном госте', /меньше 3/.test(r.error || ''), r);
+for (const h of MORE.slice(0, 2)) { await as(h, () => q(`select public.bring_open($1,'kerim')`, [S])); const oid = (await q(`insert into public.dine_orders (shop,buyer,kind,status) values ($1,$2,'event','accepted') returning id`, [S, h])).rows[0].id; await q(`update public.dine_orders set status='done' where id=$1`, [oid]); }
+r = await as(I, () => q(`select public.bring_reward($1,$2,3) as c`, [S, I])); ok('сам себе награду не выдаст', /владелец/.test(r.error || ''), r);
+r = await as(O, () => q(`select public.bring_reward($1,$2,3) as c`, [S, I])); const code = r.rows?.[0]?.c; ok('хозяин выдаёт награду за ступень 3: код из 6 знаков', /^[0-9A-F]{6}$/.test(code || ''), r);
+r = await as(O, () => q(`select public.bring_reward($1,$2,3) as c`, [S, I])); ok('повторно тот же код, второй награды нет', r.rows[0].c === code && (await q(`select count(*)::int n from public.bring_rewards`)).rows[0].n === 1);
+r = await as(O, () => q(`select public.bring_reward($1,$2,10) as c`, [S, I])); ok('ступень 10 рано', /меньше 10/.test(r.error || ''));
+r = await as(I, () => q(`select * from public.bring_rewards_mine($1)`, [S])); ok('участник видит свою награду и код', r.rows?.length === 1 && r.rows[0].code === code && r.rows[0].reward === 'Купон на скидку 15%' && r.rows[0].used_at === null, r);
+r = await as(G1, () => q(`select * from public.bring_rewards_mine($1)`, [S])); ok('чужой наград не видит', r.rows.length === 0);
+r = await as(I, () => q(`select public.bring_reward_use($1,$2) as t`, [S, code])); ok('участник сам не погасит', /владелец/.test(r.error || ''));
+r = await as(O, () => q(`select public.bring_reward_use($1,'ZZZZZZ') as t`, [S])); ok('чужой код не проходит', /Такого кода/.test(r.error || ''));
+r = await as(O, () => q(`select public.bring_reward_use($1,$2) as t`, [S, code.toLowerCase()])); ok('хозяин отмечает получение, регистр не важен', r.rows?.[0]?.t === 'Купон на скидку 15%', r);
+r = await as(O, () => q(`select public.bring_reward_use($1,$2) as t`, [S, code])); ok('второй раз не получить', /уже получена/.test(r.error || ''));
+r = await as(O, () => q(`select * from public.bring_table($1)`, [S])); ok('таблица: выдана и получена ступень 3', r.rows?.[0]?.ordered === 3 && String(r.rows[0].given) === '3' && String(r.rows[0].used) === '3' && r.rows[0].off === false, r.rows);
+r = await as(G2, () => q(`select public.bring_spam_mark($1)`, [S])); ok('не приходивший по ссылке пожаловаться не может', (await q(`select count(*)::int n from public.bring_spam`)).rows[0].n === 0);
+for (const h of MORE.slice(2, 5)) { await as(h, () => q(`select public.bring_open($1,'kerim')`, [S])); }
+await as(MORE[2], () => q(`select public.bring_spam_mark($1)`, [S])); await as(MORE[2], () => q(`select public.bring_spam_mark($1)`, [S])); await as(MORE[3], () => q(`select public.bring_spam_mark($1)`, [S]));
+r = await as(O, () => q(`select * from public.bring_table($1)`, [S])); ok('две жалобы: ссылка ещё работает, переходы жалобщиков сняты', r.rows[0].spam === 2 && r.rows[0].off === false && r.rows[0].opened === 5, r.rows);
+await as(MORE[4], () => q(`select public.bring_spam_mark($1)`, [S]));
+r = await as(O, () => q(`select * from public.bring_table($1)`, [S])); ok('три жалобы: ссылка выключена', r.rows[0].spam === 3 && r.rows[0].off === true, r.rows);
+const NEW = (await db.query(`insert into auth.users (email) values ('n1') returning id`)).rows[0].id; await q(`insert into public.people values ($1,'Новый','newone','')`, [NEW]);
+r = await as(NEW, () => q(`select public.bring_open($1,'kerim') as n`, [S])); ok('по выключенной ссылке гость не засчитывается', r.rows[0].n === '' && (await q(`select count(*)::int n from public.bring_refs where guest=$1`, [NEW])).rows[0].n === 0, r);
+r = await as(I, () => q(`select * from public.bring_mine($1)`, [S])); ok('выполненные заказы после жалоб не пропали', r.rows[0].ordered === 3, r.rows);
 r = await as(O, () => q(`select public.bring_set($1,'Десерт в подарок','Купон на скидку 15%','book',current_date+14,false)`, [S])); r = await as(G2, () => q(`select * from public.bring_of($1)`, [S])); ok('выключенную акцию гость не видит', r.rows.length === 0);
 r = await as(O, () => q(`select * from public.bring_of($1)`, [S])); ok('хозяин видит свою выключенную акцию', r.rows.length === 1 && r.rows[0].mine === true && r.rows[0].active === false);
 console.log('ИТОГО ошибок:', bad);
