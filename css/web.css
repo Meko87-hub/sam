@@ -497,3 +497,5 @@ html.web .wb-side { overflow: hidden; } .wb-mid { flex: 1 1 auto; min-height: 0;
 .wb-mine-h { min-height: 40px; } .wb-m { min-height: 34px; }
 /* невысокий экран и свёрнутый разговор в углу меню: раздел на время прячется, чтобы окно разговора не закрывало «Звонки» */
 @media (max-height: 800px) { html.web:has(.call.mini:not([hidden])) .wb-mine { display: none; } }
+/* полоса «Заполнено на …%» — рабочая подсказка хозяину: на ноутбуке она в разделе «Мой бизнес», а не над меню заведения */
+@media (min-width: 1181px) { html.web #bizViewBody > #bvPower { display: none !important; } } .wb-m[data-m=fill] span { color: #FDE68A; }

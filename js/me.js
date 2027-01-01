@@ -413,6 +413,9 @@
     if (window.APP_NUM) { if (p.demo) { window.APP_NUM.place($('pfSub').parentNode, false); } else { window.APP_NUM.place($('pfSub').parentNode, p.remote ? p.id : '', $('pfSub'), p.remote ? { person: p } : { own: true, person: p }); } }   // номер в приложении
     $('pfAbout').textContent = p.about || (own ? 'Расскажите о себе в двух словах: так вас легче запомнить.' : '');
     $('pfAbout').classList.toggle('blank', !p.about);
+    /* своя пустая графа «о себе» — не подсказка, а кнопка: одно нажатие открывает поле */
+    var ab = $('pfAbout'), addAb = own && !p.about && !p.demo; ab.classList.toggle('add', addAb); if (addAb) { ab.textContent = '+ Добавить о себе'; ab.setAttribute('role', 'button'); ab.tabIndex = 0; ab.title = 'Два слова о себе: так вас легче запомнить'; } else { ab.removeAttribute('role'); ab.removeAttribute('tabindex'); ab.removeAttribute('title'); }
+    if (!ab._on) { ab._on = true; var goAb = function () { if (!ab.classList.contains('add')) { return; } var e = $('pfEdit'); if (e) { e.click(); } window.setTimeout(function () { var f = $('meAbout'); if (f && f.offsetParent !== null) { f.focus(); } }, 350); }; ab.addEventListener('click', goAb); ab.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); goAb(); } }); }
     drawStats(p, own);
     $('pfAlbumBtn').onclick = function () { if (p.demo) { soon('Это пример страницы. На своей странице здесь будут ваши альбомы.')(); return; } if (window.APP_ALBUMS) { window.APP_ALBUMS.open(p, own); } };
     var act = $('pfActions'); act.textContent = '';
