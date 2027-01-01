@@ -14,7 +14,7 @@
   /* проверка: маленький запрос к своему же сайту, мимо памяти браузера */
   function probe() {
     var c = window.AbortController ? new AbortController() : null, t = window.setTimeout(function () { if (c) { c.abort(); } }, 6000);
-    return fetch('js/version.js?net=' + Date.now(), { method: 'HEAD', cache: 'no-store', signal: c ? c.signal : undefined }).then(function (r) { window.clearTimeout(t); return !!r; }, function () { window.clearTimeout(t); return false; });
+    return fetch('js/config.js?net=' + Date.now(), { method: 'HEAD', cache: 'no-store', signal: c ? c.signal : undefined }).then(function (r) { window.clearTimeout(t); return !!r; }, function () { window.clearTimeout(t); return false; });
   }
   function set(v) {
     if (v === online) { if (!v && bar) { bar.lastChild.textContent = text(); } return; }
