@@ -13,7 +13,8 @@
   function words(kind) { return kind === 'group' ? { one: 'группа', acc: 'группу', many: 'Группы', mine: 'Мои группы', make: 'Создать группу', fresh: 'Новая группа', find: 'Поиск групп' } : { one: 'канал', acc: 'канал', many: 'Каналы', mine: 'Мои каналы', make: 'Создать канал', fresh: 'Новый канал', find: 'Поиск каналов' }; }
   /* В канале подписчики, в группе участники. Число и слово не разрываются переносом. */
   function people(n, kind) { n = n || 0; var a = n % 10, b = n % 100, f = a === 1 && b !== 11 ? 0 : (a >= 2 && a <= 4 && (b < 12 || b > 14) ? 1 : 2); return n + '\u00A0' + (kind === 'group' ? ['участник', 'участника', 'участников'] : ['подписчик', 'подписчика', 'подписчиков'])[f]; }
-  function place(r) { return r.city || 'Международный'; }
+  function she(kind, he, her) { return kind === 'group' ? her : he; }   // канал — он, группа — она
+  function place(r) { return r.city || she(r.kind || tab, 'Международный', 'Международная'); }
   function why(e) { return e && e.noFn ? 'Каналы и группы включатся после обновления базы: файл 25.' : (/fetch|network|Failed/i.test(String(e && e.message)) ? 'Нет связи с сервером.' : String((e && e.message) || 'Не получилось.')); }
   var HUES = [200, 262, 158, 28, 330, 46, 184, 286];
   function ava(node, r) {
@@ -34,7 +35,8 @@
   }
   function loadMine() {
     if (!ONLINE) { mine[tab] = []; draw(); return; }
-    var t = tab; SRV.roomMine(t).then(function (list) { mine[t] = list; if (t === tab && !q) { draw(); } }).catch(function (e) { mine[t] = []; mine.err = why(e); if (t === tab && !q) { draw(); } });
+    if (web()) { webLoad(); return; }
+    var t = tab; SRV.roomMine(t).then(function (list) { mine[t] = list; mine.err = ''; if (t === tab && !q) { draw(); } }).catch(function (e) { mine[t] = []; mine.err = why(e); if (t === tab && !q) { draw(); } });
   }
   function mark(node, title) {                       // подсветка набранных букв в названии
     var i = q ? title.toLowerCase().indexOf(q.toLowerCase()) : -1;
@@ -56,7 +58,7 @@
     var bot = el('span', 'rm-bot'), tags = el('span', 'rm-tags');
     if (!isMine && r.live > 0) { var live = el('span', 'rm-live'); live.appendChild(el('i')); live.appendChild(document.createTextNode('сейчас ' + r.live)); tags.appendChild(live); }
     var shut = r.open === false, kindWord = (r.kind || tab) === 'group' ? 'закрытая группа' : 'закрытый канал';
-    if (shut) { tags.appendChild(el('span', 'rm-lock', isMine ? 'закрытый' : kindWord)); }
+    if (shut) { tags.appendChild(el('span', 'rm-lock', isMine ? she(r.kind || tab, 'закрытый', 'закрытая') : kindWord)); }
     if (isMine && r.asks > 0) { tags.appendChild(el('span', 'rm-asks', 'заявки: ' + r.asks)); }
     if (isMine && r.muted) { tags.appendChild(el('span', 'rm-lock', 'без звука')); }
     bot.appendChild(tags);
@@ -67,6 +69,7 @@
     return c;
   }
   function draw() {
+    if (web()) { webDraw(); return; } drawnAs = '';
     var w = words(tab); body.textContent = ''; $('rmClear').hidden = !q; page.classList.toggle('busy', busy);
     if (!ONLINE) { body.appendChild(el('p', 'rm-note', 'Каналы и группы работают с интернетом. Откройте приложение без режима показа.')); return; }
     if (finding && !q && !sel.length) { body.appendChild(el('p', 'rm-note rm-find-tip', 'Напишите первые буквы названия или отметьте темы — ' + (tab === 'group' ? 'группы' : 'каналы') + ' появятся здесь.')); return; }
@@ -88,6 +91,104 @@
     var mk2 = el('button', 'rm-make big'); mk2.type = 'button'; mk2.id = 'rmMake'; mk2.textContent = '+ ' + w.make; mk2.addEventListener('click', function () { create(''); }); body.appendChild(mk2);
     body.appendChild(el('p', 'rm-foot-note', tab === 'channel' ? 'В канале пишете вы, подписчики читают. Подходит для новостей, магазина, мастера.' : 'В группе пишут все участники. Подходит для соседей, класса, команды.'));
   }
+  /* ================= ноутбук: слева список (свои или найденные), справа переписка; пока она не выбрана, справа темы ================= */
+  function web() { return document.documentElement.classList.contains('web'); }
+  var drafts = {};                                   // недописанное в каждом канале и группе: переключился и вернулся, текст на месте
+  var drawnAs = '', themes = null, tiles = {};
+  var TILE = { football: 'sport-2', sport: 'sport-1', auto: 'auto-2', work: 'jobs-1', realty: 'realty-1', trade: 'jobs-6', food: 'food-5', kids: 'kids-3', study: 'kids-1', health: 'health-2', beauty: 'beauty-3', tech: 'tech-1', games: 'tech-8', music: 'tech-2', movies: 'fun-1', travel: 'travel-2', news: 'biz-4', biz: 'biz-3', home: 'neighbors-5', pets: 'pets-1', fashion: 'clothes-1', humor: 'fun-6' };
+  function webLoad() {
+    return Promise.all([SRV.roomMine('channel'), SRV.roomMine('group')]).then(function (r) { mine.channel = r[0]; mine.group = r[1]; mine.err = ''; draw(); }).catch(function (e) { if (!mine.channel && !mine.group) { mine.channel = []; mine.group = []; mine.err = why(e); draw(); } });
+  }
+  function fresh(k) { return (mine[k] || []).reduce(function (n, r) { return n + (r.muted || (cur && cur.id === r.id) ? 0 : r.unread || 0); }, 0); }
+  /* сегодня — время, вчера — словом, раньше — день недели или дата */
+  function short(iso) {
+    if (!iso) { return ''; } var d = new Date(iso), n = new Date(), day = Math.round((new Date(n.getFullYear(), n.getMonth(), n.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 86400000);
+    return day <= 0 ? ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) : (day === 1 ? 'вчера' : (day < 7 ? ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'][d.getDay()] : ('0' + d.getDate()).slice(-2) + '.' + ('0' + (d.getMonth() + 1)).slice(-2)));
+  }
+  function webRow(r, isMine) {
+    var on = !!cur && cur.id === r.id, b = el('button', 'rw' + (on ? ' on' : '')); b.type = 'button'; b.setAttribute('data-room', r.id); if (on) { b.setAttribute('aria-current', 'true'); }
+    var a = el('span', 'rm-ava'); ava(a, r); b.appendChild(a);
+    var m = el('span', 'rw-m'), t = el('span', 'rw-t'), nm = el('strong'), d = el('span', 'rw-d'), dr = drafts[r.id];
+    mark(nm, r.title || ''); t.appendChild(nm);
+    if (isMine && r.muted) { var z = el('i', 'rw-off'); z.innerHTML = BELL_OFF; z.title = 'Без звука'; t.appendChild(z); }
+    if (isMine && r.last_at) { t.appendChild(el('time', '', short(r.last_at))); }
+    if (!isMine && r.mine) { t.appendChild(el('em', 'rw-in', 'Вы здесь')); }
+    if (isMine && dr && !on) { var x = el('span', 'rw-l'); x.appendChild(el('b', '', 'Черновик: ')); x.appendChild(document.createTextNode(dr.slice(0, 80))); d.appendChild(x); }
+    else if (isMine) { d.appendChild(el('span', 'rw-l', r.last_text || people(r.members, r.kind || tab))); }
+    else { d.appendChild(el('span', 'rw-l', [people(r.members, r.kind || tab)].concat(r.open === false ? ['вход по заявке'] : [], r.city ? [r.city] : []).join(' · '))); }
+    if (isMine && r.asks > 0) { d.appendChild(el('em', 'rw-ask', 'Заявки: ' + r.asks)); }
+    if (!isMine && r.live > 0) { d.appendChild(el('em', 'rw-live', 'сейчас ' + r.live)); }
+    if (isMine && r.unread > 0 && !on) { d.appendChild(el('span', 'rm-badge' + (r.muted ? ' quiet' : ''), r.unread > 99 ? '99+' : String(r.unread))); }
+    m.appendChild(t); m.appendChild(d); b.appendChild(m);
+    b.addEventListener('click', function () { openRoom(r.id); });
+    return b;
+  }
+  function sigOf(l) { return Array.isArray(l) ? l.map(function (r) { return [r.id, r.title, r.last_text, r.last_at, r.unread, r.muted, r.members, r.asks, r.live, r.mine, (r.photo || '').length, drafts[r.id] || ''].join('~'); }).join('|') : String(l); }
+  /* Список перерисовывается, только когда в нём что-то изменилось: он не дёргается при каждом опросе сервера. */
+  function webDraw() {
+    page.classList.toggle('busy', busy); webTabs(); webThemes();
+    var by = finding && !!(q || sel.length), list = mine[tab], sign = [tab, by, q, sel.join(), cur && cur.id, mine.err || '', new Date().toDateString(), sigOf(by ? found : list)].join('#');
+    if (sign === drawnAs) { return; } drawnAs = sign;
+    var w = words(tab), top = body.scrollTop; body.textContent = '';
+    if (!ONLINE) { body.appendChild(el('p', 'rw-note', 'Каналы и группы работают с интернетом.')); return; }
+    if (by) {
+      var h = el('div', 'rw-by');
+      if (q) { h.appendChild(off('«' + q + '»', function () { var f = $('webFind'); if (f) { f.value = ''; } webQuery('', true); })); }
+      sel.forEach(function (id) { h.appendChild(off(F.topicName(id), function () { pickTopic(id); })); });
+      body.appendChild(h);
+      if (found === null) { for (var s = 0; s < 4; s++) { body.appendChild(el('div', 'rm-skel')); } return; }
+      if (typeof found === 'string') { body.appendChild(el('p', 'rw-note', found)); return; }
+      found.forEach(function (r) { body.appendChild(webRow(r, false)); });
+      if (!found.length) {
+        body.appendChild(el('p', 'rw-note', 'Пока ничего не нашлось. Создайте ' + w.acc + ' первым: люди найдут вас по названию и теме.'));
+        var other = tab === 'group' ? 'channel' : 'group', go = el('button', 'rm-make', 'Искать в разделе «' + words(other).many + '»'); go.type = 'button'; go.id = 'rwOther'; go.addEventListener('click', function () { setTab(other); }); body.appendChild(go);
+      }
+      return;
+    }
+    if (!list) { for (var k = 0; k < 4; k++) { body.appendChild(el('div', 'rm-skel')); } return; }
+    if (mine.err) { body.appendChild(el('p', 'rw-note', mine.err)); return; }
+    list.forEach(function (r) { body.appendChild(webRow(r, true)); });
+    if (!list.length) {
+      var n = el('div', 'rw-zero'); n.appendChild(el('strong', '', tab === 'group' ? 'У вас пока нет групп' : 'У вас пока нет каналов'));
+      n.appendChild(el('p', '', (cur ? 'Напишите название в строке поиска сверху' : 'Выберите тему справа') + ' или создайте ' + (tab === 'group' ? 'свою группу. В ней пишут все: соседи, класс, команда.' : 'свой канал. В нём пишете вы, остальные читают: новости, магазин, мастер.'))); body.appendChild(n);
+    }
+    body.scrollTop = top;
+  }
+  function off(t, fn) { var b = el('button', 'rw-chip', t); b.type = 'button'; b.title = 'Убрать'; b.setAttribute('aria-label', 'Убрать: ' + t); b.appendChild(el('i', '', '×')); b.addEventListener('click', fn); return b; }
+  function webTabs() {
+    [['rmTabC', 'channel'], ['rmTabG', 'group']].forEach(function (x) { var b = $(x[0]), e = b.querySelector('.rw-n'), n = fresh(x[1]); if (!e) { e = el('em', 'rw-n'); b.appendChild(e); } var t = n > 99 ? '99+' : String(n || ''); if (e.textContent !== t) { e.textContent = t; } if (e.hidden !== !n) { e.hidden = !n; } });
+  }
+  /* Темы: плитки с картинками справа. Можно отметить несколько, найденное появляется слева. */
+  function pickTopic(id) { sel = sel.indexOf(id) >= 0 ? sel.filter(function (x) { return x !== id; }) : sel.concat([id]); webQuery(input.value, true); }
+  function webQuery(v, now) { input.value = v || ''; q = input.value.trim(); finding = !!(q || sel.length); page.classList.toggle('finding', finding); body.scrollTop = 0; found = finding && now ? null : found; search(!!now); }
+  function webReset() { sel = []; finding = false; found = null; page.classList.remove('finding'); }
+  function webThemes() {
+    if (!themes) {
+      themes = el('section', 'rw-th'); themes.id = 'rmThemes'; themes.setAttribute('aria-label', 'Темы каналов и групп');
+      var h = el('div', 'rw-th-h'), tx = el('div'); tx.appendChild(el('strong', '', 'Что вам интересно?')); tx.appendChild(el('p')); h.appendChild(tx);
+      var c = el('button', 'rw-th-x', 'Снять выбор'); c.type = 'button'; c.id = 'rmThemesX'; c.addEventListener('click', function () { sel = []; webQuery(input.value, true); }); h.appendChild(c); themes.appendChild(h);
+      var g = el('div', 'rw-th-g'); F.topics.forEach(function (t) {
+        var b = el('button', 'rw-tile'), im = el('img'); b.type = 'button'; b.setAttribute('data-topic', t.id); im.src = 'img/tiles/' + (TILE[t.id] || 'biz-6') + '.webp'; im.alt = ''; im.loading = 'lazy'; im.decoding = 'async'; im.width = im.height = 200;
+        b.appendChild(im); b.appendChild(el('span', '', t.name)); b.appendChild(el('i')); b.addEventListener('click', function () { pickTopic(t.id); }); tiles[t.id] = b; g.appendChild(b);
+      }); themes.appendChild(g); view.parentNode.insertBefore(themes, view.nextSibling);
+    }
+    var many = tab === 'group' ? 'Группы' : 'Каналы', p = themes.querySelector('p'), say = sel.length ? many + ' по выбранным темам — слева. Нажмите на название, чтобы посмотреть.' : 'Выберите одну или несколько тем. ' + many + ' появятся слева.';
+    if (p.textContent !== say) { p.textContent = say; } if ($('rmThemesX').hidden !== !sel.length) { $('rmThemesX').hidden = !sel.length; }
+    F.topics.forEach(function (t) { var on = String(sel.indexOf(t.id) >= 0), b = tiles[t.id]; if (b.getAttribute('aria-pressed') !== on) { b.setAttribute('aria-pressed', on); b.classList.toggle('on', on === 'true'); } });
+  }
+  /* Новое в каналах и группах видно в меню и без захода в раздел; открытый список обновляется сам. */
+  var beat = 0;
+  window.setInterval(function () {
+    if (!ONLINE || !web() || document.hidden || !view.hidden) { return; } beat += 1;
+    if (!page.hidden || (beat % 5 === 1 && window.APP_ME && window.APP_ME.ready && window.APP_ME.ready())) { webLoad(); }
+  }, 20000);
+  /* окно браузера сузили или расширили: раздел перерисовывается под новый вид */
+  window.addEventListener('resize', function () { window.setTimeout(function () { if (page.hidden || web() === !!drawnAs) { return; } sel = []; setFind(!!q, true); sideDraw(); sideLoad(); }, 60); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape' || e.defaultPrevented || !web() || page.hidden || document.documentElement.classList.contains('ws-open') || !$('assistant').hidden || !$('voiceSheet').hidden || document.activeElement === $('webFind')) { return; }
+    if (back()) { e.preventDefault(); }
+  });
+
   /* Живой поиск: с первой буквы. Ответ на устаревший запрос отбрасывается. */
   function inSel(r) { return !sel.length || sel.indexOf(r.topic) >= 0; }
   function search(now) {
@@ -124,7 +225,7 @@
     if (!finding) { input.value = ''; q = ''; sel = []; topicsOpen = false; found = null; lastPlan = null; busy = false; token += 1; }
     topicsDraw(); draw(); if (finding && !keep) { window.setTimeout(function () { input.focus(); }, 60); }
   }
-  $('rmSearch').addEventListener('click', function () { setFind(!finding); });
+  $('rmSearch').addEventListener('click', function () { if (web()) { if (!view.hidden) { closeRoom(); } return; } setFind(!finding); });
   $('rmTopicsBtn').addEventListener('click', function () { topicsOpen = !topicsOpen; topicsDraw(); });
   input.addEventListener('input', function () { search(false); });
   input.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); input.blur(); search(true); } });
@@ -135,6 +236,7 @@
   function open(kind, query) {
     window.clearInterval(poll); cur = null;
     page.hidden = false; view.hidden = true; sheet.hidden = true; body.scrollTop = 0;
+    if (web()) { sel = []; input.value = q = query || ''; finding = !!q; found = null; }
     if (query !== undefined) { input.value = query || ''; q = query || ''; if (q) { finding = true; } }
     $('rmFind').hidden = !finding; $('rmSearch').classList.toggle('on', finding); page.classList.toggle('finding', finding); topicsDraw();
     setTab(kind || tab);
@@ -142,7 +244,7 @@
 
   /* ================= шторка: создание, изменение, меню ================= */
   var sheet = $('rmSheet'), box = $('rmSheetBox');
-  function sheetOpen(title) { box.textContent = ''; box.classList.remove('pf'); var h = el('div', 'rm-sh-head'); h.appendChild(el('strong', '', title)); var x = el('button', 'rm-sh-x', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Закрыть'); x.addEventListener('click', sheetClose); h.appendChild(x); box.appendChild(h); sheet.hidden = false; return box; }
+  function sheetOpen(title) { box.textContent = ''; box.classList.remove('pf', 'mk'); var h = el('div', 'rm-sh-head'); h.appendChild(el('strong', '', title)); var x = el('button', 'rm-sh-x', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Закрыть'); x.addEventListener('click', sheetClose); h.appendChild(x); box.appendChild(h); sheet.hidden = false; return box; }
   function sheetClose() { sheet.hidden = true; box.textContent = ''; }
   sheet.addEventListener('click', function (e) { if (e.target === sheet) { sheetClose(); } });
   function row(label, cls, fn) { var b = el('button', 'rm-row' + (cls ? ' ' + cls : ''), label); b.type = 'button'; b.addEventListener('click', fn); return b; }
@@ -167,21 +269,21 @@
     F.topics.forEach(function (t) { var c = el('button', 'rm-chip' + (st.topic === t.id ? ' on' : ''), t.name); c.type = 'button'; c.addEventListener('click', function () { st.topic = st.topic === t.id ? '' : t.id; Array.prototype.forEach.call(chips.children, function (x) { x.classList.remove('on'); }); if (st.topic) { c.classList.add('on'); } }); chips.appendChild(c); });
     b.appendChild(chips);
     b.appendChild(el('span', 'rm-lab', 'Кто может войти'));
-    var seg = el('div', 'rm-seg'), o1 = el('button', '', 'Открытый'), o2 = el('button', '', 'Закрытый'), note = el('p', 'rm-seg-note');
-    function segDraw() { o1.classList.toggle('on', st.open); o2.classList.toggle('on', !st.open); note.textContent = st.open ? 'Виден в поиске, войти может любой.' : 'Виден в поиске с пометкой «закрытый». Вступают по заявке, которую вы одобряете, или по вашей ссылке-приглашению.'; }
+    var seg = el('div', 'rm-seg'), o1 = el('button', '', she(kind, 'Открытый', 'Открытая')), o2 = el('button', '', she(kind, 'Закрытый', 'Закрытая')), note = el('p', 'rm-seg-note');
+    function segDraw() { o1.classList.toggle('on', st.open); o2.classList.toggle('on', !st.open); note.textContent = st.open ? she(kind, 'Виден', 'Видна') + ' в поиске, войти может любой.' : she(kind, 'Виден в поиске с пометкой «закрытый».', 'Видна в поиске с пометкой «закрытая».') + ' Вступают по заявке, которую вы одобряете, или по вашей ссылке-приглашению.'; }
     o1.type = o2.type = 'button'; o1.id = 'rmOpen'; o2.id = 'rmShut'; o1.addEventListener('click', function () { st.open = true; segDraw(); }); o2.addEventListener('click', function () { st.open = false; segDraw(); });
     seg.appendChild(o1); seg.appendChild(o2); b.appendChild(seg); b.appendChild(note); segDraw();
-    var myPages = window.APP_BIZ && window.APP_BIZ.pages ? window.APP_BIZ.pages() : []; st.shop = room ? room.shop || '' : '';
+    var myPages = window.APP_BIZ && window.APP_BIZ.pages ? window.APP_BIZ.pages() : []; var nowAs = !room && window.APP_WEB && window.APP_WEB.as ? window.APP_WEB.as() : ''; st.shop = room ? room.shop || '' : (myPages.some(function (x) { return x.id === nowAs; }) ? nowAs : '');
     if (myPages.length) {
       b.appendChild(el('span', 'rm-lab', 'От чьего имени'));
-      var who = el('div', 'rm-chips pick who'), opts = [{ id: '', name: 'Моя личная страница' }].concat(myPages.map(function (x) { return { id: x.id, name: 'Дело: ' + x.name }; }));
+      var who = el('div', 'rm-chips pick who'), opts = [{ id: '', name: 'Моя личная страница' }].concat(myPages.map(function (x) { return { id: x.id, name: 'Бизнес: ' + x.name }; }));
       opts.forEach(function (o) { var c = el('button', 'rm-chip' + (st.shop === o.id ? ' on' : ''), o.name); c.type = 'button'; c.addEventListener('click', function () { st.shop = o.id; Array.prototype.forEach.call(who.children, function (x) { x.classList.remove('on'); }); c.classList.add('on'); }); who.appendChild(c); });
-      b.appendChild(who); b.appendChild(el('p', 'rm-seg-note', 'Участники увидят эту страницу по кнопке «Страница автора».'));
+      b.appendChild(who); b.appendChild(el('p', 'rm-seg-note', she(kind, 'Подписчики', 'Участники') + ' откроют эту страницу кнопкой «Автор».'));
     }
     b.appendChild(el('span', 'rm-lab', 'Для кого'));
-    var seg2 = el('div', 'rm-seg'), c1 = el('button', '', 'Мой город'), c2 = el('button', '', 'Международный'), cin = el('input', 'rm-in'), cnote = el('p', 'rm-seg-note');
+    var seg2 = el('div', 'rm-seg'), c1 = el('button', '', 'Мой город'), c2 = el('button', '', she(kind, 'Международный', 'Международная')), cin = el('input', 'rm-in'), cnote = el('p', 'rm-seg-note');
     c1.type = c2.type = 'button'; c1.id = 'rmLocal'; c2.id = 'rmWorld'; cin.id = 'rmCity'; cin.maxLength = 40; cin.placeholder = 'Город'; cin.autocomplete = 'off'; cin.value = room ? room.city || city() : city();
-    function cDraw() { c1.classList.toggle('on', !st.world); c2.classList.toggle('on', st.world); cin.hidden = st.world; cnote.textContent = st.world ? 'Для людей из любых городов и стран.' : 'Жителям этого города он покажется в поиске первым.'; }
+    function cDraw() { c1.classList.toggle('on', !st.world); c2.classList.toggle('on', st.world); cin.hidden = st.world; cnote.textContent = st.world ? 'Для людей из любых городов и стран.' : 'Жителям этого города ' + she(kind, 'он', 'она') + ' покажется в поиске ' + she(kind, 'первым.', 'первой.'); }
     c1.addEventListener('click', function () { st.world = false; cDraw(); }); c2.addEventListener('click', function () { st.world = true; cDraw(); });
     seg2.appendChild(c1); seg2.appendChild(c2); b.appendChild(seg2); b.appendChild(cin); b.appendChild(cnote); cDraw();
     var msg = el('p', 'rm-msg'); msg.setAttribute('aria-live', 'polite'); b.appendChild(msg);
@@ -190,7 +292,7 @@
       var t = name.value.trim(); if (t.length < 2) { msg.textContent = 'Название: не короче 2 букв.'; name.focus(); return; }
       go.disabled = true; msg.textContent = '';
       var cty = st.world ? '' : cin.value.trim();
-      if (!st.world && !cty) { go.disabled = false; msg.textContent = 'Напишите город или выберите «Международный».'; cin.focus(); return; }
+      if (!st.world && !cty) { go.disabled = false; msg.textContent = 'Напишите город или выберите «' + she(kind, 'Международный', 'Международная') + '».'; cin.focus(); return; }
       var d = { kind: kind, title: t, about: about.value.trim(), topic: st.topic, city: cty, open: st.open };
       (room ? SRV.roomUpdate(room.id, d).then(function () { return room.id; }) : SRV.roomCreate(d)).then(function (id) {
         if (!st.photoNew) { return id; }
@@ -199,12 +301,22 @@
         if ((room ? room.shop || '' : '') === st.shop) { return id; }
         return SRV.roomShop(id, st.shop).then(function () { return id; }, function (e) { toast(e && e.noFn ? 'Страница автора включится после обновления базы: файл 31.' : why(e)); return id; });
       }).then(function (id) {
-        sheetClose(); mine[kind] = null; if (!room) { input.value = ''; q = ''; found = null; }
+        sheetClose(); mine[kind] = null; if (!room) { input.value = ''; q = ''; found = null; if (web()) { var wf = $('webFind'); if (wf) { wf.value = ''; } webReset(); } }
         openRoom(id, !room && !st.open);
       }).catch(function (e) { go.disabled = false; msg.textContent = why(e); });
     });
     name.addEventListener('input', function () { if (!st.photo) { phDraw(); } });
     phDraw();
+    /* на ноутбуке форма в две колонки: видна целиком, без прокрутки; справа темы и от чьего имени */
+    if (web()) {
+      b.classList.add('mk'); var L = el('div', 'mk-c'), R = el('div', 'mk-c'), ft = el('div', 'mk-f'), side2 = false;
+      Array.prototype.slice.call(b.children, 1).forEach(function (n) {
+        if (n === msg || n === go) { ft.appendChild(n); return; }
+        if (n.classList.contains('rm-lab')) { side2 = /^(Тема|От чьего)/.test(n.textContent); }
+        (side2 ? R : L).appendChild(n);
+      });
+      b.appendChild(L); b.appendChild(R); b.appendChild(ft);
+    }
     window.setTimeout(function () { if (!name.value) { name.focus(); } }, 120);
   }
   /* Фото канала: квадрат 192 точки, обрезка по центру. Маленькое, чтобы поиск оставался быстрым. */
@@ -241,7 +353,7 @@
   function head() {
     bell();
     ava($('rrAva'), cur); $('rrTitle').textContent = cur.title;
-    $('rrSub').textContent = (cur.kind === 'channel' ? 'канал' : 'группа') + ' · ' + people(cur.members, cur.kind) + (cur.open === false ? ' · закрытый' : '') + (cur.asks > 0 ? ' · заявок: ' + cur.asks : '');
+    $('rrSub').textContent = (cur.kind === 'channel' ? 'канал' : 'группа') + ' · ' + people(cur.members, cur.kind) + (cur.open === false ? she(cur.kind, ' · закрытый', ' · закрытая') : '') + (cur.asks > 0 ? ' · заявок: ' + cur.asks : '');
   }
   var EMO = ['❤️', '😂', '👍', '🙏', '🔥', '😮'];
   /* Ссылки в тексте становятся нажимаемыми; всё остальное остаётся текстом (никакой разметки из чужого сообщения). */
@@ -302,7 +414,8 @@
     if (p.media) { b.appendChild(mediaBox(p)); }
     if (p.body) { var t = el('p'); rich(t, p.body); b.appendChild(t); }
     var foot = el('div', 'rm-pfoot'); foot.appendChild(reacts(p)); var tm = el('time', '', when(p.created_at)); if (p.pinned) { tm.classList.add('pin'); tm.setAttribute('aria-label', 'Закреплено у вас'); } foot.appendChild(tm); b.appendChild(foot);
-    b.addEventListener('click', function (e) { if (e.target.closest('a, video, button, img')) { return; } postMenu(p, b); });
+    b.addEventListener('click', function (e) { if (e.target.closest('a, video, button, img') || (web() && String(window.getSelection()))) { return; } if (web()) { postMenu(p, b, e.clientX, e.clientY); } else { postMenu(p, b); } });
+    b.addEventListener('contextmenu', function (e) { if (!web() || e.target.closest('a')) { return; } e.preventDefault(); postMenu(p, b, e.clientX, e.clientY); });
     return b;
   }
   function drawFeed(stick) {
@@ -323,10 +436,11 @@
       });
       foot.appendChild(a); return;
     }
-    if (!cur.role) { var j = el('button', 'big-btn', 'Вступить'); j.type = 'button'; j.id = 'rrJoin'; j.addEventListener('click', function () { j.disabled = true; SRV.roomJoin(cur.id).then(function () { mine[cur.kind] = null; toast('Вы вступили.'); sideLoad(); return reload(true); }).catch(function (e) { j.disabled = false; toast(why(e)); }); }); foot.appendChild(j); return; }
+    var rid0 = cur.id;
+    if (!cur.role) { var j = el('button', 'big-btn', 'Вступить'); j.type = 'button'; j.id = 'rrJoin'; j.addEventListener('click', function () { j.disabled = true; SRV.roomJoin(cur.id).then(function () { mine[cur.kind] = null; (Array.isArray(found) ? found : []).forEach(function (x) { if (x.id === rid0) { x.mine = true; } }); toast('Вы вступили.'); sideLoad(); return reload(true); }).catch(function (e) { j.disabled = false; toast(why(e)); }); }); foot.appendChild(j); return; }
     if (!canPost() && cur.kind === 'group') { foot.appendChild(el('p', 'rm-lock', 'Писать здесь могут только администраторы.')); }
     if (!canPost()) { var m = el('button', 'rm-mute', cur.muted ? 'Включить уведомления' : 'Выключить уведомления'); m.type = 'button'; m.id = 'rrMute'; m.addEventListener('click', mute); foot.appendChild(m); return; }
-    var wrap = el('div', 'rm-write'), ta = el('textarea'); ta.id = 'rrText'; ta.rows = 1; ta.maxLength = 4000; ta.placeholder = cur.kind === 'channel' ? 'Новость для подписчиков' : 'Сообщение';
+    var rid = cur.id, wrap = el('div', 'rm-write'), ta = el('textarea'); ta.id = 'rrText'; ta.rows = 1; ta.maxLength = 4000; ta.placeholder = cur.kind === 'channel' ? 'Новость для подписчиков' : 'Сообщение';
     ta.setAttribute('autocorrect', 'on'); ta.setAttribute('autocapitalize', 'sentences'); ta.spellcheck = true;   // подсказки и исправление слов даёт клавиатура телефона
     var clip = el('button', 'rm-clip'); clip.type = 'button'; clip.id = 'rrClip'; clip.setAttribute('aria-label', 'Фото или видео');
     clip.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.500l-8.200 8.200a5 5 0 01-7.100-7.100l8.600-8.600a3.300 3.300 0 014.700 4.700l-8.500 8.500a1.700 1.700 0 01-2.400-2.400l7.800-7.800"/></svg>';
@@ -360,23 +474,24 @@
     ta.addEventListener('focus', function () { emo.hidden = true; emoBtn.classList.remove('on'); });
     var send = el('button', 'rm-send'); send.type = 'button'; send.id = 'rrSend'; send.setAttribute('aria-label', 'Отправить');
     send.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13M12 5l7 7-7 7"/></svg>';
-    function fit() { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 120) + 'px'; }
+    function fit() { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 120) + 'px'; if (ta.value.trim()) { drafts[rid] = ta.value; } else { delete drafts[rid]; } }
     ta.addEventListener('input', fit);
+    ta.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && web()) { e.preventDefault(); fire(); } });
     function fire() {
       var t = ta.value.trim(), m = pick; if ((!t && !m) || send.disabled) { return; }
-      send.disabled = true; var id = cur.id;
+      send.disabled = true; var id = rid; ta.value = ''; fit();   // поле сразу свободно: следующее сообщение можно набирать, не дожидаясь отправки
       var up = m ? (prev.classList.add('busy'), SRV.roomUpload(m.blob, m.ext, m.mime).then(function (path) { return { path: path, type: m.type, w: m.w, h: m.h }; })) : Promise.resolve(null);
       up.then(function (att) {
         var re = replyTo ? replyTo.id : null;
         return SRV.roomPost(id, t, att, re).catch(function (e) { if (re && (e.noFn || /function|argument/i.test(String(e.message)))) { return SRV.roomPost(id, t, att); } throw e; }).catch(function (e) { if (att) { SRV.roomFileRemove(att.path); } if (att && (e.noFn || /function|argument/i.test(String(e.message)))) { throw new Error('Фото и видео включатся после обновления базы: файл 27.'); } throw e; });
       }).then(function () {
         SRV.roomNotify(id); replyTo = null; replyDraw(); emo.hidden = true; emoBtn.classList.remove('on');
-        ta.value = ''; fit(); ta.placeholder = cur && cur.kind === 'channel' ? 'Новость для подписчиков' : 'Сообщение'; if (m) { URL.revokeObjectURL(m.url); pick = null; prevDraw(); }
-        prev.classList.remove('busy'); send.disabled = false; return loadFeed(true);
-      }).catch(function (e) { prev.classList.remove('busy'); send.disabled = false; toast(/row-level|policy|Bucket not found|bucket/i.test(String(e.message)) ? 'Фото и видео включатся после обновления базы: файл 27.' : why(e)); });
+        ta.placeholder = cur && cur.kind === 'channel' ? 'Новость для подписчиков' : 'Сообщение'; if (m) { URL.revokeObjectURL(m.url); pick = null; prevDraw(); }
+        prev.classList.remove('busy'); send.disabled = false; if (web()) { webLoad(); } return loadFeed(true);
+      }).catch(function (e) { prev.classList.remove('busy'); send.disabled = false; if (t && !ta.value) { ta.value = t; fit(); } toast(/row-level|policy|Bucket not found|bucket/i.test(String(e.message)) ? 'Фото и видео включатся после обновления базы: файл 27.' : why(e)); });
     }
     send.addEventListener('click', fire);
-    wrap.appendChild(clip); wrap.appendChild(ta); wrap.appendChild(emoBtn); wrap.appendChild(send); foot.appendChild(rbar); foot.appendChild(prev); foot.appendChild(emo); foot.appendChild(wrap); foot.appendChild(file); replyDraw();
+    wrap.appendChild(clip); wrap.appendChild(ta); wrap.appendChild(emoBtn); wrap.appendChild(send); foot.appendChild(rbar); foot.appendChild(prev); foot.appendChild(emo); foot.appendChild(wrap); foot.appendChild(file); replyDraw(); if (drafts[rid]) { ta.value = drafts[rid]; fit(); }
     wrap.addEventListener('rm:reply', function () { ta.focus(); });
   }
   /* Готовим файл на телефоне, чтобы не грузить сервер: фото уменьшаем до 1600 точек, гифку и видео берём как есть, но с пределом размера. */
@@ -442,6 +557,7 @@
     sideDraw(); if (!off) { sideLoad(); }
   }
   function sideDraw() {
+    if (web()) { side.textContent = ''; view.classList.remove('side-off'); $('rrSideShow').hidden = true; if (!page.hidden) { draw(); } return; }
     side.textContent = ''; var can = wide.matches && !!cur;
     view.classList.toggle('side-off', can && sideOff); $('rrSideShow').hidden = !(can && sideOff);
     if (!can || sideOff) { return; }
@@ -459,6 +575,7 @@
   }
   $('rrSideShow').addEventListener('click', function () { sideSet(false); });
   function sideLoad() {
+    if (web() && ONLINE) { webLoad(); return; }
     if (!wide.matches || !ONLINE || sideOff) { return; }
     Promise.all([SRV.roomMine('group'), SRV.roomMine('channel')]).then(function (r) { mine.group = r[0]; mine.channel = r[1]; sideDraw(); }).catch(function () { /* колонка необязательна */ });
   }
@@ -467,13 +584,18 @@
   var sideTick = 0;
   function openRoom(id, invite) {
     if (!ONLINE) { return; }
-    window.clearInterval(poll); cur = { id: id, title: '…', kind: tab, members: 0, role: '' }; posts = []; replyTo = null; pins = []; pinAt = 0; pinDraw(); popClose();
+    if (web() && !invite && cur && cur.id === id && !view.hidden) { if ($('rrText')) { $('rrText').focus(); } return; }
+    window.clearInterval(poll); var known = (mine.channel || []).concat(mine.group || [], Array.isArray(found) ? found : []).filter(function (r) { return r.id === id; })[0]; cur = { id: id, title: '…', kind: tab, members: 0, role: '' }; posts = []; replyTo = null; pins = []; pinAt = 0; pinDraw(); popClose();
     view.hidden = false; feed.textContent = ''; foot.textContent = ''; $('rrTitle').textContent = '…'; $('rrSub').textContent = ''; $('rrAva').textContent = ''; $('rrBell').hidden = true;
+    if (known) { $('rrTitle').textContent = known.title; ava($('rrAva'), known); }
     sideDraw(); sideLoad();
-    reload(true).then(function () { sideDraw(); if (invite) { share(); } }).catch(function (e) { feed.textContent = ''; feed.appendChild(el('p', 'rm-empty', why(e))); });
+    reload(true).then(function () {
+      if (web() && cur && cur.id === id) { if (!finding && cur.kind !== tab) { setTab(cur.kind); } if ($('rrText')) { $('rrText').focus({ preventScroll: true }); } }
+      sideDraw(); if (invite) { share(); }
+    }).catch(function (e) { feed.textContent = ''; feed.appendChild(el('p', 'rm-empty', why(e))); });
     poll = window.setInterval(function () { if (!view.hidden && !document.hidden && cur && sheet.hidden) { loadFeed(false).catch(function () { /* следующая попытка */ }); sideTick += 1; if (sideTick % 4 === 0) { sideLoad(); } } }, 5000);
   }
-  function closeRoom() { window.clearInterval(poll); view.hidden = true; cur = null; if (!page.hidden) { loadMine(); if (q) { search(true); } } }
+  function closeRoom() { window.clearInterval(poll); view.hidden = true; cur = null; if (!page.hidden) { if (web()) { draw(); } loadMine(); if (q) { search(true); } } }
   function mute() { var on = !cur.muted; SRV.roomMute(cur.id, on).then(function () { cur.muted = on; mine[cur.kind] = null; bell(); drawFoot(); sideLoad(); toast(on ? 'Уведомления этого ' + (cur.kind === 'channel' ? 'канала' : 'чата группы') + ' выключены. Счётчик новых останется.' : 'Уведомления включены.'); }).catch(function (e) { toast(why(e)); }); }
   /* Приглашение: у владельца ссылка с кодом (по ней входят и в закрытый), у остальных — ссылка на открытый канал. */
   function share() {
@@ -481,7 +603,7 @@
     if (!admin && cur.open === false) { toast('Приглашать в закрытый может владелец.'); return; }
     (admin ? SRV.roomCode(cur.id) : Promise.resolve('')).then(function (code) {
       var url = base + (code ? '?room=' + code : '?r=' + cur.id), text = '«' + cur.title + '» в приложении ДайФу';
-      if (navigator.share) { navigator.share({ title: cur.title, text: text, url: url }).catch(function () { /* передумал */ }); return; }
+      if (navigator.share && !web()) { navigator.share({ title: cur.title, text: text, url: url }).catch(function () { /* передумал */ }); return; }
       if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(url).then(function () { toast('Ссылка-приглашение скопирована.'); }, function () { toast(url); }); } else { toast(url); }
     }).catch(function (e) { toast(why(e)); });
   }
@@ -534,7 +656,7 @@
     var b = sheetOpen(''), admin = isAdmin(), owner = cur.role === 'owner', w = words(cur.kind), chan = cur.kind === 'channel';
     b.classList.add('pf');
     var top = el('div', 'rm-pf'), a = el('span', 'rm-ava'); ava(a, cur); top.appendChild(a); top.appendChild(el('strong', '', cur.title));
-    var meta = [w.one, people(cur.members, cur.kind)]; if (cur.topic && F.topicName(cur.topic)) { meta.push(F.topicName(cur.topic)); } meta.push(place(cur)); meta.push(cur.open === false ? 'закрытый' : 'открытый');
+    var meta = [w.one, people(cur.members, cur.kind)]; if (cur.topic && F.topicName(cur.topic)) { meta.push(F.topicName(cur.topic)); } meta.push(place(cur)); meta.push(cur.open === false ? she(cur.kind, 'закрытый', 'закрытая') : she(cur.kind, 'открытый', 'открытая'));
     top.appendChild(el('p', 'rm-meta', meta.join(' · '))); b.appendChild(top);
     if (cur.about) { b.appendChild(el('p', 'rm-about', cur.about)); }
     /* быстрые действия */
@@ -576,8 +698,8 @@
     if (owner) { lineSure(last, 'del', 'Удалить ' + w.acc, 'Удалится всё, вернуть нельзя. Нажмите ещё раз', function () { SRV.roomDelete(cur.id).then(function () { sheetClose(); mine[cur.kind] = null; closeRoom(); toast('Удалено.'); }).catch(function (e) { toast(why(e)); }); }).id = 'rrDelete'; }
   }
   /* Кружок с первой буквой имени: цвет постоянный для каждого человека. */
-  var HUES = ['#38BDF8', '#A78BFA', '#34D399', '#F59E0B', '#F472B6', '#F87171', '#22D3EE'];
-  function initial(x) { var a = el('span', 'rm-ini', (x.name || '?').trim().charAt(0).toUpperCase()), n = 0, id = String(x.person || ''); for (var i = 0; i < id.length; i += 1) { n = (n + id.charCodeAt(i)) % 997; } a.style.background = HUES[n % HUES.length]; return a; }
+  var TONES = ['#38BDF8', '#A78BFA', '#34D399', '#F59E0B', '#F472B6', '#F87171', '#22D3EE'];
+  function initial(x) { var a = el('span', 'rm-ini', (x.name || '?').trim().charAt(0).toUpperCase()), n = 0, id = String(x.person || ''); for (var i = 0; i < id.length; i += 1) { n = (n + id.charCodeAt(i)) % 997; } a.style.background = TONES[n % TONES.length]; return a; }
   function personRow(x) {
     var r = el('button', 'rm-man'); r.type = 'button'; r.appendChild(initial(x));
     var t = el('span', 'rm-si-t'); t.appendChild(el('strong', '', x.name + (x.person === cur.me ? ' (вы)' : ''))); if (x.handle) { t.appendChild(el('small', '', '@' + x.handle)); } r.appendChild(t);
@@ -666,7 +788,7 @@
     b.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICON[key] + '</svg>';
     b.appendChild(el('span', '', label)); b.addEventListener('click', fn); return b;
   }
-  function postMenu(p, bubble) {
+  function postMenu(p, bubble, x, y) {
     var admin = cur.role === 'owner' || cur.role === 'admin'; popBox.textContent = '';
     if (cur.role && p.reacts !== undefined && cur.reacts !== false) {
       var strip = el('div', 'rm-pop-re'); EMO.forEach(function (e) { var b = el('button', p.my === e ? 'on' : '', e); b.type = 'button'; b.addEventListener('click', function () { popClose(); react(p, e); }); strip.appendChild(b); }); popBox.appendChild(strip);
@@ -689,6 +811,7 @@
     /* место: под сообщением, если хватает высоты, иначе над ним; по ширине — у того же края, но всегда целиком на экране */
     var r = (bubble || feed).getBoundingClientRect(), host = pop.getBoundingClientRect(), w = popBox.offsetWidth, h = popBox.offsetHeight, gap = 8;
     var left = bubble && bubble.classList.contains('me') ? r.right - w : r.left; left = Math.max(host.left + gap, Math.min(left, host.right - w - gap));
+    if (x !== undefined) { left = Math.max(host.left + gap, Math.min(x, host.right - w - gap)); r = { top: y, bottom: y - gap }; }
     var top = r.bottom + gap; if (top + h > host.bottom - gap) { top = r.top - h - gap; } top = Math.max(host.top + gap, Math.min(top, host.bottom - h - gap));
     popBox.style.left = (left - host.left) + 'px'; popBox.style.top = (top - host.top) + 'px';
   }
@@ -770,6 +893,6 @@
     if (!view.hidden) { closeRoom(); return true; }
     return false;
   }
-  window.APP_ROOMS = { query: function (v, now) { if (!view.hidden) { open(tab); } if (v && !finding) { setFind(true, true); } input.value = v; if (!v && !sel.length) { setFind(false, true); } else { search(!!now); } }, topics: function () { if (finding && !topicsOpen) { topicsOpen = true; topicsDraw(); } }, open: open, back: back, claim: claim, find: function (kind, text) { open(kind, text); search(true); }, joinTop: joinTop, room: openRoom,
+  window.APP_ROOMS = { unread: function () { return fresh('channel') + fresh('group'); }, media: function () { return !view.hidden && !!$('rrClip') && !$('rrClip').hidden; }, query: function (v, now) { if (web()) { webQuery(v, now); return; } if (!view.hidden) { open(tab); } if (v && !finding) { setFind(true, true); } input.value = v; if (!v && !sel.length) { setFind(false, true); } else { search(!!now); } }, topics: function () { if (finding && !topicsOpen) { topicsOpen = true; topicsDraw(); } }, open: open, back: back, claim: claim, find: function (kind, text) { open(kind, text); search(true); }, joinTop: joinTop, room: openRoom,
     _state: function () { return { tab: tab, q: q, found: Array.isArray(found) ? found.length : found, cur: cur && cur.id, role: cur && cur.role }; } };
 }());

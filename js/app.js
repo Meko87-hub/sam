@@ -1001,16 +1001,19 @@
     }
     /* Кнопка «назад» телефона. Пока открыт любой экран поверх главного, в истории браузера лежит одна наша запись:
        кнопка снимает её, а мы закрываем верхний экран и, если под ним остался ещё один, кладём запись снова. */
-    /* своих шагов назад может быть несколько подряд: считаем их, иначе второй принимался за нажатие человека и закрывал открытую страницу */
-    var held = false, skip = 0, skipAt = 0, isWeb = function () { return document.documentElement.classList.contains('web'); };
+    /* Шаг назад браузер делает не сразу. Пока он не закончен, историю не трогаем: иначе экран, открытый в эту же долю секунды,
+       сбивал счёт, и следующий шаг уводил с сайта. Где мы на самом деле, смотрим в самой истории, а не помним. */
+    var stepAt = 0, isWeb = function () { return document.documentElement.classList.contains('web'); };
+    function ours() { var s = window.history.state; return !!(s && s.sam); }
+    function stepping() { return stepAt > 0 && Date.now() - stepAt < 1000; }
     function hold() {
+      if (stepping()) { return; } stepAt = 0;
       var c = covered();
-      if (c && !held) { try { window.history.pushState({ sam: 1 }, ''); held = true; } catch (e) { /* история недоступна */ } }
-      else if (!c && held && !isWeb()) { held = false; skip += 1; skipAt = Date.now(); window.history.back(); }
+      if (c && !ours()) { try { window.history.pushState({ sam: 1 }, ''); } catch (e) { /* история недоступна */ } }
+      else if (!c && ours() && !isWeb()) { stepAt = Date.now(); window.history.back(); window.setTimeout(hold, 1050); }
     }
     window.addEventListener('popstate', function () {
-      if (skip > 0 && Date.now() - skipAt < 2000) { skip -= 1; return; }
-      skip = 0; held = false;
+      if (stepping()) { stepAt = 0; window.setTimeout(hold, 0); return; }
       /* на ноутбуке запись остаётся и на главном: закрывать нечего — уходим по-настоящему */
       if (!back() && isWeb()) { window.history.back(); return; }
       window.setTimeout(hold, 0);
