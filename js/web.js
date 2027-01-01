@@ -17,7 +17,7 @@
   };
   function shown(id) { var n = $(id); return !!n && !n.hidden; }
   /* Окна поверх разделов закрываем их же кнопками «назад», чтобы каждое убрало за собой. Раздел под ними не трогаем. */
-  var OVER = ['APP_CART', 'APP_ORDERS', 'APP_PEOPLE', 'APP_SETTINGS', 'APP_DIAL', 'APP_CARDS', 'APP_ALBUMS', 'APP_MENU', 'APP_VIEW', 'APP_PUSHTEST'];
+  var OVER = ['APP_CART', 'APP_ORDERS', 'APP_PEOPLE', 'APP_SETTINGS', 'APP_DIAL', 'APP_CARDS', 'APP_ALBUMS', 'APP_MENU', 'APP_VIEW', 'APP_PUSHTEST', 'APP_INBOX', 'APP_DINE'];
   function clear() { OVER.forEach(function (n) { var a = window[n], i = 0; while (a && a.back && i < 6 && a.back()) { i += 1; } }); if (shown('fdPop')) { $('fdPop').hidden = true; } }
   /* Начатое объявление не теряем: первое нажатие предупреждает, второе уходит. */
   var sure = 0;
@@ -40,20 +40,20 @@
   function now() {
     var o = $('ordersPage'); if (shown('dialPage')) { return 'calls'; } if (o && !o.hidden) { return 'orders'; } if (shown('fdPop') && $('wlBalance')) { return 'wallet'; } if (shown('post')) { return ''; }
     if (shown('settings')) { return 'set'; } if (shown('people') || shown('chat')) { return 'chats'; } if (shown('comm') || shown('adView')) { var j = $('cmJobTop'); return shown('comm') && j && !j.hidden ? 'jobs' : 'new'; }
-    if (shown('groups') || shown('room')) { return 'comm'; } if (shown('bizView')) { return shown('bvManage') ? 'me' : ''; } if (shown('me')) { return $('me').classList.contains('has-side') ? '' : 'me'; } if (shown('meEdit') || shown('biz')) { return 'me'; } var s = $('fdSaved'); return s && s.getAttribute('aria-pressed') === 'true' ? 'saved' : 'feed';
+    if (shown('groups') || shown('room')) { return 'comm'; } if (shown('bizView')) { return ''; } if (shown('me')) { return $('me').classList.contains('has-side') ? '' : 'me'; } if (shown('meEdit') || shown('biz')) { return 'me'; } var s = $('fdSaved'); return s && s.getAttribute('aria-pressed') === 'true' ? 'saved' : 'feed';
   }
   function paint() {
     if (!side) { return; } var k = now(); Object.keys(items).forEach(function (x) { var on = x === k; items[x].classList.toggle('on', on); if (on) { items[x].setAttribute('aria-current', 'page'); } else { items[x].removeAttribute('aria-current'); } });
     var n = window.APP_CHAT && window.APP_CHAT.unread ? window.APP_CHAT.unread() : 0, b = items.chats.querySelector('em'); b.textContent = n > 99 ? '99+' : String(n); b.hidden = !n;
     var c = window.APP_CART ? window.APP_CART.count() : 0, q = $('wbCart'); q.hidden = !c; q.querySelector('em').textContent = String(c);
-    var pic = $('meBtnPic'); if (pic) { $('wbMe').firstChild.innerHTML = pic.innerHTML; }
+    who();
     root.toggleAttribute('data-webfeed', k === 'feed' || k === 'saved');
-    var t = shown('post') ? TITLE.post : (shown('adView') ? TITLE.ad : (TITLE[k] || (shown('bizView') ? TITLE.biz : TITLE.man))), h = top.querySelector('.wb-title'); if (k === 'chats' && shown('chat')) { t = ['Чаты', 'Enter отправляет сообщение']; } if (h.firstChild.textContent !== t[0] || h.lastChild.textContent !== t[1]) { h.firstChild.textContent = t[0]; h.lastChild.textContent = t[1]; }
+    var t = shown('post') ? TITLE.post : (shown('adView') ? TITLE.ad : (TITLE[k] || (shown('bizView') ? TITLE.biz : TITLE.man))), h = top.querySelector('.wb-title'), an = shown('post') && window.APP_ADS.who ? window.APP_ADS.who() : ''; if (an) { t = ['Новое объявление', 'От имени: ' + an]; } if (shown('biz')) { t = ['Бизнес-страница', 'Заполните анкету: её увидят клиенты']; } else if (shown('bizView') && window.APP_BIZ.viewing && window.APP_BIZ.mine(window.APP_BIZ.viewing())) { var vn = window.APP_BIZ.viewing().name || ''; t = shown('dnShop') ? ['Пульт', vn] : (shown('inbox') ? ['Клиенты', vn] : TITLE.mybiz); } if (k === 'chats' && shown('chat')) { t = ['Чаты', 'Enter отправляет сообщение']; } if (h.firstChild.textContent !== t[0] || h.lastChild.textContent !== t[1]) { h.firstChild.textContent = t[0]; h.lastChild.textContent = t[1]; }
     cats();
   }
   /* Что это за экран и что здесь делать — одной строкой, чтобы не гадать. */
   var TITLE = { feed: ['Лента', 'Листайте колёсиком или стрелками'], new: ['Объявления', 'Выберите раздел или листайте новые'], jobs: ['Работа', 'Вакансии и резюме рядом'], chats: ['Чаты', 'Выберите человека слева'], comm: ['Каналы и группы', 'Найдите свою или создайте'], calls: ['Звонки', 'Бесплатно внутри ДайФу'],
-    me: ['Моя страница', 'Так вас видят другие'], saved: ['Избранное', 'То, что вы сохранили'], orders: ['Мои заказы', 'Товары, еда, брони и записи'], wallet: ['Кошелёк', 'Баланс и история'], set: ['Настройки', 'Профиль, звонки, уведомления'], post: ['Новое объявление', 'Отвечайте на вопросы по одному'], ad: ['Объявление', 'Напишите продавцу или спросите'], biz: ['Страница дела', 'Цены, запись, отзывы'], man: ['Страница человека', 'Напишите или позвоните'] };
+    me: ['Моя страница', 'Так вас видят другие'], saved: ['Избранное', 'То, что вы сохранили'], orders: ['Мои заказы', 'Товары, еда, брони и записи'], wallet: ['Кошелёк', 'Баланс и история'], set: ['Настройки', 'Профиль, звонки, уведомления'], post: ['Новое объявление', 'Отвечайте на вопросы по одному'], ad: ['Объявление', 'Напишите продавцу или спросите'], mybiz: ['Ваш бизнес', 'Так вас видят клиенты'], biz: ['Страница дела', 'Цены, запись, отзывы'], man: ['Страница человека', 'Напишите или позвоните'] };
   /* Разделы объявлений в один ряд: до любого — одно нажатие. Те же картинки, что в каталоге. */
   var row = null;
   function cats() {
@@ -74,13 +74,68 @@
     (svc ? ASKM : ASK).forEach(function (q) { var b = el('button', '', q); b.type = 'button'; b.addEventListener('click', function (e) { e.stopPropagation(); m.click(); var n = 0, t = window.setInterval(function () { n += 1; var f = $('chText'); if (shown('chat') && f) { window.clearInterval(t); if (!f.value) { f.value = q; f.dispatchEvent(new Event('input', { bubbles: true })); } f.focus(); } else if (n > 40) { window.clearInterval(t); } }, 100); }); w.appendChild(b); });
     bs.parentNode.insertBefore(w, bs);
   }
+  /* ---------- кто я сейчас: личная страница и бизнес, одна строка под логотипом ---------- */
+  var KAS = 'web.as', KBIZ = 'web.biz', as = get(KAS), lastBiz = get(KBIZ), news = {}, tileP = null, tileB = null, acts = null, more = null, lastView = null, actSig = '';
+  function get(k) { try { return window.localStorage.getItem(k) || ''; } catch (e) { return ''; } }
+  function put(k, v) { try { window.localStorage.setItem(k, v); } catch (e) { /* без памяти: до закрытия вкладки */ } }
+  function all() { var B = window.APP_BIZ; return B && B.pages ? B.pages().filter(function (p) { return p.id; }).concat(B.team ? B.team() : []) : []; }
+  function biz(id) { return all().filter(function (p) { return p.id === id; })[0] || null; }
+  function cur() { return as ? biz(as) : null; }
+  function staffer(p) { return !!(window.APP_BIZ.staffOf && window.APP_BIZ.staffOf(p)); }
+  function setAs(id) { as = id; put(KAS, id); if (id) { lastBiz = id; put(KBIZ, id); } }
+  function face(box, photo, name) { var k = (photo || '') + '|' + name; if (box.getAttribute('data-f') === k) { return; } box.setAttribute('data-f', k); box.textContent = ''; if (/^(https?:|data:|blob:)/.test(photo || '') || /^[\w./-]+\.(jpe?g|png|webp)/i.test(photo || '')) { var im = el('img'); im.src = photo; im.alt = ''; box.appendChild(im); } else { box.textContent = (name || 'Я').charAt(0).toUpperCase(); } }
+  function openPage(p) { if (stay()) { return; } clear(); list(false); setAs(p ? p.id : ''); lastView = p; window.APP_FEED.go('me'); if (p) { window.APP_BIZ.view(p); } window.setTimeout(paint, 30); }
+  function create() { if (stay()) { return; } clear(); list(false); window.APP_FEED.go('me'); window.APP_BIZ.start(); window.setTimeout(paint, 30); }
+  function work(fn) { var p = cur(); if (!p) { return; } openPage(p); window.setTimeout(function () { fn(p); }, 60); }
+  function list(on) {
+    if (!more) { return; } var ch = tileB.querySelector('.wb-chev'); ch.setAttribute('aria-expanded', on ? 'true' : 'false'); more.hidden = !on; if (!on) { return; } more.textContent = '';
+    all().forEach(function (p) { var b = el('button', 'wb-pg' + (p.id === (as || (shownBiz() || {}).id) ? ' on' : '')); b.type = 'button'; var a = el('i', 'wb-ava gold'); face(a, p.photo, p.name); b.appendChild(a); var t = el('span'); t.appendChild(el('strong', '', p.name || 'Бизнес')); t.appendChild(el('small', '', staffer(p) ? 'Вы сотрудник' : 'Ваш бизнес')); b.appendChild(t); var n = news[p.id] || 0; if (n) { b.appendChild(el('em', '', n > 99 ? '99+' : String(n))); } b.addEventListener('click', function () { openPage(p); }); more.appendChild(b); });
+    if (window.APP_BIZ.pages().length < 3) { var c = el('button', 'wb-pg new'); c.type = 'button'; c.appendChild(el('i', 'wb-ava plus', '+')); var ct = el('span'); ct.appendChild(el('strong', '', 'Создать ещё страницу')); ct.appendChild(el('small', '', 'Бесплатно')); c.appendChild(ct); c.addEventListener('click', create); more.appendChild(c); }
+    var q = tileB.getBoundingClientRect(); more.style.top = Math.round(q.bottom + 6) + 'px'; var f = more.querySelector('button'); if (f) { f.focus({ preventScroll: true }); }
+  }
+  /* какой бизнес стоит справа: выбранный, последний открытый или первый */
+  function shownBiz() { var l = all(); return biz(as) || biz(lastBiz) || l[0] || null; }
+  function whoBuild() {
+    var w = el('div', 'wb-sw'); w.id = 'webWho'; w.setAttribute('role', 'group'); w.setAttribute('aria-label', 'От чьего имени вы сейчас');
+    tileP = el('button', 'wb-tile'); tileP.type = 'button'; tileP.id = 'webMe'; tileP.setAttribute('data-k', 'me'); tileP.appendChild(el('i', 'wb-ava')); tileP.appendChild(el('strong')); tileP.appendChild(el('small', '', 'Личная')); tileP.addEventListener('click', function () { openPage(null); }); w.appendChild(tileP); items.me = tileP;
+    tileB = el('div', 'wb-tb'); var b = el('button', 'wb-tile gold'); b.type = 'button'; b.id = 'webBiz'; b.appendChild(el('i', 'wb-ava gold')); b.appendChild(el('strong')); b.appendChild(el('small')); var n = el('em', '', ''); n.hidden = true; b.appendChild(n); b.addEventListener('click', function () { var p = shownBiz(); if (p) { openPage(p); } else { create(); } }); tileB.appendChild(b);
+    var ch = el('button', 'wb-chev'); ch.type = 'button'; ch.title = 'Все страницы'; ch.setAttribute('aria-label', 'Все мои бизнес-страницы'); ch.setAttribute('aria-expanded', 'false'); ch.innerHTML = svg(IC.down); ch.addEventListener('click', function (e) { e.stopPropagation(); list(more.hidden); }); tileB.appendChild(ch); w.appendChild(tileB); side.appendChild(w);
+    acts = el('div', 'wb-acts'); acts.id = 'webActs'; side.appendChild(acts);
+    more = el('div', 'wb-more'); more.id = 'webMore'; more.hidden = true; document.body.appendChild(more);
+    document.addEventListener('click', function (e) { if (!more.hidden && !more.contains(e.target)) { list(false); } }); document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !more.hidden) { list(false); ch.focus(); } });
+    count(); window.setInterval(function () { if (!document.hidden) { count(); } }, 45000);
+  }
+  /* новое по бизнесу: заказы и записи плюс клиенты, которые ждут ответа */
+  function count() {
+    var S = window.APP_SERVER, l = all(); if (!root.classList.contains('web') || !l.length || !S || !S.available || !S.available()) { return; } var a = {}, b = {}, sum = function () { news = {}; l.forEach(function (p) { news[p.id] = (a[p.id] || 0) + (b[p.id] || 0); }); who(); };
+    if (S.dineBadge) { S.dineBadge().then(function (d) { ((d && d.shops) || []).forEach(function (s) { a[s.shop] = Number(s.fresh) || 0; }); sum(); }, function () { /* без связи — без цифр */ }); }
+    if (window.APP_INBOX && window.APP_INBOX.badge) { window.APP_INBOX.badge().then(function (c) { Object.keys(c || {}).forEach(function (k) { b[k] = Number(c[k]) || 0; }); sum(); }, function () { /* без связи */ }); }
+  }
+  var had = 0;
+  function who() {
+    if (!tileP) { return; } var B = window.APP_BIZ, me = window.APP_ME && window.APP_ME.card ? window.APP_ME.card() : {}, l = all();
+    /* открыл свою бизнес-страницу из другого места — значит, сейчас он бизнес; вернулся на личную — снова он сам */
+    var v = B && B.viewing ? B.viewing() : null; if (v !== lastView) { if (v && B.mine(v) && v.id) { setAs(v.id); } else if (!v && lastView && shown('me') && !$('me').classList.contains('has-side')) { setAs(''); } lastView = v; }
+    if (l.length !== had) { had = l.length; count(); }
+    var c = cur(), p = shownBiz(), nm = me.name || 'Моя страница', gold = !!c; root.toggleAttribute('data-biz', gold);
+    face(tileP.firstChild, me.photo, nm); tileP.children[1].textContent = nm; tileP.setAttribute('aria-pressed', gold ? 'false' : 'true'); tileP.title = 'Личная страница: ' + nm;
+    var t = tileB.firstChild, n = p ? news[p.id] || 0 : 0, em = t.lastChild; t.classList.toggle('new', !p); tileB.lastChild.hidden = !p;
+    if (p) { t.firstChild.classList.remove('plus'); face(t.firstChild, p.photo, p.name); t.children[1].textContent = p.name || 'Бизнес'; t.children[2].textContent = staffer(p) ? 'Сотрудник' : 'Бизнес'; t.title = 'Бизнес: ' + (p.name || ''); t.setAttribute('aria-pressed', gold ? 'true' : 'false'); }
+    else { t.firstChild.classList.add('plus'); t.firstChild.removeAttribute('data-f'); t.firstChild.textContent = '+'; t.children[1].textContent = 'Создать бизнес-страницу'; t.children[2].textContent = 'Бесплатно'; t.title = 'Создать бизнес-страницу'; t.removeAttribute('aria-pressed'); }
+    em.textContent = n > 99 ? '99+' : String(n); em.hidden = !n; t.setAttribute('aria-label', p ? 'Бизнес: ' + (p.name || '') + (n ? ', новых: ' + n : '') : 'Создать бизнес-страницу, бесплатно');
+    var w = $('wbMe'); if (w) { var a = w.lastChild; a.classList.toggle('gold', gold); face(a, gold ? c.photo : me.photo, gold ? c.name : nm); w.querySelector('strong').textContent = gold ? c.name : nm; w.querySelector('small').textContent = gold ? (staffer(c) ? 'Сотрудник' : 'Бизнес') : 'Личная страница'; w.title = 'Сейчас вы: ' + (gold ? c.name : nm); }
+    [].forEach.call(acts.querySelectorAll('[data-b]'), function (b) { b.classList.toggle('on', shown(b.getAttribute('data-b') === 'orders' ? 'dnShop' : 'inbox')); });
+    /* быстрые кнопки: у человека свои, у бизнеса свои */
+    var sg = gold ? 'b' : 'p'; if (sg !== actSig) { actSig = sg; acts.textContent = ''; delete items.wallet; delete items.set; (gold ? [['orders', 'Пульт', 'Пульт: заказы, брони и записи клиентов', function () { work(function (x) { if (window.APP_DINE && window.APP_DINE.pult) { window.APP_DINE.pult(x); } }); }], ['chats', 'Клиенты', 'Чаты с клиентами', function () { work(function (x) { if (window.APP_INBOX) { window.APP_INBOX.open(x); } }); }]] : [['wallet', 'Кошелёк', 'Кошелёк', null], ['set', 'Настройки', 'Настройки', null]]).forEach(function (x) { var b = el('button', 'wb-act'); b.type = 'button'; b.title = x[2]; b.innerHTML = svg(IC[x[0]]); b.appendChild(el('span', '', x[1])); if (x[3]) { b.setAttribute('data-b', x[0]); b.addEventListener('click', x[3]); } else { b.setAttribute('data-k', x[0]); items[x[0]] = b; b.addEventListener('click', function () { go(x[0]); }); } acts.appendChild(b); }); }
+  }
   function item(k, t, box) { var b = el('button', 'wb-i'); b.type = 'button'; b.setAttribute('data-k', k); b.title = t; b.innerHTML = '<i class="wb-ic">' + svg(IC[k]) + '</i>'; b.appendChild(el('span', '', t)); if (k === 'chats') { var e = el('em', '', ''); e.hidden = true; b.appendChild(e); } b.addEventListener('click', function () { go(k); }); items[k] = b; box.appendChild(b); }
   function step(d) { var l = $('fdList'); if (l) { l.scrollBy({ top: d * l.clientHeight, behavior: 'smooth' }); } }
   function build() {
     side = el('aside', 'wb-side'); side.id = 'webSide'; side.setAttribute('aria-label', 'Меню');
     var br = el('button', 'wb-brand'); br.type = 'button'; br.setAttribute('aria-label', 'DaiFu, лента'); var im = el('img'); im.src = 'welcome/img/mark.webp'; im.alt = ''; im.width = 40; im.height = 40; br.appendChild(im); var wm = el('img', 'wb-word'); wm.src = 'img/daifu.webp'; wm.alt = 'DaiFu'; wm.width = 76; wm.height = 21; br.appendChild(wm); br.addEventListener('click', function () { go('feed'); }); side.appendChild(br);
+    whoBuild();
     var add = el('button', 'wb-add'); add.type = 'button'; add.id = 'webAdd'; add.title = 'Подать объявление'; add.innerHTML = svg(IC.plus); add.appendChild(el('span', '', 'Подать объявление')); add.addEventListener('click', function () { if (shown('post') || stay()) { return; } clear(); window.APP_FEED.go('post'); }); side.appendChild(add);
-    var a = el('nav', 'wb-nav'); a.setAttribute('aria-label', 'Разделы'); [['feed', 'Лента'], ['new', 'Объявления'], ['jobs', 'Работа'], ['chats', 'Чаты'], ['comm', 'Каналы и группы'], ['calls', 'Звонки'], ['me', 'Моя страница']].forEach(function (x) { item(x[0], x[1], a); }); side.appendChild(a);
+    var a = el('nav', 'wb-nav'); a.setAttribute('aria-label', 'Разделы'); [['feed', 'Лента'], ['new', 'Объявления'], ['jobs', 'Работа'], ['chats', 'Чаты'], ['comm', 'Каналы и группы'], ['calls', 'Звонки']].forEach(function (x) { item(x[0], x[1], a); }); side.appendChild(a);
     var v = el('button', 'wb-voice'); v.type = 'button'; v.id = 'webVoice'; v.title = 'Сказать ДайФу'; v.innerHTML = '<i class="wb-orb"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11a6.500 6.500 0 0013 0M12 17.500V21"/></svg></i>'; v.appendChild(el('strong', '', 'Сказать ДайФу')); v.appendChild(el('small', '', '«Найди электрика»')); v.addEventListener('click', function () { window.APP_SAM.voice(); }); side.appendChild(v);
     top = el('header', 'wb-top'); top.id = 'webTop';
     var h = el('div', 'wb-title'); h.appendChild(el('strong', '', 'Лента')); h.appendChild(el('span', '', '')); top.appendChild(h);
@@ -94,12 +149,9 @@
     var r = el('div', 'wb-right'), mk = function (k, t, short) { var b = el('button', 'wb-ti'); b.type = 'button'; b.setAttribute('data-k', k); b.title = t; b.innerHTML = svg(IC[k]); b.appendChild(el('span', '', short || t)); b.addEventListener('click', function () { go(k); }); items[k] = b; return b; };
     r.appendChild(mk('saved', 'Избранное')); r.appendChild(mk('orders', 'Мои заказы', 'Заказы'));
     var q = el('button', 'wb-ti'); q.type = 'button'; q.id = 'wbCart'; q.title = 'Корзина'; q.setAttribute('aria-label', 'Корзина'); q.innerHTML = svg(IC.cart); q.appendChild(el('span', '', 'Корзина')); q.appendChild(el('em', '', '')); q.hidden = true; q.addEventListener('click', function () { if (stay()) { return; } clear(); window.APP_CART.open(); }); r.appendChild(q);
-    var me = el('button', 'wb-round wb-me'); me.type = 'button'; me.id = 'wbMe'; me.title = 'Моё'; me.setAttribute('aria-label', 'Моя страница, кошелёк, настройки'); me.setAttribute('aria-expanded', 'false'); me.appendChild(el('span'));
-    /* меню под фото: своё и редкое, чтобы слева остались только разделы */
-    var dm = el('div', 'wb-drop-me'); dm.id = 'wbMenu'; dm.hidden = true; var menu = function (on) { dm.hidden = !on; me.setAttribute('aria-expanded', on ? 'true' : 'false'); };
-    [['page', 'me', 'Моя страница'], ['wallet', 'wallet', 'Кошелёк'], ['set', 'set', 'Настройки']].forEach(function (x) { var b = el('button', 'wb-i'); b.type = 'button'; if (x[0] !== 'page') { b.setAttribute('data-k', x[1]); items[x[1]] = b; } b.innerHTML = '<i class="wb-ic">' + svg(IC[x[1]]) + '</i>'; b.appendChild(el('span', '', x[2])); b.addEventListener('click', function () { menu(false); go(x[1]); }); dm.appendChild(b); });
-    me.addEventListener('click', function (e) { e.stopPropagation(); menu(dm.hidden); }); document.addEventListener('click', function (e) { if (!dm.hidden && !dm.contains(e.target)) { menu(false); } }); document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !dm.hidden) { menu(false); me.focus(); } });
-    r.appendChild(me); r.appendChild(dm); top.appendChild(r);
+    /* справа вверху только видно, от чьего имени человек сейчас; всё остальное — в меню слева */
+    var me = el('div', 'wb-who'); me.id = 'wbMe'; var wt = el('span', 'wb-who-t'); wt.appendChild(el('strong')); wt.appendChild(el('small')); me.appendChild(wt); me.appendChild(el('i', 'wb-ava'));
+    r.appendChild(me); top.appendChild(r);
     document.body.insertBefore(top, document.body.firstChild); document.body.insertBefore(side, document.body.firstChild);
     var st = el('div', 'wb-step'); [['up', 'Предыдущая', -1], ['down', 'Следующая', 1]].forEach(function (x) { var b = el('button'); b.type = 'button'; b.title = x[1]; b.setAttribute('aria-label', x[1] + ' публикация'); b.innerHTML = svg(IC[x[0]]); b.addEventListener('click', function () { step(x[2]); }); st.appendChild(b); }); $('feed').appendChild(st);
     var seen = function () { if (!root.classList.contains('web')) { return; } Array.prototype.forEach.call(document.querySelectorAll('#fdList > .fd-post, #adBody > .fd-post, #adBody .fd-post'), asks); }; ['fdList', 'adBody'].forEach(function (id) { new MutationObserver(seen).observe($(id), { childList: true, subtree: false }); }); seen();
@@ -136,5 +188,5 @@
   function apply() { var on = mq.matches && !off; root.classList.toggle('web', on); if (on && !side) { build(); } if (on) { paint(); } }
   if (mq.addEventListener) { mq.addEventListener('change', apply); } else if (mq.addListener) { mq.addListener(apply); }
   apply();
-  window.APP_WEB = { on: function () { return root.classList.contains('web'); }, go: go, paint: paint };
+  window.APP_WEB = { as: function () { return root.classList.contains('web') && cur() ? as : ''; }, count: count, on: function () { return root.classList.contains('web'); }, go: go, paint: paint };
 }());

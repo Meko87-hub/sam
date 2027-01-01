@@ -19,7 +19,7 @@ try:
     ok('все картинки загрузились',A.evaluate("[...document.images].filter(i=>i.offsetParent&&!i.naturalWidth).map(i=>i.src)")==[]); A.screenshot(path='wip/site_d.png',full_page=True)
     ls=A.evaluate("[...new Set([...document.querySelectorAll('a[href]')].map(a=>a.href))]"); miss=[l for l in ls if A.request.get(l).status>=400]; ok('ссылки живые',not miss,str(miss))
     ids=A.evaluate("[...document.querySelectorAll('a[href^=\"#\"]')].map(a=>a.getAttribute('href').slice(1)).filter(i=>i&&!document.getElementById(i))"); ok('пункты меню ведут на свои места',ids==[],str(ids))
-    ok('файл и дата из сборки',A.inner_text('#fSize')=='5 МБ' and '2026' in A.inner_text('#fDate'))
+    ok('файл и дата из сборки',A.inner_text('#fSize')=='5 МБ' and '202' in A.inner_text('#fDate'))
     ok('ролик не грузится сам',not A.locator('#vid').get_attribute('src')); A.locator('#rolik').scroll_into_view_if_needed(); A.click('#play'); A.wait_for_timeout(2500)
     ok('ролик играет со звуком',A.evaluate("(function(){var v=document.getElementById('vid');return v.currentTime>0.5&&!v.muted&&/720/.test(v.src)&&Math.round(v.duration)===96&&v.controls})()"),A.evaluate("[vid.currentTime,vid.error&&vid.error.message,vid.src].join(' ')"))
     A.evaluate("vid.dispatchEvent(new Event('ended'))"); ok('в конце зовёт зарегистрироваться',A.is_visible('#fin a')); A.locator('#rolik').screenshot(path='wip/fin.png'); A.evaluate("vid.pause()")

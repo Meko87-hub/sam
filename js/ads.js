@@ -485,7 +485,7 @@
       cnt.classList.toggle('warn', !!bad || (short && n > SHORT)); cnt.hidden = !cnt.textContent;
     };
     ta.addEventListener('input', function () { st.text = ta.value; count(); }); count();
-    if (st.who && !fits(st.who)) { st.who = (st.from.filter(function (f) { return !f.id || fits(f.id); })[0] || st.from[0]).id; }
+    if (st.who && !fits(st.who)) { if (st.as === st.who) { var lost = shopOf(st.who); toast('«' + ((lost && lost.name) || 'Бизнес') + '» не публикует в этом разделе: такой полки нет на его странице. Проверьте, от кого выйдет объявление.'); } st.who = (st.from.filter(function (f) { return !f.id || fits(f.id); })[0] || st.from[0]).id; }
     var canFrom = st.from.filter(function (f) { return !f.id || fits(f.id); }), offFrom = st.from.filter(function (f) { return f.id && !fits(f.id); });
     if (canFrom.length > 1) { A.appendChild(el('p', 'po-lab', 'От кого?')); var w = el('div', 'po-opts tight'); w.id = 'poWho'; canFrom.forEach(function (f) { w.appendChild(opt(f.name, st.who === f.id, function () { st.who = f.id; draw(); })); }); A.appendChild(w); }
     if (offFrom.length) { var on = el('p', 'po-fromoff'); on.id = 'poFromOff'; on.textContent = (offFrom.length === 1 ? 'Страница «' + offFrom[0].name + '» не стоит' : 'Ваши страницы не стоят') + ' на этой полке, поэтому от её имени сюда не публикуют. Её полки — на первом шаге, вверху.'; A.appendChild(on); }
@@ -696,7 +696,9 @@
     var hasPage = !!(window.APP_ME && window.APP_ME.ready && window.APP_ME.ready()), shops = window.APP_BIZ ? window.APP_BIZ.work() : [];
     if (!hasPage && !shops.length) { toast('Сначала заполните свою страницу: имя и @имя. Так люди увидят, кто автор.'); $('comm').hidden = true; window.APP_ME.edit(); return; }
     var from = []; if (hasPage) { from.push({ id: '', name: 'От себя' }); } shops.forEach(function (x) { from.push({ id: x.id, name: x.name }); });
-    st = { ph: 'topic', qi: 0, topic: null, comm: null, sub: null, form: null, plain: false, ans: {}, price: null, deal: false, cur: load('ads.cur', window.APP_REGION.cur()), unit: '', place: load('ads.place', null), pp: 'c', pd: {}, pics: [], vf: null, video: null, vdur: 0, text: '', who: from[0].id, from: from, pre: false, read: null }; sending = false;
+    st = { ph: 'topic', qi: 0, topic: null, comm: null, sub: null, form: null, plain: false, ans: {}, price: null, deal: false, cur: load('ads.cur', window.APP_REGION.cur()), unit: '', place: load('ads.place', null), pp: 'c', pd: {}, pics: [], vf: null, video: null, vdur: 0, text: '', who: from[0].id, as: '', from: from, pre: false, read: null }; sending = false;
+    /* на ноутбуке выбран бизнес — объявление сразу идёт от его имени */
+    var as = window.APP_WEB && window.APP_WEB.as ? window.APP_WEB.as() : ''; if (as && from.some(function (f) { return f.id === as; })) { st.who = st.as = as; }
     if (pre && pre.topic) {
       var g = groups().filter(function (x) { return x.id === pre.topic; })[0], c = g ? g.s.filter(function (x) { return x.n === pre.comm; })[0] : null, u = c ? c.u.filter(function (x) { return x.n === pre.sub; })[0] : null;
       if (c) { st.topic = g; st.comm = c; st.pre = true; if (u) { st.sub = u; st.form = F.pick(g.id, c.n, u.n); st.ph = 'q'; } else { st.ph = 'sub'; } }
@@ -706,5 +708,5 @@
     if (pre && pre.voice) { st.voice = String(pre.voice).replace(/^\s*((дай\s?фу|дайву|тайфу)[\s,!.]+)/i, '').trim(); st.text = st.voice.charAt(0).toUpperCase() + st.voice.slice(1); if (st.sub) { useVoice(); } else if (!st.comm) { heard(); } }
   }
   /* busy — объявление начато и ещё не подано: меню на ноутбуке переспросит, прежде чем уйти */
-  window.APP_ADS = { open: open, busy: function () { return !$('post').hidden && !!st && (st.ph !== 'topic' || !!st.topic); } };
+  window.APP_ADS = { open: open, who: function () { var f = st ? st.from.filter(function (x) { return x.id === st.who; })[0] : null; return f ? (f.id ? f.name : '') : ''; }, busy: function () { return !$('post').hidden && !!st && (st.ph !== 'topic' || !!st.topic); } };
 }());
