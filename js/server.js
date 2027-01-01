@@ -498,6 +498,9 @@
     /* лестница бесплатных приведённых и новые страницы (файл 92) */
     bringFree: function (shop) { return ready().then(function () { return client.rpc('bring_free', { s: shop }); }).then(function (r) { if (r.error) { if (noFn(r.error)) { return null; } fail(r.error); } return (r.data || [])[0] || null; }); },
     shopsNew: function () { return ready().then(function () { return client.rpc('shops_new'); }).then(function (r) { return r.error ? [] : (r.data || []).map(function (x) { return typeof x === 'string' ? x : (x.shops_new || x.id || ''); }); }); },
+    /* доставка: зоны и цены продавца (файл 93). Без файла deliveryOf отвечает null */
+    deliveryOf: function (shop) { return ready().then(function () { return client.rpc('delivery_of', { s: shop }); }).then(function (r) { if (r.error) { if (noFn(r.error)) { return null; } fail(r.error); } return (r.data || [])[0] || { zones: {}, cur: '' }; }); },
+    deliverySet: function (shop, zones, cur) { return rpcN('delivery_set', { s: shop, z: zones, c: cur }); },
     bringOpen: function (shop, ref) { return ready().then(function () { return client.rpc('bring_open', { s: shop, ref: ref }); }).then(function (r) { return r.error ? '' : (r.data || ''); }); },
     follow: function (kind, id, put) { return rpcN('follow', { kind: kind, target: id, put: !!put }); },
     mySaves: function () { return ready().then(function () { return client.rpc('my_saves'); }).then(function (r) { if (r.error) { return noFn(r.error) ? null : []; } return (r.data || []).map(function (v) { return typeof v === 'string' ? v : (v.my_saves || v.id); }); }); },

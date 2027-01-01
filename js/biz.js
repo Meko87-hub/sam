@@ -709,6 +709,7 @@
     var ad = [p.street, p.mark].filter(Boolean).join(' · '), far = window.APP_GEO && typeof p.lat === 'number' ? window.APP_GEO.far(p) : '';
     $('bvAddr').textContent = [ad, far].filter(Boolean).join(' · '); $('bvAddr').hidden = !ad && !far;
     $('bvAbout').textContent = p.about; $('bvAbout').hidden = !p.about;
+    if (window.APP_DELIVERY) { window.APP_DELIVERY.paint(fresh ? null : p, top); }   /* доставка: куда и за сколько */
     if (window.APP_BRING) { window.APP_BRING.paint(fresh ? null : p, top); }   /* акция «Приведи друга»: хозяину — настройка, гостю — своя ссылка */
     var hv = window.APP_HOURS ? window.APP_HOURS.chip(p.hours) : null; $('bvHours').textContent = ''; if (hv) { $('bvHours').appendChild(hv); } else if (p.hours) { $('bvHours').textContent = 'Часы работы: ' + p.hours; } $('bvHours').hidden = !p.hours;
     var box = $('bvItems'); box.textContent = '';

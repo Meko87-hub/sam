@@ -21,7 +21,7 @@ try:
     A.reload(); A.wait_for_timeout(1800); ok('выбор помнится после перезагрузки',A.get_attribute('#webMineH','aria-expanded')=='false'); A.click('#webMineH'); A.wait_for_timeout(300)
     A.evaluate("document.getElementById('webBiz').click()"); A.wait_for_timeout(1500)
     ok('режим бизнеса: раздел «Мой бизнес», золотой',A.inner_text('#webMineH').strip()=='Мой бизнес' and A.evaluate("document.getElementById('webMine').classList.contains('gold')"))
-    ok('в нём страница, акция, счёт и купон; настроек нет — они у шестерёнки',A.evaluate(L)=='Страница|Заполнено на 67%|Приведи друга|Кто привёл гостей|Погасить купон',A.evaluate(L))
+    ok('в нём страница, акция, счёт и купон; настроек нет — они у шестерёнки',A.evaluate(L)=='Страница|Заполнено на 67%|Доставка|Приведи друга|Кто привёл гостей|Погасить купон',A.evaluate(L))
     ok('полосы «Заполнено» над меню заведения больше нет: она в разделе',not A.is_visible('#bvPower'))
     A.click('#webMineL [data-m=fill]'); A.wait_for_timeout(1300); ok('«Заполнено на 67%» открывает то, чего не хватает',A.evaluate("!!window.APP_WEBSET&&APP_WEBSET.shown()")); A.evaluate("APP_WEBSET.close()"); A.wait_for_timeout(500)
     ok('строки акции на странице бизнеса нет: она в меню',not A.is_visible('#bvBring'))

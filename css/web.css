@@ -499,3 +499,5 @@ html.web .wb-side { overflow: hidden; } .wb-mid { flex: 1 1 auto; min-height: 0;
 @media (max-height: 800px) { html.web:has(.call.mini:not([hidden])) .wb-mine { display: none; } }
 /* полоса «Заполнено на …%» — рабочая подсказка хозяину: на ноутбуке она в разделе «Мой бизнес», а не над меню заведения */
 @media (min-width: 1181px) { html.web #bizViewBody > #bvPower { display: none !important; } } .wb-m[data-m=fill] span { color: #FDE68A; }
+html.web #bizViewBody > .dlv-card { margin-top: 18px; } @media (min-width: 1181px) { html.web #bizViewBody > .dlv-card.own.none { display: none; } }
+@media (min-width: 1181px) and (max-height: 800px) and (min-height: 681px) { html.web .bzp .pf-ava { zoom: 0.95; } }

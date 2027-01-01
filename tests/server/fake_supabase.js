@@ -720,6 +720,14 @@ rows = rows.filter(function (r) { return r.id === u.id; });
           if (!wown) { return WE('Отмечает только владелец страницы.'); } var wx = W9.filter(function (x) { return x.shop === args.s && x.code === String(args.c || '').trim().toUpperCase(); })[0];
           if (!wx) { return WE('Такого кода у этой страницы нет.'); } if (wx.used_at) { return WE('Эта награда уже получена.'); } wx.used_at = new Date().toISOString(); return WK(wx.reward);
         }
+        if (name === 'delivery_of' || name === 'delivery_set') {
+          if (localStorage.getItem('fake.no93') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + name } }); }
+          var vd = db(), vu = me(), V9 = vd.shop_delivery = vd.shop_delivery || {}, vsh = (vd.shops || []).filter(function (x) { return x.id === args.s; })[0], VE = function (m) { return Promise.resolve({ data: null, error: { code: 'P0001', message: m } }); };
+          if (name === 'delivery_of') { return Promise.resolve({ data: V9[args.s] ? [V9[args.s]] : [], error: null }); }
+          if (!vu || !vsh || vsh.owner !== vu.id) { return VE('Доставку настраивает только владелец страницы.'); } var vfood = (vsh.places || []).some(function (k) { return /^food:/.test(k); }), vout = {}, verr = '';
+          ['city', 'region', 'country', 'world', 'out'].forEach(function (k) { var o = (args.z || {})[k]; if (!o || !o.on || verr) { return; } if (vfood && k !== 'city' && k !== 'out') { verr = 'Еду доставляют по городу и за город до 100 км. Дальние зоны для страниц с едой выключены.'; return; } if (!vfood && k === 'out') { verr = 'Зона «За город» есть только у страниц с едой.'; return; } var pr = o.price === '' || o.price === null || o.price === undefined ? NaN : Number(o.price); if (!(pr >= 0 && pr <= 1e7)) { verr = 'Укажите цену доставки: от 0 до 10 000 000.'; return; } if (k === 'out') { var km = Number(o.km); if (!(km >= 1 && km <= 100)) { verr = 'За город: от 1 до 100 км.'; return; } vout[k] = { on: true, price: pr, km: Math.round(km) }; } else { vout[k] = { on: true, price: pr }; } });
+          if (verr) { return VE(verr); } V9[args.s] = { zones: vout, cur: args.c }; put(vd); return Promise.resolve({ data: null, error: null });
+        }
         if (name === 'bring_free' || name === 'shops_new') {
           if (localStorage.getItem('fake.no92') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + name } }); }
           var fd = db(), fu = me();

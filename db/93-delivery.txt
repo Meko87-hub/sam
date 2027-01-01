@@ -1,0 +1,53 @@
+-- ДайФу, файл 93: доставка — настройки продавца.
+-- Хозяин страницы включает зоны доставки и ставит цену для каждой. Выключенная зона покупателю не предлагается.
+-- Зоны: city — по своему городу, region — по своему региону, country — по стране, world — в другие страны,
+--       out — за город до N км (только у страниц с едой, не больше 100 км).
+-- У страниц с едой (место в каталоге «Еда и рестораны») зоны region, country и world включить нельзя.
+-- Деньги приложение не принимает: доставку оплачивают продавцу или курьеру. Файл можно выполнять повторно.
+
+create table if not exists public.shop_delivery (
+  shop uuid primary key references public.shops(id) on delete cascade,
+  zones jsonb not null default '{}'::jsonb,
+  cur text not null default 'USD',
+  updated_at timestamptz not null default now()
+);
+alter table public.shop_delivery enable row level security;
+revoke all on public.shop_delivery from anon, authenticated;
+
+create or replace function public.delivery_set(s uuid, z jsonb, c text)
+returns void language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); k text; one jsonb; outz jsonb := '{}'::jsonb; food boolean; p numeric; km integer;
+begin
+  if me is null then raise exception 'Войдите в приложение.'; end if;
+  if not exists (select 1 from public.shops x where x.id = s and x.owner = me) then raise exception 'Доставку настраивает только владелец страницы.'; end if;
+  select exists (select 1 from public.shops x, unnest(coalesce(x.places, '{}'::text[])) pl where x.id = s and pl like 'food:%') into food;
+  if coalesce(c, '') !~ '^[A-Z]{3}$' then raise exception 'Не указана валюта.'; end if;
+  foreach k in array array['city', 'region', 'country', 'world', 'out'] loop
+    one := coalesce(z -> k, '{}'::jsonb);
+    if coalesce((one ->> 'on')::boolean, false) then
+      if food and k in ('region', 'country', 'world') then raise exception 'Еду доставляют по городу и за город до 100 км. Дальние зоны для страниц с едой выключены.'; end if;
+      if not food and k = 'out' then raise exception 'Зона «За город» есть только у страниц с едой.'; end if;
+      p := nullif(one ->> 'price', '')::numeric;
+      if p is null or p < 0 or p > 10000000 then raise exception 'Укажите цену доставки: от 0 до 10 000 000.'; end if;
+      if k = 'out' then
+        km := nullif(one ->> 'km', '')::integer;
+        if km is null or km < 1 or km > 100 then raise exception 'За город: от 1 до 100 км.'; end if;
+        outz := outz || jsonb_build_object(k, jsonb_build_object('on', true, 'price', p, 'km', km));
+      else
+        outz := outz || jsonb_build_object(k, jsonb_build_object('on', true, 'price', p));
+      end if;
+    end if;
+  end loop;
+  insert into public.shop_delivery (shop, zones, cur, updated_at) values (s, outz, c, now())
+  on conflict (shop) do update set zones = excluded.zones, cur = excluded.cur, updated_at = now();
+end $$;
+
+-- Доставка страницы: видят все вошедшие. Возвращает только включённые зоны.
+create or replace function public.delivery_of(s uuid)
+returns table (zones jsonb, cur text)
+language sql stable security definer set search_path = public as $$
+  select d.zones, d.cur from public.shop_delivery d where d.shop = s;
+$$;
+
+revoke all on function public.delivery_set(uuid, jsonb, text), public.delivery_of(uuid) from public, anon;
+grant execute on function public.delivery_set(uuid, jsonb, text), public.delivery_of(uuid) to authenticated;
