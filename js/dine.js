@@ -409,7 +409,7 @@
     });
   }
   var REASONS = ['Не успеем к этому времени', 'Блюдо закончилось', 'Мы закрыты', 'Нет свободных мест'];
-  function openShop(p, view) { if (!OK || !p) { return; } if (!shopP) { shopP = fullPage('dnShop', 'Заказы'); } shopState = { shop: p, view: view === 'set' ? 'set' : 'pult', tab: 'new', data: null, decl: null, sched: undefined, sd: null, sec: 'orders', client: null, ids: null }; shopP._body.textContent = ''; shopP._body.appendChild(el('p', 'ppl-wait', 'Загружаю…')); shopP.hidden = false; hideAlert(); loadShop(); watch(); }
+  function openShop(p, view) { if (!OK || !p) { return; } if (!shopP) { shopP = fullPage('dnShop', 'Заказы'); } shopState = { shop: p, view: ['set', 'clients', 'hand'].indexOf(view) >= 0 ? view : 'pult', tab: 'new', data: null, decl: null, sched: undefined, sd: null, sec: view === 'clients' ? 'clients' : 'orders', client: null, ids: null }; shopP._body.textContent = ''; shopP._body.appendChild(el('p', 'ppl-wait', 'Загружаю…')); shopP.hidden = false; hideAlert(); loadShop(); watch(); }
   /* короткий двойной сигнал о новом заказе. Звук разрешён после первого касания экрана — на пульте оно всегда было */
   var actx = null;
   function chime() { try { var AC = window.AudioContext || window.webkitAudioContext; if (!AC) { return; } actx = actx || new AC(); if (actx.state === 'suspended') { actx.resume(); } [[880, 0], [1175, 0.16]].forEach(function (n) { var o = actx.createOscillator(), g = actx.createGain(), t0 = actx.currentTime + n[1]; o.type = 'sine'; o.frequency.value = n[0]; g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.25, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.32); o.connect(g); g.connect(actx.destination); o.start(t0); o.stop(t0 + 0.34); }); if (navigator.vibrate) { navigator.vibrate([120, 60, 120]); } } catch (e) { /* без звука */ } }
@@ -502,6 +502,7 @@
   }
   function drawShop() {
     var d = shopState.data, b = shopP._body, y = b.scrollTop; if (!d) { return; } b.textContent = ''; var setView = shopState.view === 'set'; shopP._title.textContent = setView ? 'Приём заказов' : 'Пульт заказов';
+    var inWin = !!(shopP.closest && shopP.closest('#webSet'));   /* внутри окна настроек: ссылка и передача страницы там отдельными строками */
     var setBox = el('div', 'dn-setbox'); setBox.id = 'dnSetBox';
     var sw = el('button', 'pv-row dn-accept' + (d.accept ? ' on' : '')); sw.type = 'button'; sw.id = 'dnAccept'; sw.setAttribute('role', 'switch'); sw.setAttribute('aria-checked', d.accept ? 'true' : 'false');
     var st = el('span', 'pv-txt'); st.appendChild(el('b', '', d.accept ? 'Принимаем заказы по меню' : 'Заказы по меню выключены')); st.appendChild(el('span', '', d.accept ? 'Гости видят «+» в меню. Выключайте, когда закрыты или не успеваете.' : 'Гости видят меню, но заказать не могут. Включите, когда готовы отвечать за 10 минут.')); sw.appendChild(st); sw.appendChild(el('i', 'pv-sw'));
@@ -516,7 +517,7 @@
     var sat = el('span', 'pv-txt'); sat.appendChild(el('b', '', d.appt ? 'Принимаем записи' : 'Запись выключена')); sat.appendChild(el('span', '', d.appt ? 'Клиенты видят кнопку «Записаться» и выбирают услугу из вашего прайса. На ответ — час.' : 'Включите — и клиенты смогут записываться на день и время прямо со страницы.')); sa.appendChild(sat); sa.appendChild(el('i', 'pv-sw'));
     sa.addEventListener('click', function () { sa.disabled = true; SRV.dineApptAccept(shopState.shop.id, !d.appt).then(function () { toast(d.appt ? 'Запись выключена' : 'Запись включена'); loadShop(); }, function (e) { sa.disabled = false; toast(e && e.noFn ? 'Запись появится после обновления базы.' : err(e)); }); });
     /* заведениям с едой — заказы, бронь и мероприятия; остальным — запись на услугу */
-    var isFoodPg = (shopState.shop === page ? food : false) || d.accept || d.book || d.evt, showAppt = SRV.dineApptAccept && d.appt !== undefined && (!isFoodPg || d.appt);
+    var isFoodPg = (page && shopState.shop.id === page.id ? food : false) || d.accept || d.book || d.evt, showAppt = SRV.dineApptAccept && d.appt !== undefined && (!isFoodPg || d.appt);
     var schedBox = null; if (showAppt && d.appt && SRV.dineSchedSet) { schedBox = drawSched(); }
     var wrap = el('div', 'pv-card'); if (isFoodPg || !showAppt) { wrap.appendChild(sw); if (SRV.dineBookAccept && d.book !== undefined) { wrap.appendChild(sb); } if (SRV.dineEvtAccept && d.evt !== undefined) { wrap.appendChild(se); } } if (showAppt) { wrap.appendChild(sa); } setBox.appendChild(wrap);
     if (schedBox) { setBox.appendChild(schedBox); }
@@ -542,14 +543,22 @@
       var nb = el('button', 'dn-navb' + (sec === s[0] ? ' on' : '')); nb.type = 'button'; nb.setAttribute('data-sec', s[0]); nb.setAttribute('aria-pressed', sec === s[0] ? 'true' : 'false'); nb.appendChild(document.createTextNode(s[1])); if (s[2] && sec !== s[0]) { nb.appendChild(el('i', 'hot', String(s[2]))); }
       nb.addEventListener('click', function () { shopState.sec = s[0]; b.scrollTop = 0; drawShop(); }); nav.appendChild(nb); });
     /* настройки приёма — отдельный экран под шестерёнкой: что принимаем, расписание, зоны, ссылка, передача страницы */
+    if (shopState.view === 'hand') {
+      var hb1 = SRV.shopHandoverState && !staffHere() ? drawHand(isFoodPg) : null; b.appendChild(hb1 || el('p', 'ppl-wait', shopState.hand === false || !SRV.shopHandoverState ? 'Передача страницы сейчас недоступна. Проверьте связь и откройте снова.' : 'Загружаю…')); b.scrollTop = y; return;
+    }
     if (setView) {
       b.appendChild(el('p', 'dn-setlead', 'Что принимает страница и как. Заказы и брони приходят в «Пульт заказов».'));
       b.appendChild(setBox);
-      if (anyOn) { var lk = el('button', 'dn-tool'); lk.type = 'button'; lk.id = 'dnLinkBtn'; lk.appendChild(el('i', '', '🔗')); var lkt = el('span'); lkt.appendChild(el('b', '', 'Ссылка и QR для Instagram')); lkt.appendChild(el('small', '', isFoodPg ? 'Гости бронируют и смотрят меню без звонка' : 'Клиенты записываются сами, без звонка')); lk.appendChild(lkt); lk.appendChild(el('em', '', '›')); lk.addEventListener('click', function () { qrShow(shopState.shop, 'link', isFoodPg); }); b.appendChild(lk); }
-      if (SRV.shopHandoverState && !staffHere()) { var hb = drawHand(isFoodPg); if (hb) { b.appendChild(hb); } }
+      /* в окне настроек: часы работы рядом с приёмом заказов, хотя хранятся они на странице */
+      if (inWin && window.APP_BIZ && window.APP_BIZ.top) {
+        var bp = window.APP_BIZ.pages().filter(function (x) { return x.id === shopState.shop.id; })[0];
+        if (bp) { var hr = el('button', 'dn-tool'); hr.type = 'button'; hr.id = 'dnHoursGo'; hr.appendChild(el('i', '', '🕘')); var hrt = el('span'); hrt.appendChild(el('b', '', 'Часы работы')); hrt.appendChild(el('small', '', bp.hours ? bp.hours.charAt(0).toUpperCase() + bp.hours.slice(1) : 'Не указаны: клиенты не знают, когда вы открыты')); hr.appendChild(hrt); hr.appendChild(el('em', '', bp.hours ? 'Изменить' : 'Указать')); hr.addEventListener('click', function () { window.APP_WEBSET.part('about'); }); b.appendChild(hr); }
+      }
+      if (anyOn && !inWin) { var lk = el('button', 'dn-tool'); lk.type = 'button'; lk.id = 'dnLinkBtn'; lk.appendChild(el('i', '', '🔗')); var lkt = el('span'); lkt.appendChild(el('b', '', 'Ссылка и QR для Instagram')); lkt.appendChild(el('small', '', isFoodPg ? 'Гости бронируют и смотрят меню без звонка' : 'Клиенты записываются сами, без звонка')); lk.appendChild(lkt); lk.appendChild(el('em', '', '›')); lk.addEventListener('click', function () { qrShow(shopState.shop, 'link', isFoodPg); }); b.appendChild(lk); }
+      if (!inWin && SRV.shopHandoverState && !staffHere()) { var hb = drawHand(isFoodPg); if (hb) { b.appendChild(hb); } }
       b.scrollTop = y; return;
     }
-    b.appendChild(nav);
+    if (shopState.view !== 'clients') { b.appendChild(nav); }
     if (sec === 'cal') { b.appendChild(drawCal(L, isFoodPg)); b.scrollTop = y; return; }
     if (sec === 'clients') { b.appendChild(drawClients()); b.scrollTop = y; return; }
     /* пульт — только работа. Пока приём выключен, одна понятная кнопка ведёт в настройки */
@@ -875,7 +884,7 @@
       var a = [claimS, qrS, cartS, bookS, evS, vsS, statS, shopP], i; for (i = 0; i < a.length; i += 1) { if (a[i] && !a[i].hidden) { a[i].hidden = true; return true; } } return false; },
     qr: openQr, table: tableNo,
     /* принимает ли страница заказы по меню: true, false или null, пока не знаем */
-    accepting: function () { return page && info ? !!info.accept : null; }, manage: function () { if (page && own) { openShop(page, 'set'); } }, settings: function (p) { openShop(p || page, 'set'); }, pult: function (p) { openShop(p || page); }, link: function (p) { var pg = p || page; if (pg) { qrShow(pg, 'link', pg === page ? food : false); } }, poke: function () { badge(); refresh(); }, pultOpen: function () { return !!(shopP && !shopP.hidden && shopState.view === 'pult'); },
+    accepting: function () { return page && info ? !!info.accept : null; }, manage: function () { if (page && own) { openShop(page, 'set'); } }, settings: function (p) { openShop(p || page, 'set'); }, clients: function (p) { openShop(p, 'clients'); }, hand: function (p) { openShop(p, 'hand'); }, pult: function (p) { openShop(p || page); }, link: function (p) { var pg = p || page; if (pg) { qrShow(pg, 'link', page && pg.id === page.id ? food : false); } }, poke: function () { badge(); refresh(); }, pultOpen: function () { return !!(shopP && !shopP.hidden && shopState.view === 'pult'); },
     hide: function () { [qrS, cartS, bookS, evS, vsS, statS, shopP, claimS].forEach(function (x) { if (x) { x.hidden = true; } }); page = null; drawBar(); drawBook(); drawEvent(); drawVisit(); claimBar(); }
   };
 }());

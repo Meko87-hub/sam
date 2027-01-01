@@ -84,9 +84,10 @@
     var b = plate(id, 'shop', done); b._who = who || null; if (after && after.parentNode === host) { host.insertBefore(b, after.nextSibling); } else { host.appendChild(b); }
   }
   /* ---------- «Мои номера»: личный, номера страниц дел и именные; перенос именного — по коду с почты ---------- */
-  var mn = null, busy = false;
+  var mn = null, busy = false, part = '';   /* part — окно настроек бизнеса: номер только этой страницы */
   function show(v, shop) { var b = el('span', 'nm' + (shop ? ' biz' : '')); fill(b, v); return b; }
-  function mine() {
+  function mine(only) {
+    part = typeof only === 'string' ? only : '';
     if (!mn) {
       mn = el('section', 'ppl pv mn'); mn.id = 'myNums'; mn.hidden = true;
       var head = el('header', 'ppl-head'), back = el('button', 'ppl-back', '‹'); back.type = 'button'; back.id = 'mnBack'; back.setAttribute('aria-label', 'Назад'); back.addEventListener('click', function () { mn.hidden = true; });
@@ -102,14 +103,14 @@
     if (!live()) { b.appendChild(el('p', 'pv-lead', 'В режиме показа номера недоступны.')); return; }
     var wait = el('div', 'ppl-wait', 'Загружаю…'); b.appendChild(wait);
     SRV.myNumbers().then(function (d) {
-      wait.remove(); d = d || {}; var shops = d.shops || [], owned = d.owned || [], nameOf = function (id) { var s = shops.filter(function (x) { return x.id === id; })[0]; return s ? s.name : ''; };
+      wait.remove(); d = d || {}; var all = d.shops || [], shops = part ? all.filter(function (x) { return x.id === part; }) : all, owned = d.owned || [], nameOf = function (id) { var s = all.filter(function (x) { return x.id === id; })[0]; return s ? s.name : ''; };
       b.appendChild(el('p', 'pv-lead', 'По номеру вас находят и вам звонят внутри приложения. Настоящий телефон никто не видит.'));
-      b.appendChild(el('h4', 'cr-h', 'Личный номер'));
+      var pb = part ? el('div') : b; pb.appendChild(el('h4', 'cr-h', 'Личный номер'));
       var pc = el('div', 'pv-card mn-card'), pr = el('div', 'mn-row'); pr.id = 'mnPersonal';
       if (d.personal) { pr.appendChild(show(d.personal)); pr.appendChild(el('span', 'mn-sub', d.personal[1] === 'founder' ? 'Номер основателя' : 'Ваша личная страница')); } else { pr.appendChild(el('span', 'mn-sub', 'Появится, когда вы заполните свою страницу.')); }
-      pc.appendChild(pr); b.appendChild(pc);
+      pc.appendChild(pr); pb.appendChild(pc);
       if (shops.length) {
-        b.appendChild(el('h4', 'cr-h', shops.length > 1 ? 'Страницы дел' : 'Страница дела'));
+        b.appendChild(el('h4', 'cr-h', part ? 'Номер этой страницы' : shops.length > 1 ? 'Страницы дел' : 'Страница дела'));
         var sc = el('div', 'pv-card mn-card');
         shops.forEach(function (s) {
           var r = el('div', 'mn-row'); r.setAttribute('data-shop', s.id); var t = el('span', 'mn-txt'); t.appendChild(el('b', '', s.name));
@@ -124,7 +125,7 @@
       var shopBtn = function () { var sb = el('button', 'mn-shop'); sb.type = 'button'; sb.id = 'mnShop'; sb.appendChild(el('b', '', 'Витрина красивых номеров')); sb.appendChild(el('span', '', 'Короткие номера: 77 777, 12 321, 500 500…')); sb.appendChild(el('i', '', '›')); sb.addEventListener('click', function () { if (window.APP_NUMSHOP) { window.APP_NUMSHOP.open(); } }); return sb; };
       if (!owned.length) { var em = el('p', 'mn-empty', 'Именных номеров у вас пока нет. Выберите красивый короткий номер в витрине.'); em.id = 'mnEmpty'; b.appendChild(em); b.appendChild(shopBtn()); return; }
       b.appendChild(el('p', 'cr-note mn-note', 'Именной номер записан за вашей почтой' + (d.mail ? ' ' + d.mail : '') + '. Его можно поставить на личную страницу или на страницы дел и переносить на новые. Каждое действие подтверждается кодом из письма.'));
-      var canMe = Object.prototype.hasOwnProperty.call(d, 'personal_free');
+      var canMe = !part && Object.prototype.hasOwnProperty.call(d, 'personal_free');
       owned.forEach(function (o) {
         var card = el('div', 'pv-card mn-own'); card.setAttribute('data-num', o.num);
         var top = el('div', 'mn-top'); top.appendChild(show([o.num, 'gold']));

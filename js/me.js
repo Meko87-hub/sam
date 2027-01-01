@@ -170,7 +170,7 @@
     var done = [!!me.photo, !!me.name, !!me.handle, !!me.about, !!me.city, me.tags.length > 0].filter(Boolean).length;
     var pct = Math.round(done / 6 * 100);
     $('meRing').style.setProperty('--p', pct);
-    $('meFill').textContent = pct >= 100 ? 'Страница заполнена' : 'Заполнено на ' + pct + '%';
+    $('meFill').textContent = pct >= 100 ? 'Страница заполнена' : 'Заполнено на ' + pct + '%' + (window.APP_WEBSET && window.APP_WEBSET.on() ? '. Добавьте: ' + [[me.photo, 'фото'], [me.name, 'имя'], [me.handle, 'имя для поиска'], [me.about, 'пару слов о себе'], [me.city, 'город'], [me.tags.length, 'интересы']].filter(function (x) { return !x[0]; }).map(function (x) { return x[1]; }).slice(0, 2).join(', ') : '');
     $('meSub').textContent = me.name ? 'Сохраняется само' : 'Начните с имени и фото';
   }
   function drawPhoto() {

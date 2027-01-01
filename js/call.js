@@ -422,6 +422,8 @@
     if (!ONLINE) { wait.remove(); b.appendChild(el('p', 'pv-lead', 'В режиме показа настройка недоступна.')); return; }
     SRV.callRules().then(function (s) {
       wait.remove(); s = s || {}; var cur = s.personal || 'near';
+      /* окно настроек бизнеса: только звонки этой страницы */
+      var out = b, only = part && part !== 'me' ? part : ''; if (only) { b = el('div'); s.shops = (s.shops || []).filter(function (x) { return x.id === only; }); }
       b.appendChild(el('h4', 'cr-h', 'Личная страница'));
       var card = el('div', 'pv-card'); card.setAttribute('role', 'radiogroup'); var rows = {};
       var paint = function () { Object.keys(rows).forEach(function (k) { rows[k].classList.toggle('on', k === cur); rows[k].setAttribute('aria-checked', k === cur ? 'true' : 'false'); }); };
@@ -449,8 +451,9 @@
       }
       /* в окне настроек на ноутбуке у бизнеса свои звонки, здесь только личные */
       if (part === 'me') { var lg = el('button', 'pv-row cr-hours cr-log'); lg.type = 'button'; lg.id = 'crLog'; var lt = el('span', 'pv-txt'); lt.appendChild(el('b', '', 'Журнал звонков')); lt.appendChild(el('span', '', 'Кто звонил вам и кому звонили вы')); lg.appendChild(lt); lg.appendChild(el('i', 'cr-go', '›')); lg.addEventListener('click', function () { if (window.APP_WEBSET) { window.APP_WEBSET.close(); } window.APP_DIAL.log(); }); var lc = el('div', 'pv-card'); lc.appendChild(lg); b.appendChild(lc); return; }
+      b = out; if (only && !s.shops.length) { b.appendChild(el('p', 'pv-lead', 'Звонки этой страницы пока не настраиваются. Проверьте связь и откройте снова.')); }
       if ((s.shops || []).length) {
-        b.appendChild(el('h4', 'cr-h', s.shops.length > 1 ? 'Страницы дел' : 'Страница дела'));
+        if (!only) { b.appendChild(el('h4', 'cr-h', s.shops.length > 1 ? 'Страницы дел' : 'Страница дела')); }
         var sc = el('div', 'pv-card');
         s.shops.forEach(function (sh) {
           var on = sh.rule !== 'none', r = el('button', 'pv-row'); r.type = 'button'; r.id = 'cr-shop-' + sh.id; r.setAttribute('role', 'switch');

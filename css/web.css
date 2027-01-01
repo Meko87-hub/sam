@@ -223,7 +223,8 @@ html.web .ws-in .inv-ring, html.web .ws-in #invSms { display: none; } html.web .
 /* второй шаг (близкие, проверка уведомлений, витрина номеров) открывается в правой части окна, со своей стрелкой назад */
 html.web.ws-open #callFam, html.web.ws-open #numShop, html.web.ws-open #pushTest { z-index: 380; left: calc(50vw - var(--wsw) / 2 + 297px); top: calc(50vh - var(--wsh) / 2 + 1px); right: auto; bottom: auto; width: calc(var(--wsw) - 298px); height: calc(var(--wsh) - 2px); border-radius: 0 27px 27px 0; overflow: hidden; background: #0A1330; }
 html.web .ws-in .mn-ask { align-items: center; } html.web.ws-open #numShop .mn-ask { align-items: center; }
-html.web.ws-open .toast { position: fixed; z-index: 500; left: 50vw; right: auto; bottom: 44px; transform: translateX(-50%); width: max-content; max-width: 480px; background: #16265C; font-size: 15px; }
+html.web.ws-open .toast:not(.tap) { pointer-events: none; }
+html.web.ws-open .toast { position: fixed; z-index: 465; left: 50vw; right: auto; bottom: calc(50vh - var(--wsh) / 2 + 84px); transform: translateX(-50%); width: max-content; max-width: 480px; background: #16265C; font-size: 15px; }
 
 /* ---------- плавность: постоянные украшения на ноутбуке стоят ----------
    Размытие стекла и вечно бегущие блики заставляли видеокарту перерисовывать весь экран без остановки, даже когда человек ничего не делает. */
@@ -257,6 +258,47 @@ html.web[data-biz] .wb-gear { border-color: rgba(233,196,106,0.6); color: #F8E3B
 /* у глобуса шестерёнки больше нет: настройки открывает угол */
 html.web #pfSettings, html.web #bvSetBtn { display: none !important; } html.web .bzp .pf-corner.bz-c2 { left: 0; }
 @media (max-width: 1180px) { html.web .wb-head { flex-direction: column; gap: 6px; } }
-/* настройки бизнес-страницы — по центру, затемнение на весь раздел */
-html.web #bvSet { position: absolute; inset: 0; width: auto; height: 100%; max-width: none; max-height: none; margin: 0; align-items: center; justify-content: center; z-index: 27; } html.web #bvSet > * { width: min(560px, calc(100% - 48px)); max-height: calc(100% - 40px); margin: 0 auto; border-radius: 26px; }
-html.web #bvSet[hidden] { display: none; }
+
+/* ================= окно «Настройки»: бизнес ================= */
+html.web .bz-lab { display: none; } html:not(.web) .bz-lab { display: none; }
+/* две страницы вверху списка */
+.ws-who.two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 0 2px 12px; } .ws-w { display: flex; align-items: center; gap: 13px; min-width: 0; color: inherit; }
+.ws-who.two .ws-w { gap: 9px; min-height: 58px; padding: 7px 8px; border: 1.5px solid rgba(170,210,255,0.16); border-radius: 18px; background: rgba(16,28,68,0.55); text-align: left; cursor: pointer; } .ws-who.two .wb-ava { width: 38px; height: 38px; font-size: 16px; } .ws-who.two strong { font-size: 13.5px; font-weight: 650; line-height: 1.2; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; } .ws-who.two small { font-size: 12.5px; color: #A9BCDC; }
+.ws-who.two .ws-w:hover { background: rgba(28,48,108,0.8); } .ws-who.two .ws-w[aria-pressed=true] { border-color: #7DD3FC; background: linear-gradient(180deg, rgba(56,189,248,0.26), rgba(29,78,216,0.16)); cursor: default; } .ws-who.two .ws-w.gold[aria-pressed=true] { border-color: #E9C46A; background: linear-gradient(180deg, rgba(233,196,106,0.28), rgba(138,90,11,0.18)); } .ws-who .wb-ava.gold { border-color: #E9C46A; }
+/* золотой вид: сразу видно, что настраивается бизнес */
+.ws.gold .ws-win { border-color: rgba(233,196,106,0.5); } .ws.gold .ws-l { background: linear-gradient(180deg, #1D2247, #0B1029 70%); }
+.ws.gold .ws-i.on { background: rgba(233,196,106,0.17); } .ws.gold .ws-i.on i { border-color: #E9C46A; background: radial-gradient(circle at 34% 28%, #FDF0C4, #E0A93B 48%, #8A5A0B); color: #2A1A02; } .ws.gold .ws-i.on small { color: #F8E3B0; }
+.ws.gold .ws-tabs button[aria-selected=true] { background: linear-gradient(135deg, #F8DF9C, #D99A2B); color: #2A1A02; }
+/* вкладок больше двух — отдельной строкой */
+.ws-h.rows { flex-wrap: wrap; row-gap: 12px; padding-bottom: 14px; } .ws-h.rows .ws-x { order: 1; } .ws-h.rows .ws-tabs { order: 2; flex: 1 0 100%; box-sizing: border-box; } .ws-h.rows .ws-ht { flex: 1 1 0; } .ws-h.rows .ws-tabs button { flex: 1 1 auto; padding: 0 10px; white-space: nowrap; }
+/* анкета по частям */
+html.web #biz.inl .bz-step { display: none; animation: none; } html.web #biz.inl[data-part=about] #bzName, html.web #biz.inl[data-part=cat] #bzKind, html.web #biz.inl[data-part=items] #bzItems, html.web #biz.inl[data-part=where] #bzWhere, html.web #biz.inl[data-part=media] #bzMedia { display: flex; } html.web #biz.inl[data-part=about] #bzVenue:not([hidden]) { display: flex; margin-top: 10px; padding-top: 20px; border-top: 1px solid rgba(148,163,184,0.18); }
+html.web #biz.inl .bz-step h3 > i { display: none; } html.web #biz.inl .bz-step > h3 { display: none; } html.web #biz.inl #bzVenue > h3 { display: block; font-size: 19px; } html.web #biz.inl #bzName > .bz-hint { display: none; } html.web #biz.inl .bz-hint { font-size: 14.5px; line-height: 1.45; }
+html.web #biz.inl .bz-lab { display: block; margin-bottom: -6px; font-size: 14px; font-weight: 600; color: #A9BCDC; }
+html.web #biz.inl #bzName { display: none; grid-template-columns: 132px minmax(0, 1fr); column-gap: 26px; align-items: start; } html.web #biz.inl[data-part=about] #bzName { display: grid; } html.web #biz.inl .bz-face { display: contents; } html.web #biz.inl .bz-pic { grid-column: 1; grid-row: 1 / span 4; width: 132px; height: 132px; flex: none; border-radius: 30px; cursor: pointer; } html.web #biz.inl #bzName .bz-lab, html.web #biz.inl #bizName, html.web #biz.inl .bz-more { grid-column: 2; }
+html.web #biz.inl #bzWhere { display: none; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 18px; align-items: start; } html.web #biz.inl[data-part=where] #bzWhere { display: grid; } html.web #biz.inl #bzWhere > * { grid-column: 1 / -1; }
+html.web #biz.inl .bz-mode { flex-direction: row; } html.web #biz.inl .bz-mode button { flex: 1 1 0; text-align: center; cursor: pointer; }
+html.web #biz.inl .bz-media { grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 12px; }
+/* внизу окна: сохранить. Пока менять нечего — спокойная надпись */
+html.web #biz.inl > .bz-next { flex: 0 0 auto; align-self: stretch; width: auto !important; max-width: none !important; min-height: 52px; margin: 0 28px 20px !important; border-radius: 26px; font-size: 16.5px; } html.web #biz.inl:not(.dirty) > .bz-next { background: none; box-shadow: none; color: #86EFAC; font-size: 14.5px; font-weight: 600; min-height: 34px; margin-bottom: 14px !important; cursor: default; opacity: 1; } html.web #biz.inl.dirty > .bz-next { background: linear-gradient(135deg, #F8DF9C, #D99A2B); color: #2A1A02; box-shadow: none; cursor: pointer; }
+/* листы телефона внутри окна: сотрудники, логотип, QR */
+html.web .ws-in.mn-sheet { display: block; overflow-y: auto; } html.web .ws-in.mn-sheet[hidden] { display: none; } html.web .ws-in.mn-sheet > .mn-card { width: auto; max-width: none; max-height: none; min-height: 100%; box-sizing: border-box; margin: 0; padding: 20px 28px 32px !important; border: 0; border-radius: 0; background: none; box-shadow: none; animation: none; overflow: visible; } html.web .ws-in.mn-sheet > .mn-card > .mf-head { display: none; }
+html.web .ws-in#dnQr > .mn-card { display: grid; grid-template-columns: minmax(0, 1fr) 264px; column-gap: 30px; align-content: start; align-items: start; grid-auto-flow: row; } html.web .ws-in#dnQr > .mn-card > * { grid-column: 1; } html.web .ws-in#dnQr .dn-qrcv { grid-column: 2; grid-row: 1 / span 12; align-self: start; width: 264px; box-shadow: none; }
+html.web .ws-in .ib-body { padding: 14px 28px 32px; } html.web .ws-in #dnClFind { display: block !important; } html.web .ws-in .dn-setlead { display: none; }
+/* управление */
+.ws-own { display: flex; flex-direction: column; gap: 14px; padding: 20px 28px 32px; } .ws-card { display: flex; align-items: center; gap: 22px; padding: 18px 20px; border-radius: 22px; border: 1px solid rgba(148,163,184,0.22); background: rgba(20,34,79,0.5); } .ws-card > div { flex: 1 1 auto; min-width: 0; } .ws-card strong { font-size: 16.5px; } .ws-card p { margin: 5px 0 0; font-size: 14.5px; line-height: 1.45; color: #A9BCDC; }
+.ws-act { flex: 0 0 auto; min-height: 46px; padding: 0 22px; border: 1px solid rgba(170,210,255,0.35); border-radius: 23px; background: rgba(148,163,184,0.12); color: #E6F0FF; font-size: 15px; font-weight: 600; cursor: pointer; } .ws-act.bad { border-color: rgba(251,113,133,0.6); background: none; color: #FDA4AF; } .ws-act.bad[data-sure] { background: #BE123C; border-color: #BE123C; color: #fff; }
+/* вопрос о несохранённом */
+.ws-ask { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; background: rgba(3,7,24,0.74); } .ws-ask[hidden] { display: none; } .ws-ask-c { width: 380px; box-sizing: border-box; padding: 26px; display: flex; flex-direction: column; gap: 10px; border-radius: 26px; border: 1px solid rgba(233,196,106,0.45); background: #121D47; text-align: center; } .ws-ask-c strong { font-size: 20px; } .ws-ask-c p { margin: 0 0 8px; font-size: 15px; line-height: 1.45; color: #B8C7E4; } .ws-ask-c button { min-height: 48px; border: 1px solid rgba(170,210,255,0.3); border-radius: 24px; background: none; color: #E6F0FF; font-size: 15.5px; font-weight: 600; cursor: pointer; } .ws-ask-c .main { border: 0; background: linear-gradient(135deg, #F8DF9C, #D99A2B); color: #2A1A02; } .ws-ask-c .soft { border-color: transparent; color: #A9BCDC; }
+html.web.ws-open #bizCat { z-index: 380; left: calc(50vw - var(--wsw) / 2 + 297px); top: calc(50vh - var(--wsh) / 2 + 1px); right: auto; bottom: auto; width: calc(var(--wsw) - 298px); height: calc(var(--wsh) - 2px); border-radius: 0 27px 27px 0; overflow: hidden; background: #0A1330; }
+/* у глобуса бизнеса значков управления больше нет: всё в шестерёнке, «Пульт» и «Клиенты» — в меню слева */
+html.web #bvManage { display: none !important; }
+html.web #bizViewBody > .bz-pill, html.web #bizViewBody > .bz-staffbar { margin-top: 24px; }
+html.web .ws-in .pv-card.mn-card { max-width: none; width: 100%; margin-left: 0; margin-right: 0; box-sizing: border-box; }
+/* главные кнопки в окне бизнеса — золотые, как и всё, что делается от имени бизнеса */
+html.web .ws.gold .ws-in .pf-main, html.web .ws.gold .ws-in .me-ok, html.web .ws.gold .ws-in #bizAdd, html.web .ws.gold .ws-in .st-seg button.on, html.web .ws.gold .ws-in .hr-chip.on, html.web .ws.gold .ws-in .dn-opt.on { background: linear-gradient(135deg, #F8DF9C, #D99A2B); border-color: transparent; color: #2A1A02; box-shadow: none; text-shadow: none; }
+html.web .ws-in .dn-tool { margin: 14px 0 0; cursor: pointer; } html.web .ws-in #dnHoursGo em { font-size: 14.5px; font-weight: 600; color: #F3D98B; } html.web .ws.gold .ws-in .dn-tool { border-color: rgba(233,196,106,0.4); background: rgba(233,196,106,0.08); }
+/* у страницы нет номера: точка ведёт от шестерёнки к нужной строке */
+.ws-i.news i { position: relative; } .ws-i.news i::after { content: ''; position: absolute; top: -1px; right: -1px; width: 11px; height: 11px; border-radius: 50%; background: #FBBF24; }
+/* страна и город рядом */
+html.web #biz.inl #bzWhere > .bz-lab:has(+ .bz-ac #bizCountry) { grid-column: 1; grid-row: 2; } html.web #biz.inl #bzWhere > .bz-ac:has(#bizCountry) { grid-column: 1; grid-row: 3; } html.web #biz.inl #bzWhere > .bz-lab:has(+ .bz-ac #bizCity) { grid-column: 2; grid-row: 2; } html.web #biz.inl #bzWhere > .bz-ac:has(#bizCity) { grid-column: 2; grid-row: 3; }

@@ -21,7 +21,7 @@
   function cur(c) { return window.APP_REGION.sign(c); }
   function fillB(want) { var s = $('vnBcur'); s.textContent = ''; window.APP_REGION.curs(want).forEach(function (x) { var o = document.createElement('option'); o.value = x; o.textContent = x; s.appendChild(o); }); s.value = want; }
   function label(set, code) { var r = SETS[set].list.filter(function (x) { return x[0] === code; })[0]; return r ? r[1] : ''; }
-  var d = blank(), on = false, forId = null, built = false;
+  var orig = '', d = blank(), on = false, forId = null, built = false;
 
   /* ---------- анкета ---------- */
   function renum() { var n = 0; Array.prototype.forEach.call(document.querySelectorAll('#biz .bz-step'), function (s) { if (s.hidden) { return; } n += 1; var i = s.querySelector('h3 > i'); if (i) { i.textContent = String(n); } }); }
@@ -59,8 +59,8 @@
     var box = $('bzVenue'); if (!box) { return; } on = !!(isFood && OK); box.hidden = !on; renum(); if (!on) { return; }
     build();
     if (forId !== (shopId || 'new')) {
-      forId = shopId || 'new'; d = blank(); try { d.bcur = window.localStorage.getItem('biz.cur') || window.APP_REGION.cur(); } catch (e) { d.bcur = window.APP_REGION.cur(); } paint();
-      if (shopId) { var id = shopId; SRV.shopVenue(id).then(function (r) { if (forId !== id || !r) { return; } var b = blank(), k; for (k in b) { if (r[k] !== undefined && r[k] !== null) { b[k] = r[k]; } } d = b; paint(); }).catch(function (e) { if (e && e.noFn) { OK = false; on = false; box.hidden = true; renum(); } }); }
+      forId = shopId || 'new'; d = blank(); try { d.bcur = window.localStorage.getItem('biz.cur') || window.APP_REGION.cur(); } catch (e) { d.bcur = window.APP_REGION.cur(); } orig = JSON.stringify(d); paint();
+      if (shopId) { var id = shopId; SRV.shopVenue(id).then(function (r) { if (forId !== id || !r) { return; } var b = blank(), k; for (k in b) { if (r[k] !== undefined && r[k] !== null) { b[k] = r[k]; } } d = b; orig = JSON.stringify(d); paint(); }).catch(function (e) { if (e && e.noFn) { OK = false; on = false; box.hidden = true; renum(); } }); }
     } else { paint(); }
   }
   function need() { return on && !d.nohall && !d.seats ? 'Укажите, сколько у вас посадочных мест, или отметьте, что зала нет.' : ''; }
@@ -196,5 +196,5 @@
     var parts = []; if (q.event) { parts.push(label('events', q.event).toLowerCase()); } if (q.guests) { parts.push('от ' + q.guests + ' гостей'); } q.need.forEach(function (k) { parts.push(anyLabel(k.split(':')[1]).toLowerCase()); }); q.cuisine.forEach(function (c2) { parts.push(label('cuisine', c2).toLowerCase() + ' кухня'); });
     q.say = 'Подбираю заведение: ' + parts.join(', ') + '.'; return q;
   }
-  window.APP_VENUE = { form: form, need: need, save: save, view: view, sets: SETS, label: label, find: openFind, voice: voice, back: function () { if (fp && !fp.hidden) { fp.hidden = true; return true; } return false; } };
+  window.APP_VENUE = { changed: function () { return on && JSON.stringify(d) !== orig; }, settle: function () { orig = JSON.stringify(d); }, drop: function () { forId = null; }, form: form, need: need, save: save, view: view, sets: SETS, label: label, find: openFind, voice: voice, back: function () { if (fp && !fp.hidden) { fp.hidden = true; return true; } return false; } };
 }());

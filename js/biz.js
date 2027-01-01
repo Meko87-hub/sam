@@ -125,6 +125,15 @@
     if (on && !n) { n = el('p', 'bz-stafflock', 'Вам доступны услуги и цены, фото и видео. Название, описание, часы работы, вид дела, место в каталоге и адрес меняет только хозяин страницы.'); n.id = 'bizStaffNote'; $('bzName').parentNode.insertBefore(n, $('bzName')); }
     if (n) { n.hidden = !on; }
   }
+  /* ---------- окно «Настройки» на ноутбуке: та же анкета, но по частям и без ухода со страницы ---------- */
+  var inl = null, inlBase = '', inlT = 0;
+  function inlSig() { var d = {}, k; for (k in draft) { d[k] = typeof draft[k] === 'string' ? draft[k].trim() : draft[k]; } return JSON.stringify([d, queue.length, gone.length, $('bizItem').value.trim()]); }
+  function dirty() { return !!(inl && draft && (inlSig() !== inlBase || (window.APP_VENUE && window.APP_VENUE.changed && window.APP_VENUE.changed()))); }
+  function inlCheck() { if (!inl) { return; } window.clearTimeout(inlT); inlT = window.setTimeout(function () { if (!inl) { return; } var on = dirty(); $('biz').classList.toggle('dirty', on); if (!busy) { $('bizNext').textContent = on ? 'Сохранить изменения' : 'Всё сохранено'; } }, 30); }
+  ['input', 'change', 'click'].forEach(function (ev) { $('biz').addEventListener(ev, inlCheck); });
+  /* открыть анкету внутри окна: done — сохранили, need — чего не хватает и в какой части */
+  function inline(p, o) { inl = o; start(p); inlBase = inlSig(); $('biz').classList.add('inl'); inlCheck(); }
+  function inlineOff() { if (window.APP_VENUE && window.APP_VENUE.changed && window.APP_VENUE.changed()) { window.APP_VENUE.drop(); } inl = null; window.clearTimeout(inlT); $('biz').classList.remove('inl', 'dirty'); $('biz').removeAttribute('data-part'); $('biz').hidden = true; }
   function start(page) {
     cur = page; step = 0; group = null; info(''); staffLock(!!page && staff.indexOf(page) >= 0); choosing = !page; media = []; queue.forEach(function (x) { URL.revokeObjectURL(x.url); }); queue = []; gone = []; unmark();
     if (page && page.id) { var pid = page.id; SRV.shopMediaList(pid).then(function (l) { if (cur && cur.id === pid) { media = l; drawMedia(); } }, function () { /* до файла 37 блок просто пуст */ }); }
@@ -139,8 +148,8 @@
     $('bizStreet').value = draft.street || ''; $('bizMark').value = draft.mark || ''; geoDraw('');
     $('bizCity').value = draft.city; $('bizArea').value = draft.area; $('bizName').value = draft.name; $('bizAbout').value = draft.about; $('bizHours').value = draft.hours; drawHours();
     $('bizTitle').textContent = page ? 'Изменить страницу' : 'Моё дело';
-    if (window.APP_ME) { window.APP_ME.hide(); }
-    $('bizView').hidden = true; $('biz').hidden = false; draw(); venueStep(); $('bizBody').scrollTop = 0;
+    if (!inl) { if (window.APP_ME) { window.APP_ME.hide(); } $('bizView').hidden = true; }
+    $('biz').hidden = false; draw(); venueStep(); $('bizBody').scrollTop = 0;
   }
   /* Одна анкета: все блоки на одной странице. Чего не хватает — подсвечивается при нажатии «Опубликовать». */
   var choosing = true, media = [], queue = [], gone = [];
@@ -158,9 +167,9 @@
   }
   function valid() { return !lacks().length; }
   function unmark() { Array.prototype.slice.call($('biz').querySelectorAll('.bz-step.need')).forEach(function (n) { n.classList.remove('need'); }); }
-  function progress() { if (!busy) { var all = 4 + ($('bzVenue') && !$('bzVenue').hidden ? 1 : 0); $('bizSub').textContent = 'Одна анкета · заполнено ' + (all - lacks().length) + ' из ' + all; $('bizNext').disabled = false; } }
+  function progress() { inlCheck(); if (!busy) { var all = 4 + ($('bzVenue') && !$('bzVenue').hidden ? 1 : 0); $('bizSub').textContent = 'Одна анкета · заполнено ' + (all - lacks().length) + ' из ' + all; $('bizNext').disabled = false; } }
   function draw() {
-    $('bizNext').textContent = cur ? 'Сохранить' : 'Опубликовать страницу'; $('bizNext').disabled = busy;
+    $('bizNext').textContent = inl ? 'Сохранить изменения' : cur ? 'Сохранить' : 'Опубликовать страницу'; $('bizNext').disabled = busy;
     drawKinds(); drawPlaces(); drawItems(); drawPic(); drawMedia(); progress();
     offerText();
     Array.prototype.slice.call($('bizMode').children).forEach(function (b) { var on = b.getAttribute('data-mode') === draft.mode; b.classList.toggle('on', on); b.setAttribute('aria-checked', on ? 'true' : 'false'); });
@@ -202,7 +211,7 @@
   function offerText() {
     if (!draft) { return; } var isF = food(draft), title = 'Что вы предлагаете?', ph = 'консультация', hint = 'Добавьте услуги или товары, хотя бы одну строку. Цену можно не указывать.', k = draft.kind || '', i;
     var kn = ''; GROUPS.forEach(function (g) { g.kinds.forEach(function (x) { if (x.id === k) { kn = g.name + ' ' + x.name; } }); }); kn = kn + ' ' + (draft.places || []).join(' ');
-    if (isF) { title = 'Фирменные блюда'; ph = 'плов с бараниной'; hint = 'Назовите 3–5 блюд, ради которых к вам приходят: гость увидит их первыми. Всё меню добавите после публикации кнопкой «Меню».'; }
+    if (isF) { title = 'Фирменные блюда'; ph = 'плов с бараниной'; hint = 'Назовите 3–5 блюд, ради которых к вам приходят: гость увидит их первыми.' + (inl ? '' : ' Всё меню добавите после публикации кнопкой «Меню».'); }
     else { for (i = 0; i < OFFER.length; i += 1) { if (OFFER[i][0].test(kn)) { title = OFFER[i][1]; ph = OFFER[i][2]; hint = 'Добавьте главное, хотя бы одну строку: по этим словам вас находят в поиске. Цену можно не указывать.'; break; } } }
     $('bizItemsTitle').textContent = title; $('bizItem').placeholder = 'Например: ' + ph; $('bizItemsHint').textContent = hint; $('bizItem').setAttribute('aria-label', isF ? 'Блюдо' : 'Услуга или товар');
   }
@@ -273,6 +282,7 @@
   }
   /* ---------- фото и видео для рекламы ---------- */
   function drawMedia() {
+    inlCheck();
     var box = $('bizMedia'); box.textContent = '';
     function tile(src, video, onX) {
       var t = el('div', 'bz-mt' + (video ? ' video' : '')); if (src) { var im = el('img'); im.alt = ''; im.src = src; t.appendChild(im); }
@@ -368,6 +378,7 @@
     drawItems(); $('bzItems').classList.remove('need'); progress(); $('bizItem').focus(); return true;
   }
   function drawPic() {
+    inlCheck();
     var n = $('bizPicIn'); n.textContent = '';
     if (draft.photo) { var im = el('img'); im.src = draft.photo; im.alt = ''; n.appendChild(im); } else { n.textContent = 'Фото'; }
   }
@@ -392,9 +403,9 @@
       else if (cur) { pages[pages.indexOf(cur)] = d; } else { pages.push(d); }
       var lost = SRV.hasAddress && !SRV.hasAddress() && (d.street || d.mark || typeof d.lat === 'number');
       var fresh = !cur; keep(); if (window.APP_COMM && window.APP_COMM.fresh) { window.APP_COMM.fresh(); }
-      return (window.APP_VENUE && !d.staff ? window.APP_VENUE.save(id).catch(function () { toast('Страница сохранена, но сведения о заведении не записались. Откройте «Изменить» и сохраните ещё раз.'); }) : Promise.resolve()).then(function () { return sendMedia(id); }).then(function () { busy = false; $('biz').hidden = true; openView(d, fresh); if (lost) { toast('Страница сохранена. Улица, ориентир и точка сохранятся после обновления базы.'); } });
+      return (window.APP_VENUE && !d.staff ? window.APP_VENUE.save(id).catch(function () { toast('Страница сохранена, но сведения о заведении не записались. Откройте «Изменить» и сохраните ещё раз.'); }) : Promise.resolve()).then(function () { return sendMedia(id); }).then(function () { busy = false; if (inl) { saved(d); return; } $('biz').hidden = true; openView(d, fresh); if (lost) { toast('Страница сохранена. Улица, ориентир и точка сохранятся после обновления базы.'); } });
     }).catch(function (e) {
-      busy = false; draw();
+      busy = false; draw(); if (inl && inl.fail) { inl.fail(); }
       var why = String((e && e.message) || '') + ' ' + String((e && e.code) || '');
       if (/shops_places_ok/.test(why)) { info('Сервер пока принимает три места в каталоге. Выполните в базе файл «69 — пять мест в каталоге» или уберите лишние места.', true); }
       else if (/shops_limit|P0001/.test(why)) { info('У вас уже три страницы для работы. Удалите одну, чтобы создать новую.', true); }
@@ -403,13 +414,18 @@
       else { info('Нет связи с сервером. Ничего не потеряно: нажмите «' + $('bizNext').textContent + '» ещё раз.', true); }
     });
   }
+  /* сохранили из окна: остаёмся в той же части, страница под окном обновится, когда его закроют */
+  function saved(d) {
+    var o = inl, y = $('bizBody').scrollTop; if (viewing && viewing.id === d.id) { viewing = d; } start(d); $('bizBody').scrollTop = y; inlBase = inlSig(); if (window.APP_VENUE && window.APP_VENUE.settle) { window.APP_VENUE.settle(); } inlCheck(); toast('Сохранено.'); if (o.done) { o.done(d); }
+  }
   $('bizNext').addEventListener('click', function () {
+    if (inl && !dirty()) { return; }
     if ($('bizItem').value.trim().length > 1) { addItem(); }
     var l = lacks(); unmark();
     if (l.length) {
       l.forEach(function (x) { $(x[0]).classList.add('need'); });
       info(l.length === 1 ? l[0][1] : 'Осталось заполнить блоков: ' + l.length + '. Они подсвечены.', true);
-      toast(l[0][1]); $(l[0][0]).scrollIntoView({ block: 'start', behavior: 'smooth' }); var f = $(l[0][2]); if (f && !f.hidden) { window.setTimeout(function () { f.focus({ preventScroll: true }); }, 350); }
+      toast(l[0][1]); if (inl && inl.need) { inl.need(l[0][0]); } $(l[0][0]).scrollIntoView({ block: 'start', behavior: 'smooth' }); var f = $(l[0][2]); if (f && !f.hidden) { window.setTimeout(function () { f.focus({ preventScroll: true }); }, 350); }
       return;
     }
     publish();
@@ -496,7 +512,7 @@
   /* часы работы выбираются кнопками (js/hours.js); в базе остаются строкой */
   function drawHours() {
     var box = $('bizHoursBox'), H = window.APP_HOURS; box.textContent = ''; if (!H || !draft) { return; }
-    var set = function (v) { draft.hours = v; $('bizHours').value = v; };
+    var set = function (v) { draft.hours = v; $('bizHours').value = v; inlCheck(); };
     if (!draft.hours) {
       var b = el('button', 'bz-hrset'); b.type = 'button'; b.id = 'bizHoursSet'; b.appendChild(el('i', '', '🕘')); b.appendChild(el('span', '', 'Указать часы работы'));
       b.addEventListener('click', function () { set('Каждый день · 09:00–18:00'); drawHours(); }); box.appendChild(b); return;
@@ -708,7 +724,7 @@
     var todo = $('bvTodo'); todo.textContent = ''; todo.hidden = true;
     if (top) {
       var need = []; if (catOn() && !cleanPlaces(p.places).length) { need.push('Не выбрано место в каталоге — страницу трудно найти.'); } if (SRV.hasCountry && SRV.hasCountry() && !p.country) { need.push('Не указана страна.'); }
-      need.forEach(function (x) { var r = el('button', 'bz-todo-row'); r.type = 'button'; r.appendChild(el('span', '', x)); r.appendChild(el('b', '', 'Исправить')); r.addEventListener('click', function () { start(p); }); todo.appendChild(r); }); todo.hidden = !need.length;
+      need.forEach(function (x) { var r = el('button', 'bz-todo-row'); r.type = 'button'; r.appendChild(el('span', '', x)); r.appendChild(el('b', '', 'Исправить')); r.addEventListener('click', function () { if (window.APP_WEBSET && window.APP_WEBSET.biz(p.id)) { return; } start(p); }); todo.appendChild(r); }); todo.hidden = !need.length;
     }
     /* гость: позвонить и написать; хозяин: кто может звонить по странице */
     var CL = window.APP_CALL, real = !!p.id && !fresh && !p.demo;
@@ -738,7 +754,7 @@
     if (fresh) { toast('Страница создана. Заполните её до конца, чтобы вас выбирали чаще.'); }
   }
   $('bizViewClose').addEventListener('click', function () { $('bizView').hidden = true; $('bvSet').hidden = true; if (socS) { socS.hidden = true; } $('bvZoom').hidden = true; globeBack(); if (window.APP_MENU) { window.APP_MENU.hide(); } if (window.APP_DINE) { window.APP_DINE.hide(); } if (window.APP_ROOMS && window.APP_ROOMS.claim && window.APP_ROOMS.claim()) { return; } if (window.APP_COMM && window.APP_COMM.claim()) { return; } if (window.APP_FEED && window.APP_FEED.claim()) { return; } if (window.APP_ME) { window.APP_ME.open(); } });
-  ['bvEdit', 'bvEditP', 'bvPower'].forEach(function (id) { $(id).addEventListener('click', function () { if (viewing) { if (!boss(viewing)) { } start(viewing); } }); });
+  ['bvEdit', 'bvEditP', 'bvPower'].forEach(function (id) { $(id).addEventListener('click', function () { if (viewing) { if (window.APP_WEBSET && window.APP_WEBSET.biz(viewing.id)) { return; } start(viewing); } }); });
   /* сотруднику — честная строка: чья это страница и что он на ней делает */
   function staffBar(p, on) {
     var b = document.getElementById('bvStaffBar'); if (!on) { if (b) { b.hidden = true; } return; }
@@ -760,10 +776,11 @@
     }); }
     if (!top && SRV.shopStaffDel && SRV.myId) { row('bvSetLeave', '🚪', 'Перестать быть сотрудником', 'Страница пропадёт из ваших, доступ закроется', function () {
       var b = document.getElementById('bvSetLeave'); $('bvSet').hidden = false; if (b.getAttribute('data-sure') !== '1') { b.setAttribute('data-sure', '1'); b.querySelector('b').textContent = 'Точно уйти? Нажмите ещё раз'; return; }
-      SRV.myId().then(function (me) { return SRV.shopStaffDel(p.id, me); }).then(function () { staff = staff.filter(function (x) { return x !== p; }); $('bvSet').hidden = true; $('bizView').hidden = true; if (window.APP_ME) { window.APP_ME.open(); } toast('Вы больше не сотрудник страницы «' + p.name + '».'); }, function () { toast('Не получилось. Проверьте связь.'); });
+      quit(p).then(null, function () { toast('Не получилось. Проверьте связь.'); });
     }); }
     box.hidden = !box.children.length;
   }
+  function quit(p) { return SRV.myId().then(function (me) { return SRV.shopStaffDel(p.id, me); }).then(function () { staff = staff.filter(function (x) { return x.id !== p.id; }); $('bvSet').hidden = true; $('bizView').hidden = true; if (window.APP_ME) { window.APP_ME.open(); } toast('Вы больше не сотрудник страницы «' + p.name + '».'); }); }
   $('bvSetBtn').addEventListener('click', function () { $('bvSet').hidden = false; });
   $('bvSetX').addEventListener('click', function () { $('bvSet').hidden = true; });
   $('bvSet').addEventListener('click', function (e) { if (e.target === this || (e.target.closest && e.target.closest('#bvGetNum, #bvMyNums'))) { this.hidden = true; } });
@@ -800,12 +817,13 @@
   $('bvGetNum').addEventListener('click', function () { var p = viewing; if (p && window.APP_NUMSHOP && window.APP_NUMSHOP.forShop) { window.APP_NUMSHOP.forShop({ id: p.id, name: p.name }, function () { if (viewing === p && window.APP_BIZ && window.APP_BIZ.view) { window.APP_BIZ.view(p); } }); } });
   $('bvMyNums').addEventListener('click', function () { if (window.APP_NUM && window.APP_NUM.mine) { window.APP_NUM.mine(); } });
   $('bvCalls').addEventListener('click', function () { if (window.APP_CALL) { window.APP_CALL.rules(); } });
+  function removePage(p) { return SRV.removeShop(p.id).then(function () { pages = pages.filter(function (x) { return x.id !== p.id; }); keep(); $('bizView').hidden = true; if (window.APP_ME) { window.APP_ME.open(); } toast('Страница удалена.'); }); }
   /* удаление в два касания: первое спрашивает, второе удаляет */
   $('bvDel').addEventListener('click', function () {
     var b = this, p = viewing; if (!p) { return; }
     if (!b.getAttribute('data-sure')) { b.setAttribute('data-sure', '1'); b.textContent = 'Удалить навсегда?'; window.setTimeout(function () { b.removeAttribute('data-sure'); b.textContent = 'Удалить'; }, 4000); return; }
     b.disabled = true;
-    SRV.removeShop(p.id).then(function () { b.disabled = false; pages = pages.filter(function (x) { return x !== p; }); keep(); $('bizView').hidden = true; if (window.APP_ME) { window.APP_ME.open(); } toast('Страница удалена.'); })
+    removePage(p).then(function () { b.disabled = false; })
       .catch(function () { b.disabled = false; toast('Не получилось удалить: нет связи.'); });
   });
 
@@ -820,5 +838,10 @@
   };
   /* свои дела нужны и ленте (акции, погашение купонов), поэтому подгружаем их вскоре после запуска */
   window.setTimeout(function () { if (!loaded) { refresh(); } }, 1200);
-  window.APP_BIZ = { price: price, viewing: function () { return $('bizView').hidden ? null : viewing; }, mine: function (p) { return can(p); }, progress: function () { if (draft) { progress(); } }, tab: function (name) { if (name) { vtab = name; } else if (vtab === 'menu' && !(window.APP_MENU && window.APP_MENU.count())) { vtab = 'items'; } showTab(); }, catBack: function () { if (!$('bvSet').hidden) { $('bvSet').hidden = true; return true; } if (!cat || cat.hidden) { return false; } catBack(); return true; }, hide: function () { $('bizView').hidden = true; $('bvSet').hidden = true; globeBack(); if (window.APP_MENU) { window.APP_MENU.hide(); } if (window.APP_DINE) { window.APP_DINE.hide(); } }, view: function (p) { openView(p); }, start: function () { if (window.APP_ME) { window.APP_ME.hide(); } start(null); }, strip: strip, refresh: refresh, logoChanged: function (p) { if (viewing === p) { drawAlbum(p); } }, pages: function () { return pages.slice(); }, work: function (any) { return pages.concat(staff.filter(function (p) { return has(p, any ? 'coupons' : 'posts'); })); }, has: has, team: function () { return staff.slice(); }, openWork: openWork, reload: function () { return refresh(); }, staffOf: function (p) { return p && staff.indexOf(p) >= 0 ? p.staff : 0; }, kinds: function () { return GROUPS; }, kindName: function (id) { return NAME[id] || ''; } };
+  window.APP_BIZ = { inline: inline, inlineOff: inlineOff, dirty: dirty, save: function () { $('bizNext').click(); }, food: food, power: power, top: boss, remove: removePage, quit: quit,
+    mute: function (p) { return SRV.shopStaffMute(p.id, !p.mute).then(function (v) { p.mute = !!v; return p.mute; }); },
+    /* страница дела не открыта, а настройки нужны: меню и приём заказов узнают, с какой страницей работают */
+    prep: function (p) { if (window.APP_MENU) { window.APP_MENU.mount(p, true, food(p), !!p.id && !p.demo); } },
+    unprep: function () { if (window.APP_MENU) { window.APP_MENU.hide(); } if (window.APP_DINE) { window.APP_DINE.hide(); } },
+    price: price, viewing: function () { return $('bizView').hidden ? null : viewing; }, mine: function (p) { return can(p); }, progress: function () { if (draft) { progress(); } }, tab: function (name) { if (name) { vtab = name; } else if (vtab === 'menu' && !(window.APP_MENU && window.APP_MENU.count())) { vtab = 'items'; } showTab(); }, catBack: function () { if (!$('bvSet').hidden) { $('bvSet').hidden = true; return true; } if (!cat || cat.hidden) { return false; } catBack(); return true; }, hide: function () { $('bizView').hidden = true; $('bvSet').hidden = true; globeBack(); if (window.APP_MENU) { window.APP_MENU.hide(); } if (window.APP_DINE) { window.APP_DINE.hide(); } }, view: function (p) { openView(p); }, start: function () { if (window.APP_ME) { window.APP_ME.hide(); } start(null); }, strip: strip, refresh: refresh, logoChanged: function (p) { if (viewing === p) { drawAlbum(p); } }, pages: function () { return pages.slice(); }, work: function (any) { return pages.concat(staff.filter(function (p) { return has(p, any ? 'coupons' : 'posts'); })); }, has: has, team: function () { return staff.slice(); }, openWork: openWork, reload: function () { return refresh(); }, staffOf: function (p) { return p && staff.indexOf(p) >= 0 ? p.staff : 0; }, kinds: function () { return GROUPS; }, kindName: function (id) { return NAME[id] || ''; } };
 }());
