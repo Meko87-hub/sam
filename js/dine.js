@@ -30,7 +30,7 @@
   function hours(s) { var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h ? h + ' ч ' + m + ' мин' : (m ? m + ' мин' : 'меньше минуты'); }
   var WD = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'], MON = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
   function dayFull(d) { d = new Date(d); var a = new Date(), b = new Date(Date.now() + 864e5); return d.toDateString() === a.toDateString() ? 'сегодня' : (d.toDateString() === b.toDateString() ? 'завтра' : WD[d.getDay()] + ', ' + d.getDate() + ' ' + MON[d.getMonth()]); }
-  function kindText(o) { return isV(o) ? 'Запись · ' + ((o.ev && o.ev.title) || 'услуга') : isE(o) ? evName(o) + ' · ' + many(o.guests, 'гость', 'гостя', 'гостей') : isT(o) ? 'Столик · ' + many(o.guests, 'гость', 'гостя', 'гостей') : (o.kind === 'hall' ? 'В зале · ' + many(o.guests, 'гость', 'гостя', 'гостей') : 'Заберу сам'); }
+  function kindText(o) { return isV(o) ? 'Запись · ' + ((o.ev && o.ev.title) || 'услуга') : isE(o) ? evName(o) + ' · ' + many(o.guests, 'гость', 'гостя', 'гостей') : isT(o) ? 'Столик · ' + many(o.guests, 'гость', 'гостя', 'гостей') : (o.kind === 'hall' ? 'В зале · ' + many(o.guests, 'гость', 'гостя', 'гостей') : (o.kind === 'delivery' ? 'Доставка' : 'Заберу сам')); }
   var STAT_V = { 'new': 'Ждём подтверждения', accepted: 'Запись подтверждена', done: 'Услуга оказана', declined: 'Запись отклонена', cancelled: 'Отменена вами', expired: 'Страница не ответила', noshow: 'Клиент не пришёл' };
   function what(o) { return (isV(o) ? 'Запись № ' : isE(o) ? 'Заявка № ' : (isT(o) ? 'Бронь № ' : 'Заказ № ')) + o.num; }
   var STAT_E = { 'new': 'Ждём ответа заведения', accepted: 'Заведение готово принять', done: 'Мероприятие состоялось', declined: 'Заявка отклонена', cancelled: 'Отменена вами', expired: 'Заведение не ответило', noshow: 'Не состоялось' };
@@ -264,7 +264,10 @@
     if (form.when === 'asap') { return null; } if (form.when === '30') { return new Date(now() + 30 * 60000); } if (form.when === '60') { return new Date(now() + 60 * 60000); }
     var m = /^(\d\d):(\d\d)$/.exec(form.time); if (!m) { return undefined; } var d = new Date(); d.setHours(+m[1], +m[2], 0, 0); if (d.getTime() < Date.now() + 5 * 60000) { d = new Date(d.getTime() + 864e5); } return d;
   }
-  function openCart() { if (!can() || !count()) { return; } if (!cartS) { cartS = sheet('dnCart'); } if (tableNo() && !form.tblSeen) { form.tblSeen = true; form.kind = 'hall'; form.when = 'asap'; } drawCart(); cartS.hidden = false; cartS.firstChild.scrollTop = 0; }
+  var dlvOn = false, DL = window.APP_DELIVERY;
+  function openCart() { if (!can() || !count()) { return; } if (!cartS) { cartS = sheet('dnCart'); }
+    /* доставка есть, только если продавец включил хотя бы одну зону */
+    if (DL && DL.on()) { var pg0 = page; DL.of(pg0.id).then(function (d) { var v = DL.has(d); if (page === pg0 && v !== dlvOn) { dlvOn = v; if (!v && form.kind === 'delivery') { form.kind = 'pickup'; } if (cartS && !cartS.hidden) { drawCart(); } } }); } else { dlvOn = false; } if (!dlvOn && form.kind === 'delivery') { form.kind = 'pickup'; } if (tableNo() && !form.tblSeen) { form.tblSeen = true; form.kind = 'hall'; form.when = 'asap'; } drawCart(); cartS.hidden = false; cartS.firstChild.scrollTop = 0; }
   function drawCart() {
     var c = cartS.firstChild, y = c.scrollTop, ls = lines(); c.textContent = ''; if (!ls.length) { cartS.hidden = true; return; }
     head(c, 'Ваш заказ', page.name, function () { cartS.hidden = true; });
@@ -272,28 +275,34 @@
     var tt = el('div', 'dn-total'); tt.appendChild(el('span', '', 'Итого')); tt.appendChild(el('strong', '', total(ls) || '—')); c.appendChild(tt);
     if (tableNo()) { var tb = el('div', 'dn-tbl'); tb.id = 'dnTbl'; tb.appendChild(el('b', '', 'Стол ' + tableNo())); tb.appendChild(el('span', '', 'Заказ принесут к вашему столу')); var tx = el('button', '', 'Я не за столом'); tx.type = 'button'; tx.addEventListener('click', function () { tbl = null; try { window.sessionStorage.removeItem('dine.tbl'); } catch (e) { /* закрыто */ } drawCart(); }); tb.appendChild(tx); c.appendChild(tb); }
     c.appendChild(el('p', 'mf-l', 'Как получите'));
-    c.appendChild(seg([['pickup', 'Заберу сам'], ['hall', 'В зале']], form.kind, function (v) { form.kind = v; drawCart(); }, 'two'));
+    c.appendChild(seg(dlvOn && !tableNo() ? [['pickup', 'Заберу сам'], ['hall', 'В зале'], ['delivery', 'Доставка']] : [['pickup', 'Заберу сам'], ['hall', 'В зале']], form.kind, function (v) { form.kind = v; drawCart(); }, dlvOn && !tableNo() ? 'three' : 'two'));
+    if (form.kind === 'delivery') {
+      c.appendChild(el('p', 'mf-l', 'Куда привезти')); var db = el('div'); db.id = 'dnDlv'; c.appendChild(db);
+      DL.form(db, page, function (q) { var go2 = $('dnSend'), dr = $('dnDlvSum'); if (dr) { dr.hidden = !(q && q.zone); if (q && q.zone) { dr.lastChild.textContent = DL.money(q.price, q.cur); } } if (go2) { go2.disabled = !(q && q.zone); go2.textContent = 'Отправить заказ' + (total(ls) ? ' · ' + total(ls) : '') + (q && q.zone && Number(q.price) > 0 ? ' + доставка ' + DL.money(q.price, q.cur) : ''); } });
+    }
     if (form.kind === 'hall') {
       var g = el('div', 'dn-guests'); g.appendChild(el('span', '', 'Сколько гостей')); var st = el('span', 'dn-step on');
       var mi = el('button', 'dn-b', '−'); mi.type = 'button'; mi.setAttribute('aria-label', 'Меньше гостей'); mi.addEventListener('click', function () { form.guests = Math.max(1, form.guests - 1); drawCart(); });
       var pl = el('button', 'dn-b plus', '+'); pl.type = 'button'; pl.setAttribute('aria-label', 'Больше гостей'); pl.addEventListener('click', function () { form.guests = Math.min(30, form.guests + 1); drawCart(); });
       st.appendChild(mi); var gb = el('b', '', String(form.guests)); gb.id = 'dnGuests'; st.appendChild(gb); st.appendChild(pl); g.appendChild(st); c.appendChild(g);
     }
-    c.appendChild(el('p', 'mf-l', form.kind === 'hall' ? 'Когда придёте' : 'Когда заберёте'));
+    c.appendChild(el('p', 'mf-l', form.kind === 'hall' ? 'Когда придёте' : (form.kind === 'delivery' ? 'Когда привезти' : 'Когда заберёте')));
     c.appendChild(seg([['asap', 'Как можно скорее'], ['30', 'Через 30 мин'], ['60', 'Через час'], ['time', 'Ко времени']], form.when, function (v) { form.when = v; drawCart(); if (v === 'time' && $('dnTime')) { $('dnTime').focus(); } }));
     if (form.when === 'time') { var ti = el('input'); ti.type = 'time'; ti.id = 'dnTime'; ti.value = form.time; ti.setAttribute('aria-label', 'Время'); var hint = el('p', 'dn-hint'); hint.id = 'dnTimeHint'; var ht = function () { var d = wantAt(); hint.textContent = d ? 'Заказ ' + whenText({ want_at: d }) : 'Укажите время'; }; ti.addEventListener('input', function () { form.time = ti.value; ht(); if ($('dnErr')) { $('dnErr').hidden = true; } }); c.appendChild(ti); c.appendChild(hint); ht(); }
     var lab = el('label', 'mf-l', 'Пожелания'); lab.setAttribute('for', 'dnNote'); c.appendChild(lab);
     var ta = el('textarea'); ta.id = 'dnNote'; ta.maxLength = 200; ta.rows = 2; ta.placeholder = 'Без лука, детский стул, столик у окна…'; ta.value = form.note || ''; ta.addEventListener('input', function () { form.note = ta.value; }); c.appendChild(ta);
     var nt = el('p', 'mf-note'); nt.id = 'dnErr'; nt.hidden = true; c.appendChild(nt);
-    c.appendChild(el('p', 'dn-fine', 'Заведение ответит в течение 10 минут — вы увидите это здесь. Оплата — в заведении.'));
-    var go = el('button', 'pf-main', 'Отправить заказ' + (total(ls) ? ' · ' + total(ls) : '')); go.type = 'button'; go.id = 'dnSend'; go.addEventListener('click', send); c.appendChild(go);
+    if (form.kind === 'delivery') { var ds = el('div', 'dn-total dn-dlvsum'); ds.id = 'dnDlvSum'; ds.hidden = true; ds.appendChild(el('span', '', 'Доставка')); ds.appendChild(el('strong', '', '')); c.appendChild(ds); }
+    c.appendChild(el('p', 'dn-fine', form.kind === 'delivery' ? 'Продавец ответит в течение 10 минут — вы увидите это здесь. Заказ и доставку оплачиваете при получении.' : 'Заведение ответит в течение 10 минут — вы увидите это здесь. Оплата — в заведении.'));
+    var go = el('button', 'pf-main', 'Отправить заказ' + (total(ls) ? ' · ' + total(ls) : '')); go.type = 'button'; go.id = 'dnSend'; go.addEventListener('click', send); if (form.kind === 'delivery') { go.disabled = true; } c.appendChild(go);
     c.scrollTop = y;
   }
   function send() {
     if (busy) { return; } var w = wantAt(), nt = $('dnErr'), go = $('dnSend');
     if (w === undefined) { nt.textContent = 'Укажите время, к которому нужен заказ.'; nt.hidden = false; return; }
+    var dq = form.kind === 'delivery' ? DL.quote() : null; if (form.kind === 'delivery' && !(dq && dq.zone)) { nt.textContent = (dq && dq.why) || 'Укажите, куда привезти заказ.'; nt.hidden = false; return; }
     busy = true; go.disabled = true; go.textContent = 'Отправляю…'; nt.hidden = true; var p = page;
-    SRV.dineSend(p.id, { kind: form.kind, want: w ? w.toISOString() : null, guests: form.kind === 'hall' ? form.guests : 0, note: (tableNo() && form.kind === 'hall' ? 'Стол ' + tableNo() + '. ' : '') + (form.note || '').slice(0, 185), lines: lines().map(function (l) { return { id: l.id, qty: l.qty }; }) }).then(function (o) {
+    (form.kind === 'delivery' ? SRV.dineDeliver(p.id, { want: w ? w.toISOString() : null, note: (form.note || '').slice(0, 185), lines: lines().map(function (l) { return { id: l.id, qty: l.qty }; }), addr: DL.addr() }) : SRV.dineSend(p.id, { kind: form.kind, want: w ? w.toISOString() : null, guests: form.kind === 'hall' ? form.guests : 0, note: (tableNo() && form.kind === 'hall' ? 'Стол ' + tableNo() + '. ' : '') + (form.note || '').slice(0, 185), lines: lines().map(function (l) { return { id: l.id, qty: l.qty }; }) })).then(function (o) {
       busy = false; clock(o); cart = {}; saveCart(); form.note = ''; if (info) { info.active = o; } cartS.hidden = true; if (seen) { seen[o.id] = o.status; }
       if (SRV.dineNotify) { SRV.dineNotify(o.id); } drawBar(); if (window.APP_MENU && window.APP_MENU.redraw) { window.APP_MENU.redraw(); } openStatus(o);
     }, function (e) { busy = false; go.disabled = false; go.textContent = 'Отправить заказ'; nt.textContent = err(e); nt.hidden = false; if (/закончилось|изменилось/.test(nt.textContent) && window.APP_MENU && window.APP_MENU.reload) { window.APP_MENU.reload(); } });
@@ -306,7 +315,7 @@
     var o = shown, c = statS.firstChild; if (!o) { return; } c.textContent = ''; c.className = 'mn-card dn-stat st-' + o.status + (isT(o) ? ' tbl' : '');
     var T = isT(o); head(c, what(o), o.shop_name || (page && page.name) || '', function () { statS.hidden = true; });
     var hero = el('div', 'dn-hero'); hero.appendChild(el('i', 'dn-ring')); var ht = el('div', ''); var title = el('b', '', stat(o)); title.id = 'dnStTitle'; ht.appendChild(title);
-    var sub = { 'new': '', accepted: o.kind === 'hall' ? 'Вас ждут ' + whenText(o) + '.' : 'Сообщим, когда заказ будет готов.', ready: o.kind === 'hall' ? 'Всё готово к вашему приходу.' : 'Можно забирать.', done: 'Приятного аппетита!', declined: o.why ? 'Причина: ' + o.why : 'Заведение не может принять этот заказ.', cancelled: 'Заказ отменён, заведение об этом знает.', expired: 'За 10 минут ответа не было, заказ отменён сам. Вы никому ничего не должны.', noshow: 'Заведение отметило, что заказ не забрали.' }[o.status];
+    var sub = { 'new': '', accepted: o.kind === 'hall' ? 'Вас ждут ' + whenText(o) + '.' : (o.kind === 'delivery' ? 'Заказ готовят. Сообщим, когда курьер выедет.' : 'Сообщим, когда заказ будет готов.'), ready: o.kind === 'hall' ? 'Всё готово к вашему приходу.' : (o.kind === 'delivery' ? 'Курьер в пути. Будьте на связи.' : 'Можно забирать.'), done: 'Приятного аппетита!', declined: o.why ? 'Причина: ' + o.why : 'Заведение не может принять этот заказ.', cancelled: 'Заказ отменён, заведение об этом знает.', expired: 'За 10 минут ответа не было, заказ отменён сам. Вы никому ничего не должны.', noshow: 'Заведение отметило, что заказ не забрали.' }[o.status];
     var E = isE(o), V = isV(o); if (V) { sub = { 'new': '', accepted: (o.why ? 'Ответ: ' + o.why + (/[.!?…]$/.test(o.why) ? ' ' : '. ') : '') + 'Вас ждут ' + whenText(o) + '.', done: 'Спасибо, что выбрали нас!', declined: o.why ? 'Причина: ' + o.why : 'Записать на это время не получится.', cancelled: 'Запись отменена, мастер об этом знает.', expired: 'За час ответа не было, запись отменена сама. Выберите другое время или позвоните.', noshow: 'Отмечено, что клиент не пришёл.' }[o.status]; }
     else if (E) { sub = { 'new': '', accepted: o.why ? 'Ответ заведения: ' + o.why : 'Обсудите цену и детали: напишите или позвоните заведению.', done: 'Надеемся, всё прошло отлично!', declined: o.why ? 'Причина: ' + o.why : 'Заведение не может принять эту заявку.', cancelled: 'Заявка отменена, заведение об этом знает.', expired: 'За сутки ответа не было, заявка отменена сама. Отправьте заявку другому заведению.', noshow: 'Заведение отметило, что мероприятие не состоялось.' }[o.status]; }
     else if (T) { sub = { 'new': '', accepted: 'Вас ждут ' + whenText(o) + '. Гостей: ' + o.guests + '.', done: 'Спасибо, что пришли!', declined: o.why ? 'Причина: ' + o.why : 'Заведение не может принять бронь на это время.', cancelled: 'Бронь отменена, заведение об этом знает.', expired: 'За 10 минут ответа не было, бронь отменена сама. Попробуйте другое время или позвоните.', noshow: 'Заведение отметило, что гости не пришли.' }[o.status]; }
@@ -316,6 +325,7 @@
     if (T) { var big = el('div', 'dn-ticket'); var d0 = new Date(o.want_at); var l1 = el('div', ''); l1.appendChild(el('span', '', WD[d0.getDay()])); l1.appendChild(el('b', '', String(d0.getDate()))); l1.appendChild(el('i', '', MON[d0.getMonth()])); big.appendChild(l1); var l2 = el('div', ''); l2.appendChild(el('span', '', 'время')); l2.appendChild(el('b', '', hm(o.want_at))); big.appendChild(l2); var l3 = el('div', ''); if (isV(o)) { var pv = o.ev && Number(o.ev.price); l3.appendChild(el('span', '', 'цена')); l3.appendChild(el('b', pv ? 'sm' : '', pv ? 'от ' + num(pv) : '—')); if (pv) { l3.appendChild(el('i', '', cur(o.ev.cur))); } } else { l3.appendChild(el('span', '', 'гостей')); l3.appendChild(el('b', '', String(o.guests))); } big.appendChild(l3); c.appendChild(big); meta.hidden = true; if (V) { var vz = el('p', 'dn-zone-line'); vz.appendChild(el('i', 'dn-tno', (o.ev && o.ev.title) || 'Услуга')); vz.appendChild(el('i', 'dn-zone', o.ev && o.ev.outside ? 'Выезд: ' + (o.ev.addr || '') : 'У мастера')); c.appendChild(vz); } if (E) { var ez = el('p', 'dn-zone-line'); ez.appendChild(el('i', 'dn-tno', evName(o))); var where = el('i', 'dn-zone', o.ev && o.ev.outside ? 'Выезд: ' + (o.ev.addr || '') : 'В заведении'); ez.appendChild(document.createTextNode(' ')); ez.appendChild(where); c.appendChild(ez); if (o.ev && o.ev.budget) { c.appendChild(el('p', 'dn-meta ev', 'Бюджет: до ' + num(o.ev.budget) + ' ' + cur(o.ev.cur) + ' на гостя')); } } if (o.zone) { var zz = el('p', 'dn-zone-line'); zz.appendChild(el('i', 'dn-zone', o.zone)); c.appendChild(zz); } }
     var box = el('div', 'dn-lines flat'); box.hidden = T; o.lines.forEach(function (l) { var r = el('div', 'dn-line'); r.appendChild(el('span', 'dn-q', l.qty + ' ×')); var t = el('span', 'dn-lt'); t.appendChild(el('b', '', l.title)); r.appendChild(t); if (l.price) { r.appendChild(el('strong', '', num(l.price * l.qty) + ' ' + cur(l.cur))); } box.appendChild(r); }); c.appendChild(box);
     var tt = el('div', 'dn-total'); tt.hidden = T; tt.appendChild(el('span', '', 'Итого')); tt.appendChild(el('strong', '', total(o.lines) || '—')); c.appendChild(tt);
+    if (DL && o.deliv) { c.appendChild(DL.where(o, false)); }
     if (o.note) { c.appendChild(el('p', 'dn-note', '«' + o.note + '»')); }
     if (o.status === 'done' && SRV.dineRate) { c.appendChild(rateBox(o)); }
     var nt = el('p', 'mf-note'); nt.id = 'dnStErr'; nt.hidden = true; c.appendChild(nt);
@@ -469,6 +479,7 @@
     var tt = el('div', 'dn-total'); tt.hidden = T; tt.appendChild(el('span', '', 'Итого')); tt.appendChild(el('strong', '', total(o.lines) || '—')); c.appendChild(tt);
     if (o.zone) { var zl = el('p', 'dn-zone-line'); zl.appendChild(el('i', 'dn-zone', o.zone)); c.appendChild(zl); }
     if ((E || V) && pl) { c.appendChild(pl); } if ((E || V) && o.why && o.status !== 'declined') { c.appendChild(el('p', 'dn-note', 'Ваш ответ: ' + o.why)); }
+    if (DL && o.deliv) { c.appendChild(DL.where(o, true)); }
     var sn = splitNote(o.note); if (sn.t) { h.insertBefore(el('i', 'dn-tno', 'Стол ' + sn.t), h.children[1]); } if (sn.text) { c.appendChild(el('p', 'dn-note', '«' + sn.text + '»')); }
     if (o.stars) { var rb = el('div', 'od-rate dn-rate'); rb.appendChild(el('b', '', 'Оценка гостя')); rb.appendChild(starsRow(o.stars)); if (o.rate_note) { rb.appendChild(el('span', 'od-rate-note', o.rate_note)); } c.appendChild(rb); }
     if (o.status === 'declined' && o.why) { c.appendChild(el('p', 'dn-note', 'Причина отказа: ' + o.why)); }

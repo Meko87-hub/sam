@@ -1,0 +1,133 @@
+-- ДайФу, файл 94: доставка — заказ с адресом.
+-- Покупатель выбирает «Доставка», указывает адрес (город, улица, дом, ориентир), при желании точку на карте и телефон.
+-- Зону и цену доставки определяет база по настройкам продавца (файл 93), а не экран: обойти нельзя.
+-- Телефон хранится только внутри этого заказа и стирается через 7 дней после его завершения.
+-- Файл можно выполнять повторно. Сначала должен быть выполнен файл 93.
+
+alter table public.dine_orders add column if not exists deliv jsonb;
+alter table public.dine_orders add column if not exists deliv_price numeric;
+alter table public.dine_orders add column if not exists deliv_zone text;
+alter table public.dine_orders drop constraint if exists dine_orders_kind_check;
+alter table public.dine_orders add constraint dine_orders_kind_check check (kind in ('pickup', 'hall', 'table', 'event', 'appt', 'delivery'));
+
+-- Справочник «город → регион» для зоны «По региону». Пополняется по мере надобности.
+create table if not exists public.geo_regions (country text not null, city text not null, region text not null, primary key (country, city));
+alter table public.geo_regions enable row level security;
+revoke all on public.geo_regions from anon, authenticated;
+insert into public.geo_regions (country, city, region) values
+  ('Туркменистан','Ашхабад','Ашхабад'),('Туркменистан','Аркадаг','Ахалский велаят'),('Туркменистан','Анау','Ахалский велаят'),('Туркменистан','Теджен','Ахалский велаят'),('Туркменистан','Бахарден','Ахалский велаят'),('Туркменистан','Гёкдепе','Ахалский велаят'),('Туркменистан','Кака','Ахалский велаят'),
+  ('Туркменистан','Балканабат','Балканский велаят'),('Туркменистан','Туркменбаши','Балканский велаят'),('Туркменистан','Сердар','Балканский велаят'),('Туркменистан','Берекет','Балканский велаят'),('Туркменистан','Хазар','Балканский велаят'),('Туркменистан','Гумдаг','Балканский велаят'),
+  ('Туркменистан','Дашогуз','Дашогузский велаят'),('Туркменистан','Кёнеургенч','Дашогузский велаят'),('Туркменистан','Болдумсаз','Дашогузский велаят'),
+  ('Туркменистан','Туркменабат','Лебапский велаят'),('Туркменистан','Керки','Лебапский велаят'),('Туркменистан','Сейди','Лебапский велаят'),('Туркменистан','Магданлы','Лебапский велаят'),('Туркменистан','Фарап','Лебапский велаят'),
+  ('Туркменистан','Мары','Марыйский велаят'),('Туркменистан','Байрамали','Марыйский велаят'),('Туркменистан','Иолотань','Марыйский велаят'),('Туркменистан','Туркменгала','Марыйский велаят'),('Туркменистан','Серхетабад','Марыйский велаят'),
+  ('Казахстан','Алматы','Алматы'),('Казахстан','Астана','Астана'),('Казахстан','Шымкент','Шымкент'),('Казахстан','Конаев','Алматинская область'),('Казахстан','Талгар','Алматинская область'),('Казахстан','Каскелен','Алматинская область'),('Казахстан','Есик','Алматинская область'),
+  ('Казахстан','Караганда','Карагандинская область'),('Казахстан','Темиртау','Карагандинская область'),('Казахстан','Актобе','Актюбинская область'),('Казахстан','Атырау','Атырауская область'),('Казахстан','Актау','Мангистауская область'),('Казахстан','Жанаозен','Мангистауская область'),
+  ('Казахстан','Павлодар','Павлодарская область'),('Казахстан','Экибастуз','Павлодарская область'),('Казахстан','Усть-Каменогорск','Восточно-Казахстанская область'),('Казахстан','Семей','Абайская область'),('Казахстан','Тараз','Жамбылская область'),
+  ('Казахстан','Костанай','Костанайская область'),('Казахстан','Рудный','Костанайская область'),('Казахстан','Кызылорда','Кызылординская область'),('Казахстан','Уральск','Западно-Казахстанская область'),('Казахстан','Петропавловск','Северо-Казахстанская область'),
+  ('Казахстан','Кокшетау','Акмолинская область'),('Казахстан','Туркестан','Туркестанская область'),('Казахстан','Талдыкорган','Жетысуская область')
+on conflict (country, city) do update set region = excluded.region;
+
+-- Расстояние по прямой между двумя точками, км.
+create or replace function public.geo_km(a1 double precision, o1 double precision, a2 double precision, o2 double precision) returns double precision
+language sql immutable as $$
+  select 6371 * 2 * asin(least(1, sqrt(power(sin(radians(a2 - a1) / 2), 2) + cos(radians(a1)) * cos(radians(a2)) * power(sin(radians(o2 - o1) / 2), 2))));
+$$;
+
+-- Какая зона продавца подходит этому адресу. zone пустая — сюда не доставляет, why говорит почему.
+create or replace function public.delivery_zone(s uuid, a jsonb)
+returns table (zone text, price numeric, cur text, km integer, why text)
+language plpgsql stable security definer set search_path = public as $$
+declare sh record; z jsonb; c text; acity text := btrim(coalesce(a ->> 'city', '')); aland text := btrim(coalesce(a ->> 'country', ''));
+  alat double precision := nullif(a ->> 'lat', '')::double precision; alng double precision := nullif(a ->> 'lng', '')::double precision; d double precision; r1 text; r2 text; same_land boolean; same_city boolean;
+begin
+  select x.city, x.country, x.lat, x.lng into sh from public.shops x where x.id = s;
+  select dl.zones, dl.cur into z, c from public.shop_delivery dl where dl.shop = s;
+  if z is null or z = '{}'::jsonb then return query select ''::text, null::numeric, coalesce(c, ''), null::integer, 'Эта страница не доставляет.'::text; return; end if;
+  same_land := aland = '' or coalesce(sh.country, '') = '' or lower(aland) = lower(sh.country);
+  same_city := same_land and acity <> '' and lower(acity) = lower(coalesce(sh.city, ''));
+  if same_city and coalesce((z -> 'city' ->> 'on')::boolean, false) then
+    return query select 'city'::text, (z -> 'city' ->> 'price')::numeric, c, null::integer, ''::text; return;
+  end if;
+  if coalesce((z -> 'out' ->> 'on')::boolean, false) then
+    if alat is null or alng is null then
+      if not same_city then return query select ''::text, null::numeric, c, null::integer, 'За город: покажите точку, куда привезти. Нажмите «Показать, где я».'::text; return; end if;
+    elsif sh.lat is null or sh.lng is null then
+      return query select ''::text, null::numeric, c, null::integer, 'Заведение ещё не отметило себя на карте: расстояние не посчитать.'::text; return;
+    else
+      d := public.geo_km(sh.lat, sh.lng, alat, alng);
+      if d <= (z -> 'out' ->> 'km')::numeric then return query select 'out'::text, (z -> 'out' ->> 'price')::numeric, c, ceil(d)::integer, ''::text; return; end if;
+      return query select ''::text, null::numeric, c, ceil(d)::integer, ('Слишком далеко: ' || ceil(d)::integer || ' км. Доставляют не дальше ' || (z -> 'out' ->> 'km') || ' км.')::text; return;
+    end if;
+  end if;
+  if acity = '' then return query select ''::text, null::numeric, c, null::integer, 'Укажите город.'::text; return; end if;
+  if same_land and not same_city then
+    if coalesce((z -> 'region' ->> 'on')::boolean, false) then
+      select g.region into r1 from public.geo_regions g where lower(g.country) = lower(coalesce(sh.country, '')) and lower(g.city) = lower(coalesce(sh.city, ''));
+      select g.region into r2 from public.geo_regions g where lower(g.country) = lower(coalesce(sh.country, '')) and lower(g.city) = lower(acity);
+      if r1 is not null and r1 = r2 then return query select 'region'::text, (z -> 'region' ->> 'price')::numeric, c, null::integer, ''::text; return; end if;
+    end if;
+    if coalesce((z -> 'country' ->> 'on')::boolean, false) then return query select 'country'::text, (z -> 'country' ->> 'price')::numeric, c, null::integer, ''::text; return; end if;
+  end if;
+  if not same_land and coalesce((z -> 'world' ->> 'on')::boolean, false) then return query select 'world'::text, (z -> 'world' ->> 'price')::numeric, c, null::integer, ''::text; return; end if;
+  return query select ''::text, null::numeric, c, null::integer, ('Сюда не доставляет: ' || acity || case when not same_land then ', ' || aland else '' end || '. Можно забрать самому.')::text;
+end $$;
+
+-- Покупатель узнаёт цену доставки до заказа.
+create or replace function public.delivery_quote(s uuid, a jsonb) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('zone', q.zone, 'price', q.price, 'cur', q.cur, 'km', q.km, 'why', q.why) from public.delivery_zone(s, a) q;
+$$;
+
+-- Заказ (новая версия описания): добавлены адрес, зона и цена доставки. Телефон видят только покупатель и продавец.
+create or replace function public.dine_json(o public.dine_orders, owner_view boolean) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('id', o.id, 'num', o.num, 'shop', o.shop, 'created_at', o.created_at, 'kind', o.kind, 'want_at', o.want_at, 'guests', o.guests,
+    'note', o.note, 'lines', o.lines, 'status', o.status, 'status_at', o.status_at, 'expires_at', o.expires_at, 'why', o.why, 'now', now(),
+    'stars', o.stars, 'rate_note', o.rate_note, 'rated_at', o.rated_at, 'zone', o.zone, 'ev', o.ev,
+    'deliv', o.deliv, 'deliv_price', o.deliv_price, 'deliv_zone', o.deliv_zone)
+  || case when owner_view then jsonb_build_object('buyer', jsonb_build_object('id', o.buyer,
+        'name', coalesce((select p.name from public.people p where p.id = o.buyer), 'Гость'),
+        'handle', coalesce((select p.handle from public.people p where p.id = o.buyer), ''),
+        'done', (select count(*) from public.dine_orders x where x.buyer = o.buyer and x.status = 'done'),
+        'noshow', (select count(*) from public.dine_orders x where x.buyer = o.buyer and x.status = 'noshow'),
+        'cancel', (select count(*) from public.dine_orders x where x.buyer = o.buyer and x.status = 'cancelled'),
+        'blocked', exists (select 1 from public.dine_block b where b.shop = o.shop and b.person = o.buyer)),
+      'by', coalesce((select p.name from public.people p where p.id = o.by), ''))
+     else jsonb_build_object('shop_name', coalesce((select s.name from public.shops s where s.id = o.shop), '')) end;
+$$;
+
+-- Заказ с доставкой. Все проверки обычного заказа остаются; зону и цену ставит база.
+create or replace function public.dine_deliver(s uuid, w timestamptz, n text, l jsonb, a jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); q record; j jsonb; o public.dine_orders; addr jsonb;
+  city text := left(btrim(coalesce(a ->> 'city', '')), 60); street text := left(btrim(coalesce(a ->> 'street', '')), 80); house text := left(btrim(coalesce(a ->> 'house', '')), 20);
+  flat text := left(btrim(coalesce(a ->> 'flat', '')), 20); mark text := left(btrim(coalesce(a ->> 'mark', '')), 120); phone text := btrim(coalesce(a ->> 'phone', ''));
+  lat double precision := nullif(a ->> 'lat', '')::double precision; lng double precision := nullif(a ->> 'lng', '')::double precision;
+begin
+  if me is null then raise exception 'нужен вход'; end if;
+  -- старые телефоны стираем: через 7 дней после завершения заказа
+  update public.dine_orders set deliv = deliv - 'phone' where kind = 'delivery' and deliv ? 'phone' and status in ('done', 'declined', 'cancelled', 'expired', 'noshow') and status_at < now() - interval '7 days';
+  if lat is not null and (lat < -90 or lat > 90 or lng is null or lng < -180 or lng > 180) then raise exception 'Точка на карте указана с ошибкой. Поставьте её ещё раз.'; end if;
+  if phone <> '' and phone !~ '^\+?[0-9][0-9 ()-]{5,18}[0-9]$' then raise exception 'Телефон: только цифры, от 7 до 20 знаков. Можно не указывать.'; end if;
+  select * into q from public.delivery_zone(s, a);
+  if coalesce(q.zone, '') = '' then raise exception '%', coalesce(nullif(q.why, ''), 'Сюда эта страница не доставляет.'); end if;
+  if q.zone <> 'out' and (char_length(street) < 2 or house = '') then raise exception 'Укажите улицу и дом: без них курьер вас не найдёт.'; end if;
+  if q.zone = 'out' and lat is null and char_length(mark) < 3 and char_length(street) < 2 then raise exception 'Покажите точку или опишите место, куда привезти.'; end if;
+  if exists (select 1 from public.dine_orders x where x.shop = s and x.buyer = me and x.kind = 'delivery' and x.status in ('new', 'accepted', 'ready')) then raise exception 'У вас уже есть доставка из этого места. Дождитесь её или отмените.'; end if;
+  j := public.dine_send(s, 'pickup', w, 0, n, l);
+  addr := jsonb_strip_nulls(jsonb_build_object('country', nullif(left(btrim(coalesce(a ->> 'country', '')), 60), ''), 'city', nullif(city, ''), 'street', nullif(street, ''), 'house', nullif(house, ''),
+    'flat', nullif(flat, ''), 'mark', nullif(mark, ''), 'lat', lat, 'lng', lng, 'phone', nullif(phone, ''), 'km', q.km));
+  update public.dine_orders set kind = 'delivery', deliv = addr, deliv_price = q.price, deliv_zone = q.zone where id = (j ->> 'id')::bigint returning * into o;
+  return public.dine_json(o, false);
+end $$;
+
+-- Доставка, которую продавец принял и передал, закрывается сама через сутки, как и обычный заказ.
+create or replace function public.dine_tick() returns void
+language sql security definer set search_path = public as $$
+  update public.dine_orders set status = 'expired', status_at = now() where status = 'new' and expires_at < now();
+  update public.dine_orders set status = 'done', status_at = now() where kind in ('table', 'event', 'appt') and status = 'accepted' and want_at < now() - interval '6 hours';
+  update public.dine_orders set status = 'done', status_at = now() where kind in ('pickup', 'hall', 'delivery') and status in ('accepted', 'ready') and status_at < now() - interval '24 hours';
+$$;
+
+revoke all on function public.geo_km(double precision, double precision, double precision, double precision), public.delivery_zone(uuid, jsonb), public.delivery_quote(uuid, jsonb), public.dine_deliver(uuid, timestamptz, text, jsonb, jsonb) from public, anon;
+grant execute on function public.delivery_quote(uuid, jsonb), public.dine_deliver(uuid, timestamptz, text, jsonb, jsonb) to authenticated;

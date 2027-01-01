@@ -49,6 +49,48 @@
     });
   }
 
+  /* ---------- покупатель: куда привезти (шаг 2) ---------- */
+  var ZNAME = { city: 'по городу', out: 'за город', region: 'по региону', country: 'по стране', world: 'в другую страну' };
+  var A = null, quote = null, qTimer = null, qSeq = 0;
+  function mine() { var m = window.APP_ME && window.APP_ME.card ? window.APP_ME.card() : {}; return { city: m.city || '', country: '' }; }
+  /* страна не спрашивается: её видно по городу. Сначала ищем город в стране продавца, потом в остальных */
+  function landOf(city, page) { var W = window.APP_WORLD, own = (page && page.country) || ''; if (!W || !String(city || '').trim()) { return own; } if (own && W.city(own, city)) { return own; } return W.countryOfCity(city) || own; }
+  function addr() { if (A) { return A; } var s = null; try { s = JSON.parse(window.localStorage.getItem('dlv.addr') || 'null'); } catch (e) { s = null; } var m = mine(); A = { country: (s && s.country) || m.country, city: (s && s.city) || m.city, street: (s && s.street) || '', house: (s && s.house) || '', flat: (s && s.flat) || '', mark: (s && s.mark) || '', phone: '' }; return A; }
+  /* адрес помнится на этом устройстве, чтобы не набирать его заново. Телефон и точка не запоминаются */
+  function keep() { try { window.localStorage.setItem('dlv.addr', JSON.stringify({ country: A.country, city: A.city, street: A.street, house: A.house, flat: A.flat, mark: A.mark })); } catch (e) { /* закрыто */ } }
+  function clean() { var a = addr(), o = {}; ['country', 'city', 'street', 'house', 'flat', 'mark', 'phone'].forEach(function (k) { var v = String(a[k] || '').trim(); if (v) { o[k] = v; } }); if (typeof a.lat === 'number') { o.lat = a.lat; o.lng = a.lng; } return o; }
+  function form(box, page, onQuote) {
+    var a = addr(); box.textContent = ''; box.className = 'dlv-form'; quote = null; a.country = landOf(a.city, page);
+    var inp = function (id, label, key, ph, max, cls, mode) { var w = el('label', 'dlv-fld' + (cls ? ' ' + cls : '')); w.appendChild(el('span', '', label)); var i = el('input'); i.type = 'text'; i.id = id; i.maxLength = max; i.placeholder = ph; i.value = a[key] || ''; i.autocomplete = 'off'; if (mode) { i.inputMode = mode; } i.addEventListener('input', function () { a[key] = i.value; if (key !== 'phone') { keep(); } if (key === 'city') { a.country = landOf(a.city, page); ask(600); } }); w.appendChild(i); return w; };
+    var city = inp('dlvCity', 'Город или село', 'city', 'Например: ' + (page.city || 'ваш город'), 60), ci = city.lastChild, dl = el('datalist'); dl.id = 'dlvCities'; ci.setAttribute('list', 'dlvCities'); city.appendChild(dl);
+    var fill = function () { var W = window.APP_WORLD; dl.textContent = ''; if (!W || !W.cities) { return; } var land = a.country || page.country || ''; (W.cities(land, ci.value, 8) || []).forEach(function (c) { var o = el('option'); o.value = c.ru || c; dl.appendChild(o); }); }; ci.addEventListener('input', fill); fill(); box.appendChild(city);
+    var row = el('div', 'dlv-row'); row.appendChild(inp('dlvStreet', 'Улица', 'street', 'Название улицы', 80, 'wide')); row.appendChild(inp('dlvHouse', 'Дом', 'house', '12', 20)); row.appendChild(inp('dlvFlat', 'Кв. / офис', 'flat', '7', 20)); box.appendChild(row);
+    box.appendChild(inp('dlvMark', 'Ориентир для курьера', 'mark', 'У аптеки, синие ворота, второй подъезд…', 120));
+    var g = el('div', 'dlv-geo'), gb = el('button', 'pf-ghost', 'Показать, где я'); gb.type = 'button'; gb.id = 'dlvGeo'; var gs = el('span', 'dlv-geo-s'); gs.id = 'dlvGeoS'; g.appendChild(gb); g.appendChild(gs); box.appendChild(g);
+    var geoDraw = function () { var on = typeof a.lat === 'number'; gb.textContent = on ? 'Убрать точку' : 'Показать, где я'; gs.textContent = on ? 'Точка поставлена: курьер увидит её на карте.' : 'По желанию. Точка помогает курьеру и нужна для доставки за город.'; g.classList.toggle('on', on); }; geoDraw();
+    gb.addEventListener('click', function () {
+      if (typeof a.lat === 'number') { delete a.lat; delete a.lng; geoDraw(); ask(0); return; }
+      if (!navigator.geolocation) { gs.textContent = 'Это устройство не умеет показывать место. Опишите его в ориентире.'; return; }
+      gb.disabled = true; gs.textContent = 'Определяю место…';
+      navigator.geolocation.getCurrentPosition(function (p) { gb.disabled = false; a.lat = Math.round(p.coords.latitude * 1e5) / 1e5; a.lng = Math.round(p.coords.longitude * 1e5) / 1e5; geoDraw(); ask(0); }, function () { gb.disabled = false; gs.textContent = 'Не получилось: разрешите приложению доступ к месту или опишите его в ориентире.'; }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 });
+    });
+    var ph = inp('dlvPhone', 'Телефон для курьера (по желанию)', 'phone', 'Курьер может позвонить и в приложении', 20, '', 'tel'); box.appendChild(ph); box.appendChild(el('small', 'dlv-phn', 'Номер увидит только продавец. Через 7 дней после доставки он стирается.'));
+    var ql = el('p', 'dlv-quote'); ql.id = 'dlvQuote'; ql.setAttribute('role', 'status'); box.appendChild(ql);
+    function show(q) { quote = q; ql.className = 'dlv-quote' + (q && q.zone ? ' ok' : (q ? ' no' : '')); ql.textContent = !q ? 'Считаю доставку…' : (q.zone ? 'Доставка ' + ZNAME[q.zone] + (q.km ? ', ' + q.km + ' км' : '') + ': ' + money(q.price, q.cur) : q.why); if (onQuote) { onQuote(q); } }
+    function ask(wait) { window.clearTimeout(qTimer); var my = (qSeq += 1); show(null); qTimer = window.setTimeout(function () { SRV.deliveryQuote(page.id, clean()).then(function (q) { if (my !== qSeq) { return; } show(q || { zone: '', why: 'Доставка включится после обновления базы.' }); }, function () { if (my === qSeq) { show({ zone: '', why: 'Не получилось посчитать доставку: нет связи.' }); } }); }, wait); }
+    ask(0);
+  }
+  /* строка адреса для заказа: покупателю и продавцу */
+  function where(o, owner) {
+    var d = o && o.deliv; if (!d) { return null; } var w = el('div', 'dlv-where');
+    w.appendChild(el('b', '', [[d.street, d.house].filter(Boolean).join(' '), d.flat ? 'кв. ' + d.flat : '', d.city].filter(Boolean).join(', ') || 'Точка на карте'));
+    if (d.mark) { w.appendChild(el('span', '', 'Ориентир: ' + d.mark)); }
+    w.appendChild(el('span', 'dlv-pr', 'Доставка ' + (ZNAME[o.deliv_zone] || '') + (d.km ? ', ' + d.km + ' км' : '') + ': ' + money(o.deliv_price || 0, (o.lines && o.lines[0] && o.lines[0].cur) || '')));
+    if (owner && d.phone) { var t = el('a', 'dlv-tel', 'Позвонить: ' + d.phone); t.href = 'tel:' + d.phone.replace(/[^\d+]/g, ''); w.appendChild(t); }
+    if (typeof d.lat === 'number') { var m = el('a', 'dlv-map', 'Открыть точку на карте'); m.href = 'https://www.openstreetmap.org/?mlat=' + d.lat + '&mlon=' + d.lng + '#map=17/' + d.lat + '/' + d.lng; m.target = '_blank'; m.rel = 'noopener'; w.appendChild(m); }
+    return w;
+  }
+
   /* ---------- на странице бизнеса: куда и за сколько доставляет ---------- */
   function box() { var a = document.getElementById('bvAbout'); if (!a) { return null; } var b = document.getElementById('bvDelivery'); if (!b) { b = el('div', 'dlv-card'); b.id = 'bvDelivery'; b.hidden = true; a.parentNode.insertBefore(b, a.nextSibling); } return b; }
   function paint(shop, own) {
@@ -64,5 +106,5 @@
     });
   }
   function refresh(shop) { var v = window.APP_BIZ && window.APP_BIZ.viewing ? window.APP_BIZ.viewing() : null; if (v && v.id === shop.id) { paint(v, true); } }
-  window.APP_DELIVERY = { paint: paint, setup: setup, on: live, of: load, zones: ZONES, food: food, money: money };
+  window.APP_DELIVERY = { paint: paint, setup: setup, on: live, of: load, zones: ZONES, food: food, money: money, form: form, addr: clean, quote: function () { return quote; }, where: where, has: function (d) { return !!d && !!d.zones && Object.keys(d.zones).length > 0; } };
 })();

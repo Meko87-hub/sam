@@ -500,6 +500,9 @@
     shopsNew: function () { return ready().then(function () { return client.rpc('shops_new'); }).then(function (r) { return r.error ? [] : (r.data || []).map(function (x) { return typeof x === 'string' ? x : (x.shops_new || x.id || ''); }); }); },
     /* доставка: зоны и цены продавца (файл 93). Без файла deliveryOf отвечает null */
     deliveryOf: function (shop) { return ready().then(function () { return client.rpc('delivery_of', { s: shop }); }).then(function (r) { if (r.error) { if (noFn(r.error)) { return null; } fail(r.error); } return (r.data || [])[0] || { zones: {}, cur: '' }; }); },
+    /* заказ с доставкой (файл 94): цена до заказа и сам заказ */
+    deliveryQuote: function (shop, a) { return ready().then(function () { return client.rpc('delivery_quote', { s: shop, a: a }); }).then(function (r) { if (r.error) { if (noFn(r.error)) { return null; } fail(r.error); } return r.data || null; }); },
+    dineDeliver: function (shop, d) { return rpcN('dine_deliver', { s: shop, w: d.want || null, n: d.note || '', l: d.lines, a: d.addr }); },
     deliverySet: function (shop, zones, cur) { return rpcN('delivery_set', { s: shop, z: zones, c: cur }); },
     bringOpen: function (shop, ref) { return ready().then(function () { return client.rpc('bring_open', { s: shop, ref: ref }); }).then(function (r) { return r.error ? '' : (r.data || ''); }); },
     follow: function (kind, id, put) { return rpcN('follow', { kind: kind, target: id, put: !!put }); },
