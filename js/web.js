@@ -116,6 +116,30 @@
   function face(box, photo, name) { var k = (photo || '') + '|' + name; if (box.getAttribute('data-f') === k) { return; } box.setAttribute('data-f', k); box.textContent = ''; if (/^(https?:|data:|blob:)/.test(photo || '') || /^[\w./-]+\.(jpe?g|png|webp)/i.test(photo || '')) { var im = el('img'); im.src = photo; im.alt = ''; box.appendChild(im); } else { box.textContent = (name || 'Я').charAt(0).toUpperCase(); } }
   function openPage(p) { if (stay()) { return false; } clear(); list(false); setAs(p ? p.id : ''); lastView = p; window.APP_FEED.go('me'); if (p) { window.APP_BIZ.view(p); } window.setTimeout(paint, 30); return true; }
   function create() { if (stay()) { return; } clear(); list(false); window.APP_FEED.go('me'); window.APP_BIZ.start(); window.setTimeout(paint, 30); }
+  /* раздел «Моя страница / Мой бизнес» в меню */
+  var mine = null, moreSig = '';
+  var MI = { orders: IC.orders, coupons: '<path d="M4 8a2 2 0 012-2h12a2 2 0 012 2v2a2 2 0 000 4v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2a2 2 0 000-4zM10 6v12"/>', deals: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>', albums: '<rect x="3.500" y="5" width="17" height="14" rx="2.500"/><path d="M3.500 15l4.500-4 4 3.500 3-2.500 5.500 4.500"/>', invite: '<circle cx="9.500" cy="8" r="3.400"/><path d="M3 20c0-3.400 2.800-5.600 6.500-5.600S16 16.600 16 20M18.500 7v6M15.500 10h6"/>', redeem: '<path d="M5 12.500l4.500 4.500L19 7.500"/>', bring: '<path d="M12 21s-7-4.400-7-10a4.200 4.200 0 017-3 4.200 4.200 0 017 3c0 5.600-7 10-7 10z"/>', table: '<path d="M5 20V10M12 20V4M19 20v-7"/>', set: '<circle cx="12" cy="12" r="3.200"/><path d="M12 3v2.500M12 18.500V21M3 12h2.500M18.500 12H21M5.600 5.600l1.800 1.800M16.600 16.600l1.800 1.800M5.600 18.400l1.800-1.800M16.600 7.400l1.800-1.800"/>', page: IC.me };
+  function moreDraw(gold, c) {
+    if (!mine) { return; } var B = window.APP_BIZ, works = !!(B && B.work && B.work(true).length), bring = !!(window.APP_BRING && window.APP_BRING.on && window.APP_BRING.on()), sig = (gold ? 'b' + (c && c.id) : 'p') + (works ? 'w' : '') + (bring ? 'r' : '');
+    if (sig === moreSig) { return; } moreSig = sig; mine.classList.toggle('gold', !!gold); mine.firstChild.firstChild.textContent = gold ? 'Мой бизнес' : 'Моя страница'; var l = mine.lastChild; l.textContent = '';
+    var free = function (fn) { return function () { if (stay()) { return; } fn(); window.setTimeout(paint, 30); }; };
+    var list = gold ? [
+      ['page', 'Страница', 'Так вас видят клиенты', function () { openPage(cur()); }],
+      bring ? ['bring', 'Приведи друга', 'Акция: клиенты зовут друзей', function () { work(function (x) { window.APP_BRING.setup(x); }); }] : null,
+      bring ? ['table', 'Кто привёл гостей', 'Счёт участников и награды', function () { work(function (x) { window.APP_BRING.table(x); }); }] : null,
+      ['redeem', 'Погасить купон', 'Клиент показал код купона', free(function () { window.APP_FEED.redeem(); })],
+      ['set', 'Настройки бизнеса', 'Меню, приём заказов, сотрудники', function () { go('set'); }]
+    ] : [
+      ['page', 'Моя страница', 'Так вас видят другие', function () { go('me'); }],
+      ['orders', 'Мои заказы', 'Товары, еда, брони и записи', function () { go('orders'); }],
+      ['coupons', 'Мои купоны', 'Скидки, которые вы взяли', free(function () { window.APP_FEED.coupons(); })],
+      ['deals', 'Мои запросы', 'Что вы ищете и кто ответил', free(function () { window.APP_DEALS.openList(); })],
+      ['albums', 'Альбомы', 'Ваши фото и видео по темам', function () { go('me'); window.setTimeout(function () { var b = $('pfAlbumBtn'); if (b) { b.click(); } }, 250); }],
+      ['invite', 'Пригласить друзей', 'Ссылка и QR-код', free(function () { if (window.APP_AUTH && window.APP_AUTH.invite) { window.APP_AUTH.invite(); } })],
+      works ? ['redeem', 'Погасить купон', 'Клиент показал код купона', free(function () { window.APP_FEED.redeem(); })] : null
+    ];
+    list.filter(Boolean).forEach(function (x) { var b = el('button', 'wb-m'); b.type = 'button'; b.setAttribute('data-m', x[0]); b.title = x[2]; b.innerHTML = svg(MI[x[0]]); b.appendChild(el('span', '', x[1])); b.addEventListener('click', x[3]); l.appendChild(b); });
+  }
   function work(fn) { var p = cur(); if (!p || !openPage(p)) { return; } window.setTimeout(function () { fn(p); }, 60); }
   /* Настройки: личные (id пустой) или этой бизнес-страницы. Раздел под окном остаётся на месте, начатое объявление не теряется */
   function settings(id, k) {
@@ -166,6 +190,7 @@
     /* шестерёнка в углу: чьи настройки откроет; точка — на бизнес-странице есть что доделать */
     var g = items.set; if (g) { var gt = 'Настройки: ' + (gold ? c.name || 'бизнес' : nm), nw = gold && shown('bizView') && !$('bvSetBtn').hidden && $('bvSetBtn').classList.contains('news'); att(g, 'title', gt); att(g, 'aria-label', gt); if (g.classList.contains('news') !== nw) { g.classList.toggle('news', nw); } }
     /* быстрые кнопки: у человека свои, у бизнеса свои */
+    moreDraw(gold, c);
     var sg = gold ? 'b' : 'p'; if (sg !== actSig) { actSig = sg; acts.textContent = ''; delete items.wallet; acts.classList.toggle('one', !gold); (gold ? [['orders', 'Пульт', 'Пульт: заказы, брони и записи клиентов', function () { work(function (x) { if (window.APP_DINE && window.APP_DINE.pult) { window.APP_DINE.pult(x); } }); }], ['chats', 'Клиенты', 'Чаты с клиентами', function () { work(function (x) { if (window.APP_INBOX) { window.APP_INBOX.open(x); } }); }]] : [['wallet', 'Кошелёк', 'Кошелёк', null]]).forEach(function (x) { var b = el('button', 'wb-act'); b.type = 'button'; b.title = x[2]; b.innerHTML = svg(IC[x[0]]); b.appendChild(el('span', '', x[1])); if (x[3]) { b.setAttribute('data-b', x[0]); b.addEventListener('click', x[3]); } else { b.setAttribute('data-k', x[0]); items[x[0]] = b; b.addEventListener('click', function () { go(x[0]); }); } acts.appendChild(b); }); }
   }
   function item(k, t, box) { var b = el('button', 'wb-i'); b.type = 'button'; b.setAttribute('data-k', k); b.title = t; b.innerHTML = '<i class="wb-ic">' + svg(IC[k]) + '</i>'; b.appendChild(el('span', '', t)); if (k === 'chats' || k === 'comm' || k === 'calls') { var e = el('em', k === 'calls' ? 'red' : '', ''); if (k === 'calls') { e.title = 'Пропущенные звонки'; } e.hidden = true; b.appendChild(e); } b.addEventListener('click', function () { go(k); }); items[k] = b; box.appendChild(b); }
@@ -177,7 +202,11 @@
     var hd = el('div', 'wb-head'), gr = el('button', 'wb-gear'); gr.type = 'button'; gr.id = 'webGear'; gr.setAttribute('data-k', 'set'); gr.innerHTML = $('pfSettings').querySelector('svg').outerHTML; gr.addEventListener('click', function () { go('set'); }); items.set = gr; hd.appendChild(gr); hd.appendChild(br); side.appendChild(hd);
     whoBuild();
     var add = el('button', 'wb-add'); add.type = 'button'; add.id = 'webAdd'; add.title = 'Подать объявление'; add.innerHTML = svg(IC.plus); add.appendChild(el('span', '', 'Подать объявление')); add.addEventListener('click', function () { if (shown('post') || stay()) { return; } clear(); window.APP_FEED.go('post'); }); side.appendChild(add);
-    var a = el('nav', 'wb-nav'); a.setAttribute('aria-label', 'Разделы'); [['feed', 'Лента'], ['new', 'Объявления'], ['jobs', 'Работа'], ['chats', 'Чаты'], ['comm', 'Каналы и группы'], ['calls', 'Звонки']].forEach(function (x) { item(x[0], x[1], a); }); side.appendChild(a);
+    var a = el('nav', 'wb-nav'); a.setAttribute('aria-label', 'Разделы'); [['feed', 'Лента'], ['new', 'Объявления'], ['jobs', 'Работа'], ['chats', 'Чаты'], ['comm', 'Каналы и группы'], ['calls', 'Звонки']].forEach(function (x) { item(x[0], x[1], a); }); var mid = el('div', 'wb-mid'); mid.id = 'webMid'; mid.appendChild(a); side.appendChild(mid);
+    /* всё своё — раскрывающимся разделом в меню: у человека «Моя страница», у бизнеса «Мой бизнес». Сама страница остаётся чистой */
+    mine = el('div', 'wb-mine'); mine.id = 'webMine'; var mh = el('button', 'wb-mine-h'); mh.type = 'button'; mh.id = 'webMineH'; mh.innerHTML = '<span></span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+    mh.addEventListener('click', function () { var o = !mine.classList.contains('open'); mine.classList.toggle('open', o); if (o) { window.setTimeout(function () { mid.scrollTo({ top: mid.scrollHeight, behavior: 'smooth' }); }, 30); } mh.setAttribute('aria-expanded', o ? 'true' : 'false'); try { window.localStorage.setItem('web.more', o ? '1' : '0'); } catch (e) { /* закрыто */ } });
+    var ml = el('div', 'wb-mine-l'); ml.id = 'webMineL'; mine.appendChild(mh); mine.appendChild(ml); var tall = window.innerHeight >= 860, mo = tall; try { var sv = window.localStorage.getItem('web.more'); mo = sv === null ? tall : sv === '1'; } catch (e2) { mo = tall; } mine.classList.toggle('open', mo); mh.setAttribute('aria-expanded', mo ? 'true' : 'false'); mid.appendChild(mine);
     var v = el('button', 'wb-voice'); v.type = 'button'; v.id = 'webVoice'; v.title = 'Сказать ДайФу'; v.innerHTML = '<i class="wb-orb"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11a6.500 6.500 0 0013 0M12 17.500V21"/></svg></i>'; v.appendChild(el('strong', '', 'Сказать ДайФу')); v.appendChild(el('small', '', '«Найди электрика»')); v.addEventListener('click', function () { window.APP_SAM.voice(); }); side.appendChild(v);
     top = el('header', 'wb-top'); top.id = 'webTop';
     var h = el('div', 'wb-title'); h.appendChild(el('strong', '', 'Лента')); h.appendChild(el('span', '', '')); top.appendChild(h);
