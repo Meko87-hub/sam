@@ -480,3 +480,20 @@ html.web .wb-side { overflow: hidden; } .wb-mid { flex: 1 1 auto; min-height: 0;
 @media (max-width: 1180px) { .wb-mine { display: none; } }
 /* на своей странице кнопки переехали в меню: под цифрами их больше нет */
 @media (min-width: 1181px) { html.web #me #pfActions.row, html.web #me:has(#pfActions.row) #pfAlbumBtn, html.web #me #pfInvite { display: none !important; } html.web #bizViewBody > .brg-card.own { display: none; } }
+
+/* ---------- страницы человека и бизнеса без Земли (решение MMEKO 01.01 20:30): крупная аватарка и кольцо вокруг неё ---------- */
+.wb-mid > .wb-mine { margin: 0 0 8px; }
+@media (min-width: 1181px) {
+  html.web .pf .pf-globe { display: none !important; }
+  html.web .pf .pf-ava { zoom: 1.5; margin-top: 62px !important; margin-bottom: 20px !important; }
+  html.web .pf .pf-hero { padding-bottom: 0; }
+  /* кольцо делает три оборота и останавливается: красиво при открытии и не нагружает ноутбук; под мышкой крутится снова */
+  html.web .pf .pf-ava .pf-orbit { inset: -9px; border-width: 1.5px; animation: pfspin 9s linear 3 !important; } html.web .pf .pf-ava:hover .pf-orbit { animation: pfspin 9s linear infinite !important; }
+  html.web .pf .pf-ava .pf-pic { box-shadow: 0 0 0 3px rgba(2,6,20,0.9), 0 0 34px rgba(56,189,248,0.35); } html.web .bzp .pf-ava .pf-pic { box-shadow: 0 0 0 3px rgba(2,6,20,0.9), 0 0 34px rgba(253,230,138,0.35); } html.web .bzp .pf-ava .pf-orbit { border-color: rgba(253,230,138,0.6); box-shadow: 0 0 22px rgba(253,230,138,0.3); }
+  html.web .pf .pf-rail.main.side { top: 150px !important; }
+}
+@media (min-width: 1181px) and (max-height: 800px) { html.web .pf .pf-ava { zoom: 1.15; margin-top: 56px !important; margin-bottom: 18px !important; } html.web .pf .pf-rail.main.side { top: 110px !important; } }
+@media (min-width: 1181px) and (max-height: 680px) { html.web .pf .pf-ava, html.web .bzp .pf-ava { zoom: 0.9; margin-top: 52px !important; margin-bottom: 14px !important; } html.web .pf .pf-rail.main.side { top: 84px !important; } }
+.wb-mine-h { min-height: 40px; } .wb-m { min-height: 34px; }
+/* невысокий экран и свёрнутый разговор в углу меню: раздел на время прячется, чтобы окно разговора не закрывало «Звонки» */
+@media (max-height: 800px) { html.web:has(.call.mini:not([hidden])) .wb-mine { display: none; } }

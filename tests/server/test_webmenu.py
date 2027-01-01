@@ -4,8 +4,10 @@ L="[].map.call(document.querySelectorAll('#webMineL .wb-m'),b=>b.textContent).jo
 try:
   with sync_playwright() as p:
     b=p.chromium.launch(channel='chrome',args=['--no-sandbox'])
-    A=mk(b,1910,880); A.evaluate("APP_WEB.go('me')"); A.wait_for_timeout(1400)
+    A=mk(b,1910,1200); A.evaluate("APP_WEB.go('me')"); A.wait_for_timeout(1400)
     ok('высокий экран: раздел «Моя страница» сразу раскрыт',A.inner_text('#webMineH').strip()=='Моя страница' and A.get_attribute('#webMineH','aria-expanded')=='true' and A.is_visible('#webMineL .wb-m'))
+    ok('раздел стоит сразу под «Подать объявление», разделы приложения ниже',A.evaluate("(()=>{var a=document.getElementById('webAdd').getBoundingClientRect(),m=document.getElementById('webMine').getBoundingClientRect(),n=document.querySelector('.wb-i[data-k=feed]').getBoundingClientRect();return a.bottom<=m.top+1&&m.bottom<=n.top+1})()"))
+    ok('Земли на странице нет, аватарка крупная, вокруг кольцо',A.evaluate("(()=>{var g=document.querySelector('#me .pf-globe'),p=document.querySelector('#me .pf-pic').getBoundingClientRect(),o=document.querySelector('#me .pf-orbit');return getComputedStyle(g).display==='none'&&p.width>=160&&getComputedStyle(o).display!=='none'&&getComputedStyle(o).animationIterationCount==='3'})()"),A.evaluate("document.querySelector('#me .pf-pic').getBoundingClientRect().width"))
     ok('в нём всё, что было кнопками на странице',A.evaluate(L)=='Моя страница|Мои заказы|Мои купоны|Мои запросы|Альбомы|Пригласить друзей|Погасить купон',A.evaluate(L))
     ok('на самой странице кнопок под цифрами, «Альбомы» и «Пригласить» больше нет',not A.is_visible('#pfActions') and not A.is_visible('#pfAlbumBtn') and not A.is_visible('#pfInvite'))
     A.click('#webMineL [data-m=orders]'); A.wait_for_timeout(1000); ok('«Мои заказы» открывает заказы',A.is_visible('#ordersPage'))
@@ -23,7 +25,7 @@ try:
     A.click('#webMineL [data-m=table]'); A.wait_for_timeout(1300); ok('«Кто привёл гостей» открывает таблицу',A.is_visible('#brgTable')); A.evaluate("document.querySelector('#brgTable .brg-x').click()")
     A.click('#webMineL [data-m=set]'); A.wait_for_timeout(1200); ok('«Настройки бизнеса» открывает окно настроек',A.evaluate("!!window.APP_WEBSET&&APP_WEBSET.shown()")); ok('без ошибок',not A.er,A.er)
     C=mk(b,1535,702); ok('невысокий экран: раздел свёрнут, главное меню видно целиком',C.get_attribute('#webMineH','aria-expanded')=='false' and C.evaluate("(()=>{var m=document.getElementById('webMid');return m.scrollHeight<=m.clientHeight+1})()"),C.evaluate("[document.getElementById('webMid').scrollHeight,document.getElementById('webMid').clientHeight]"))
-    C.click('#webMineH'); C.wait_for_timeout(900); ok('раскрыли: меню прокрутилось, последний пункт виден',C.evaluate("(()=>{var l=document.querySelector('#webMineL .wb-m:last-child').getBoundingClientRect(),v=document.getElementById('webVoice').getBoundingClientRect();return l.bottom<=v.top+2&&l.height>20})()"))
+    C.click('#webMineH'); C.wait_for_timeout(900); ok('раскрыли: весь раздел виден сразу под «Подать объявление»',C.evaluate("(()=>{var l=document.querySelector('#webMineL .wb-m:last-child').getBoundingClientRect(),v=document.getElementById('webVoice').getBoundingClientRect();return l.bottom<=v.top+2&&l.height>20})()"))
     ok('сфера «Сказать ДайФу» на месте и не перекрыта',C.evaluate("(()=>{var v=document.getElementById('webVoice').getBoundingClientRect();return v.bottom<=innerHeight+1&&v.height>50})()")); ok('невысокий экран: без ошибок',not C.er,C.er)
     N=mk(b,1100,700); ok('узкое меню из значков: раздела нет, всё остальное как было',not N.is_visible('#webMine') and N.is_visible('.wb-i[data-k=feed]'))
     M=mk(b,390,800,True); M.evaluate("document.getElementById('meBtn').click()"); M.wait_for_timeout(1200); ok('телефон: кнопки на странице остались',M.is_visible('#pfActions') and M.is_visible('#pfAlbumBtn') and not M.er,M.er)
