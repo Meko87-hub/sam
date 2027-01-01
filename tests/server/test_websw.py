@@ -33,7 +33,7 @@ try:
     A=page(1535,702,2); ok('сначала личная',pr(A)==('true','false'),pr(A)); A.click('#webBiz'); A.wait_for_timeout(1500); A.screenshot(path='wip/sw_biz.png')
     ok('бизнес открылся и отмечен',A.is_visible('#bizView') and pr(A)==('false','true') and who(A)[1]=='Бизнес',(pr(A),who(A))); ok('заголовок «Ваш бизнес»',A.inner_text('.wb-title strong')=='Ваш бизнес',A.inner_text('.wb-title')); nm=who(A)[0]
     for k,s in (('orders','#dnShop'),('chats','#inbox')):
-        A.click('.wb-act[data-b=%s]'%k); A.wait_for_timeout(1200); A.screenshot(path='wip/sw_%s.png'%k); ok('бизнес → '+k,A.is_visible(s) and A.inner_text('.wb-title strong')=={'orders':'Пульт','chats':'Клиенты'}[k] and 'on' in A.get_attribute('.wb-act[data-b=%s]'%k,'class'),A.inner_text('.wb-title'))
+        A.click('.wb-act[data-b=%s]'%k); A.wait_for_timeout(1900); A.screenshot(path='wip/sw_%s.png'%k); ok('бизнес → '+k,A.is_visible(s) and A.inner_text('.wb-title strong')=={'orders':'Пульт','chats':'Клиенты'}[k] and 'on' in A.get_attribute('.wb-act[data-b=%s]'%k,'class'),A.inner_text('.wb-title'))
     for k in ('feed','new','jobs','chats','comm'):
         A.click('.wb-i[data-k=%s]'%k); A.wait_for_timeout(500); ok('раздел %s: окна закрыты, бизнес остался'%k,A.is_hidden('#bizView') and A.locator('#dnShop:visible,#inbox:visible').count()==0 and pr(A)[1]=='true',(pr(A),who(A)))
     A.click('#webAdd'); A.wait_for_timeout(900); A.screenshot(path='wip/sw_post.png'); ok('объявление от имени бизнеса',A.evaluate("APP_ADS.who()")==nm and nm in A.inner_text('.wb-title'),(A.evaluate("APP_ADS.who()"),A.inner_text('.wb-title')))

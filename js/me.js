@@ -592,7 +592,14 @@
   function globe() { var g0 = $('pfGlobe'); if (globeOn && g0.querySelector('canvas')) { return; } globeOn = true; var g = g0; if (window.APP_GLOBE) { window.APP_GLOBE.mount(g); } else { g.classList.add('flat'); } }
   function open() { wall.p = null; globe(); hideOthers(); page.hidden = true; tab = 'posts'; drawView(me); view.hidden = false; $('pfBody').scrollTop = 0; space.style.setProperty('--sy', '0px'); }
   function openDemo() { hideOthers(); page.hidden = true; tab = 'posts'; drawView(DEMO); view.hidden = false; $('pfBody').scrollTop = 0; }
-  function openEdit() { hideOthers(); editing = ''; draw(); view.hidden = true; page.hidden = false; page.querySelector('.page-body').scrollTop = 0; }
+  /* окно «Настройки» на ноутбуке: анкета внутри окна, раздел под ней остаётся на месте */
+  function labels() {
+    if (page.querySelector('.me-lab')) { return; }
+    [['meName', 'Имя'], ['meAbout', 'О себе'], ['meCity', 'Город'], ['meHandle', 'Имя для поиска']].forEach(function (x) { var n = $(x[0]), at = n.closest('.me-handle') || n, l = document.createElement('span'); l.className = 'me-lab'; l.textContent = x[1]; at.parentNode.insertBefore(l, at); });
+    var p = document.createElement('span'); p.className = 'me-lab me-labp'; p.textContent = 'Сменить фото'; $('meAva').appendChild(p);
+  }
+  function inline(on) { if (on) { labels(); editing = ''; draw(); page.hidden = false; page.querySelector('.page-body').scrollTop = 0; return; } page.hidden = true; if (!view.hidden && shown && !shown.remote && !shown.demo) { drawView(me); } }
+  function openEdit() { if (window.APP_WEBSET && window.APP_WEBSET.on() && window.APP_WEBSET.open('me')) { return; } hideOthers(); editing = ''; draw(); view.hidden = true; page.hidden = false; page.querySelector('.page-body').scrollTop = 0; }
   function close() {
     if (shown && shown.remote) { view.hidden = true; if (window.APP_ROOMS && window.APP_ROOMS.claim && window.APP_ROOMS.claim()) { return; } if (window.APP_FEED && window.APP_FEED.claim()) { return; } if (window.APP_CHAT) { window.APP_CHAT.back(); } return; }
     if (shown && shown.demo && !fromPeople) { drawView(me); $('pfBody').scrollTop = 0; return; }
@@ -623,7 +630,7 @@
   window.setTimeout(function () {
     pull().then(function (took) { if (!took && ONLINE && me.handle && me.name.trim() && me.synced !== card()) { if (me.photo && me.photo.length > PHOTO_MAX) { refit(); } checkHandle(); } });
   }, 300);
-  window.APP_ME = { city: function () { return me.city || ''; }, hide: function () { view.hidden = true; page.hidden = true; fromPeople = false; if (window.APP_ALBUMS) { window.APP_ALBUMS.hide(); } }, open: open, close: close, demo: function (viaPeople) { fromPeople = !!viaPeople; openDemo(); }, edit: openEdit, show: show, ready: ready, saved: saved, readPost: readPost, nets: NETS,
+  window.APP_ME = { city: function () { return me.city || ''; }, hide: function () { view.hidden = true; page.hidden = true; fromPeople = false; if (window.APP_ALBUMS) { window.APP_ALBUMS.hide(); } }, open: open, close: close, demo: function (viaPeople) { fromPeople = !!viaPeople; openDemo(); }, edit: openEdit, inline: inline, show: show, ready: ready, saved: saved, readPost: readPost, nets: NETS,
     card: function () { return { handle: me.handle, name: me.name, city: me.city, photo: me.photo }; },
     setCity: function (c) { if (c && me.city !== c) { me.city = c; save(); } } };
 })();

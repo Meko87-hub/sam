@@ -25,9 +25,10 @@ try:
         ok(n+'в рассказе видны название, цена и «Написать»',c.locator('.fd-who').is_visible() and c.locator('.fd-price').is_visible() and c.locator('.fd-btn.main').is_visible())
         c.evaluate("c=>{var t=c.querySelector('.fd-text'),f=document.createElement('div');f.className='zz';f.style.cssText='order:3;height:900px';t.insertBefore(f,t.firstChild)}"); m=c.locator('.fd-btn.main').bounding_box(); ok(n+'длинное описание: «Написать» всё равно видна',m['y']>0 and m['y']+m['height']<=h-24,str(m)); c.evaluate("c=>c.querySelector('.zz').remove()")
         A.keyboard.press('ArrowDown'); A.wait_for_timeout(900); ok(n+'стрелка вниз листает ленту',A.evaluate("fdList.scrollTop")>h/2-80,A.evaluate("fdList.scrollTop"))
-        for k,sel in (('new','#comm'),('jobs','#cmJobTop'),('chats','#people'),('comm','#groups'),('me','#me'),('orders','#ordersPage'),('wallet','#fdPop'),('set','#settings'),('calls','.dl'),('saved','#feed'),('feed','#feed')):
+        for k,sel in (('new','#comm'),('jobs','#cmJobTop'),('chats','#people'),('comm','#groups'),('me','#me'),('orders','#ordersPage'),('wallet','#fdPop'),('set','#webSet'),('calls','.dl'),('saved','#feed'),('feed','#feed')):
             A.click('[data-k=%s]'%k); A.wait_for_timeout(450); A.screenshot(path='wip/wq_%s.png'%k) if w==1440 else None; ok(n+'меню → '+k,A.locator(sel).first.is_visible() and ('on' in A.locator('[data-k=%s]'%k).get_attribute('class').split()) and A.is_visible('#webSide'),A.evaluate("[...document.querySelectorAll('[data-k].on')].map(x=>x.dataset.k)"))
             if over(A)>0: ok(n+k+': вбок не ползёт',False,over(A))
+            if k in ('wallet','set'): A.keyboard.press('Escape'); A.wait_for_timeout(150)
         ok(n+'в меню только разделы, название экрана сверху',A.locator('#webSide .wb-i').count()==6 and A.inner_text('.wb-title strong')=='Лента' and len(A.inner_text('.wb-title span'))>5)
         ok(n+'под снимком нет карточек, снимок до низа',A.locator('.wb-nx,.wb-next').count()==0 and h-40<=ph['y']+ph['height']<=h,str(ph))
         A.click('.wb-i[data-k=new]'); A.wait_for_timeout(400); A.click('#cmTabs [data-tab=trend]'); A.wait_for_timeout(700); xs=A.evaluate("[...new Set([...document.querySelectorAll('.cm-adc')].map(e=>Math.round(e.getBoundingClientRect().x)))].length"); ok(n+'объявления в %s колонки'%xs,xs>=(3 if w<1300 else 4),xs)

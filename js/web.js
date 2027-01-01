@@ -17,7 +17,7 @@
   };
   function shown(id) { var n = $(id); return !!n && !n.hidden; }
   /* Окна поверх разделов закрываем их же кнопками «назад», чтобы каждое убрало за собой. Раздел под ними не трогаем. */
-  var OVER = ['APP_CART', 'APP_ORDERS', 'APP_PEOPLE', 'APP_SETTINGS', 'APP_DIAL', 'APP_CARDS', 'APP_ALBUMS', 'APP_MENU', 'APP_VIEW', 'APP_PUSHTEST', 'APP_INBOX', 'APP_DINE'];
+  var OVER = ['APP_WEBSET', 'APP_CART', 'APP_ORDERS', 'APP_PEOPLE', 'APP_SETTINGS', 'APP_DIAL', 'APP_CARDS', 'APP_ALBUMS', 'APP_MENU', 'APP_VIEW', 'APP_PUSHTEST', 'APP_INBOX', 'APP_DINE'];
   function clear() { OVER.forEach(function (n) { var a = window[n], i = 0; while (a && a.back && i < 6 && a.back()) { i += 1; } }); if (shown('fdPop')) { $('fdPop').hidden = true; } }
   /* Начатое объявление не теряем: первое нажатие предупреждает, второе уходит. */
   var sure = 0;
@@ -27,23 +27,23 @@
     sure = Date.now(); window.APP_SAM.toast(shown('biz') ? 'Страница дела не сохранена. Нажмите ещё раз, чтобы уйти.' : 'Объявление ещё не подано. Нажмите ещё раз, чтобы уйти.'); return true;
   }
   function go(k) {
+    /* окно настроек ложится поверх: начатое объявление под ним остаётся на месте */
+    if (k === 'wallet' || k === 'set') { clear(); window.APP_WEBSET.open(k === 'set' ? 'me' : k); return; }
     if (stay()) { return; } clear(); var F = window.APP_FEED; if (!F) { return; }
     if (k === 'jobs') { F.go('new'); window.APP_COMM.shelf('jobs'); }
     else if (k === 'saved') { F.go('feed'); var s = $('fdSaved'); if (s && s.getAttribute('aria-pressed') !== 'true') { s.click(); } }
-    else if ((k === 'orders' || k === 'wallet' || k === 'set') && (shown('post') || shown('biz') || shown('chat'))) { F.go('feed'); $('chat').hidden = true; window.setTimeout(function () { go(k); }, 0); return; }
+    else if (k === 'orders' && (shown('post') || shown('biz') || shown('chat'))) { F.go('feed'); $('chat').hidden = true; window.setTimeout(function () { go(k); }, 0); return; }
     else if (k === 'orders') { window.APP_ORDERS.open(); }
-    else if (k === 'wallet') { F.wallet(); }
-    else if (k === 'set') { window.APP_SETTINGS.open(); }
     else { if (k === 'feed') { var v = $('fdSaved'); if (v && v.getAttribute('aria-pressed') === 'true') { v.click(); } } F.go(k); }
     window.setTimeout(paint, 30);
   }
   function now() {
-    var o = $('ordersPage'); if (shown('dialPage')) { return 'calls'; } if (o && !o.hidden) { return 'orders'; } if (shown('fdPop') && $('wlBalance')) { return 'wallet'; } if (shown('post')) { return ''; }
-    if (shown('settings')) { return 'set'; } if (shown('people') || shown('chat')) { return 'chats'; } if (shown('comm') || shown('adView')) { var j = $('cmJobTop'); return shown('comm') && j && !j.hidden ? 'jobs' : 'new'; }
-    if (shown('groups') || shown('room')) { return 'comm'; } if (shown('bizView')) { return ''; } if (shown('me')) { return $('me').classList.contains('has-side') ? '' : 'me'; } if (shown('meEdit') || shown('biz')) { return 'me'; } var s = $('fdSaved'); return s && s.getAttribute('aria-pressed') === 'true' ? 'saved' : 'feed';
+    var o = $('ordersPage'), ws = window.APP_WEBSET && window.APP_WEBSET.shown(); if (shown('dialPage')) { return 'calls'; } if (o && !o.hidden && !ws) { return 'orders'; } if (!ws && shown('fdPop') && $('wlBalance')) { return 'wallet'; } if (shown('post')) { return ''; }
+    if (!ws && shown('settings')) { return 'set'; } if (shown('people') || shown('chat')) { return 'chats'; } if (shown('comm') || shown('adView')) { var j = $('cmJobTop'); return shown('comm') && j && !j.hidden ? 'jobs' : 'new'; }
+    if (shown('groups') || shown('room')) { return 'comm'; } if (shown('bizView')) { return ''; } if (shown('me')) { return $('me').classList.contains('has-side') ? '' : 'me'; } if ((!ws && shown('meEdit')) || shown('biz')) { return 'me'; } var s = $('fdSaved'); return s && s.getAttribute('aria-pressed') === 'true' ? 'saved' : 'feed';
   }
   function paint() {
-    if (!side) { return; } var k = now(); Object.keys(items).forEach(function (x) { var on = x === k; items[x].classList.toggle('on', on); if (on) { items[x].setAttribute('aria-current', 'page'); } else { items[x].removeAttribute('aria-current'); } });
+    if (!side) { return; } var k = now(), wk = window.APP_WEBSET ? window.APP_WEBSET.item() : ''; Object.keys(items).forEach(function (x) { var on = wk ? x === (wk === 'wallet' ? 'wallet' : 'set') : x === k; items[x].classList.toggle('on', on); if (on) { items[x].setAttribute('aria-current', 'page'); } else { items[x].removeAttribute('aria-current'); } });
     var n = window.APP_CHAT && window.APP_CHAT.unread ? window.APP_CHAT.unread() : 0, b = items.chats.querySelector('em'); b.textContent = n > 99 ? '99+' : String(n); b.hidden = !n;
     var c = window.APP_CART ? window.APP_CART.count() : 0, q = $('wbCart'); q.hidden = !c; q.querySelector('em').textContent = String(c);
     who();

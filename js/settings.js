@@ -57,11 +57,12 @@
     return navigator.mediaDevices.getUserMedia(k === 'mic' ? { audio: true } : { video: true })
       .then(function (s) { s.getTracks().forEach(function (t) { t.stop(); }); return 'granted'; }, function () { return 'denied'; });
   }
-  var HOW = 'Включите в настройках телефона: Приложения → ДайФу (или Chrome) → Разрешения.';
+  function web() { return !!(window.APP_WEBSET && window.APP_WEBSET.on()); }
+  var HOW = web() ? 'Включите в браузере: значок слева от адреса сайта → Разрешения.' : 'Включите в настройках телефона: Приложения → ДайФу (или Chrome) → Разрешения.', common = false;
   function permRow(k, title, icon, color) {
     var r = row({ title: title, icon: icon, color: color, id: 'st-' + k, click: function () {
       permState(k).then(function (st) {
-        if (st === 'granted') { toast(title + ': уже разрешено. Выключить можно в настройках телефона.'); return; }
+        if (st === 'granted') { toast(title + ': уже разрешено. Выключить можно в настройках ' + (web() ? 'браузера.' : 'телефона.')); return; }
         if (st === 'denied') { toast(title + ' выключен. ' + HOW); return; }
         if (st === 'none') { toast('На этом устройстве нет: ' + title.toLowerCase() + '.'); return; }
         r.sub('Спрашиваем…'); permAsk(k).then(function (s2) { paintPerm(r, k, s2); if (s2 === 'denied') { toast(HOW); } });
@@ -99,7 +100,7 @@
     var body = $('stBody'); body.textContent = '';
     /* шапка как в Telegram: большое фото, имя, номер и @имя */
     var me = (window.APP_ME && window.APP_ME.card) ? window.APP_ME.card() : {};
-    var prof = el('div', 'st-prof'); prof.id = 'stProfile';
+    if (!common) { var prof = el('div', 'st-prof'); prof.id = 'stProfile';
     var av = el('button', 'st-av'); av.type = 'button'; av.setAttribute('aria-label', 'Изменить фото и страницу');
     if (me.photo) { av.style.backgroundImage = 'url("' + me.photo + '")'; } else { av.textContent = (me.name || 'С').trim().charAt(0).toUpperCase(); }
     var cam = el('span', 'st-cam'); cam.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5A2.5 2.5 0 016.5 6h1.8l1.4-2h4.6l1.4 2h1.8A2.5 2.5 0 0120 8.5v8a2.5 2.5 0 01-2.5 2.5h-11A2.5 2.5 0 014 16.5z"/><circle cx="12" cy="12.5" r="3.4"/></svg>'; av.appendChild(cam);
@@ -124,8 +125,9 @@
       row({ title: 'Пригласить друзей', sub: 'Ссылка, QR-код, СМС', icon: 'invite', color: '#0EA5E9', id: 'stInvite', click: function () { close(); if (window.APP_AUTH) { window.APP_AUTH.invite(); } } })
     ]));
 
+    }
     rows.push = row({ title: 'Уведомления', sub: 'Звонки и сообщения в фоне', icon: 'bell', color: '#EF4444', toggle: true, id: 'stPush', click: togglePush });
-    rows.voice = row({ title: 'Голос ДайФу', sub: '', icon: 'voice', color: '#8B5CF6', id: 'stVoice', click: function () { close(); if (window.APP_SAM && window.APP_SAM.voice) { window.APP_SAM.voice(); } } });
+    rows.voice = row({ title: 'Голос ДайФу', sub: '', icon: 'voice', color: '#8B5CF6', id: 'stVoice', click: function () { if (common) { window.APP_WEBSET.close(); } close(); if (window.APP_SAM && window.APP_SAM.voice) { window.APP_SAM.voice(); } } });
     rows.intro = row({ title: 'Открытия при запуске', sub: 'Каждый раз новая карточка об одном из разделов', icon: 'info', color: '#6366F1', toggle: true, id: 'stIntro', click: function () { var on = introOff(); try { if (on) { window.localStorage.removeItem('intro.off'); } else { window.localStorage.setItem('intro.off', '1'); } } catch (e) { /* хранилище закрыто */ } rows.intro.on(on); } });
     rows.intro.on(!introOff());
     rows.pushTest = row({ title: 'Проверить уведомления', sub: 'Если звонки и сообщения приходят с опозданием', icon: 'bell', color: '#F59E0B', id: 'stPushTest', click: function () { if (window.APP_PUSHTEST) { window.APP_PUSHTEST.open(); } } });
@@ -134,7 +136,7 @@
     rows.mic = permRow('mic', 'Микрофон', 'mic', '#F97316');
     rows.cam = permRow('cam', 'Камера', 'cam', '#22C55E');
     rows.geo = permRow('geo', 'Геопозиция', 'geo', '#14B8A6');
-    body.appendChild(group([rows.mic, rows.cam, rows.geo], 'Нажмите, чтобы разрешить. Выключить — в настройках телефона.', 'Доступ'));
+    body.appendChild(group([rows.mic, rows.cam, rows.geo], 'Нажмите, чтобы разрешить. Выключить — в настройках ' + (web() ? 'браузера.' : 'телефона.'), 'Доступ'));
 
     body.appendChild(group([
       row({ title: 'Условия и правила', sub: 'Соглашение, данные, оплата', icon: 'doc', color: '#64748B', id: 'stTerms', click: function () { if (window.APP_AUTH) { window.APP_AUTH.terms(); } } }),
@@ -160,7 +162,7 @@
   function paint() {
     var P = window.APP_PUSH, st = P ? P.state() : 'unsupported';
     if (rows.lock) { rows.lock.on(!!(window.APP_LOCK && window.APP_LOCK.on())); }
-    rows.push.on(st === 'on'); rows.push.sub(st === 'denied' ? 'Запрещены в настройках телефона' : (st === 'unsupported' ? 'Этот браузер не умеет' : 'Звонки и сообщения в фоне'), st === 'denied' ? 'bad' : '');
+    rows.push.on(st === 'on'); rows.push.sub(st === 'denied' ? (web() ? 'Запрещены в браузере' : 'Запрещены в настройках телефона') : (st === 'unsupported' ? 'Этот браузер не умеет' : 'Звонки и сообщения в фоне'), st === 'denied' ? 'bad' : '');
     var vk = ''; try { var v = JSON.parse(window.localStorage.getItem('sam.voice') || 'null'); vk = v && v.kind === 'm' ? 'Мужской' : (v && v.kind === 'f' ? 'Женский' : ''); } catch (e) { /* нет */ }
     var wake = false; try { wake = JSON.parse(window.localStorage.getItem('sam.wake') || 'false') === true; } catch (e) { /* нет */ }
     rows.voice.sub([vk ? vk + ' голос' : 'Выбрать голос', wake ? '«Привет, ДайФу»' : ''].filter(Boolean).join(' · '));
@@ -187,7 +189,7 @@
     rows.push.classList.add('busy');
     (st === 'on' ? P.off().then(function () { toast('Уведомления выключены.'); }) : P.enable()).then(function () { rows.push.classList.remove('busy'); paint(); }, function () { rows.push.classList.remove('busy'); paint(); });
   }
-  function open() { draw(); box.hidden = false; $('stBody').scrollTop = 0; document.documentElement.classList.add('st-open'); }
+  function open(o) { common = !!(o && o.common); if (!common && web() && window.APP_WEBSET.open('me')) { return; } draw(); box.hidden = false; $('stBody').scrollTop = 0; document.documentElement.classList.add('st-open'); }
   function close() { box.hidden = true; document.documentElement.classList.remove('st-open'); }
   $('stBack').addEventListener('click', close);
   document.addEventListener('visibilitychange', function () { if (!box.hidden && document.visibilityState === 'visible') { paint(); } });

@@ -409,7 +409,7 @@
   }
   /* ---------- настройка «Кто может мне звонить» ---------- */
   var rl = null;
-  function rules() {
+  function rules(part) {
     if (!rl) {
       rl = el('section', 'ppl pv'); rl.id = 'callRules'; rl.hidden = true;
       var head = el('header', 'ppl-head'), back = el('button', 'ppl-back', '‹'); back.type = 'button'; back.id = 'crBack'; back.setAttribute('aria-label', 'Назад'); back.addEventListener('click', function () { rl.hidden = true; });
@@ -447,6 +447,8 @@
         b.appendChild(qc);
         b.appendChild(el('p', 'cr-note', 'Близкие дозваниваются и в тихие часы. Если выбрано «Никто», не дозвонится никто.'));
       }
+      /* в окне настроек на ноутбуке у бизнеса свои звонки, здесь только личные */
+      if (part === 'me') { var lg = el('button', 'pv-row cr-hours cr-log'); lg.type = 'button'; lg.id = 'crLog'; var lt = el('span', 'pv-txt'); lt.appendChild(el('b', '', 'Журнал звонков')); lt.appendChild(el('span', '', 'Кто звонил вам и кому звонили вы')); lg.appendChild(lt); lg.appendChild(el('i', 'cr-go', '›')); lg.addEventListener('click', function () { if (window.APP_WEBSET) { window.APP_WEBSET.close(); } window.APP_DIAL.log(); }); var lc = el('div', 'pv-card'); lc.appendChild(lg); b.appendChild(lc); return; }
       if ((s.shops || []).length) {
         b.appendChild(el('h4', 'cr-h', s.shops.length > 1 ? 'Страницы дел' : 'Страница дела'));
         var sc = el('div', 'pv-card');

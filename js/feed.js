@@ -383,7 +383,7 @@
     pool = (data.posts || []).filter(function (x) { return gone.indexOf(x.id) < 0; }).map(function (x) {
       var c = postCard(x); if (!c) { return null; }
       var promo = (x.facts || []).some(function (f) { return f && (f[0] === '_promo' || f[0] === '_old'); });
-      return { el: c, id: x.id, topic: x.topic, person: x.person, shopId: x.shop, promo: promo, stage: !!STG && STG.is(x), skind: STG ? STG.kind(x) : '', v: !!x.vurl, bare: !!x.sub && !x.vurl && (!x.url || (x.facts || []).some(function (f) { return f && f[0] === '_illus'; })) && !promo && mine.indexOf(x.id) < 0, t: new Date(x.created_at).getTime() + Math.min(liked[x.topic] || 0, 5) * H6 };
+      return { el: c, id: x.id, p: x, topic: x.topic, person: x.person, shopId: x.shop, promo: promo, stage: !!STG && STG.is(x), skind: STG ? STG.kind(x) : '', v: !!x.vurl, bare: !!x.sub && !x.vurl && (!x.url || (x.facts || []).some(function (f) { return f && f[0] === '_illus'; })) && !promo && mine.indexOf(x.id) < 0, t: new Date(x.created_at).getTime() + Math.min(liked[x.topic] || 0, 5) * H6 };
     }).filter(Boolean).sort(function (a, b) { return b.t - a.t; });
     /* фото и видео со страниц дел встают в ленту по времени вместе с публикациями */
     (data.media || []).forEach(function (m) { var mc = mediaCard(m); if (mc) { seen[m.shop] = 1; pool.push({ el: mc, topic: '', shopId: m.shop, v: !!m.vurl, t: new Date(m.created_at).getTime() }); } });
@@ -840,6 +840,9 @@
   function placeOf(p) { var c = ((p.facts || []).filter(function (x) { return x && x[0] === '_country'; })[0] || [])[1] || ''; return c && p.city && c !== window.APP_REGION.name() ? c + ', ' + p.city : (p.city || ''); }
   window.APP_FEED = { leave: leave, place: placeOf, refresh: refresh, go: go, open: open, close: close,
     /* после публикации: лента сверху и свежая */
+    /* избранное плиткой: окно настроек на ноутбуке */
+    saved: function () { return saves.map(function (id) { return pool.filter(function (x) { return x.id === id && x.p; })[0]; }).filter(Boolean).map(function (x) { return x.p; }); },
+    unsave: function (id) { var c = list.querySelector('[data-id="' + id + '"]') || document.createElement('div'); if (saves.indexOf(id) >= 0) { keep(c, { id: id }); if (savedMode) { render(); } } return Promise.resolve(); },
     fresh: function (t) { hideAll(); cur = 'feed'; if (t) { tab = t; save('feed.tab', t); savedMode = false; tabs(); } loadedAt = 0; refresh(); list.scrollTop = 0; },
     coupons: coupons, redeem: redeem, wallet: wallet, topup: topup,
     /* объявление, открытое с полки сообщества */
