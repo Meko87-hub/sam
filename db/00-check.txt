@@ -684,6 +684,7 @@ with want(f, kind, name, tbl) as (values
 ('95','F','delivery_info',''),
 ('95','F','money_txt',''),
 ('96','F','order_deliver',''),
+('97','F','delivery_to',''),
 ('17','Q','messages_read (новая версия)','messages'),
 ('18','K','виды сообщений (файл, место, контакт, звонок)','messages'),
 ('22','G','сторож на сообщениях','messages'),

@@ -1,0 +1,30 @@
+-- ДайФу, файл 97: доставка — фильтр «Доставят ко мне» на полках.
+-- По городу (и, если человек показал точку, по точке) возвращает страницы, которые доставляют в это место,
+-- вместе с зоной, ценой и правилами суммы. Считает та же функция delivery_zone, что и при заказе: расхождений нет.
+-- Место человек указывает сам (город из профиля или точка GPS с разрешения). По IP место не определяется.
+-- Файл можно выполнять повторно. Сначала должны быть выполнены файлы 93, 94 и 95.
+
+create or replace function public.delivery_to(a jsonb) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare r record; q record; res jsonb := '{}'::jsonb; n integer := 0;
+  aland text := lower(btrim(coalesce(a ->> 'country', ''))); acity text := btrim(coalesce(a ->> 'city', ''));
+begin
+  if auth.uid() is null then raise exception 'нужен вход'; end if;
+  if acity = '' and nullif(a ->> 'lat', '') is null then return res; end if;
+  for r in
+    select d.shop, d.min_sum, d.free_from from public.shop_delivery d join public.shops s on s.id = d.shop
+    where d.zones <> '{}'::jsonb
+      and (aland = '' or coalesce(s.country, '') = '' or lower(s.country) = aland or coalesce((d.zones -> 'world' ->> 'on')::boolean, false))
+    order by d.updated_at desc limit 3000
+  loop
+    select * into q from public.delivery_zone(r.shop, a);
+    if coalesce(q.zone, '') <> '' then
+      res := res || jsonb_build_object(r.shop::text, jsonb_build_object('zone', q.zone, 'price', q.price, 'cur', q.cur, 'km', q.km, 'min', r.min_sum, 'free', r.free_from));
+      n := n + 1; exit when n >= 1000;
+    end if;
+  end loop;
+  return res;
+end $$;
+
+revoke all on function public.delivery_to(jsonb) from public, anon;
+grant execute on function public.delivery_to(jsonb) to authenticated;

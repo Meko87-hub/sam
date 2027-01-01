@@ -508,6 +508,8 @@
         var d = r.data || { zones: {}, cur: '' }; return { zones: d.zones || {}, cur: d.cur || '', min: d.min === undefined ? null : d.min, free: d.free === undefined ? null : d.free, rules: true };
       });
     },
+    /* кто доставит в это место (файл 97): { id страницы: { zone, price, cur, km, min, free } }. Без файла — null */
+    deliveryTo: function (a) { return ready().then(function () { return client.rpc('delivery_to', { a: a }); }).then(function (r) { if (r.error) { return null; } return r.data || {}; }); },
     deliveryRules: function (shop, min, free) { return rpcN('delivery_rules_set', { s: shop, m: min || null, f: free || null }); },
     /* заказ с доставкой (файл 94): цена до заказа и сам заказ */
     deliveryQuote: function (shop, a, sum) { return ready().then(function () { return client.rpc('delivery_quote', { s: shop, a: a, t: Number(sum) || 0 }); }).then(function (r) { if (r.error && noFn(r.error)) { return client.rpc('delivery_quote', { s: shop, a: a }); } return r; }).then(function (r) { if (r.error) { if (noFn(r.error)) { return null; } fail(r.error); } return r.data || null; }); },

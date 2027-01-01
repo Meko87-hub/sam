@@ -259,6 +259,16 @@
   /* Новые страницы (моложе 60 дней и меньше 1000 подписчиков) приложение бесплатно ставит первыми на их полках. Список даёт сервер, файл 92. */
   var fresh = {}, freshAt = 0;
   function loadFresh() { if (!SRV || !SRV.shopsNew || Date.now() - freshAt < 600000) { return; } freshAt = Date.now(); SRV.shopsNew().then(function (l) { var f = {}; (l || []).forEach(function (id) { f[id] = 1; }); var ch = Object.keys(f).join() !== Object.keys(fresh).join(); fresh = f; if (ch && !$('comm').hidden && lvl === 2) { draw(); } }, function () { freshAt = 0; }); }
+  /* доставка: кто из страниц доставит в город человека (файл 97). Спрашиваем раз в 5 минут и при смене места */
+  var dlvMap = null, dlvAt = 0, dlvFor = '', dlvOn = false;
+  function loadDlv() {
+    var h = homePlace(), G = window.APP_GEO, pt = G && G.here ? G.here() : null, k = (h.city || '') + '|' + (h.country || '') + '|' + (pt ? pt.lat.toFixed(3) + ',' + pt.lng.toFixed(3) : '');
+    if (!SRV || !SRV.deliveryTo || !ONLINE || (!h.city && !pt)) { return; } if (k === dlvFor && Date.now() - dlvAt < 300000) { return; } dlvFor = k; dlvAt = Date.now();
+    var a = { city: h.city || '', country: h.country || '' }; if (pt) { a.lat = pt.lat; a.lng = pt.lng; }
+    SRV.deliveryTo(a).then(function (m) { if (k !== dlvFor) { return; } var was = JSON.stringify(dlvMap); dlvMap = m; if (JSON.stringify(m) !== was && !$('comm').hidden && lvl === 2) { draw(); } }, function () { dlvAt = 0; });
+  }
+  function dlvOf(id) { return dlvMap && id ? dlvMap[id] : null; }
+  function dlvText(d) { var DL = window.APP_DELIVERY; return 'Доставят: ' + (DL ? DL.money(d.price, d.cur) : d.price) + (Number(d.min) > 0 && DL ? ' · заказ от ' + DL.sum(d.min, d.cur) : ''); }
   function newFirst(l) { return l.map(function (x, i) { return [x, i]; }).sort(function (a, b) { return ((fresh[b[0].id] ? 1 : 0) - (fresh[a[0].id] ? 1 : 0)) || (a[1] - b[1]); }).map(function (x) { return x[0]; }); }
   function shopRow(p) {
     var b = el('button', 'cm-shop'); b.type = 'button'; if (fresh[p.id]) { b.classList.add('fresh'); b.appendChild(el('em', 'cm-new', 'Новое место')); }
@@ -266,6 +276,7 @@
     var t = el('span', 'cm-shop-t'); t.appendChild(el('strong', '', p.name));
     t.appendChild(el('span', '', [window.APP_BIZ ? window.APP_BIZ.kindName(p.kind) : '', p.city, p.area].filter(Boolean).join(' · ')));
     var far = window.APP_GEO ? window.APP_GEO.far(p) : ''; if (far) { t.appendChild(el('span', 'cm-far', far)); }
+    var dv = dlvOf(p.id); if (dv) { t.appendChild(el('span', 'cm-dlv', dlvText(dv))); }
     var it = (p.items || []).slice(0, 2).map(function (x) { return x.t + (x.p ? ' ' + (window.APP_BIZ && window.APP_BIZ.price ? window.APP_BIZ.price(x) : 'от ' + x.p) : ''); }).join(' · '); if (it) { t.appendChild(el('span', 'cm-shop-i', it)); }
     b.appendChild(t);
     b.addEventListener('click', function () { away = true; $('comm').hidden = true; window.APP_BIZ.view(p); });
@@ -502,9 +513,13 @@
       list.appendChild(nb);
     }
     if (G0 && G0.here()) { found = found.slice().sort(function (a, b) { var x = G0.km(a), y = G0.km(b); return (x === null ? 1e9 : x) - (y === null ? 1e9 : y); }); }
-    found.forEach(function (p) { list.appendChild(shopRow(p)); });
     /* объявления людей на этой полке */
     var shelf = com.n + ' › ', mineAds = (ads[grp.id] || { list: [] }).list.filter(function (p) { return sb ? p.sub === shelf + sb.n : String(p.sub).indexOf(shelf) === 0; });
+    /* «Доставят ко мне»: кнопка есть, только когда на полке кто-то доставляет в город человека */
+    loadDlv(); var nDlv = found.filter(function (p) { return dlvOf(p.id); }).length + mineAds.filter(function (p) { return dlvOf(p.shop); }).length; if (!nDlv) { dlvOn = false; }
+    if (nDlv) { var db0 = el('button', 'cm-near cm-dlvb' + (dlvOn ? ' on' : ''), dlvOn ? 'Только с доставкой ко мне · ' + nDlv : 'Доставят ко мне · ' + nDlv); db0.type = 'button'; db0.id = 'cmDlv'; db0.setAttribute('aria-pressed', dlvOn ? 'true' : 'false'); db0.addEventListener('click', function () { dlvOn = !dlvOn; draw(); }); list.appendChild(db0); }
+    if (dlvOn) { found = found.filter(function (p) { return dlvOf(p.id); }); mineAds = mineAds.filter(function (p) { return dlvOf(p.shop); }); }
+    found.forEach(function (p) { list.appendChild(shopRow(p)); });
     var LGS = window.APP_LOGIST;
     var lgMode = LGS ? LGS.mode(com.n) : '';
     if (lgMode && !(sb && /Экспедиторы/.test(sb.n))) {
@@ -594,6 +609,8 @@
     }
     var home = homePlace();
     if (home.city && set.some(function (p) { return !!p.city; })) { var wr = sec('Где'); chip(wr, 'Везде', !wf.city, function () { wf.city = false; wf.more = 0; draw(); }); chip(wr, home.city, wf.city, function () { wf.city = true; wf.more = 0; draw(); }); } else { wf.city = false; }
+    loadDlv(); var shelfShops = shops.filter(function (s) { return onShelf(s, grp, com, sb); }), nDl = set.filter(function (p) { return dlvOf(p.shop); }).length + shelfShops.filter(function (s) { return dlvOf(s.id); }).length;
+    if (nDl) { var dr = sec('Доставка'); var dc = chip(dr, 'Доставят ко мне', !!wf.dlv, function () { wf.dlv = !wf.dlv; wf.more = 0; draw(); }, nDl); dc.id = 'wsfDlv'; } else { wf.dlv = false; }
     /* свои фильтры полки: берём из ответов в объявлениях. Показываем то, по чему действительно можно выбрать */
     var keys = [], vals = {}; set.forEach(function (p) { (p.facts || []).forEach(function (x) { if (!x || !x[0] || x[0].charAt(0) === '_' || !x[1]) { return; } var k = x[0], v = String(x[1]); if (v.length > 26) { return; } if (!vals[k]) { vals[k] = {}; keys.push(k); } vals[k][v] = (vals[k][v] || 0) + 1; }); });
     if (keys.indexOf('Марка') < 0 && set.some(function (p) { return factOf(p, 'Марка'); })) { keys.unshift('Марка'); vals['Марка'] = {}; } if (vals['Марка']) { vals['Марка'] = {}; set.forEach(function (p) { var v = factOf(p, 'Марка'); if (v) { vals['Марка'][v] = (vals['Марка'][v] || 0) + 1; } }); }
@@ -603,8 +620,8 @@
       var row = sec(k); row.setAttribute('data-f', k); vs.slice(0, 10).forEach(function (v) { chip(row, v, wf.f[k] === v, function () { if (wf.f[k] === v) { delete wf.f[k]; } else { wf.f[k] = v; } wf.more = 0; draw(); }, vals[k][v]); });
     });
     if (set.some(function (p) { return !!p.url; }) && set.some(function (p) { return !p.url; })) { var ph = sec('Фото'); chip(ph, 'Только с фото', wf.photo, function () { wf.photo = !wf.photo; wf.more = 0; draw(); }); } else { wf.photo = false; }
-    var dirty = function () { return !!(wf.min || wf.max || wf.city || wf.photo || Object.keys(wf.f).length || (lgOn && LGS.active(lg))); };
-    var rs = el('button', 'wsf-reset', 'Сбросить фильтры'); rs.type = 'button'; rs.id = 'wsfReset'; rs.addEventListener('click', function () { wf.min = wf.max = ''; wf.city = wf.photo = false; wf.f = {}; wf.more = 0; if (lgOn && LGS.active(lg)) { var bar = $('lgBar'); if (bar) { Array.prototype.forEach.call(bar.querySelectorAll('input'), function (i) { i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); }); var a0 = bar.querySelector('[data-side=""]'); if (a0) { a0.click(); } var ow = bar.querySelector('.lg-own.on'); if (ow) { ow.click(); } } } draw(); }); fl.appendChild(rs);
+    var dirty = function () { return !!(wf.min || wf.max || wf.city || wf.photo || wf.dlv || Object.keys(wf.f).length || (lgOn && LGS.active(lg))); };
+    var rs = el('button', 'wsf-reset', 'Сбросить фильтры'); rs.type = 'button'; rs.id = 'wsfReset'; rs.addEventListener('click', function () { wf.min = wf.max = ''; wf.city = wf.photo = wf.dlv = false; wf.f = {}; wf.more = 0; if (lgOn && LGS.active(lg)) { var bar = $('lgBar'); if (bar) { Array.prototype.forEach.call(bar.querySelectorAll('input'), function (i) { i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); }); var a0 = bar.querySelector('[data-side=""]'); if (a0) { a0.click(); } var ow = bar.querySelector('.lg-own.on'); if (ow) { ow.click(); } } } draw(); }); fl.appendChild(rs);
     /* ---------- справа ---------- */
     var main = el('div', 'wsf-main'); main.setAttribute('data-sc', 'main'); main.id = 'wsfMain';
     var hn = com ? heroNum(grp, com) : 0; if (hn) { var hi = el('div', 'wsf-hero'), him = el('img'); him.alt = ''; him.decoding = 'async'; him.src = 'img/hero/' + hn + '.webp'; him.onerror = function () { hi.remove(); }; hi.appendChild(him); main.appendChild(hi); main.classList.add('hashero'); }
@@ -619,7 +636,7 @@
     if (grp.id === 'food' && !com && window.APP_VENUE && window.APP_VENUE.find) { var vb = el('button', 'cm-venue'); vb.type = 'button'; vb.id = 'cmVenue'; var vt = el('span', ''); vt.appendChild(el('b', '', 'Подобрать заведение')); vt.appendChild(el('span', '', 'Свадьба, юбилей, поминки, выездной банкет — по числу гостей и удобствам')); vb.appendChild(el('i', '', '🎉')); vb.appendChild(vt); vb.appendChild(el('em', '', '›')); vb.addEventListener('click', function () { window.APP_VENUE.find(); }); main.appendChild(vb); }
     if (lgOn && (set.length || LGS.active(lg))) { main.appendChild(LGS.bar(function () { wf.more = 0; fill(); }, lg)); }
     var found = shops.filter(function (s) { return onShelf(s, grp, com, sb); }), G0 = window.APP_GEO; if (G0 && G0.here()) { found = found.slice().sort(function (a, b) { var x = G0.km(a), y = G0.km(b); return (x === null ? 1e9 : x) - (y === null ? 1e9 : y); }); }
-    loadFresh(); found = newFirst(found);
+    loadFresh(); found = newFirst(found); if (wf.dlv) { found = found.filter(function (s) { return dlvOf(s.id); }); }
     if (found.length) {
       var sh = el('section', 'wsf-shops'); sh.id = 'wsfShops'; sh.appendChild(el('h3', '', 'Бизнес-страницы · ' + found.length)); var sg = el('div', 'wsf-sg'), openAll = wf.shops === key;
       (openAll ? found : found.slice(0, 3)).forEach(function (p) { sg.appendChild(shopRow(p)); }); sh.appendChild(sg);
@@ -630,7 +647,7 @@
     function fill() {
       var mn = wf.min ? +wf.min : null, mx = wf.max ? +wf.max : null, rows = (lgOn ? LGS.filter(set, lg) : set).filter(function (p) {
         if (mn !== null || mx !== null) { if (typeof p.price !== 'number' || !(p.price > 0) || (cl.length > 1 && (p.cur || 'TMT') !== wf.cur) || (mn !== null && p.price < mn) || (mx !== null && p.price > mx)) { return false; } }
-        if (wf.city) { var w = adPlace(p); if (!same(w.city, home.city)) { return false; } } if (wf.photo && !p.url) { return false; }
+        if (wf.city) { var w = adPlace(p); if (!same(w.city, home.city)) { return false; } } if (wf.photo && !p.url) { return false; } if (wf.dlv && !dlvOf(p.shop)) { return false; }
         return Object.keys(wf.f).every(function (k) { return factOf(p, k) === wf.f[k]; });
       });
       if (wf.sort !== 'new') { var d = wf.sort === 'cheap' ? 1 : -1; rows = rows.slice().sort(function (a, b) { var x = typeof a.price === 'number' && a.price > 0 ? a.price : null, y = typeof b.price === 'number' && b.price > 0 ? b.price : null; return x === null ? (y === null ? 0 : 1) : (y === null ? -1 : (x - y) * d); }); }

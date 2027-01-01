@@ -153,7 +153,7 @@ rows = rows.filter(function (r) { return r.id === u.id; });
           if (localStorage.getItem('fake.no38') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.feed_media' } }); }
           var fd0 = db(), per = {}; return Promise.resolve({ data: (fd0.shop_media || []).slice().reverse().filter(function (m) { per[m.shop] = (per[m.shop] || 0) + 1; return per[m.shop] <= 3; }).map(function (m) { return { id: m.id, shop: m.shop, path: m.path, thumb: m.thumb, kind: m.kind, w: m.w, h: m.h, created_at: m.created_at || new Date().toISOString() }; }), error: null });
         }
-        if (/^dine_/.test(name) || name === 'delivery_quote') {
+        if (/^dine_/.test(name) || name === 'delivery_quote' || name === 'delivery_to') {
           if (localStorage.getItem('fake.no59') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + name } }); }
           var od = db(), ou = me(), bad59 = function (m) { return Promise.resolve({ data: null, error: { code: 'P0001', message: m } }); }, ok59 = function (v) { put(od); return Promise.resolve({ data: v, error: null }); };
           od.dine_orders = od.dine_orders || []; od.dine_cfg = od.dine_cfg || {}; od.dine_book = od.dine_book || {}; od.dine_zones = od.dine_zones || {}; var no61 = localStorage.getItem('fake.no61') === '1';
@@ -208,7 +208,7 @@ rows = rows.filter(function (r) { return r.id === u.id; });
             if (args.z !== undefined && no61) { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.dine_book(g, n, s, w, z)' } }); }
             od.dine_orders.push(n7); return ok59(json59(n7, false));
           }
-          if (name === 'delivery_quote' || name === 'dine_deliver') {
+          if (name === 'delivery_quote' || name === 'dine_deliver' || name === 'delivery_to') {
             if (localStorage.getItem('fake.no93') === '1' || localStorage.getItem('fake.no94') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + name } }); }
             var zq = function (sid, a) {
               var sh = shop59(sid) || {}, dl = (od.shop_delivery || {})[sid], z = dl ? dl.zones || {} : {}, c = dl ? dl.cur : '', low = function (x) { return String(x || '').trim().toLowerCase(); }, R = { 'мары': 'Марыйский велаят', 'байрамали': 'Марыйский велаят', 'алматы': 'Алматы', 'талгар': 'Алматинская область', 'конаев': 'Алматинская область' };
@@ -221,6 +221,7 @@ rows = rows.filter(function (r) { return r.id === u.id; });
               if (!sameLand && z.world) { return { zone: 'world', price: z.world.price, cur: c, km: null, why: '' }; }
               return { zone: '', price: null, cur: c, km: null, why: 'Сюда не доставляет: ' + String(a.city).trim() + (sameLand ? '' : ', ' + a.country) + '. Можно забрать самому.' };
             };
+            if (name === 'delivery_to') { if (localStorage.getItem('fake.no97') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.delivery_to' } }); } var res97 = {}; Object.keys(od.shop_delivery || {}).forEach(function (sid) { var q97 = zq(sid, args.a || {}), d97 = od.shop_delivery[sid]; if (q97.zone) { res97[sid] = { zone: q97.zone, price: q97.price, cur: q97.cur, km: q97.km, min: d97.min || null, free: d97.free || null }; } }); return Promise.resolve({ data: res97, error: null }); }
             var qa = args.a || {}, qq = zq(args.s, qa), no95 = localStorage.getItem('fake.no95') === '1', dl5 = (od.shop_delivery || {})[args.s] || {}, mn5 = no95 ? 0 : Number(dl5.min) || 0, fr5 = no95 ? 0 : Number(dl5.free) || 0;
             var rule = function (q0, sm) { if (!q0.zone) { q0.min = mn5 || null; q0.free = fr5 || null; return q0; } if (mn5 && sm < mn5) { return { zone: '', price: q0.price, cur: q0.cur, km: q0.km, min: mn5, free: fr5 || null, need: mn5 - sm, why: 'Минимальный заказ для доставки — ' + mn5 + ' ' + q0.cur + '. Добавьте ещё на ' + (mn5 - sm) + '.' }; } var g5 = !!fr5 && sm >= fr5; return { zone: q0.zone, price: g5 ? 0 : q0.price, base: q0.price, cur: q0.cur, km: q0.km, why: '', min: mn5 || null, free: fr5 || null, gift: g5, more: fr5 && sm < fr5 && q0.price > 0 ? fr5 - sm : null }; };
             if (name === 'delivery_quote') { if (args.t !== undefined) { if (no95) { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.delivery_quote(a, s, t)' } }); } return ok59(rule(qq, Number(args.t) || 0)); } return ok59(qq); }
