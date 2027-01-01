@@ -121,7 +121,23 @@
       askList(g).forEach(function (a) { var c = el('button', 'cartp-ask' + (on[a.k] ? ' on' : ''), a.t); c.type = 'button'; c.setAttribute('data-ask', a.k); c.setAttribute('aria-pressed', on[a.k] ? 'true' : 'false');
         c.addEventListener('click', function () { on[a.k] = !on[a.k]; c.classList.toggle('on', !!on[a.k]); c.setAttribute('aria-pressed', on[a.k] ? 'true' : 'false'); }); ab.appendChild(c); });
       box.appendChild(ab);
-      var go = el('button', 'big-btn cartp-go', 'Оформить заказ'); go.type = 'button'; go.addEventListener('click', function () { checkout(g, go); }); box.appendChild(go);
+      var go = el('button', 'big-btn cartp-go', 'Оформить заказ'); go.type = 'button'; go.addEventListener('click', function () { checkout(g, go); });
+      /* доставка: только у страниц, которые её включили (файлы 93–96) */
+      var DL = window.APP_DELIVERY;
+      if (g.kind === 'shop' && DL && DL.on()) {
+        if (dlvHas[g.id] === undefined) { dlvHas[g.id] = null; DL.of(g.id).then(function (d) { dlvHas[g.id] = DL.has(d) ? true : false; dlvCur[g.id] = (d && d.cur) || ''; if (dlvHas[g.id] && page && !page.hidden) { draw(); } }); }
+        if (dlvHas[g.id] === true) {
+          var db = el('div', 'cartp-dlv'), tg = el('button', 'cartp-ask cartp-dlv-b' + (dlvOn(g) ? ' on' : ''), dlvOn(g) ? 'Доставить мне: да' : 'Доставить мне'); tg.type = 'button'; tg.setAttribute('aria-pressed', dlvOn(g) ? 'true' : 'false');
+          tg.addEventListener('click', function () { dlvKey = dlvOn(g) ? '' : g.key; draw(); }); db.appendChild(tg);
+          if (dlvOn(g)) {
+            var sk = ab.querySelector('[data-ask=ship]'); if (sk) { sk.hidden = true; }
+            var fb = el('div'); db.appendChild(fb); go.disabled = true;
+            DL.form(fb, { id: g.id }, function (q) { go.disabled = !(q && q.zone); go.textContent = 'Оформить заказ' + (q && q.zone && Number(q.price) > 0 ? ' · доставка ' + DL.money(q.price, q.cur) : ''); }, function () { return dlvSum(g, dlvCur[g.id] || ''); }, { phone: false });
+          }
+          box.appendChild(db);
+        }
+      }
+      box.appendChild(go);
       body.appendChild(box);
     });
     body.appendChild(el('p', 'cartp-note', 'Заказ придёт продавцу в чат. Оплата — напрямую продавцу: при встрече или курьеру. Приложение денег не принимает.'));
@@ -147,7 +163,9 @@
     return r;
   }
   /* ---------- оформление заказа ---------- */
-  var asked = {}, busy = false;
+  var asked = {}, busy = false, dlvHas = {}, dlvCur = {}, dlvKey = '';   /* доставка: у каких страниц она есть и для какой группы открыта форма */
+  function dlvOn(g) { return g.kind === 'shop' && dlvKey === g.key && dlvHas[g.id] === true; }
+  function dlvSum(g, cur) { return g.items.reduce(function (s, x) { return s + (typeof x.price === 'number' && x.cur === cur ? x.price * (x.q || 1) : 0); }, 0); }
   function asksOf(g) { if (!asked[g.key]) { asked[g.key] = { sale: true, ship: true }; } return asked[g.key]; }
   function askList(g) {
     var many = g.items.length > 1 || g.items.some(function (x) { return (x.q || 1) > 1; }), list = [{ k: 'sale', t: many ? 'Будет скидка за несколько вещей?' : 'Будет скидка?' }, { k: 'ship', t: 'Есть доставка?' }];
@@ -168,7 +186,7 @@
         if (notes && String(x.note || '').trim()) { L.push('   Пожелание: ' + cutT(x.note, 80)); }
       });
       if (g.items.length > max) { L.push('… и ещё ' + (g.items.length - max) + ' ' + plural(g.items.length - max, 'товар', 'товара', 'товаров')); }
-      L.push(''); L.push('Итого: ' + sumText); if (qs.length) { L.push('Вопросы: ' + qs.join(' · ')); }
+      L.push(''); L.push('Итого: ' + sumText); if (g.deliv) { L.push('Доставка ' + g.deliv.line); L.push('Адрес: ' + g.deliv.addr); } if (qs.length) { L.push('Вопросы: ' + qs.join(' · ')); }
       return L.join('\n') + '\n‹order:' + (id || '-') + '›';
     }
     /* сообщение не длиннее 1900 знаков: сначала убираем пожелания, потом сокращаем список (полный заказ хранится на сервере) */
@@ -190,11 +208,15 @@
     var fail = function (e) {
       busy = false; btn.disabled = false; btn.textContent = 'Оформить заказ'; var m = String((e && e.message) || '');
       if (/заполните свою страницу/.test(m)) { snack('Сначала заполните свою страницу: имя и @имя.'); close(); if (window.APP_ME && window.APP_ME.edit) { window.APP_ME.edit(); } return; }
+      if (dlvOn(g) && !(e && e.noFn) && /доставк|Укажите|Минимальный|далеко|точк/i.test(m)) { snack(m); return; }
       snack(/ограничил/.test(m) ? 'Этот продавец ограничил переписку.' : (/человек не найден/.test(m) ? 'Продавец пока не принимает заказы в приложении.' : (/ваше объявление/.test(m) ? 'Это ваше объявление.' : (/слишком много/.test(m) ? 'Слишком много заказов за час. Попробуйте позже.' : (e && e.noFn ? 'Заказы включатся после обновления базы.' : 'Заказ не отправился: нет связи с сервером.')))));
     };
-    SRV.orderNew({ kind: g.kind, id: g.id }, rows, asks).then(function (r) { return SRV.sendMessage(r.chat, pack(g, r.id)).then(function () { done(r.page ? { pageChat: r.chat, page: r.page } : (r.person || { id: g.id, name: g.name, photo: g.photo })); }); })   /* заказ у страницы дела идёт в переписку со страницей (файл 84) */
+    var DL = window.APP_DELIVERY, dv = dlvOn(g) && DL ? DL.addr() : null; delete g.deliv;
+    if (dv) { asks = asks.filter(function (k) { return k !== 'ship'; }); on.ship = false; }
+    (dv ? SRV.orderDeliver(g.id, rows, asks, dv).then(function (r) { var q = r.deliv || {}; g.deliv = { line: (DL.zname[q.zone] || '') + (q.km ? ', ' + q.km + ' км' : '') + ': ' + DL.money(q.price || 0, q.cur), addr: cutT([[dv.street, dv.house].filter(Boolean).join(' '), dv.flat ? 'кв. ' + dv.flat : '', dv.city].filter(Boolean).join(', ') + (dv.mark ? '. Ориентир: ' + dv.mark : '') + (typeof dv.lat === 'number' ? '. Точка: ' + dv.lat + ', ' + dv.lng : ''), 240) }; dlvKey = ''; return r; }) : SRV.orderNew({ kind: g.kind, id: g.id }, rows, asks)).then(function (r) { return SRV.sendMessage(r.chat, pack(g, r.id)).then(function () { done(r.page ? { pageChat: r.chat, page: r.page } : (r.person || { id: g.id, name: g.name, photo: g.photo })); }); })   /* заказ у страницы дела идёт в переписку со страницей (файл 84) */
       .catch(function (e) {
         /* база ещё без файла 45: частному продавцу заказ всё равно дойдёт обычным сообщением */
+        if (e && e.noFn && dlvOn(g)) { busy = false; btn.disabled = false; btn.textContent = 'Оформить заказ'; snack('Доставка из корзины включится после обновления базы. Пока можно оформить без доставки.'); dlvKey = ''; draw(); return; }
         if (e && e.noFn && g.kind === 'man') { return SRV.openChat(g.id).then(function (cid) { return SRV.sendMessage(cid, pack(g, '-')); }).then(function () { done({ id: g.id, name: g.name, photo: g.photo }); }).catch(fail); }
         fail(e);
       });

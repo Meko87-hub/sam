@@ -3,7 +3,7 @@ exec(open('scripts/shot_ad.py').read().split("if __name__")[0].replace("import s
 import json
 VIEW="id=>{var d=JSON.parse(localStorage.getItem('fake.db'));(window.APP_BIZ.view||window.APP_BIZ.show)(d.shops.filter(x=>x.id===id)[0])}"
 def db(A): return json.loads(A.evaluate("localStorage.getItem('fake.db')"))
-Z="[].map.call(document.querySelectorAll('#dlvSet .dlv-zone'),z=>z.getAttribute('data-z')).join()"
+Z="[].map.call(document.querySelectorAll('#dlvSet .dlv-zone[data-z]'),z=>z.getAttribute('data-z')).join()"
 try:
   with sync_playwright() as p:
     b=p.chromium.launch(channel='chrome',args=['--no-sandbox'])

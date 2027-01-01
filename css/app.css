@@ -4153,3 +4153,7 @@ html, body { touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; text-siz
 .dlv-quote { margin: 0; padding: 12px 14px; border-radius: 14px; background: rgba(148,163,184,0.1); font-size: 15px; line-height: 1.4; color: #C7D6F2; } .dlv-quote.ok { background: rgba(52,211,153,0.1); border: 1px solid rgba(52,211,153,0.4); color: #A7F3D0; font-weight: 600; } .dlv-quote.no { background: rgba(248,113,113,0.1); border: 1px solid rgba(248,113,113,0.45); color: #FECACA; }
 .dn-dlvsum strong { color: #A7F3D0; } .dn-dlvsum[hidden] { display: none; }
 .dlv-where { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; padding: 12px 14px; border-radius: 14px; background: rgba(56,189,248,0.08); border: 1px solid rgba(125,211,252,0.3); text-align: left; } .dlv-where b { font-size: 15.5px; color: #F8FAFC; } .dlv-where span { font-size: 13.5px; color: #C7D6F2; } .dlv-where .dlv-pr { color: #A7F3D0; font-weight: 600; } .dlv-where a { align-self: flex-start; min-height: 32px; display: inline-flex; align-items: center; font-size: 14.5px; font-weight: 600; color: #7DD3FC; text-decoration: underline; }
+
+.dlv-rules .dlv-f { display: flex; } .dlv-rules .dlv-in span { white-space: normal; }
+.dlv-btns { display: flex; gap: 8px; margin: 6px 0 2px; } .dlv-btns button { flex: 1 1 0; min-width: 0; min-height: 44px; margin: 0; padding: 0 10px; font-size: 14.5px; }
+.cartp-dlv { display: flex; flex-direction: column; gap: 10px; margin: 10px 0 4px; } .cartp-dlv-b { align-self: flex-start; } .cartp-dlv-b.on { border-color: #34D399; color: #A7F3D0; }

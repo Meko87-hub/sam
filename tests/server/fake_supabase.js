@@ -221,7 +221,9 @@ rows = rows.filter(function (r) { return r.id === u.id; });
               if (!sameLand && z.world) { return { zone: 'world', price: z.world.price, cur: c, km: null, why: '' }; }
               return { zone: '', price: null, cur: c, km: null, why: 'Сюда не доставляет: ' + String(a.city).trim() + (sameLand ? '' : ', ' + a.country) + '. Можно забрать самому.' };
             };
-            var qa = args.a || {}, qq = zq(args.s, qa); if (name === 'delivery_quote') { return ok59(qq); }
+            var qa = args.a || {}, qq = zq(args.s, qa), no95 = localStorage.getItem('fake.no95') === '1', dl5 = (od.shop_delivery || {})[args.s] || {}, mn5 = no95 ? 0 : Number(dl5.min) || 0, fr5 = no95 ? 0 : Number(dl5.free) || 0;
+            var rule = function (q0, sm) { if (!q0.zone) { q0.min = mn5 || null; q0.free = fr5 || null; return q0; } if (mn5 && sm < mn5) { return { zone: '', price: q0.price, cur: q0.cur, km: q0.km, min: mn5, free: fr5 || null, need: mn5 - sm, why: 'Минимальный заказ для доставки — ' + mn5 + ' ' + q0.cur + '. Добавьте ещё на ' + (mn5 - sm) + '.' }; } var g5 = !!fr5 && sm >= fr5; return { zone: q0.zone, price: g5 ? 0 : q0.price, base: q0.price, cur: q0.cur, km: q0.km, why: '', min: mn5 || null, free: fr5 || null, gift: g5, more: fr5 && sm < fr5 && q0.price > 0 ? fr5 - sm : null }; };
+            if (name === 'delivery_quote') { if (args.t !== undefined) { if (no95) { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.delivery_quote(a, s, t)' } }); } return ok59(rule(qq, Number(args.t) || 0)); } return ok59(qq); }
             var sd = shop59(args.s); if (!sd) { return bad59('Страница не найдена.'); } if (sd.owner === ou.id) { return bad59('Это ваша страница: заказать у себя нельзя.'); } if (!od.dine_cfg[args.s]) { return bad59('Заведение сейчас не принимает заказы.'); }
             if (qa.phone && !/^\+?[0-9][0-9 ()-]{5,18}[0-9]$/.test(String(qa.phone).trim())) { return bad59('Телефон: только цифры, от 7 до 20 знаков. Можно не указывать.'); }
             if (!qq.zone) { return bad59(qq.why || 'Сюда эта страница не доставляет.'); }
@@ -232,6 +234,7 @@ rows = rows.filter(function (r) { return r.id === u.id; });
             if (!snd.length || snd.length !== (args.l || []).length) { return bad59('Меню изменилось. Откройте его заново и соберите заказ ещё раз.'); }
             var ad = {}; ['country', 'city', 'street', 'house', 'flat', 'mark', 'phone'].forEach(function (k) { var v = String(qa[k] || '').trim(); if (v) { ad[k] = v; } }); if (typeof qa.lat === 'number') { ad.lat = qa.lat; ad.lng = qa.lng; } if (qq.km) { ad.km = qq.km; }
             var nd = { id: od.dine_orders.reduce(function (a2, x) { return Math.max(a2, x.id); }, 0) + 1, shop: args.s, buyer: ou.id, num: od.dine_orders.filter(function (x) { return x.shop === args.s; }).length + 1, created_at: new Date().toISOString(), kind: 'delivery', want_at: args.w || null, guests: 0, note: String(args.n || '').trim(), lines: snd, status: 'new', status_at: new Date().toISOString(), expires_at: new Date(Date.now() + 600000).toISOString(), why: '', deliv: ad, deliv_price: qq.price, deliv_zone: qq.zone };
+            var sm5 = snd.reduce(function (a5, x) { return a5 + (Number(x.price) || 0) * x.qty; }, 0), q5 = rule(qq, sm5); if (!q5.zone) { return bad59(q5.why); } nd.deliv_price = q5.price;
             od.dine_orders.push(nd); return ok59(json59(nd, false));
           }
           if (name === 'dine_send') {
@@ -746,13 +749,20 @@ rows = rows.filter(function (r) { return r.id === u.id; });
           if (!wown) { return WE('Отмечает только владелец страницы.'); } var wx = W9.filter(function (x) { return x.shop === args.s && x.code === String(args.c || '').trim().toUpperCase(); })[0];
           if (!wx) { return WE('Такого кода у этой страницы нет.'); } if (wx.used_at) { return WE('Эта награда уже получена.'); } wx.used_at = new Date().toISOString(); return WK(wx.reward);
         }
+        if (name === 'delivery_info' || name === 'delivery_rules_set') {
+          if (localStorage.getItem('fake.no93') === '1' || localStorage.getItem('fake.no95') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + name } }); }
+          var rd = db(), ru = me(), R9 = rd.shop_delivery = rd.shop_delivery || {}, rsh = (rd.shops || []).filter(function (x) { return x.id === args.s; })[0], RE = function (m) { return Promise.resolve({ data: null, error: { code: 'P0001', message: m } }); };
+          if (name === 'delivery_info') { var ri = R9[args.s]; return Promise.resolve({ data: ri ? { zones: ri.zones, cur: ri.cur, min: ri.min || null, free: ri.free || null } : null, error: null }); }
+          if (!ru || !rsh || rsh.owner !== ru.id) { return RE('Доставку настраивает только владелец страницы.'); } var rm = Number(args.m) || null, rf = Number(args.f) || null; if (rm && rf && rf < rm) { return RE('«Бесплатно от суммы» не может быть меньше минимального заказа.'); }
+          R9[args.s] = R9[args.s] || { zones: {}, cur: 'USD' }; R9[args.s].min = rm; R9[args.s].free = rf; put(rd); return Promise.resolve({ data: null, error: null });
+        }
         if (name === 'delivery_of' || name === 'delivery_set') {
           if (localStorage.getItem('fake.no93') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + name } }); }
           var vd = db(), vu = me(), V9 = vd.shop_delivery = vd.shop_delivery || {}, vsh = (vd.shops || []).filter(function (x) { return x.id === args.s; })[0], VE = function (m) { return Promise.resolve({ data: null, error: { code: 'P0001', message: m } }); };
-          if (name === 'delivery_of') { return Promise.resolve({ data: V9[args.s] ? [V9[args.s]] : [], error: null }); }
+          if (name === 'delivery_of') { return Promise.resolve({ data: V9[args.s] ? [{ zones: V9[args.s].zones, cur: V9[args.s].cur }] : [], error: null }); }
           if (!vu || !vsh || vsh.owner !== vu.id) { return VE('Доставку настраивает только владелец страницы.'); } var vfood = (vsh.places || []).some(function (k) { return /^food:/.test(k); }), vout = {}, verr = '';
           ['city', 'region', 'country', 'world', 'out'].forEach(function (k) { var o = (args.z || {})[k]; if (!o || !o.on || verr) { return; } if (vfood && k !== 'city' && k !== 'out') { verr = 'Еду доставляют по городу и за город до 100 км. Дальние зоны для страниц с едой выключены.'; return; } if (!vfood && k === 'out') { verr = 'Зона «За город» есть только у страниц с едой.'; return; } var pr = o.price === '' || o.price === null || o.price === undefined ? NaN : Number(o.price); if (!(pr >= 0 && pr <= 1e7)) { verr = 'Укажите цену доставки: от 0 до 10 000 000.'; return; } if (k === 'out') { var km = Number(o.km); if (!(km >= 1 && km <= 100)) { verr = 'За город: от 1 до 100 км.'; return; } vout[k] = { on: true, price: pr, km: Math.round(km) }; } else { vout[k] = { on: true, price: pr }; } });
-          if (verr) { return VE(verr); } V9[args.s] = { zones: vout, cur: args.c }; put(vd); return Promise.resolve({ data: null, error: null });
+          if (verr) { return VE(verr); } V9[args.s] = { zones: vout, cur: args.c, min: (V9[args.s] || {}).min || null, free: (V9[args.s] || {}).free || null }; put(vd); return Promise.resolve({ data: null, error: null });
         }
         if (name === 'bring_free' || name === 'shops_new') {
           if (localStorage.getItem('fake.no92') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + name } }); }
@@ -993,6 +1003,19 @@ rows = rows.filter(function (r) { return r.id === u.id; });
           var zw = String(args.pnum || '').replace(/\D/g, ''), zme = (zd.people || []).filter(function (p) { return p.id === zu.id; })[0];
           if (zw.length === 7) { zw = zme && zme.num && zme.num.length === 12 ? zme.num.slice(0, 5) + zw : ''; }
           return ZOK([5, 6, 8, 9, 12].indexOf(zw.length) < 0 ? [] : (zd.shops || []).filter(function (s) { return s.num === zw || s.freeNum === zw; }).map(function (s) { return { id: s.id, name: s.name, kind: s.kind, city: s.city, num: s.num }; }));
+        }
+        if (name === 'order_deliver') {
+          if (localStorage.getItem('fake.no96') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.order_deliver' } }); }
+          var self96 = this, a96 = args.a || {}, E96 = function (m) { return Promise.resolve({ data: null, error: { code: 'P0001', message: m } }); }, cur96 = ((db().shop_delivery || {})[args.pshop] || {}).cur || '';
+          var sum96 = (args.pitems || []).reduce(function (s, x) { return s + (typeof x.price === 'number' && x.cur === cur96 ? x.price * (x.q || 1) : 0); }, 0);
+          return self96.rpc('delivery_quote', { s: args.pshop, a: a96, t: sum96 }).then(function (r) {
+            var q = r.data || {}; if (!q.zone) { return E96(q.why || 'Сюда эта страница не доставляет.'); }
+            if (q.zone !== 'out' && (String(a96.street || '').trim().length < 2 || !String(a96.house || '').trim())) { return E96('Укажите улицу и дом: без них курьер вас не найдёт.'); }
+            return self96.rpc('order_new', { pseller: null, pshop: args.pshop, pitems: args.pitems, pasks: args.pasks }).then(function (r2) {
+              if (r2.error) { return r2; } var d = db(), o = (d.orders || []).filter(function (x) { return x.id === r2.data.id; })[0], ad = {}; ['country', 'city', 'street', 'house', 'flat', 'mark'].forEach(function (k) { var v = String(a96[k] || '').trim(); if (v) { ad[k] = v; } }); if (typeof a96.lat === 'number') { ad.lat = a96.lat; ad.lng = a96.lng; }
+              if (o) { o.deliv = ad; o.deliv_price = q.price; o.deliv_zone = q.zone; put(d); } r2.data.deliv = { zone: q.zone, price: q.price, cur: q.cur, km: q.km }; return r2;
+            });
+          });
         }
         if (name === 'order_new') {
           /* fake.no45 = файл 45 ещё не выполнен */

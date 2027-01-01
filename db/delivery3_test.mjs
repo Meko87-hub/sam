@@ -1,0 +1,32 @@
+import { fullDb } from './full.mjs';
+const { db, fails } = await fullDb(95); let bad = 0; const ok = (n, c, i = '') => { if (!c) bad++; console.log((c ? 'OK  ' : 'BAD ') + n, c ? '' : JSON.stringify(i).slice(0, 400)); };
+ok('файл 95 встал на настоящую базу', !fails.some(f => /^(93|94|95)-/.test(f)), fails.filter(f => /^(93|94|95)-/.test(f)));
+const fs = await import('fs'); try { await db.exec(fs.readFileSync('/home/claude/sam/db/95-delivery-rules.txt', 'utf8')); ok('файл 95 выполняется повторно', true); } catch (e) { ok('файл 95 выполняется повторно', false, e.message); }
+const q = (s, p = []) => db.query(s, p);
+const U = (await q(`insert into auth.users (email) values ('o'),('b'),('c') returning id`)).rows.map(r => r.id); const [O, B, C] = U;
+for (const [i, u] of U.entries()) { await q(`insert into public.people (id, name, handle) values ($1,$2,$3) on conflict (id) do update set name = excluded.name`, [u, ['Хозяин', 'Покупатель', 'Третий'][i], ['owner_h', 'buyer_h', 'third_h'][i]]).catch(e => console.log('people', e.message)); }
+await db.exec('alter table public.shops disable trigger user'); await db.exec('create or replace function public.is_registered() returns boolean language sql stable as $f$ select true $f$');
+const CAFE = (await q(`insert into public.shops (owner, name, kind, city, country, places, lat, lng) values ($1,'Кафе','cafe','Мары','Туркменистан',$2,37.6,61.83) returning id`, [O, ['food:Кафе и рестораны › Национальная кухня']])).rows[0].id;
+await q(`insert into public.dine_cfg (shop, accept) values ($1, true) on conflict (shop) do update set accept = true`, [CAFE]);
+const M1 = (await q(`insert into public.shop_menu (shop, owner, cat, title, price, cur) values ($1,'${O}','Горячее','Плов',50,'TMT') returning id`, [CAFE])).rows[0].id;
+const as = async (u, fn) => { await db.exec(`set role authenticated; select set_config('request.jwt.sub','${u}',false);`); try { return await fn(); } catch (e) { return { error: e.message }; } finally { await db.exec(`reset role; select set_config('request.jwt.sub','',false);`); } };
+const A = { city: 'Мары', country: 'Туркменистан', street: 'Магтымгулы', house: '12' };
+const quote = (u, t) => as(u, () => q(`select public.delivery_quote($1,$2::jsonb,$3) as j`, [CAFE, JSON.stringify(A), t])).then(r => r.rows ? r.rows[0].j : r);
+const send = (u, n) => as(u, () => q(`select public.dine_deliver($1,null,'',$2::jsonb,$3::jsonb) as j`, [CAFE, JSON.stringify([{ id: M1, qty: n }]), JSON.stringify(A)])).then(r => r.rows ? r.rows[0].j : r);
+const rules = (u, m, f) => as(u, () => q(`select public.delivery_rules_set($1,$2,$3)`, [CAFE, m, f]));
+await as(O, () => q(`select public.delivery_set($1,$2::jsonb,'TMT')`, [CAFE, JSON.stringify({ city: { on: true, price: 20 } })]));
+let r = await quote(B, 50); ok('без правил: цена 20, как раньше', r.zone === 'city' && +r.price === 20 && r.min === null && r.gift === false, r);
+r = await rules(B, 100, 300); ok('правила ставит только владелец', /только владелец/.test(r.error || ''), r);
+r = await rules(O, 300, 100); ok('«бесплатно от» меньше минимума не сохранить', /не может быть меньше/.test(r.error || ''), r);
+r = await rules(O, 100, 300); ok('правила сохранены', !r.error, r);
+r = await as(B, () => q(`select public.delivery_info($1) as j`, [CAFE])); ok('покупатель видит правила: от 100, бесплатно от 300, зоны на месте', +r.rows?.[0]?.j?.min === 100 && +r.rows[0].j.free === 300 && r.rows[0].j.zones.city.price === 20 && r.rows[0].j.cur === 'TMT', r);
+r = await quote(B, 50); ok('заказ на 50 при минимуме 100: нельзя, «добавьте ещё на 50»', r.zone === '' && +r.need === 50 && /Минимальный заказ для доставки — 100 TMT\. Добавьте ещё на 50\./.test(r.why), r);
+r = await quote(B, 150); ok('заказ на 150: доставка 20, до бесплатной 150', r.zone === 'city' && +r.price === 20 && +r.more === 150 && r.gift === false, r);
+r = await quote(B, 300); ok('заказ на 300: доставка бесплатно', r.zone === 'city' && +r.price === 0 && r.gift === true && +r.base === 20, r);
+r = await send(B, 1); ok('база не пускает заказ меньше минимума, даже если экран обойти', /Минимальный заказ для доставки — 100 TMT\. Добавьте ещё на 50\./.test(r.error || ''), r);
+r = await q(`select count(*)::int n from public.dine_orders where shop = $1`, [CAFE]); ok('отклонённый заказ в базе не остался', r.rows[0].n === 0, r.rows);
+r = await send(B, 3); ok('заказ на 150: принят, доставка 20', r.kind === 'delivery' && +r.deliv_price === 20, r);
+r = await send(C, 6); ok('заказ на 300: принят, доставка 0', r.kind === 'delivery' && +r.deliv_price === 0 && r.deliv_zone === 'city', r);
+r = await rules(O, 0, null); r = await quote(B, 50); ok('правила сняты: снова 20 без минимума', r.zone === 'city' && +r.price === 20 && r.min === null, r);
+r = await as(B, () => q(`select public.delivery_quote($1,$2::jsonb) as j`, [CAFE, JSON.stringify(A)])); ok('старая функция цены (без суммы) работает', r.rows?.[0]?.j?.zone === 'city', r);
+console.log('ИТОГО ошибок:', bad);

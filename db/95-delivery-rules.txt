@@ -1,0 +1,83 @@
+-- ДайФу, файл 95: доставка — минимальная сумма заказа и «бесплатно от суммы».
+-- Продавец может поставить: «доставляю от суммы N» и «от суммы M доставка бесплатно». Оба поля необязательны.
+-- Сумму заказа считает база по своим строкам заказа: обойти с экрана нельзя.
+-- Файл можно выполнять повторно. Сначала должны быть выполнены файлы 93 и 94.
+-- Если позже повторно запускать файл 94 — после него снова выполните этот файл.
+
+alter table public.shop_delivery add column if not exists min_sum numeric;
+alter table public.shop_delivery add column if not exists free_from numeric;
+
+-- Число для текста: 1500 вместо 1500.00
+create or replace function public.money_txt(x numeric) returns text language sql immutable as $$
+  select case when x = trunc(x) then trunc(x)::bigint::text else round(x, 2)::text end;
+$$;
+
+-- Правила доставки ставит владелец. Пусто или 0 — правила нет.
+create or replace function public.delivery_rules_set(s uuid, m numeric, f numeric)
+returns void language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); mm numeric := nullif(m, 0); ff numeric := nullif(f, 0);
+begin
+  if me is null then raise exception 'Войдите в приложение.'; end if;
+  if not exists (select 1 from public.shops x where x.id = s and x.owner = me) then raise exception 'Доставку настраивает только владелец страницы.'; end if;
+  if mm is not null and (mm < 0 or mm > 1000000000) then raise exception 'Минимальный заказ: от 0 до 1 000 000 000.'; end if;
+  if ff is not null and (ff < 0 or ff > 1000000000) then raise exception 'Бесплатно от суммы: от 0 до 1 000 000 000.'; end if;
+  if mm is not null and ff is not null and ff < mm then raise exception '«Бесплатно от суммы» не может быть меньше минимального заказа.'; end if;
+  update public.shop_delivery set min_sum = mm, free_from = ff, updated_at = now() where shop = s;
+  if not found then insert into public.shop_delivery (shop, zones, cur, min_sum, free_from) values (s, '{}'::jsonb, 'USD', mm, ff); end if;
+end $$;
+
+-- Доставка страницы целиком: зоны, валюта и правила. Видят все вошедшие.
+create or replace function public.delivery_info(s uuid) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('zones', d.zones, 'cur', d.cur, 'min', d.min_sum, 'free', d.free_from) from public.shop_delivery d where d.shop = s;
+$$;
+
+-- Цена доставки до заказа с учётом суммы заказа t.
+create or replace function public.delivery_quote(s uuid, a jsonb, t numeric) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare q record; mn numeric; fr numeric; sm numeric := coalesce(t, 0);
+begin
+  select * into q from public.delivery_zone(s, a);
+  select dl.min_sum, dl.free_from into mn, fr from public.shop_delivery dl where dl.shop = s;
+  if coalesce(q.zone, '') = '' then return jsonb_build_object('zone', '', 'price', null, 'cur', q.cur, 'km', q.km, 'why', q.why, 'min', mn, 'free', fr); end if;
+  if coalesce(mn, 0) > 0 and sm < mn then
+    return jsonb_build_object('zone', '', 'price', q.price, 'cur', q.cur, 'km', q.km, 'min', mn, 'free', fr, 'need', mn - sm,
+      'why', 'Минимальный заказ для доставки — ' || public.money_txt(mn) || ' ' || q.cur || '. Добавьте ещё на ' || public.money_txt(mn - sm) || '.');
+  end if;
+  return jsonb_build_object('zone', q.zone, 'price', case when coalesce(fr, 0) > 0 and sm >= fr then 0 else q.price end, 'base', q.price, 'cur', q.cur, 'km', q.km, 'why', '',
+    'min', mn, 'free', fr, 'gift', coalesce(fr, 0) > 0 and sm >= fr, 'more', case when coalesce(fr, 0) > 0 and sm < fr and q.price > 0 then fr - sm else null end);
+end $$;
+
+-- Заказ с доставкой (новая версия): добавлены минимальная сумма и «бесплатно от суммы».
+create or replace function public.dine_deliver(s uuid, w timestamptz, n text, l jsonb, a jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); q record; j jsonb; o public.dine_orders; addr jsonb; total numeric; mn numeric; fr numeric; price numeric;
+  city text := left(btrim(coalesce(a ->> 'city', '')), 60); street text := left(btrim(coalesce(a ->> 'street', '')), 80); house text := left(btrim(coalesce(a ->> 'house', '')), 20);
+  flat text := left(btrim(coalesce(a ->> 'flat', '')), 20); mark text := left(btrim(coalesce(a ->> 'mark', '')), 120); phone text := btrim(coalesce(a ->> 'phone', ''));
+  lat double precision := nullif(a ->> 'lat', '')::double precision; lng double precision := nullif(a ->> 'lng', '')::double precision;
+begin
+  if me is null then raise exception 'нужен вход'; end if;
+  -- старые телефоны стираем: через 7 дней после завершения заказа
+  update public.dine_orders set deliv = deliv - 'phone' where kind = 'delivery' and deliv ? 'phone' and status in ('done', 'declined', 'cancelled', 'expired', 'noshow') and status_at < now() - interval '7 days';
+  if lat is not null and (lat < -90 or lat > 90 or lng is null or lng < -180 or lng > 180) then raise exception 'Точка на карте указана с ошибкой. Поставьте её ещё раз.'; end if;
+  if phone <> '' and phone !~ '^\+?[0-9][0-9 ()-]{5,18}[0-9]$' then raise exception 'Телефон: только цифры, от 7 до 20 знаков. Можно не указывать.'; end if;
+  select * into q from public.delivery_zone(s, a);
+  if coalesce(q.zone, '') = '' then raise exception '%', coalesce(nullif(q.why, ''), 'Сюда эта страница не доставляет.'); end if;
+  if q.zone <> 'out' and (char_length(street) < 2 or house = '') then raise exception 'Укажите улицу и дом: без них курьер вас не найдёт.'; end if;
+  if q.zone = 'out' and lat is null and char_length(mark) < 3 and char_length(street) < 2 then raise exception 'Покажите точку или опишите место, куда привезти.'; end if;
+  if exists (select 1 from public.dine_orders x where x.shop = s and x.buyer = me and x.kind = 'delivery' and x.status in ('new', 'accepted', 'ready')) then raise exception 'У вас уже есть доставка из этого места. Дождитесь её или отмените.'; end if;
+  j := public.dine_send(s, 'pickup', w, 0, n, l);
+  addr := jsonb_strip_nulls(jsonb_build_object('country', nullif(left(btrim(coalesce(a ->> 'country', '')), 60), ''), 'city', nullif(city, ''), 'street', nullif(street, ''), 'house', nullif(house, ''),
+    'flat', nullif(flat, ''), 'mark', nullif(mark, ''), 'lat', lat, 'lng', lng, 'phone', nullif(phone, ''), 'km', q.km));
+  -- сумма заказа считается по строкам, которые записала база, а не по словам экрана
+  select coalesce(sum(coalesce((x ->> 'price')::numeric, 0) * coalesce((x ->> 'qty')::numeric, 1)), 0) into total from public.dine_orders d0, jsonb_array_elements(d0.lines) x where d0.id = (j ->> 'id')::bigint;
+  select dl.min_sum, dl.free_from into mn, fr from public.shop_delivery dl where dl.shop = s;
+  if coalesce(mn, 0) > 0 and total < mn then raise exception 'Минимальный заказ для доставки — % %. Добавьте ещё на %.', public.money_txt(mn), q.cur, public.money_txt(mn - total); end if;
+  price := case when coalesce(fr, 0) > 0 and total >= fr then 0 else q.price end;
+  update public.dine_orders set kind = 'delivery', deliv = addr, deliv_price = price, deliv_zone = q.zone where id = (j ->> 'id')::bigint returning * into o;
+  return public.dine_json(o, false);
+end $$;
+
+
+revoke all on function public.money_txt(numeric), public.delivery_rules_set(uuid, numeric, numeric), public.delivery_info(uuid), public.delivery_quote(uuid, jsonb, numeric), public.dine_deliver(uuid, timestamptz, text, jsonb, jsonb) from public, anon;
+grant execute on function public.money_txt(numeric), public.delivery_rules_set(uuid, numeric, numeric), public.delivery_info(uuid), public.delivery_quote(uuid, jsonb, numeric), public.dine_deliver(uuid, timestamptz, text, jsonb, jsonb) to authenticated;
