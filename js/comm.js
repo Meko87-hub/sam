@@ -172,9 +172,11 @@
   function subSrc(c, k) { var p = subPics(c); return p.have.indexOf(k) >= 0 ? 'img/sub/' + c.g.id + '-' + p.ci + '-' + k + '.webp' : ''; }
   /* Шапка: живой кадр над сообществом или сферой «Работы», чтобы с первого взгляда было понятно, о чём раздел. Кадра нет — шапки нет. */
   function heroNum(g, c, job) { var H = window.APP_HERO; if (!H) { return 0; } var v = job ? (H.job[job] || []) : [H.com[g.id + '-' + (g.s.indexOf(c) + 1)]]; return v.filter(function (n) { return H.have.indexOf(n) >= 0; })[0] || 0; }
+  /* адрес картинки для стилей: в переменной он считался бы от папки css, поэтому даём полный */
+  function cssPic(u) { var a = ''; try { a = new URL(u, document.baseURI).href; } catch (e) { a = ''; } return a && !/["\\\n)]/.test(a) ? 'url("' + a + '")' : ''; }
   function heroBox(g, c, job, title, sub) {
     var n = heroNum(g, c, job); if (!n) { return null; }
-    var b = el('div', 'cm-hero'); b.style.setProperty('--c', g.c); var im = el('img'); im.alt = ''; im.decoding = 'async'; im.src = 'img/hero/' + n + '.webp'; im.onerror = function () { if (b.parentNode) { b.parentNode.removeChild(b); } };
+    var b = el('div', 'cm-hero'); b.style.setProperty('--c', g.c); b.style.setProperty('--pic', cssPic('img/hero/' + n + '.webp')); var im = el('img'); im.alt = ''; im.decoding = 'async'; im.src = 'img/hero/' + n + '.webp'; im.onerror = function () { if (b.parentNode) { b.parentNode.removeChild(b); } };
     b.appendChild(im); var t = el('span', 'cm-hero-t'); t.appendChild(el('strong', '', title)); if (sub) { t.appendChild(el('small', '', sub)); } b.appendChild(t); return b;
   }
   function miniTile(name, note, g, src, i, onTap) {
@@ -236,7 +238,7 @@
     var gr = G.filter(function (g) { return g.id === p.topic; })[0]; if (!gr) { return null; }
     var b = el('button', 'cm-adc'); b.type = 'button'; b.style.setProperty('--c', gr.c); b.style.animationDelay = Math.min(i * 0.040, 0.400) + 's';
     var pic = el('span', 'cm-adc-pic');
-    if (p.url) { var im = el('img'); im.src = p.url; im.alt = ''; im.loading = 'lazy'; im.decoding = 'async'; pic.appendChild(im); } else { var ic = el('span', 'cm-adc-ic'); ic.innerHTML = gr.i; pic.appendChild(ic); }
+    if (p.url) { var im = el('img'); im.src = p.url; im.alt = ''; im.loading = 'lazy'; im.decoding = 'async'; pic.appendChild(im); var cp = document.documentElement.classList.contains('web') && p.url.length < 600 ? cssPic(p.url) : ''; if (cp) { pic.style.setProperty('--pic', cp); pic.classList.add('full'); } } else { var ic = el('span', 'cm-adc-ic'); ic.innerHTML = gr.i; pic.appendChild(ic); }
     var n = (p.photo ? 1 : 0) + ((p.pics || []).length), marks = el('span', 'cm-adc-marks');
     if (!p.video && (p.facts || []).some(function (x) { return x && x[0] === '_illus'; })) { marks.appendChild(el('i', 'ill', 'иллюстрация')); }
     if (p.video) { marks.appendChild(el('i', 'vid', '▶ видео')); } if (n > 1) { marks.appendChild(el('i', '', n + ' фото')); } if (marks.firstChild) { pic.appendChild(marks); }
@@ -624,7 +626,7 @@
     var rs = el('button', 'wsf-reset', 'Сбросить фильтры'); rs.type = 'button'; rs.id = 'wsfReset'; rs.addEventListener('click', function () { wf.min = wf.max = ''; wf.city = wf.photo = wf.dlv = false; wf.f = {}; wf.more = 0; if (lgOn && LGS.active(lg)) { var bar = $('lgBar'); if (bar) { Array.prototype.forEach.call(bar.querySelectorAll('input'), function (i) { i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); }); var a0 = bar.querySelector('[data-side=""]'); if (a0) { a0.click(); } var ow = bar.querySelector('.lg-own.on'); if (ow) { ow.click(); } } } draw(); }); fl.appendChild(rs);
     /* ---------- справа ---------- */
     var main = el('div', 'wsf-main'); main.setAttribute('data-sc', 'main'); main.id = 'wsfMain';
-    var hn = com ? heroNum(grp, com) : 0; if (hn) { var hi = el('div', 'wsf-hero'), him = el('img'); him.alt = ''; him.decoding = 'async'; him.src = 'img/hero/' + hn + '.webp'; him.onerror = function () { hi.remove(); }; hi.appendChild(him); main.appendChild(hi); main.classList.add('hashero'); }
+    var hn = com ? heroNum(grp, com) : 0; if (hn) { var hi = el('div', 'wsf-hero'); hi.style.setProperty('--pic', cssPic('img/hero/' + hn + '.webp')); var him = el('img'); him.alt = ''; him.decoding = 'async'; him.src = 'img/hero/' + hn + '.webp'; him.onerror = function () { hi.remove(); main.classList.remove('hashero'); }; hi.appendChild(him); main.classList.add('hashero'); }
     var top = el('div', 'wsf-top'), tt = el('div', 'wsf-tt'); tt.appendChild(el('h2', '', sb ? sb.n : (com ? com.n : grp.n))); var cnt = el('p', ''); cnt.id = 'wsfCount'; tt.appendChild(cnt); top.appendChild(tt);
     var so = el('select', 'wsf-sort'); so.id = 'wsfSort'; so.setAttribute('aria-label', 'Порядок'); [['new', 'Сначала новые'], ['cheap', 'Сначала дешёвые'], ['dear', 'Сначала дорогие']].forEach(function (x) { var o = el('option', '', x[1]); o.value = x[0]; so.appendChild(o); }); so.value = wf.sort; so.addEventListener('change', function () { wf.sort = so.value; wf.more = 0; fill(); }); top.appendChild(so);
     var kinds = sb ? sb.kinds : (com ? com.kinds : []);
@@ -632,6 +634,7 @@
       if (kinds.length) { var bz = btn('Добавить бизнес', function () { away = true; $('comm').hidden = true; window.APP_BIZ.start(); }, false); bz.id = 'wsfBiz'; top.appendChild(bz); }
       var po = btn('Подать объявление', function () { window.APP_ADS.open({ topic: grp.id, comm: com ? com.n : '', sub: sb ? sb.n : '' }); }, true); po.id = 'wsfPost'; top.appendChild(po);
     }
+    if (hn && hi) { top.insertBefore(hi, top.firstChild); }
     main.appendChild(top);
     if (grp.id === 'food' && !com && window.APP_VENUE && window.APP_VENUE.find) { var vb = el('button', 'cm-venue'); vb.type = 'button'; vb.id = 'cmVenue'; var vt = el('span', ''); vt.appendChild(el('b', '', 'Подобрать заведение')); vt.appendChild(el('span', '', 'Свадьба, юбилей, поминки, выездной банкет — по числу гостей и удобствам')); vb.appendChild(el('i', '', '🎉')); vb.appendChild(vt); vb.appendChild(el('em', '', '›')); vb.addEventListener('click', function () { window.APP_VENUE.find(); }); main.appendChild(vb); }
     if (lgOn && (set.length || LGS.active(lg))) { main.appendChild(LGS.bar(function () { wf.more = 0; fill(); }, lg)); }

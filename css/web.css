@@ -501,3 +501,15 @@ html.web .wb-side { overflow: hidden; } .wb-mid { flex: 1 1 auto; min-height: 0;
 @media (min-width: 1181px) { html.web #bizViewBody > #bvPower { display: none !important; } } .wb-m[data-m=fill] span { color: #FDE68A; }
 html.web #bizViewBody > .dlv-card { margin-top: 18px; } @media (min-width: 1181px) { html.web #bizViewBody > .dlv-card.own.none { display: none; } }
 @media (min-width: 1181px) and (max-height: 800px) and (min-height: 681px) { html.web .bzp .pf-ava { zoom: 0.95; } }
+
+/* ---------- шапка раздела: кадр целиком справа, название и кнопки слева на его размытом продолжении (решение MMEKO 01.01 22:42: картинки показывать полностью) ---------- */
+.wsf-main.hashero > .wsf-top { --hh: clamp(230px, 31vh, 330px); position: relative; z-index: 0; min-height: var(--hh); box-sizing: border-box; padding: 22px calc(min(56%, var(--hh) * 1.7778) + 6px) 22px 28px; align-content: center; gap: 12px 10px; border-radius: 24px; overflow: hidden; border: 1px solid rgba(170,210,255,0.16); background: #0B1330; margin-bottom: 4px; }
+.wsf-main.hashero > .wsf-top > .wsf-hero { position: absolute; inset: 0; z-index: -1; height: auto; margin: 0; border: 0; border-radius: 0; }
+.wsf-hero::before, html.web .cm-hero::before { content: ''; position: absolute; inset: -30px; background: var(--pic) center / cover no-repeat; filter: blur(26px) brightness(0.42) saturate(1.15); }
+.wsf-hero img, html.web .cm-hero img { inset: 0 0 0 auto; width: auto; height: 100%; max-width: 56%; aspect-ratio: 16 / 9; object-fit: contain; object-position: right center; -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 12%); mask-image: linear-gradient(90deg, transparent 0, #000 12%); }
+.wsf-hero::after, html.web .cm-hero::after { background: linear-gradient(90deg, rgba(5,9,28,0.5) 0%, rgba(5,9,28,0.18) 46%, rgba(5,9,28,0) 60%); }
+.wsf-main.hashero .wsf-tt { flex: 1 1 100%; } .wsf-main.hashero .wsf-tt h2 { font-size: clamp(26px, 2.1vw, 36px); line-height: 1.15; text-shadow: 0 2px 14px rgba(0,0,0,0.55); } .wsf-main.hashero .wsf-tt p { margin-top: 6px; font-size: 15.5px; color: #E2E8F0; }
+html.web .cm-hero { --hh: clamp(230px, 31vh, 330px); height: var(--hh); max-height: none; aspect-ratio: auto; border-radius: 24px; }
+html.web .cm-hero-t { left: 28px; right: auto; bottom: auto; top: 50%; transform: translateY(-50%); max-width: calc(100% - min(56%, var(--hh) * 1.7778) - 40px); gap: 8px; } html.web .cm-hero-t strong { font-size: clamp(26px, 2.1vw, 36px); line-height: 1.15; text-shadow: 0 2px 14px rgba(0,0,0,0.55); } html.web .cm-hero-t small { font-size: 15.5px; }
+/* ---------- карточки объявлений: фото целиком, по краям его размытое продолжение ---------- */
+html.web .cm-adc-pic.full::before { content: ''; position: absolute; inset: -16px; background: var(--pic) center / cover no-repeat; filter: blur(16px) brightness(0.55); } html.web .cm-adc-pic.full img { object-fit: contain; } html.web .cm-adc-pic.full::after { background: linear-gradient(rgba(4,6,20,0) 70%, rgba(4,6,20,0.45)); }
