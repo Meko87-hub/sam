@@ -170,6 +170,13 @@
   /* Плитка сообщества или вида: своя картинка, если она уже есть, иначе иконка и цвет раздела. */
   function subPics(c) { var ci = c.g.s.indexOf(c) + 1, have = (window.APP_SUBPICS || {})[c.g.id + '-' + ci] || []; return { ci: ci, have: have }; }
   function subSrc(c, k) { var p = subPics(c); return p.have.indexOf(k) >= 0 ? 'img/sub/' + c.g.id + '-' + p.ci + '-' + k + '.webp' : ''; }
+  /* Шапка: живой кадр над сообществом или сферой «Работы», чтобы с первого взгляда было понятно, о чём раздел. Кадра нет — шапки нет. */
+  function heroNum(g, c, job) { var H = window.APP_HERO; if (!H) { return 0; } var v = job ? (H.job[job] || []) : [H.com[g.id + '-' + (g.s.indexOf(c) + 1)]]; return v.filter(function (n) { return H.have.indexOf(n) >= 0; })[0] || 0; }
+  function heroBox(g, c, job, title, sub) {
+    var n = heroNum(g, c, job); if (!n) { return null; }
+    var b = el('div', 'cm-hero'); b.style.setProperty('--c', g.c); var im = el('img'); im.alt = ''; im.decoding = 'async'; im.src = 'img/hero/' + n + '.webp'; im.onerror = function () { if (b.parentNode) { b.parentNode.removeChild(b); } };
+    b.appendChild(im); var t = el('span', 'cm-hero-t'); t.appendChild(el('strong', '', title)); if (sub) { t.appendChild(el('small', '', sub)); } b.appendChild(t); return b;
+  }
   function miniTile(name, note, g, src, i, onTap) {
     var b = el('button', 'cm-tile cm-mini'); b.type = 'button'; b.style.setProperty('--c', g.c); b.style.animationDelay = Math.min(i * 0.03, 0.4) + 's';
     var ic = el('span', 'cm-ic'); ic.innerHTML = g.i; b.appendChild(ic); b.appendChild(el('strong', '', name)); if (note) { b.appendChild(el('span', 'cm-n', note)); }
@@ -393,6 +400,7 @@
     var q = jobFind && !jobSph ? $('cmJobQ').value.trim().toLowerCase().replace(/ё/g, 'е') : '', J = window.APP_JOBS, names = q.length > 1 && J ? J.find(q, 12).map(function (n) { return n.toLowerCase().replace(/ё/g, 'е'); }) : [];
     var rows = q.length > 1 ? all.filter(function (p) { var t = ((p.title || '') + ' ' + (p.facts || []).map(function (x) { return x && x[1]; }).join(' ')).toLowerCase().replace(/ё/g, 'е'); return t.indexOf(q) >= 0 || names.some(function (n) { return t.indexOf(n) >= 0; }); }) : all;
     list.className = 'cm-rows';
+    if (jobSph) { var jh = heroBox(grp, null, jobSph, jobSph, jobTab === 'cv' ? 'Резюме: люди ищут работу' : 'Вакансии: работодатели ищут людей'); if (jh) { list.appendChild(jh); } }
     if (jobSph && ONLINE && !seek) { var top = el('div', 'cm-acts'); top.appendChild(btn(jobTab === 'cv' ? 'Подать резюме' : 'Подать вакансию', function () { window.APP_ADS.open({ topic: 'jobs', comm: jc.n, sub: jobSph }); }, true)); list.appendChild(top); }
     /* основа подбора: своя последняя анкета с другой стороны — резюме для вакансий, вакансия для резюме */
     var J2 = window.APP_JOBS, mineIds = ((ads.jobs || {}).data || {}).mine || [], other = jobTab === 'cv' ? 'Ищу сотрудников › ' : 'Ищу работу › ';
@@ -466,6 +474,7 @@
     loadAds(grp.id);
     /* Внутри сообщества сначала его полки плитками; полка открывается касанием, «назад» возвращает к плиткам. */
     if (!sb && com.u.length) {
+      var hb = heroBox(grp, com, '', com.n, com.u.length + ' ' + (com.u.length === 1 ? 'полка' : (com.u.length < 5 ? 'полки' : 'полок')) + ' · выберите нужную'); if (hb) { list.appendChild(hb); }
       var grid = el('div', 'cm-grid cm-subs');
       com.u.forEach(function (u, i) { grid.appendChild(miniTile(u.n, note(count(grp, com, u), adsOn(com, u), ''), grp, subSrc(com, i + 1), i, function () { sb = u; fromTiles = true; draw(); $('cmBody').scrollTop = 0; })); });
       list.appendChild(grid);
@@ -594,6 +603,7 @@
     var rs = el('button', 'wsf-reset', 'Сбросить фильтры'); rs.type = 'button'; rs.id = 'wsfReset'; rs.addEventListener('click', function () { wf.min = wf.max = ''; wf.city = wf.photo = false; wf.f = {}; wf.more = 0; if (lgOn && LGS.active(lg)) { var bar = $('lgBar'); if (bar) { Array.prototype.forEach.call(bar.querySelectorAll('input'), function (i) { i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); }); var a0 = bar.querySelector('[data-side=""]'); if (a0) { a0.click(); } var ow = bar.querySelector('.lg-own.on'); if (ow) { ow.click(); } } } draw(); }); fl.appendChild(rs);
     /* ---------- справа ---------- */
     var main = el('div', 'wsf-main'); main.setAttribute('data-sc', 'main'); main.id = 'wsfMain';
+    var hn = com ? heroNum(grp, com) : 0; if (hn) { var hi = el('div', 'wsf-hero'), him = el('img'); him.alt = ''; him.decoding = 'async'; him.src = 'img/hero/' + hn + '.webp'; him.onerror = function () { hi.remove(); }; hi.appendChild(him); main.appendChild(hi); main.classList.add('hashero'); }
     var top = el('div', 'wsf-top'), tt = el('div', 'wsf-tt'); tt.appendChild(el('h2', '', sb ? sb.n : (com ? com.n : grp.n))); var cnt = el('p', ''); cnt.id = 'wsfCount'; tt.appendChild(cnt); top.appendChild(tt);
     var so = el('select', 'wsf-sort'); so.id = 'wsfSort'; so.setAttribute('aria-label', 'Порядок'); [['new', 'Сначала новые'], ['cheap', 'Сначала дешёвые'], ['dear', 'Сначала дорогие']].forEach(function (x) { var o = el('option', '', x[1]); o.value = x[0]; so.appendChild(o); }); so.value = wf.sort; so.addEventListener('change', function () { wf.sort = so.value; wf.more = 0; fill(); }); top.appendChild(so);
     var kinds = sb ? sb.kinds : (com ? com.kinds : []);
