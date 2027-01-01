@@ -45,6 +45,45 @@
     box.appendChild(el('small', '', 'Это приглашение. ' + (who || 'Пригласивший') + ' получит бонус, когда вы сделаете у этой страницы ' + GOAL[goal || 'any'][0] + '.'));
   }
 
+  /* ступени 3, 10, 30: близкая цель держит интерес лучше далёкой. Считаем только выполненные заказы — настоящих гостей */
+  var STEPS = [3, 10, 30];
+  function stepOf(n) { var got = 0, next = 0; STEPS.forEach(function (s) { if (n >= s) { got = s; } else if (!next) { next = s; } }); return { got: got, next: next }; }
+  function pl(n, a, b, c) { var d = n % 10, h = n % 100; return d === 1 && h !== 11 ? a : (d >= 2 && d <= 4 && (h < 12 || h > 14) ? b : c); }
+  function three(c) {
+    var w = el('div', 'brg-three'); [['Открыли ссылку', c.opened], ['Подписались', c.followed], ['Сделали заказ', c.ordered]].forEach(function (x, i) { var t = el('div', 'brg-num' + (i === 2 ? ' main' : '')); t.appendChild(el('b', '', String(x[1] || 0))); t.appendChild(el('small', '', x[0])); w.appendChild(t); }); return w;
+  }
+  /* счёт участника: три числа, полоска до ближайшей ступени и честное пояснение */
+  function score(c, goal) {
+    var w = el('div', 'brg-score'); w.id = 'brgScore'; w.appendChild(el('b', 'brg-l', 'Мой счёт')); w.appendChild(three(c));
+    var st = stepOf(c.ordered || 0), bar = el('div', 'brg-bar'), fill = el('i'); var from = st.got, to = st.next || st.got || STEPS[0]; fill.style.width = (st.next ? Math.round(((c.ordered - from) / (to - from)) * 100) : 100) + '%'; bar.appendChild(fill); w.appendChild(bar);
+    var left = st.next ? st.next - (c.ordered || 0) : 0;
+    w.appendChild(el('p', 'brg-cond', !c.opened ? 'Пока никто не открыл вашу ссылку. Отправьте её тем, кому это место правда понравится.' : (st.next ? 'До ступени «' + st.next + ' ' + pl(st.next, 'гость', 'гостя', 'гостей') + '» ' + pl(left, 'остался', 'осталось', 'осталось') + ' ' + left + '.' + (st.got ? ' Ступень «' + st.got + '» уже ваша.' : '') : 'Все три ступени ваши. Хозяин это видит.')));
+    w.appendChild(el('small', 'brg-rule', 'Гость засчитывается, когда его ' + GOAL[goal || 'any'][0] + ' выполнены. Имён гостей не видит никто, только числа.')); return w;
+  }
+
+  /* ---------- хозяин: кто сколько привёл ---------- */
+  var tbP = null;
+  function table(shop) {
+    if (!shop || !shop.id) { return; } if (!tbP) { tbP = sheet('brgTable', 'Кто привёл гостей', 'Только настоящие переходы и заказы'); }
+    var body = tbP._body; body.textContent = ''; body.appendChild(el('p', 'cartp-note', 'Загружаем…')); tbP.hidden = false;
+    SRV.bringTable(shop.id).then(function (l) {
+      body.textContent = '';
+      if (l === null) { var n = el('div', 'cartp-empty'); n.appendChild(el('strong', '', 'Счёт включится после обновления базы')); n.appendChild(el('p', '', 'Нужен файл базы 90. Акция и ссылки уже работают, переходы записываются.')); body.appendChild(n); return; }
+      var sum = { opened: 0, followed: 0, ordered: 0 }; l.forEach(function (x) { sum.opened += x.opened; sum.followed += x.followed; sum.ordered += x.ordered; });
+      body.appendChild(three(sum));
+      if (!l.length) { var e = el('div', 'cartp-empty brg-none'); e.appendChild(el('strong', '', 'Пока никто не привёл гостей')); e.appendChild(el('p', '', 'Расскажите об акции сотрудникам, близким и постоянным клиентам: они берут свою ссылку на вашей странице кнопкой «Моя ссылка».')); body.appendChild(e); return; }
+      body.appendChild(el('p', 'brg-cond', l.length + ' ' + pl(l.length, 'человек зовёт', 'человека зовут', 'человек зовут') + ' к вам гостей. Выше тот, чьи гости дошли до заказа.'));
+      var box = el('div', 'brg-rows'); box.id = 'brgRows';
+      l.forEach(function (x) {
+        var r0 = el('div', 'brg-row'); r0.setAttribute('data-id', x.id); var av = el('span', 'cartp-ava'); if (/^(https?:|data:)/.test(x.photo || '')) { var im = el('img'); im.src = x.photo; im.alt = ''; av.appendChild(im); } else { av.textContent = String(x.name || '?').charAt(0).toUpperCase(); } r0.appendChild(av);
+        var mid = el('span', 'brg-mid'); var nm = el('strong', '', x.name || 'Человек'); mid.appendChild(nm); var st = stepOf(x.ordered); if (st.got) { nm.appendChild(el('em', 'brg-badge', 'ступень ' + st.got)); }
+        mid.appendChild(el('span', '', 'открыли ' + x.opened + ' · подписались ' + x.followed + ' · заказали ' + x.ordered)); r0.appendChild(mid);
+        var w = el('button', 'pf-ghost', 'Написать'); w.type = 'button'; w.addEventListener('click', function () { tbP.hidden = true; if (window.APP_WEBSET && window.APP_WEBSET.shown && window.APP_WEBSET.shown() && window.APP_WEBSET.close) { window.APP_WEBSET.close(); } if (window.APP_FEED && window.APP_FEED.leave) { window.APP_FEED.leave(); } if (window.APP_CHAT) { window.APP_CHAT.openWith({ id: x.id, name: x.name, handle: x.handle, photo: x.photo }); } }); r0.appendChild(w); box.appendChild(r0);
+      });
+      body.appendChild(box); body.appendChild(el('p', 'brg-rule', 'Награду вы выдаёте сами, как обещали в акции. Напишите человеку и поблагодарите: это лучший повод привести ещё.'));
+    }, function () { body.textContent = ''; body.appendChild(el('p', 'cartp-note', 'Не получилось загрузить. Проверьте связь.')); });
+  }
+
   /* ---------- хозяин: включить акцию в три касания ---------- */
   function setup(shop) {
     if (!shop || !shop.id) { return; } if (!setP) { setP = sheet('brgSet', 'Приведи друга', 'Клиент зовёт друга — оба получают подарок'); }
@@ -87,6 +126,7 @@
     var url = linkOf(shop, me.handle), text = 'Приглашаю в «' + shop.name + '» в приложении ДайФу. Тебе подарок: ' + b.gift + '.';
     var two = el('div', 'brg-two'); [['Другу', b.gift], ['Вам', b.reward]].forEach(function (x) { var c = el('div', 'brg-win'); c.appendChild(el('small', '', x[0])); c.appendChild(el('b', '', x[1])); two.appendChild(c); }); body.appendChild(two);
     body.appendChild(el('p', 'brg-cond', 'Награда ваша, когда друг сделает ' + GOAL[b.goal][0] + '. Акция до ' + dateRu(b.until) + (daysLeft(b.until) <= 3 ? ' — осталось ' + (daysLeft(b.until) || 'меньше') + ' дн.' : '') + '.'));
+    var sc = el('div'); body.appendChild(sc); if (SRV.bringMine) { SRV.bringMine(shop.id).then(function (c) { if (c && !shP.hidden) { sc.appendChild(score(c, b.goal)); } }, function () { /* счёт появится позже */ }); }
     var qb = el('div', 'brg-qr'), cv = el('canvas'); cv.id = 'brgQr'; cv.width = cv.height = 440; qb.appendChild(cv); body.appendChild(qb);
     needQr().then(function () { var q = window.qrcode(0, 'M'); q.addData(url); q.make(); var n = q.getModuleCount(), pad = 20, cell = (440 - pad * 2) / n, x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 440, 440); x.fillStyle = '#0B1330'; for (var r = 0; r < n; r += 1) { for (var c = 0; c < n; c += 1) { if (q.isDark(r, c)) { x.fillRect(pad + c * cell, pad + r * cell, Math.ceil(cell), Math.ceil(cell)); } } } cv.setAttribute('data-ok', '1'); }, function () { qb.hidden = true; });
     var lk = el('div', 'brg-link'); lk.id = 'brgLink'; lk.textContent = url; body.appendChild(lk);
@@ -108,12 +148,13 @@
       bx.textContent = ''; bx.setAttribute('data-shop', shop.id); bx.className = 'brg-card' + (own ? ' own' : '');
       if (own) {
         var t = el('div', 'brg-ct'); t.appendChild(el('b', '', 'Приведи друга')); t.appendChild(el('span', '', b.active ? 'Акция идёт до ' + dateRu(b.until) + '. Гостю: ' + b.gift : (b.none ? 'Клиенты зовут друзей, вы получаете новых гостей. Бесплатно.' : 'Акция выключена.'))); bx.appendChild(t);
-        var s = el('button', 'pf-ghost', b.active ? 'Изменить' : 'Включить'); s.type = 'button'; s.id = 'bvBringSet'; s.addEventListener('click', function () { setup(shop); }); bx.appendChild(s); bx.hidden = false; return;
+        var s = el('button', 'pf-ghost', b.active ? 'Изменить' : 'Включить'); s.type = 'button'; s.id = 'bvBringSet'; s.addEventListener('click', function () { setup(shop); }); bx.appendChild(s); if (!b.none) { var tb = el('button', 'pf-main', 'Кто привёл'); tb.type = 'button'; tb.id = 'bvBringTable'; tb.addEventListener('click', function () { table(shop); }); bx.insertBefore(tb, s); } bx.hidden = false; return;
       }
       if (ref && ref.shop === shop.id) { hello(shop, b, bx); }
       if (!b.active) { return; }
       var t2 = el('div', 'brg-ct'); t2.appendChild(el('b', '', 'Приведите друга — подарок обоим')); t2.appendChild(el('span', '', 'Другу: ' + b.gift + '. Вам: ' + b.reward + '. До ' + dateRu(b.until) + '.')); bx.appendChild(t2);
       var g = el('button', 'pf-main', 'Моя ссылка'); g.type = 'button'; g.id = 'bvBringGo'; g.addEventListener('click', function () { share(shop); }); bx.appendChild(g); bx.hidden = false;
+      if (SRV.bringMine) { SRV.bringMine(shop.id).then(function (c) { if (c && c.opened && bx.getAttribute('data-shop') === shop.id) { var m = el('span', 'brg-my', 'Вы привели: ' + c.opened + ' ' + pl(c.opened, 'открыл', 'открыли', 'открыли') + ', ' + c.ordered + ' ' + pl(c.ordered, 'заказал', 'заказали', 'заказали')); m.id = 'bvBringMy'; t2.appendChild(m); } }, function () { /* без счёта */ }); }
     });
   }
   /* гость пришёл по ссылке участника: честная плашка с подарком */
@@ -128,5 +169,5 @@
     });
   }
   function refresh(shop) { var v = window.APP_BIZ && window.APP_BIZ.viewing ? window.APP_BIZ.viewing() : null; if (v && v.id === shop.id) { paint(v, true); } }
-  window.APP_BRING = { paint: function (shop, own) { var h = document.getElementById('bvBringHello'); if (h) { h.remove(); } paint(shop, own); }, setup: setup, share: share, on: live };
+  window.APP_BRING = { table: table, paint: function (shop, own) { var h = document.getElementById('bvBringHello'); if (h) { h.remove(); } paint(shop, own); }, setup: setup, share: share, on: live };
 })();

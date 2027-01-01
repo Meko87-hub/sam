@@ -705,6 +705,18 @@ rows = rows.filter(function (r) { return r.id === u.id; });
           sd.stage_invites.push({ post: args.ppost, artist: sa, shop: sp.shop || null, client: su.id, day: args.pday, event: args.pevent, guests: args.pguests, place: args.pplace }); put(sd);
           return Promise.resolve({ data: { person: sp.shop ? null : sa, shop: sp.shop || null, title: sp.title, day: args.pday, event: args.pevent, guests: args.pguests, place: args.pplace }, error: null });
         }
+        if (name === 'bring_mine' || name === 'bring_table') {
+          if (localStorage.getItem('fake.no89') === '1' || localStorage.getItem('fake.no90') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + name } }); }
+          var cd = db(), cu = me(), cb = (cd.bring || {})[args.s] || {}, K9 = { order: ['pickup', 'hall'], book: ['table', 'event'], appt: ['appt'] }[cb.goal];
+          var rows9 = (cd.bring_refs || []).filter(function (x) { return x.shop === args.s; }).map(function (x) { return { inviter: x.inviter, at: x.opened_at,
+            f: (cd.follows || []).some(function (f) { return f.who === x.guest && f.shop === args.s; }),
+            o: (cd.dine_orders || []).some(function (o) { return o.shop === args.s && o.buyer === x.guest && o.status === 'done' && (!K9 || K9.indexOf(o.kind) >= 0) && o.created_at >= x.opened_at; }) }; });
+          var sum9 = function (l) { return { opened: l.length, followed: l.filter(function (x) { return x.f; }).length, ordered: l.filter(function (x) { return x.o; }).length }; };
+          if (name === 'bring_mine') { return Promise.resolve({ data: [sum9(rows9.filter(function (x) { return cu && x.inviter === cu.id; }))], error: null }); }
+          var csh = (cd.shops || []).filter(function (x) { return x.id === args.s; })[0]; if (!cu || !csh || csh.owner !== cu.id) { return Promise.resolve({ data: [], error: null }); }
+          var by9 = {}; rows9.forEach(function (x) { (by9[x.inviter] = by9[x.inviter] || []).push(x); });
+          return Promise.resolve({ data: Object.keys(by9).map(function (k) { var p9 = (cd.people || []).filter(function (x) { return x.id === k; })[0] || {}, t9 = sum9(by9[k]); return { id: k, name: p9.name || '', handle: p9.handle || '', photo: p9.photo || '', opened: t9.opened, followed: t9.followed, ordered: t9.ordered, last_at: by9[k].map(function (x) { return x.at; }).sort().pop() }; }).sort(function (a, b) { return b.ordered - a.ordered || b.followed - a.followed || b.opened - a.opened; }), error: null });
+        }
         if (name === 'bring_of' || name === 'bring_set' || name === 'bring_open') {
           if (localStorage.getItem('fake.no89') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + name } }); }
           var gd = db(), gu = me(), B9 = gd.bring = gd.bring || {}, R9 = gd.bring_refs = gd.bring_refs || [], sh9 = (gd.shops || []).filter(function (x) { return x.id === args.s; })[0], today9 = new Date().toISOString().slice(0, 10);

@@ -36,6 +36,32 @@ try:
     ok('имя участника убрано из адреса','r=' not in G.url,G.url); rf=db(G).get('bring_refs',[]); ok('переход записан один раз',len(rf)==1 and rf[0]['shop']=='shopAina01',rf)
     G.screenshot(path='wip/br_guest.png'); G.evaluate(VIEW,'shopAina01'); G.wait_for_timeout(1200); ok('повторное открытие не записывает второй раз и не дублирует плашку',len(db(G).get('bring_refs',[]))==1 and G.locator('#bvBringHello').count()<=1)
     G.goto('http://127.0.0.1:8916/?m=shopAina01&r=meko_dad'); G.wait_for_timeout(3000); ok('своя же ссылка себе не засчитывается',len(db(G).get('bring_refs',[]))==1 and not G.evaluate("!!document.getElementById('bvBringHello')")); ok('гость: ошибок нет',not G.er,G.er)
+    # шаг 3: счёт участника и таблица хозяина
+    SEED3="""()=>{var d=JSON.parse(localStorage.getItem('fake.db')),u=(JSON.parse(localStorage.getItem('sam.session')||'null')||{}).id,t=new Date(Date.now()+20*864e5).toISOString().slice(0,10),at=m=>new Date(Date.now()+m*60000).toISOString();
+      ['q1','q2','q3','q4','q5','q6','q7'].forEach((g,i)=>{if(!d.people.some(p=>p.id===g))d.people.push({id:g,name:'Гость '+(i+1),handle:'guest'+i,city:'',about:'',photo:'',tags:[],seen_at:at(0),created_at:at(-9000)})});
+      var k=d.people.filter(p=>p.handle==='kerim')[0].id,l=d.people.filter(p=>p.id!==u&&p.id!==k&&p.id[0]!=='q')[0].id;
+      d.bring={shA:{gift:'Скидка 10% на первый заказ',reward:'Обед в подарок',goal:'any',until:t,is_on:true},shM0:{gift:'Десерт в подарок',reward:'Купон на скидку 15%',goal:'any',until:t,is_on:true}};
+      d.bring_refs=[];d.follows=d.follows||[];d.dine_orders=d.dine_orders||[];var n=900;
+      function R(shop,inv,g,f,o){d.bring_refs.push({shop:shop,guest:g,inviter:inv,opened_at:at(-600)});if(f)d.follows.push({who:g,shop:shop,person:null});if(o){n++;d.dine_orders.push({id:n,num:n,shop:shop,shop_name:'x',buyer:g,kind:'pickup',status:'done',lines:[],created_at:at(-300),status_at:at(-200),expires_at:at(-290),guests:0,note:'',why:'',zone:'',want_at:null,stars:0})}}
+      R('shA',u,'q1',1,1);R('shA',u,'q2',1,0);R('shA',u,'q3',0,0);R('shA',u,'q4',0,0);
+      R('shM0',k,'q1',1,1);R('shM0',k,'q2',1,1);R('shM0',k,'q3',1,1);R('shM0',k,'q4',1,0);R('shM0',l,'q5',1,0);R('shM0',l,'q6',0,0);
+      localStorage.setItem('fake.db',JSON.stringify(d))}"""
+    T=mk(b,390,800,True); T.evaluate(SEED3); T.reload(); T.wait_for_timeout(1800); T.evaluate(VIEW,'shA'); T.wait_for_timeout(1400)
+    ok('участник: на карточке «Вы привели: 4 открыли, 1 заказал»','Вы привели: 4 открыли, 1 заказал' in T.inner_text('#bvBring'),T.inner_text('#bvBring'))
+    T.click('#bvBringGo'); T.wait_for_timeout(1500); sc=T.inner_text('#brgScore')
+    ok('мой счёт: 4 открыли, 2 подписались, 1 заказ',[x.inner_text() for x in T.locator('#brgScore .brg-num b').all()]==['4','2','1'],sc); ok('до ступени «3 гостя» осталось 2','До ступени «3 гостя» осталось 2' in sc,sc)
+    ok('пояснение: имён гостей никто не видит','Имён гостей не видит никто' in sc); w=T.evaluate("parseFloat(document.querySelector('#brgScore .brg-bar i').style.width)"); ok('полоска заполнена на треть',32<=w<=34,w); T.screenshot(path='wip/br_score.png')
+    T.evaluate("document.querySelector('#brgShare .brg-x').click()"); T.evaluate(VIEW,'shM0'); T.wait_for_timeout(1400)
+    ok('хозяин: кнопка «Кто привёл» рядом с «Изменить»',T.is_visible('#bvBringTable') and T.is_visible('#bvBringSet')); T.click('#bvBringTable'); T.wait_for_timeout(1200)
+    ok('итог по странице: 6 открыли, 5 подписались, 3 заказали',[x.inner_text() for x in T.locator('#brgTable .brg-three b').all()]==['6','5','3'])
+    rows=[x.inner_text() for x in T.locator('#brgRows .brg-row .brg-mid').all()]
+    ok('первым идёт Керим со ступенью 3',len(rows)==2 and rows[0].startswith('Керим') and 'ступень 3' in rows[0] and 'открыли 4 · подписались 4 · заказали 3' in rows[0],rows); ok('у второго ступени нет','ступень' not in rows[1] and 'открыли 2 · подписались 1 · заказали 0' in rows[1],rows)
+    ok('имён гостей в таблице нет','Гость' not in T.inner_text('#brgTable')); T.screenshot(path='wip/br_table.png')
+    T.locator('#brgRows .brg-row button').first.click(); T.wait_for_timeout(1100); ok('«Написать» открывает переписку с участником',T.is_visible('#chat') and 'Керим' in T.inner_text('#chName'))
+    ok('шаг 3: ошибок нет',not T.er,T.er)
+    T.evaluate("localStorage.setItem('fake.no90','1')"); T.reload(); T.wait_for_timeout(1800); T.evaluate(VIEW,'shA'); T.wait_for_timeout(1300); T.click('#bvBringGo'); T.wait_for_timeout(1300)
+    ok('без файла 90 ссылка и QR работают, счёта просто нет',T.is_visible('#brgLink') and not T.evaluate("!!document.getElementById('brgScore')")); T.evaluate("document.querySelector('#brgShare .brg-x').click()")
+    T.evaluate(VIEW,'shM0'); T.wait_for_timeout(1300); T.click('#bvBringTable'); T.wait_for_timeout(900); ok('без файла 90 хозяину сказано, что нужен файл 90','файл базы 90' in T.inner_text('#brgTable') and not T.er,T.er)
     # база без файла 89
     N=mk(b,390,800,True); N.evaluate("localStorage.setItem('fake.no89','1')"); N.reload(); N.wait_for_timeout(1800); N.evaluate(VIEW,'shM0'); N.wait_for_timeout(1200)
     ok('без файла 89 страница работает, акции просто нет',not N.is_visible('#bvBring') and N.is_visible('#bvFollow, #bvShare') and not N.er,N.er)
@@ -43,6 +69,8 @@ try:
     W2=mk(b); W2.evaluate("document.getElementById('webBiz').click()"); W2.wait_for_timeout(1200); W2.evaluate("APP_WEB.go('set')"); W2.wait_for_timeout(1200)
     it=W2.locator('.ws-list button, .ws-i',has_text='Приведи друга').first; ok('ноутбук: в настройках бизнеса есть «Приведи друга»',it.count()==1)
     if it.count(): it.click(); W2.wait_for_timeout(1200); ok('ноутбук: настройка акции открывается в окне',W2.is_visible('#brgGift') and W2.is_visible('#brgSave')); W2.screenshot(path='wip/br_web.png')
+    tb=W2.locator('.ws-tabs button, .ws-tab',has_text='Кто привёл').first; ok('ноутбук: вкладка «Кто привёл»',tb.count()==1)
+    if tb.count(): tb.click(); W2.wait_for_timeout(1200); ok('ноутбук: таблица открывается в окне',W2.is_visible('#brgTable .brg-three')); W2.screenshot(path='wip/br_webtab.png')
     ok('ноутбук: ошибок нет',not W2.er,W2.er); b.close()
 finally: srv.terminate()
 print('ИТОГО ошибок:',bad)

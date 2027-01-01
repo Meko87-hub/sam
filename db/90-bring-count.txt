@@ -1,0 +1,61 @@
+-- ДайФу, файл 90: акция «Приведи друга» — учёт трёх ступеней.
+-- Открыл ссылку (файл 89) → подписался на страницу → сделал заказ, бронь или запись, и она выполнена.
+-- Хозяин видит, кто сколько привёл. Участник видит свой счёт. Имён гостей никто не видит, только числа.
+-- Файл можно выполнять повторно. Сначала должен быть выполнен файл 89.
+
+-- Гость подписался на страницу: отмечаем один раз.
+create or replace function public.bring_on_follow() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.shop is not null then
+    update public.bring_refs set followed_at = now() where shop = new.shop and guest = new.who and followed_at is null;
+  end if;
+  return new;
+end $$;
+drop trigger if exists bring_on_follow on public.follows;
+create trigger bring_on_follow after insert on public.follows for each row execute function public.bring_on_follow();
+
+-- Заказ, бронь или запись гостя выполнены: отмечаем один раз, если это то, за что хозяин назначил награду,
+-- и если заказ сделан уже после перехода по ссылке.
+create or replace function public.bring_on_done() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare g text;
+begin
+  if new.status = 'done' and old.status is distinct from 'done' then
+    select b.goal into g from public.bring b where b.shop = new.shop;
+    if g is not null and (g = 'any' or (g = 'order' and new.kind in ('pickup', 'hall')) or (g = 'book' and new.kind in ('table', 'event')) or (g = 'appt' and new.kind = 'appt')) then
+      update public.bring_refs set ordered_at = now() where shop = new.shop and guest = new.buyer and ordered_at is null and opened_at <= new.created_at;
+    end if;
+  end if;
+  return new;
+end $$;
+drop trigger if exists bring_on_done on public.dine_orders;
+create trigger bring_on_done after update of status on public.dine_orders for each row execute function public.bring_on_done();
+
+-- Мой счёт на этой странице: сколько моих гостей открыли ссылку, подписались и сделали заказ.
+create or replace function public.bring_mine(s uuid)
+returns table (opened integer, followed integer, ordered integer)
+language sql stable security definer set search_path = public as $$
+  select count(*)::integer, count(r.followed_at)::integer, count(r.ordered_at)::integer
+  from public.bring_refs r where r.shop = s and r.inviter = auth.uid();
+$$;
+
+-- Таблица хозяина: кто сколько привёл. Только владелец страницы.
+create or replace function public.bring_table(s uuid)
+returns table (id uuid, name text, handle text, photo text, opened integer, followed integer, ordered integer, last_at timestamptz)
+language plpgsql stable security definer set search_path = public as $$
+#variable_conflict use_column
+begin
+  if not exists (select 1 from public.shops x where x.id = s and x.owner = auth.uid()) then return; end if;
+  return query
+  select p.id, p.name, p.handle, p.photo, count(*)::integer, count(r.followed_at)::integer, count(r.ordered_at)::integer,
+         max(greatest(r.opened_at, coalesce(r.followed_at, r.opened_at), coalesce(r.ordered_at, r.opened_at)))
+  from public.bring_refs r join public.people p on p.id = r.inviter
+  where r.shop = s
+  group by p.id, p.name, p.handle, p.photo
+  order by count(r.ordered_at) desc, count(r.followed_at) desc, count(*) desc, max(r.opened_at) desc
+  limit 200;
+end $$;
+
+revoke all on function public.bring_on_follow(), public.bring_on_done(), public.bring_mine(uuid), public.bring_table(uuid) from public, anon;
+grant execute on function public.bring_mine(uuid), public.bring_table(uuid) to authenticated;

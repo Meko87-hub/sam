@@ -487,6 +487,9 @@
     /* акция «Приведи друга» (файл 89). Без файла: bringOf отвечает null, остальное бросает noFn */
     bringOf: function (shop) { return ready().then(function () { return client.rpc('bring_of', { s: shop }); }).then(function (r) { if (r.error) { if (noFn(r.error)) { return null; } fail(r.error); } var x = (r.data || [])[0]; return x || { none: true }; }); },
     bringSet: function (shop, d) { return rpcN('bring_set', { s: shop, gift: d.gift, reward: d.reward, goal: d.goal, till: d.until, turn_on: !!d.on }); },
+    /* учёт акции (файл 90): без файла оба отвечают null */
+    bringMine: function (shop) { return ready().then(function () { return client.rpc('bring_mine', { s: shop }); }).then(function (r) { if (r.error) { if (noFn(r.error)) { return null; } fail(r.error); } return (r.data || [])[0] || { opened: 0, followed: 0, ordered: 0 }; }); },
+    bringTable: function (shop) { return ready().then(function () { return client.rpc('bring_table', { s: shop }); }).then(function (r) { if (r.error) { if (noFn(r.error)) { return null; } fail(r.error); } return r.data || []; }); },
     bringOpen: function (shop, ref) { return ready().then(function () { return client.rpc('bring_open', { s: shop, ref: ref }); }).then(function (r) { return r.error ? '' : (r.data || ''); }); },
     follow: function (kind, id, put) { return rpcN('follow', { kind: kind, target: id, put: !!put }); },
     mySaves: function () { return ready().then(function () { return client.rpc('my_saves'); }).then(function (r) { if (r.error) { return noFn(r.error) ? null : []; } return (r.data || []).map(function (v) { return typeof v === 'string' ? v : (v.my_saves || v.id); }); }); },
