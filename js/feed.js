@@ -492,6 +492,7 @@
   function render() {
     quiet(); playing = null; list.textContent = '';
     if (STG) { var sb = $('fdStage'); if (!sb) { sb = el('div', 'fd-stagebar'); sb.id = 'fdStage'; $('feed').appendChild(sb); } STG.bar(sb, tab === 'stage' && !savedMode, function () { render(); list.scrollTop = 0; }); }
+    var grid = isWeb() && savedMode; list.classList.toggle('fd-savedgrid', grid); if (grid) { drawSaved(); return; }
     var shown = pool.filter(inTab);
     /* «Для вас»: люди идут в ленту за видео. Сначала всё с видео, потом остальное. Объявление без своего фото и видео (в том числе с картинкой раздела) в ленту
        не попадает: оно стоит на своей полке в каталоге и находится поиском. */
@@ -501,6 +502,32 @@
     if (!items.length) { list.appendChild(pool.length || tab !== 'all' || savedMode ? emptyTab() : emptyCard()); return; }
     items.forEach(function (c) { list.appendChild(c); });
     list.appendChild(endCard()); paintSound();
+  }
+  /* Избранное на ноутбуке: не лента по одной карточке, а страница плиткой — видно всё сразу, лишнее убирается одним нажатием */
+  var svKind = 'all';
+  function drawSaved() {
+    var all = pool.filter(function (x) { return x.p && x.id && saves.indexOf(x.id) >= 0; }).map(function (x) { return x.p; }), ads = all.filter(function (p) { return !!p.sub; }), C = window.APP_COMM;
+    if (svKind === 'ads' && !ads.length || svKind === 'posts' && ads.length === all.length) { svKind = 'all'; }
+    var box = el('div', 'sv'); box.id = 'svPage'; var top = el('div', 'sv-top'), tt = el('div', 'sv-tt'); 
+    var n = all.length, d = n % 10, h = n % 100; tt.appendChild(el('p', '', n ? n + ' ' + (d === 1 && h !== 11 ? 'сохранённая публикация' : (d >= 2 && d <= 4 && (h < 12 || h > 14) ? 'сохранённые публикации' : 'сохранённых публикаций')) : 'То, что вы отметили флажком')); top.appendChild(tt);
+    if (ads.length && ads.length < all.length) { var ch = el('div', 'sv-chips'); [['all', 'Все', all.length], ['ads', 'Объявления', ads.length], ['posts', 'Публикации', all.length - ads.length]].forEach(function (k) { var b = el('button', 'sv-chip' + (svKind === k[0] ? ' on' : ''), k[1] + ' · ' + k[2]); b.type = 'button'; b.setAttribute('data-k', k[0]); b.setAttribute('aria-pressed', svKind === k[0] ? 'true' : 'false'); b.addEventListener('click', function () { svKind = k[0]; render(); }); ch.appendChild(b); }); top.appendChild(ch); }
+    box.appendChild(top);
+    if (!n) {
+      var e = el('div', 'sv-none'); e.innerHTML = '<svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h12v17l-6-4-6 4z"/></svg>'; e.appendChild(el('strong', '', 'Здесь пока пусто')); e.appendChild(el('p', '', 'Нажмите «В избранное» у объявления или флажок у публикации в Ленте. Сохранённое появится здесь, чтобы вернуться к нему позже.'));
+      var bs = el('div', 'sv-none-b'), b1 = el('button', 'pf-main', 'Смотреть объявления'); b1.type = 'button'; b1.id = 'svToAds'; b1.addEventListener('click', function () { if (window.APP_WEB) { window.APP_WEB.go('new'); } }); var b2 = el('button', 'pf-ghost', 'Открыть Ленту'); b2.type = 'button'; b2.id = 'svToFeed'; b2.addEventListener('click', function () { if (window.APP_WEB) { window.APP_WEB.go('feed'); } }); bs.appendChild(b1); bs.appendChild(b2); e.appendChild(bs); box.appendChild(e); list.appendChild(box); return;
+    }
+    var g = el('div', 'sv-grid'); g.id = 'svGrid';
+    all.filter(function (p) { return svKind === 'all' || (svKind === 'ads') === !!p.sub; }).forEach(function (p) {
+      var c = el('div', 'sv-card'), o = el('button', 'sv-o'); o.type = 'button'; o.setAttribute('data-id', p.id); var ph = el('span', 'sv-ph'), src = p.url || '';
+      if (!src && p.sub && C) { var parts = String(p.sub).split(' › '), gg = C.groups().filter(function (x) { return x.id === p.topic; })[0], cm = gg ? gg.s.filter(function (x) { return x.n === parts[0]; })[0] : null, su = cm ? cm.u.filter(function (x) { return x.n === parts[1]; })[0] : null; src = (cm && su && C.pic.sub(cm, su)) || (cm && C.pic.com(cm)) || ''; if (src) { ph.classList.add('ill'); } }
+      if (src) { var im = el('img'); im.alt = ''; im.loading = 'lazy'; im.src = src; ph.appendChild(im); } else { ph.classList.add('txt'); ph.textContent = String(p.body || p.title || '').slice(0, 120); }
+      o.appendChild(ph); var t = el('span', 'sv-t'); t.appendChild(el('strong', '', p.title || String(p.body || 'Публикация').slice(0, 60))); var pr = window.APP_FEED.price(p); if (p.sub) { t.appendChild(el('b', pr ? '' : 'none', pr || 'Цена по договорённости')); }
+      var who = (p.shop ? shopsById[p.shop] : peopleById[p.person]) || {}; t.appendChild(el('small', '', [who.name, placeOf(p), ago(p.created_at)].filter(Boolean).join(' · '))); o.appendChild(t);
+      o.addEventListener('click', function () { var c2 = postCard(p); if (c2) { showAd(c2, p); } }); c.appendChild(o);
+      var x = el('button', 'sv-x'); x.type = 'button'; x.title = 'Убрать из избранного'; x.setAttribute('aria-label', 'Убрать из избранного'); x.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+      x.addEventListener('click', function () { x.disabled = true; window.APP_FEED.unsave(p.id); }); c.appendChild(x); g.appendChild(c);
+    });
+    box.appendChild(g); list.appendChild(box);
   }
   function emptyTab() {
     var T = savedMode ? ['Избранное пока пусто', 'Нажмите на флажок справа у публикации — она сохранится здесь.']
@@ -897,6 +924,8 @@
   window.APP_FEED = { leave: leave, place: placeOf, refresh: refresh, go: go, open: open, close: close,
     /* после публикации: лента сверху и свежая */
     /* избранное плиткой: окно настроек на ноутбуке */
+    /* открыть «Избранное» свежим: после того как человек что-то сохранил в другом разделе */
+    showSaved: function () { savedMode = true; tabs(); render(); list.scrollTop = 0; },
     saved: function () { return saves.map(function (id) { return pool.filter(function (x) { return x.id === id && x.p; })[0]; }).filter(Boolean).map(function (x) { return x.p; }); },
     unsave: function (id) { var c = list.querySelector('[data-id="' + id + '"]') || document.createElement('div'); if (saves.indexOf(id) >= 0) { keep(c, { id: id }); if (savedMode) { render(); } } return Promise.resolve(); },
     fresh: function (t) { hideAll(); cur = 'feed'; if (t) { tab = t; save('feed.tab', t); savedMode = false; tabs(); } loadedAt = 0; refresh(); list.scrollTop = 0; },

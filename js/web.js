@@ -34,7 +34,7 @@
     if (k === 'wallet') { clear(); window.APP_WEBSET.open(k); return; }
     if (stay()) { return; } clear(); wipe(); var F = window.APP_FEED; if (!F) { return; }
     if (k === 'jobs') { F.go('new'); window.APP_COMM.shelf('jobs'); }
-    else if (k === 'saved') { F.go('feed'); var s = $('fdSaved'); if (s && s.getAttribute('aria-pressed') !== 'true') { s.click(); } }
+    else if (k === 'saved') { F.go('feed'); F.showSaved(); }
     else if (k === 'orders' && (shown('post') || shown('biz') || shown('chat'))) { F.go('feed'); $('chat').hidden = true; window.setTimeout(function () { go(k); }, 0); return; }
     else if (k === 'orders') { window.APP_ORDERS.open(); }
     else { if (k === 'feed') { var v = $('fdSaved'); if (v && v.getAttribute('aria-pressed') === 'true') { v.click(); } } F.go(k); }
