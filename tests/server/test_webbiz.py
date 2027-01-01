@@ -15,10 +15,10 @@ try:
         A.evaluate("localStorage.setItem('me.profile',JSON.stringify({handle:'meko_dad',name:'Меко',city:'Алматы',about:'',tags:[],nets:{},pins:[]}))"); A.reload(); A.wait_for_timeout(2300); return A
     D=lambda A:json.loads(A.evaluate("localStorage.getItem('fake.db')")); SH=lambda A,i='shM0':[s for s in D(A)['shops'] if s['id']==i][0]
     it=lambda A,k,t=0,w=650:(A.click('.ws-i[data-s=%s]'%k),A.wait_for_timeout(w),(A.locator('.ws-tabs button').nth(t).click(),A.wait_for_timeout(w)) if t else None)
-    ALL=('page','menu','recv','clients','staff','calls','link','own')
+    ALL=('page','menu','recv','clients','staff','calls','bring','link','own')
     for w,h in (() if 'quick' in sys.argv else ((1535,702),(1366,768),(1920,1080),(1100,700))):
         A=page(w,h); n='%dx%d: '%(w,h); A.click('#webBiz'); A.wait_for_timeout(900); A.click('#webGear'); A.wait_for_timeout(700)
-        ok(n+'восемь строк, список без прокрутки',A.evaluate("[...document.querySelectorAll('.ws-i')].map(b=>b.dataset.s).join()")==','.join(ALL) and A.evaluate("(()=>{var n=document.querySelector('.ws-nav');return n.scrollHeight-n.clientHeight})()")<=0,A.evaluate("[...document.querySelectorAll('.ws-i')].map(b=>b.dataset.s).join()"))
+        ok(n+'девять строк, список без прокрутки',A.evaluate("[...document.querySelectorAll('.ws-i')].map(b=>b.dataset.s).join()")==','.join(ALL) and A.evaluate("(()=>{var n=document.querySelector('.ws-nav');return n.scrollHeight-n.clientHeight})()")<=0,A.evaluate("[...document.querySelectorAll('.ws-i')].map(b=>b.dataset.s).join()"))
         for k in ALL:
             A.click('.ws-i[data-s=%s]'%k); A.wait_for_timeout(500); c=A.locator('.ws-tabs button:visible').count()
             for t in range(max(1,c)):

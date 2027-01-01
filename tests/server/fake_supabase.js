@@ -705,6 +705,23 @@ rows = rows.filter(function (r) { return r.id === u.id; });
           sd.stage_invites.push({ post: args.ppost, artist: sa, shop: sp.shop || null, client: su.id, day: args.pday, event: args.pevent, guests: args.pguests, place: args.pplace }); put(sd);
           return Promise.resolve({ data: { person: sp.shop ? null : sa, shop: sp.shop || null, title: sp.title, day: args.pday, event: args.pevent, guests: args.pguests, place: args.pplace }, error: null });
         }
+        if (name === 'bring_of' || name === 'bring_set' || name === 'bring_open') {
+          if (localStorage.getItem('fake.no89') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + name } }); }
+          var gd = db(), gu = me(), B9 = gd.bring = gd.bring || {}, R9 = gd.bring_refs = gd.bring_refs || [], sh9 = (gd.shops || []).filter(function (x) { return x.id === args.s; })[0], today9 = new Date().toISOString().slice(0, 10);
+          var E9 = function (m) { return Promise.resolve({ data: null, error: { code: 'P0001', message: m } }); }, act9 = function (b) { return !!b && b.is_on && !!b.until && b.until >= today9; }, own9 = !!sh9 && !!gu && sh9.owner === gu.id;
+          if (name === 'bring_of') { var b9 = B9[args.s]; return Promise.resolve({ data: b9 && (act9(b9) || own9) ? [{ gift: b9.gift, reward: b9.reward, goal: b9.goal, until: b9.until, is_on: b9.is_on, active: act9(b9), mine: own9 }] : [], error: null }); }
+          if (name === 'bring_set') {
+            if (!gu) { return E9('Войдите в приложение.'); } if (!own9) { return E9('Акцию включает только владелец страницы.'); }
+            var g9 = String(args.gift || '').trim(), r9 = String(args.reward || '').trim(), bad9 = /(https?:\/\/|www\.|\+?\d[\d\s()-]{6,}\d)/;
+            if (args.turn_on) { if (g9.length < 3 || g9.length > 120) { return E9('Напишите, что получит гость: от 3 до 120 знаков.'); } if (r9.length < 3 || r9.length > 120) { return E9('Напишите, что получит пригласивший: от 3 до 120 знаков.'); } if (bad9.test(g9) || bad9.test(r9)) { return E9('Ссылки и номера телефонов в акции не пишем.'); } var max9 = new Date(Date.now() + 90 * 864e5).toISOString().slice(0, 10); if (!args.till || args.till < today9 || args.till > max9) { return E9('Срок акции: от сегодня до 90 дней.'); } }
+            var o9 = B9[args.s] || {}; B9[args.s] = { gift: g9.slice(0, 120), reward: r9.slice(0, 120), goal: ['any', 'order', 'book', 'appt'].indexOf(args.goal) >= 0 ? args.goal : 'any', until: args.till || null, is_on: !!args.turn_on, first_on: o9.first_on || (args.turn_on ? new Date().toISOString() : null) }; put(gd); return Promise.resolve({ data: null, error: null });
+          }
+          var inv9 = (gd.people || []).filter(function (x) { return String(x.handle || '').toLowerCase() === String(args.ref || '').trim().toLowerCase(); })[0];
+          if (!gu || !args.ref || !act9(B9[args.s]) || !inv9 || inv9.id === gu.id || !sh9 || sh9.owner === gu.id || sh9.owner === inv9.id) { return Promise.resolve({ data: '', error: null }); }
+          var old9 = R9.filter(function (x) { return x.shop === args.s && x.guest === gu.id; })[0]; if (old9) { var n9 = (gd.people || []).filter(function (x) { return x.id === old9.inviter; })[0]; return Promise.resolve({ data: n9 ? n9.name : '', error: null }); }
+          if ((gd.follows || []).some(function (f) { return f.who === gu.id && f.shop === args.s; })) { return Promise.resolve({ data: '', error: null }); }
+          R9.push({ shop: args.s, guest: gu.id, inviter: inv9.id, opened_at: new Date().toISOString(), followed_at: null, ordered_at: null }); put(gd); return Promise.resolve({ data: inv9.name, error: null });
+        }
         if (name === 'people_maybe') {
           if (localStorage.getItem('fake.no88') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.people_maybe' } }); }
           var pm = db(), pu = me(); return Promise.resolve({ data: pu ? ((pm.maybe || {})[pu.id] || []) : [], error: null });
