@@ -241,7 +241,7 @@
     t.appendChild(el('span', 'cm-adc-f', f || p.body || ''));
     t.appendChild(el('span', 'cm-adc-w', [window.APP_FEED.place(p), window.APP_FEED.ago(p.created_at)].filter(Boolean).join(' · ')));
     b.appendChild(t);
-    b.addEventListener('click', function () { var d = (src || all).data || {}; window.APP_FEED.view(p, { people: d.people, mine: d.mine, shops: shops }); });
+    b.addEventListener('click', function () { var d = (src || all).data || {}; window.APP_FEED.view(p, { people: d.people, mine: d.mine, shops: shops, list: d.list }); });
     return b;
   }
   function loadAll(force) {
@@ -377,7 +377,7 @@
     var lg = fact('Языки'); if (lg) { b.appendChild(el('span', 'cm-job-f', lg.split(', ').map(function (x) { return x.split(': ')[0]; }).join(', '))); }
     var mv = fact('Переезд'); if (mv) { b.appendChild(el('span', 'cm-job-f mv', (cv ? 'Готов работать: ' : 'Примут: ') + mv.toLowerCase())); }
     var wp = adPlace(p); b.appendChild(el('span', 'cm-job-w', [[wp.country, wp.region, wp.city].filter(Boolean).join(' › '), window.APP_FEED.ago(p.created_at)].filter(Boolean).join(' · ')));
-    b.addEventListener('click', function () { var d = (ads.jobs && ads.jobs.data) || {}; window.APP_FEED.view(p, { people: d.people, mine: d.mine, shops: shops }); });
+    b.addEventListener('click', function () { var d = (ads.jobs && ads.jobs.data) || {}; window.APP_FEED.view(p, { people: d.people, mine: d.mine, shops: shops, list: d.list }); });
     return b;
   }
   /* «Работа»: сверху «Вакансии» и «Резюме», под ними плитки сфер — по ним проще и подать, и найти; ниже все объявления вкладки.
@@ -646,7 +646,7 @@
     var f = isLg ? LGA.line(p) : (p.facts || []).filter(function (x) { return x && x[0] && x[0].charAt(0) !== '_' && x[1]; }).slice(0, 3).map(function (x) { return x[1]; }).join(' · '); if (f) { t.appendChild(el('span', '', f)); }
     t.appendChild(el('span', wide ? 'cm-where' : '', [wide ? gr.n + ' › ' + String(p.sub).split(' › ').pop() : String(p.sub).split(' › ').pop(), window.APP_FEED.place(p), window.APP_FEED.ago(p.created_at)].filter(Boolean).join(' · ')));
     b.appendChild(t);
-    b.addEventListener('click', function () { var d = (wide ? all.data : ads[gr.id].data) || {}; window.APP_FEED.view(p, { people: d.people, mine: d.mine, shops: shops }); });
+    b.addEventListener('click', function () { var d = (wide ? all.data : ads[gr.id].data) || {}; window.APP_FEED.view(p, { people: d.people, mine: d.mine, shops: shops, list: d.list }); });
     return b;
   }
   function refresh() {
