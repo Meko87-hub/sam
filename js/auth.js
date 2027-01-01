@@ -413,7 +413,7 @@
       var orb = g.createRadialGradient(W / 2 - m * 0.18, W / 2 - m * 0.2, 2, W / 2, W / 2, m / 2);
       orb.addColorStop(0, '#E0F2FE'); orb.addColorStop(0.45, '#38BDF8'); orb.addColorStop(1, '#1E3A8A');
       g.fillStyle = orb; g.beginPath(); g.arc(W / 2, W / 2, m / 2, 0, Math.PI * 2); g.fill();
-      g.fillStyle = '#fff'; g.font = '800 ' + Math.round(m * 0.52) + 'px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Д', W / 2, W / 2 + 2);
+      g.fillStyle = '#fff'; g.font = '700 ' + Math.round(m * 0.42) + 'px Georgia, "Times New Roman", serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('DF', W / 2, W / 2 + 2);
     });
   }
   function round(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
@@ -630,7 +630,7 @@
   $('invX').addEventListener('click', closeInvite);
   $('invShare').addEventListener('click', function () {
     var url = link('share'), text = inviteText();
-    if (navigator.share) { navigator.share({ title: 'ДайФу', text: text, url: url }).catch(function () { /* передумал */ }); } else { copy(text + url, 'Приглашение скопировано. Вставьте его другу.'); }
+    if (navigator.share) { navigator.share({ title: 'DaiFu', text: text, url: url }).catch(function () { /* передумал */ }); } else { copy(text + url, 'Приглашение скопировано. Вставьте его другу.'); }
   });
   $('invCopy').addEventListener('click', function () { copy(link('share'), 'Ссылка скопирована.'); });
   $('invSms').addEventListener('click', function () { window.location.href = 'sms:?body=' + encodeURIComponent(inviteText() + link('sms')); });

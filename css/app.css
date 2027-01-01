@@ -1435,6 +1435,8 @@ html[data-orb] .page:not(.chat) > .page-body:has(~ .big-btn:not([hidden]), ~ .bz
 .au-tabs[hidden] { display: none; }
 .au-orb { position: relative; width: 86px; height: 86px; margin: 4px auto 6px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
   background: radial-gradient(circle at 32% 26%, rgba(255,255,255,0.95) 0%, rgba(255,255,255,0) 22%), radial-gradient(circle at 50% 58%, #BFF3FF 0%, #6FD3F2 34%, #2F8FCB 66%, #0D3A73 100%); box-shadow: 0 0 40px rgba(56,189,248,0.55), inset 0 -10px 18px rgba(8,30,80,0.6); }
+.a-word img { display: block; width: auto; height: 19px; margin-bottom: 3px; }
+.au-orb b img { display: block; width: 46px; height: auto; filter: drop-shadow(0 2px 6px rgba(8,30,80,0.55)); }
 .au-orb b { font-size: 38px; font-weight: 800; color: #fff; text-shadow: 0 2px 10px rgba(8,30,80,0.6); }
 .au-orb i { position: absolute; inset: -10px; border-radius: 50%; border: 1.5px solid rgba(125,211,252,0.0); border-top-color: rgba(125,211,252,0.9); border-right-color: rgba(167,139,250,0.7); animation: auspin 3.2s linear infinite; }
 @keyframes auspin { to { transform: rotate(360deg); } }

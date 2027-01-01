@@ -21,6 +21,6 @@
   }
   fetch(NEW + 'manifest.webmanifest', { cache: 'no-store', credentials: 'omit' })
     .then(function (r) { return r.ok ? r.json() : null; })
-    .then(function (m) { if (!m || m.name !== 'DAIFU') { return null; } return clean().then(function () { window.location.replace(NEW + window.location.search + window.location.hash); }); })
+    .then(function (m) { if (!m || !/^daifu$/i.test(m.name || '')) { return null; } return clean().then(function () { window.location.replace(NEW + window.location.search + window.location.hash); }); })
     .catch(function () { /* новый адрес ещё не готов или нет сети: остаёмся здесь */ });
 }());

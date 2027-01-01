@@ -24,8 +24,8 @@ def twaManifest = [
     applicationId: 'tm.sam.app',
     hostName: 'daifu.one', // The domain being opened in the TWA.
     launchUrl: '/', // The start path for the TWA. Must be relative to the domain.
-    name: 'DAIFU', // The application name.
-    launcherName: 'DAIFU', // The name shown on the Android Launcher.
+    name: 'DaiFu', // The application name.
+    launcherName: 'DaiFu', // The name shown on the Android Launcher.
     themeColor: '#01020A', // The color used for the status bar.
     themeColorDark: '#01020A', // The color used for the dark status bar.
     navigationColor: '#01020A', // The color used for the navigation bar.

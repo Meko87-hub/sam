@@ -7,7 +7,7 @@ html.web .orb { display: none; }
 /* меню слева: круглые стеклянные значки и сфера — как на телефоне */
 html.web .wb-side { position: fixed; left: 0; top: 0; bottom: 0; z-index: 30; width: var(--wb); box-sizing: border-box; display: flex; flex-direction: column; padding: 14px 14px 16px; overflow-y: auto; scrollbar-width: none; background: linear-gradient(180deg, #0C1738, #070C20 60%); border-right: 1px solid rgba(148,163,184,0.14); color: #DCE7FA; }
 .wb-side::-webkit-scrollbar { display: none; } .wb-side button, .wb-top button { font: inherit; }
-.wb-brand { display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 8px; border: 0; background: none; color: #F4EEDF; font-size: 23px !important; font-weight: 700 !important; cursor: pointer; } .wb-brand img { width: 40px; height: 40px; border-radius: 50%; }
+.wb-brand { display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 8px; border: 0; background: none; color: #F4EEDF; font-size: 23px !important; font-weight: 700 !important; cursor: pointer; } .wb-brand img { width: 40px; height: 40px; border-radius: 50%; } .wb-brand .wb-word { width: auto; height: 21px; border-radius: 0; }
 .wb-add { flex: 0 0 auto; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; margin: 12px 0 14px; padding: 0 10px; border: 0; border-radius: 25px; background: linear-gradient(135deg, #38BDF8, #6366F1); color: #fff; font-size: 16px !important; font-weight: 650 !important; white-space: nowrap; cursor: pointer; } .wb-add:hover { filter: brightness(1.1); }
 .wb-nav { display: flex; flex-direction: column; gap: 4px; }
 .wb-i { position: relative; display: flex; align-items: center; gap: 13px; min-height: 52px; padding: 0 12px 0 6px; border: 0; border-radius: 26px; background: none; color: inherit; font-size: 16.5px !important; font-weight: 500 !important; text-align: left; white-space: nowrap; cursor: pointer; }
@@ -145,7 +145,7 @@ html.web #fdSaved { display: none; }
 
 /* узкий ноутбук: меню значками */
 @media (max-width: 1180px) {
-  html.web { --wb: 78px; } html.web .wb-side { padding: 14px 8px; align-items: center; } .wb-brand span, .wb-add span, .wb-side .wb-i > span, .wb-voice strong, .wb-voice small { display: none; } .wb-brand { padding: 0; } .wb-add { width: 50px; } .wb-side .wb-i { padding: 0 6px; } .wb-side .wb-i em { position: absolute; top: 0; right: 0; } .wb-orb { width: 54px; height: 54px; margin: 6px; } .wb-title { flex-basis: 190px; } .wb-title span { display: none; } .wb-ti { min-width: 62px; }
+  html.web { --wb: 78px; } html.web .wb-side { padding: 14px 8px; align-items: center; } .wb-brand .wb-word, .wb-add span, .wb-side .wb-i > span, .wb-voice strong, .wb-voice small { display: none; } .wb-brand { padding: 0; } .wb-add { width: 50px; } .wb-side .wb-i { padding: 0 6px; } .wb-side .wb-i em { position: absolute; top: 0; right: 0; } .wb-orb { width: 54px; height: 54px; margin: 6px; } .wb-title { flex-basis: 190px; } .wb-title span { display: none; } .wb-ti { min-width: 62px; }
 }
 @media (max-width: 1340px) { .wb-title { flex-basis: 200px; } }
 @media (max-height: 800px) { .wb-i { min-height: 46px; } .wb-ic { flex-basis: 36px; width: 36px; height: 36px; } .wb-add { min-height: 44px; margin: 6px 0 8px; } .wb-orb { width: 62px; height: 62px; margin-bottom: 9px; } .wb-voice small { display: none; } .wb-voice { padding-top: 10px; } }

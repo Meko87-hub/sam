@@ -19,7 +19,7 @@ p { margin: 0; } a { color: inherit; } img { display: block; max-width: 100%; he
 .btn.small { min-height: 44px; padding: 0 18px; font-size: 16px; } .btn.big { min-height: 64px; font-size: 19px; }
 
 .top { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 28px; padding: 10px var(--pad); background: rgba(7,13,26,0.92); backdrop-filter: blur(10px); }
-.logo { display: flex; align-items: center; gap: 12px; text-decoration: none; margin-right: auto; } .logo img { border-radius: 50%; } .logo span { font-size: 27px; letter-spacing: 0.06em; color: var(--gold); }
+.logo { display: flex; align-items: center; gap: 12px; text-decoration: none; margin-right: auto; } .logo img { border-radius: 50%; } .logo .word { border-radius: 0; width: auto; height: 26px; } .logo span { font-size: 27px; letter-spacing: 0.06em; color: var(--gold); }
 .top nav { display: flex; gap: 26px; } .top nav a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; font-size: 16px; color: var(--mist); } .top nav a:hover { color: var(--ivory); }
 .burger { display: none; min-height: 44px; padding: 0 14px; border: 0; background: none; color: var(--ivory); font: inherit; font-size: 16px; }
 

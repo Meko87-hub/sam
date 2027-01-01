@@ -353,7 +353,7 @@
     var glow = g.createRadialGradient(W * 0.5, H * 0.2, 10, W * 0.5, H * 0.2, W * 0.75); glow.addColorStop(0, 'rgba(56,189,248,0.34)'); glow.addColorStop(1, 'rgba(56,189,248,0)'); g.fillStyle = glow; g.fillRect(0, 0, W, H);
     var seed = 7; var rnd = function () { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
     for (var i = 0; i < 150; i += 1) { g.fillStyle = 'rgba(255,255,255,' + (0.25 + rnd() * 0.65) + ')'; g.beginPath(); g.arc(rnd() * W, rnd() * H, 0.8 + rnd() * 2.2, 0, 6.3); g.fill(); }
-    g.textAlign = 'center'; g.fillStyle = '#7DD3FC'; g.font = '600 34px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'; g.fillText(o.shop ? 'РАБОЧИЙ НОМЕР В ДайФу' : 'МОЙ НОМЕР В ДайФу', W / 2, 108);
+    g.textAlign = 'center'; g.fillStyle = '#7DD3FC'; g.font = '600 34px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'; g.fillText(o.shop ? 'РАБОЧИЙ НОМЕР В DaiFu' : 'МОЙ НОМЕР В DaiFu', W / 2, 108);
     /* фото или буква */
     var cx = W / 2, cy = 268, R = 104; g.save(); g.beginPath(); g.arc(cx, cy, R, 0, 6.3); g.closePath(); g.clip();
     if (photo) { var s = Math.max(2 * R / photo.width, 2 * R / photo.height); g.drawImage(photo, cx - photo.width * s / 2, cy - photo.height * s / 2, photo.width * s, photo.height * s); }

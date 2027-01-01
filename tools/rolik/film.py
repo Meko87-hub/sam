@@ -50,7 +50,7 @@ t=0
 for x in S: x['t']=t; t+=x['d']
 T=t; ARCH=[8,20,26,38,52,64,72,84]; DIS=[5,87,90]          # арка в начале главы; мягкое растворение
 # ---------- надписи: от, до, заголовок, вторая строка
-C=[(1.4,4.8,'Откройте дверь, за которой есть всё',''),(5.4,7.8,'ДайФу','Покупатели и продавцы встречаются напрямую'),
+C=[(1.4,4.8,'Откройте дверь, за которой есть всё',''),(5.4,7.8,'DaiFu','Покупатели и продавцы встречаются напрямую'),
 (8.4,10.8,'Лея печёт торты дома',''),(11.2,14.3,'Фото, и торт уже в ДайФу','Объявление собирается касаниями'),(14.7,16.8,'Первый заказ!',''),(17.3,19.7,'Напрямую, без посредников',''),
 (20.4,25.7,'Начать своё дело может каждый','С нуля: нужны телефон и ваше умение'),
 (26.5,29.8,'Праздник одной заявкой','Дата, гости, ответ заведения'),(30.3,35.3,'Зал, ведущий, музыка, цветы',''),(35.7,37.7,'И тот самый торт',''),
@@ -98,7 +98,8 @@ def cap(k):
         q=wrap(u,Q,m)
         for l in q[::-1]: put(d,x,y,l,Q,(240,205,140,255)); y-=62
         y-=18
-    for l in wrap(h,F,m)[::-1]: put(d,x,y,l,F,(250,245,233,255)); y-=108
+    if h=='DaiFu': g=Image.open('../logo/DaiFu.png'); g=g.resize((round(112*g.width/g.height),112),Image.LANCZOS); L.paste(g,(x,y-112),g); h=''
+    for l in (wrap(h,F,m)[::-1] if h else []): put(d,x,y,l,F,(250,245,233,255)); y-=108
     A=np.array(L).astype(np.float32); al=A[...,3]/255; sh=np.clip(cv2.GaussianBlur(al,(0,0),14)*1.5,0,.62); tot=al+sh*(1-al)
     return (A[...,2::-1]*al[...,None]+NAVY*(sh*(1-al))[...,None])/np.maximum(tot,1e-4)[...,None],tot[...,None]
 @functools.lru_cache(3)
@@ -116,7 +117,7 @@ def over(f,rgb,al,x,y):
 @functools.lru_cache(1)
 def fin():
     L=Image.new('RGBA',(W,H),(13,26,51,0)); d=ImageDraw.Draw(L); ink=(13,26,51,255); c=lambda y,t,F,fl:put(d,(W-wid(t,F))/2,y,t,F,fl)
-    mk=Image.open('../sam/welcome/img/mark.webp').convert('RGBA').resize((132,132),Image.LANCZOS); n=fnt('F',150); w=wid('ДайФу',n)+132+34; x=(W-w)/2; cm=Image.new('L',(528,528),0); ImageDraw.Draw(cm).ellipse((6,6,521,521),fill=255); mk.putalpha(cm.resize((132,132),Image.LANCZOS)); L.alpha_composite(mk,(int(x),48)); put(d,x+166,166,'ДайФу',n,ink)
+    mk=Image.open('../sam/welcome/img/mark.webp').convert('RGBA').resize((132,132),Image.LANCZOS); n=fnt('F',150); g=Image.open('../logo/DaiFu-light.png'); g=g.resize((round(122*g.width/g.height),122),Image.LANCZOS); w=g.width+132+34; x=(W-w)/2; cm=Image.new('L',(528,528),0); ImageDraw.Draw(cm).ellipse((6,6,521,521),fill=255); mk.putalpha(cm.resize((132,132),Image.LANCZOS)); L.alpha_composite(mk,(int(x),48)); L.alpha_composite(g,(int(x)+166,52))
     c(258,'Напрямую к нужному человеку',fnt('F',74),ink)
     A=np.array(L).astype(np.float32); one=(A[...,2::-1],A[...,3:]/255)
     L=Image.new('RGBA',(W,H),(250,245,233,0)); d=ImageDraw.Draw(L); Q=fnt('G',56,600); w=wid('Зарегистрируйтесь бесплатно',Q)+110; d.rounded_rectangle(((W-w)/2,828,(W+w)/2,932),52,fill=(178,48,36,255)); put(d,(W-w)/2+55,899,'Зарегистрируйтесь бесплатно',Q,(255,250,240,255))
