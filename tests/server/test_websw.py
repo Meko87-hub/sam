@@ -26,6 +26,7 @@ try:
         for own in (0,2):
             A=page(w,h,own); n='%dx%d, страниц %d: '%(w,h,own); A.screenshot(path='wip/sw_%d_%d.png'%(w,own))
             m=A.locator('#webMe').bounding_box(); z=A.locator('#webBiz').bounding_box(); g=A.locator('.wb-brand').bounding_box(); ok(n+'личная и бизнес под логотипом, меню без прокрутки',m['y']>=g['y']+g['height']-1 and (w<1181 or (abs(m['y']-z['y'])<2 and m['x']<z['x'])) and A.evaluate("webSide.scrollHeight-webSide.clientHeight")<=0,(m,z,A.evaluate("[webSide.scrollHeight,webSide.clientHeight]")))
+            q=A.locator('#webGear').bounding_box(); ok(n+'шестерёнка в верхнем левом углу, раньше логотипа',q['x']<30 and q['y']<20 and (q['x']+q['width']<=g['x'] if w>1180 else q['y']+q['height']<=g['y']+1),(q,g))
             v=A.locator('#webVoice').bounding_box(); c=A.locator('.wb-nav').bounding_box(); ok(n+'сфера не налезает на разделы',v['y']>=c['y']+c['height']-1 and v['y']+v['height']<=h,(c,v)); ok(n+'разделов шесть',A.locator('#webSide .wb-i').count()==6)
             ok(n+'ошибок нет',not A.er,A.er); A.context.close()
     A=page(1535,702,0); ok('без бизнеса: плюс и приглашение','Создать бизнес-страницу' in A.inner_text('#webBiz') and '+' in A.inner_text('#webBiz') and A.is_hidden('.wb-chev'),A.inner_text('#webBiz'))
@@ -34,6 +35,9 @@ try:
     ok('бизнес открылся и отмечен',A.is_visible('#bizView') and pr(A)==('false','true') and who(A)[1]=='Бизнес',(pr(A),who(A))); ok('заголовок «Ваш бизнес»',A.inner_text('.wb-title strong')=='Ваш бизнес',A.inner_text('.wb-title')); nm=who(A)[0]
     for k,s in (('orders','#dnShop'),('chats','#inbox')):
         A.click('.wb-act[data-b=%s]'%k); A.wait_for_timeout(1900); A.screenshot(path='wip/sw_%s.png'%k); ok('бизнес → '+k,A.is_visible(s) and A.inner_text('.wb-title strong')=={'orders':'Пульт','chats':'Клиенты'}[k] and 'on' in A.get_attribute('.wb-act[data-b=%s]'%k,'class'),A.inner_text('.wb-title'))
+    ok('у бизнеса шестерёнка только в углу',A.is_hidden('#bvSetBtn') and A.is_visible('#webGear') and 'Кафе' in A.get_attribute('#webGear','title'),A.get_attribute('#webGear','title'))
+    A.click('#webGear'); A.wait_for_timeout(400); A.screenshot(path='wip/sw_bizset.png'); ok('шестерёнка открывает настройки бизнеса, пульт закрыт',A.is_visible('#bvSet') and A.is_visible('#bvDel') and A.locator('#dnShop:visible,#inbox:visible').count()==0 and A.is_hidden('#webSet')); A.click('#webGear'); A.wait_for_timeout(200); ok('второе нажатие закрывает',A.is_hidden('#bvSet'))
+    A.click('.wb-i[data-k=feed]'); A.wait_for_timeout(400); A.click('#webGear'); A.wait_for_timeout(600); ok('из Ленты шестерёнка открывает настройки бизнеса',A.is_visible('#bvSet') and A.is_visible('#bizView'))
     for k in ('feed','new','jobs','chats','comm'):
         A.click('.wb-i[data-k=%s]'%k); A.wait_for_timeout(500); ok('раздел %s: окна закрыты, бизнес остался'%k,A.is_hidden('#bizView') and A.locator('#dnShop:visible,#inbox:visible').count()==0 and pr(A)[1]=='true',(pr(A),who(A)))
     A.click('#webAdd'); A.wait_for_timeout(900); A.screenshot(path='wip/sw_post.png'); ok('объявление от имени бизнеса',A.evaluate("APP_ADS.who()")==nm and nm in A.inner_text('.wb-title'),(A.evaluate("APP_ADS.who()"),A.inner_text('.wb-title')))

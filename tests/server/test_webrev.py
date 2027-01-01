@@ -20,13 +20,13 @@ try:
     A.click('.wb-i[data-k=calls]'); W(600); c=A.locator('#dlCall').bounding_box(); ok('звонки: кнопка вызова видна и не закрыта',c['y']+c['height']<=702 and A.evaluate("([x,y])=>!!document.elementFromPoint(x,y).closest('#dlCall')",[c['x']+c['width']/2,c['y']+c['height']/2]),c); A.fill('#webFind','Анна'); W(900); ok('звонки: ищет в контактах',A.is_visible('#dlBook') and A.input_value('#dlQ')=='Анна')
     A.click('.wb-i[data-k=feed]'); W(400); A.fill('#webFind','торт'); A.keyboard.press('Enter'); W(900); ok('лента: Enter ищет объявления',A.is_visible('#comm') and A.input_value('#cmFind')=='торт' and A.input_value('#webFind')=='торт','')
     # пульт из «Моих заказов»: раньше ложился поверх окна
-    A.click('#webMe'); W(700); A.click('.wb-act[data-k=set]'); W(500); A.click('.ws-i[data-s=orders]'); W(600); A.click('#ordersPage [data-tab=sell]'); W(900); s=A.locator('#ordersPage .dn-row[data-shop]').first; ok('в «Заказали у меня» есть свои страницы',s.count()==1); s.click(); W(1400)
+    A.click('#webMe'); W(700); A.click('#webGear'); W(500); A.click('.ws-i[data-s=orders]'); W(600); A.click('#ordersPage [data-tab=sell]'); W(900); s=A.locator('#ordersPage .dn-row[data-shop]').first; ok('в «Заказали у меня» есть свои страницы',s.count()==1); s.click(); W(1400)
     ok('пульт открылся у бизнеса, окно закрылось',A.is_hidden('#webSet') and A.is_visible('#dnShop') and A.get_attribute('#webBiz','aria-pressed')=='true' and A.inner_text('.wb-title strong')=='Пульт',(L(),A.inner_text('.wb-title')))
     A.locator('#dnNav button').filter(has_text='Клиенты').click(); W(700); ok('пульт → клиенты: строка сверху ищет клиентов',A.is_hidden('#dnClFind') and 'клиента' in A.get_attribute('#webFind','placeholder'),A.get_attribute('#webFind','placeholder'))
     A.click('#webMe'); W(700); ok('на личную одним щелчком, пульт закрыт',L()==['me'],L())
     # всё, что открывается из окна, не остаётся при переходе
     for k in ('me','orders','saved','wallet','calls','nums','invite','common'):
-        A.click('.wb-act[data-k=set]'); A.click('.ws-i[data-s=%s]'%k); W(120)
+        A.click('#webGear'); A.click('.ws-i[data-s=%s]'%k); W(120)
         for j in ('wallet','me','common','orders'): A.click('.ws-i[data-s=%s]'%j); W(25)
         W(450); ok('быстро по строкам после «%s»: последняя на экране'%k,A.is_visible('#wsHost #ordersBody') and A.locator('#wsHost > *').count()==1 and A.is_visible('#webSet'),L()); A.keyboard.press('Escape'); W(60)
     W(500); ok('после всего этого страница та же',L()==['me'] and A.evaluate("document.querySelectorAll('.ws-in').length")==0,L())
@@ -35,10 +35,10 @@ try:
     for i in range(6):
         for j in range(8): k=random.choice(KS); A.click('.wb-i[data-k=%s]'%k); W(random.choice((0,15,40,90)))
         W(700); g=[z for z in L() if z not in('webEmpty','feed')]; ok('быстрые переходы %d → %s'%(i+1,k),set(EX[k])<=set(g) and len([z for z in g if z!='chat'])<=max(1,len(EX[k])),(k,g)); ok('  и меню показывает то же',A.get_attribute('.wb-i[data-k=%s]'%k,'aria-current')=='page')
-    for i in range(4): A.click('.wb-act[data-k=set]'); A.keyboard.press('Escape'); A.click('#webBiz'); A.click('#webMe'); W(30)
+    for i in range(4): A.click('#webGear'); A.keyboard.press('Escape'); A.click('#webBiz'); A.click('#webMe'); W(30)
     W(900); ok('окно и бизнес туда-сюда: личная страница',L()==['me'],L())
     # кнопка «назад» браузера
-    A.click('.wb-act[data-k=set]'); W(400); A.evaluate("history.back()"); W(500); ok('«Назад» закрывает окно',A.is_hidden('#webSet') and A.is_visible('#me'),L()); A.evaluate("history.back()"); W(500); ok('ещё «назад» — к ленте',A.is_hidden('#me') and A.is_visible('#feed'),L())
+    A.click('#webGear'); W(400); A.evaluate("history.back()"); W(500); ok('«Назад» закрывает окно',A.is_hidden('#webSet') and A.is_visible('#me'),L()); A.evaluate("history.back()"); W(500); ok('ещё «назад» — к ленте',A.is_hidden('#me') and A.is_visible('#feed'),L())
     # покой: страница ничего не переписывает и не крутит
     for k in ('feed','new','jobs','chats','comm'):
         A.click('.wb-i[data-k=%s]'%k); W(1200); m=A.evaluate("()=>new Promise(r=>{var n=0,w={};var o=new MutationObserver(l=>l.forEach(x=>{n++;var k=(x.target.id||x.target.className||x.target.nodeName)+':'+(x.attributeName||x.type);w[k]=(w[k]||0)+1}));o.observe(document.documentElement,{subtree:true,childList:true,attributes:true,characterData:true});setTimeout(()=>{o.disconnect();r([n,w,document.getAnimations().filter(a=>a.playState==='running'&&a.effect.getTiming().iterations===Infinity).map(a=>a.animationName)])},4000)})"); ok('%s в покое: нет лишней работы'%k,m[0]<=4 and not m[2],m)

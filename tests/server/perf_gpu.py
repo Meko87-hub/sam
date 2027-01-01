@@ -22,5 +22,5 @@ try:
         print('%-22s рисование %5d | страница %5d мс/с | кадров %d | %s'%(n,(z.get('gpu',0)-a.get('gpu',0))*1000/ms,(z.get('renderer',0)-a.get('renderer',0))*1000/ms,f,an))
     rest('Лента')
     for k in ('new','jobs','chats','comm','calls'): A.click('.wb-i[data-k=%s]'%k); rest(k)
-    A.click('#webMe'); rest('Личная'); A.click('.wb-act[data-k=set]'); rest('Окно'); A.click('.ws-i[data-s=wallet]') if A.locator('.ws-i').count() else None; rest('Окно кошелёк'); A.keyboard.press('Escape'); A.click('#webBiz'); rest('Бизнес'); A.click('.wb-act[data-b=orders]'); rest('Пульт')
+    A.click('#webMe'); rest('Личная'); A.click('#webGear'); rest('Окно'); A.click('.ws-i[data-s=wallet]') if A.locator('.ws-i').count() else None; rest('Окно кошелёк'); A.keyboard.press('Escape'); A.click('#webBiz'); rest('Бизнес'); A.click('.wb-act[data-b=orders]'); rest('Пульт')
 finally: srv.terminate()

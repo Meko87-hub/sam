@@ -245,3 +245,18 @@ html.web #cmJobF, html.web .cm-rows > .cm-scope { grid-column: 1 / -1; }
 html.web .dl-head { display: none; } html.web .dl-tabs { order: -1; position: static; transform: none; align-self: center; flex: 0 0 auto; width: 420px; margin: 18px 0 6px; } html.web .dl-tab { min-height: 48px; flex-direction: row; gap: 8px; font-size: 14.5px; } html.web .dl-dot { position: static; }
 html.web .dl-pad { padding: 0 24px 16px; justify-content: center; } html.web .dl-screen { flex: 0 1 150px; min-height: 104px; } html.web .dl-log { padding-bottom: 28px; max-width: 720px; } html.web .dl-blist { padding-bottom: 28px !important; }
 @media (max-height: 860px) { html.web .dl-keys { grid-template-columns: repeat(3, 60px); gap: 8px 24px; margin: 6px 0 10px; } html.web .dl-key { width: 60px; height: 60px; font-size: 25px; } html.web .dl-acts { grid-template-columns: repeat(3, 60px); } html.web .dl-call { width: 66px; height: 66px; } html.web .dl-act { width: 50px; height: 50px; } html.web .dl-note { margin-top: 8px; } html.web .dl-screen { gap: 4px; } html.web .dl-match { min-height: 44px; } }
+
+/* ---------- шестерёнка настроек в самом верхнем левом углу ---------- */
+.wb-head { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; } .wb-head .wb-brand { flex: 1 1 auto; min-width: 0; padding: 0; gap: 10px; }
+.wb-gear { position: relative; flex: 0 0 44px; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 1px solid rgba(170,210,255,0.3); border-radius: 50%; background: rgba(12,24,60,0.75); color: #E2E8F0; cursor: pointer; transition: border-color 0.2s, background 0.2s; } .wb-gear svg { width: 23px; height: 23px; transition: transform 0.35s ease-out; } .wb-gear:hover { border-color: #7DD3FC; background: rgba(28,48,108,0.9); color: #fff; } .wb-gear:hover svg { transform: rotate(45deg); } .wb-gear:focus-visible { outline: 2px solid #7DD3FC; outline-offset: 2px; }
+.wb-gear.on { border-color: #7DD3FC; background: radial-gradient(circle at 34% 28%, #BAEBFF, #3BA7F2 45%, #1D4ED8); color: #fff; }
+html.web[data-biz] .wb-gear { border-color: rgba(233,196,106,0.6); color: #F8E3B0; } html.web[data-biz] .wb-gear:hover { border-color: #E9C46A; } html.web[data-biz] .wb-gear.on { background: radial-gradient(circle at 34% 28%, #FDF0C4, #E0A93B 48%, #8A5A0B); color: #2A1A02; }
+.wb-gear.news::after { content: ''; position: absolute; top: 1px; right: 1px; width: 10px; height: 10px; border-radius: 50%; background: #FBBF24; }
+@media (prefers-reduced-motion: reduce) { .wb-gear svg { transition: none; } .wb-gear:hover svg { transform: none; } }
+.wb-acts.one { grid-template-columns: 1fr; }
+/* у глобуса шестерёнки больше нет: настройки открывает угол */
+html.web #pfSettings, html.web #bvSetBtn { display: none !important; } html.web .bzp .pf-corner.bz-c2 { left: 0; }
+@media (max-width: 1180px) { html.web .wb-head { flex-direction: column; gap: 6px; } }
+/* настройки бизнес-страницы — по центру, затемнение на весь раздел */
+html.web #bvSet { position: absolute; inset: 0; width: auto; height: 100%; max-width: none; max-height: none; margin: 0; align-items: center; justify-content: center; z-index: 27; } html.web #bvSet > * { width: min(560px, calc(100% - 48px)); max-height: calc(100% - 40px); margin: 0 auto; border-radius: 26px; }
+html.web #bvSet[hidden] { display: none; }
