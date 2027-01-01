@@ -49,7 +49,7 @@
     var pic = $('meBtnPic'); if (pic) { $('wbMe').firstChild.innerHTML = pic.innerHTML; }
     root.toggleAttribute('data-webfeed', k === 'feed' || k === 'saved');
     var t = shown('post') ? TITLE.post : (shown('adView') ? TITLE.ad : (TITLE[k] || (shown('bizView') ? TITLE.biz : TITLE.man))), h = top.querySelector('.wb-title'); if (k === 'chats' && shown('chat')) { t = ['Чаты', 'Enter отправляет сообщение']; } if (h.firstChild.textContent !== t[0] || h.lastChild.textContent !== t[1]) { h.firstChild.textContent = t[0]; h.lastChild.textContent = t[1]; }
-    cats(); more();
+    cats();
   }
   /* Что это за экран и что здесь делать — одной строкой, чтобы не гадать. */
   var TITLE = { feed: ['Лента', 'Листайте колёсиком или стрелками'], new: ['Объявления', 'Выберите раздел или листайте новые'], jobs: ['Работа', 'Вакансии и резюме рядом'], chats: ['Чаты', 'Выберите человека слева'], comm: ['Каналы и группы', 'Найдите свою или создайте'], calls: ['Звонки', 'Бесплатно внутри ДайФу'],
@@ -65,13 +65,6 @@
       $('cmList').parentNode.insertBefore(row, $('cmList'));
     }
     if (row && row.hidden === on) { row.hidden = !on; }
-  }
-  /* Лента: под снимком видно, что дальше, и туда можно сразу перейти. */
-  var next = null, sig = '';
-  function more() {
-    if (!next || !root.hasAttribute('data-webfeed')) { return; } var l = $('fdList'), c = Array.prototype.slice.call(l.children).filter(function (x) { return x.classList.contains('fd-post'); }), at = Math.round(l.scrollTop / Math.max(1, l.clientHeight)), cur = l.children[at];
-    var i = c.indexOf(cur), k = c.length + ':' + i + ':' + (cur ? cur.getAttribute('data-post') : ''); if (k === sig) { return; } sig = k; next.textContent = ''; var a = i < 0 ? [] : c.slice(i + 1, i + 5); next.hidden = !a.length; root.toggleAttribute('data-webnext', !!a.length); if (!a.length) { return; }
-    a.forEach(function (x) { var b = el('button', 'wb-nx'), im = x.querySelector('.fd-slide .fg'), ti = x.querySelector('.fd-who span'), pr = x.querySelector('.fd-price'); b.type = 'button'; if (im && im.src) { var p = el('img'); p.src = im.src; p.alt = ''; b.appendChild(p); } var t = el('span'); t.appendChild(el('b', '', ti ? ti.textContent : 'Публикация')); if (pr) { t.appendChild(el('em', '', pr.textContent)); } b.appendChild(t); b.addEventListener('click', function () { l.scrollTo({ top: x.offsetTop, behavior: 'smooth' }); }); next.appendChild(b); });
   }
   /* Готовые вопросы продавцу: нажал — открылась переписка, вопрос уже в строке, осталось отправить. */
   var ASK = ['Ещё есть?', 'Где посмотреть?', 'Торг есть?'], ASKM = ['Когда свободны?', 'Сколько стоит?', 'Приедете?'];
@@ -109,8 +102,7 @@
     r.appendChild(me); r.appendChild(dm); top.appendChild(r);
     document.body.insertBefore(top, document.body.firstChild); document.body.insertBefore(side, document.body.firstChild);
     var st = el('div', 'wb-step'); [['up', 'Предыдущая', -1], ['down', 'Следующая', 1]].forEach(function (x) { var b = el('button'); b.type = 'button'; b.title = x[1]; b.setAttribute('aria-label', x[1] + ' публикация'); b.innerHTML = svg(IC[x[0]]); b.addEventListener('click', function () { step(x[2]); }); st.appendChild(b); }); $('feed').appendChild(st);
-    next = el('div', 'wb-next'); next.hidden = true; next.setAttribute('aria-label', 'Дальше в ленте'); $('feed').appendChild(next); var sc = 0; $('fdList').addEventListener('scroll', function () { window.clearTimeout(sc); sc = window.setTimeout(more, 90); }, { passive: true });
-    var seen = function () { if (!root.classList.contains('web')) { return; } Array.prototype.forEach.call(document.querySelectorAll('#fdList > .fd-post, #adBody > .fd-post, #adBody .fd-post'), asks); more(); }; ['fdList', 'adBody'].forEach(function (id) { new MutationObserver(seen).observe($(id), { childList: true, subtree: false }); }); seen();
+    var seen = function () { if (!root.classList.contains('web')) { return; } Array.prototype.forEach.call(document.querySelectorAll('#fdList > .fd-post, #adBody > .fd-post, #adBody .fd-post'), asks); }; ['fdList', 'adBody'].forEach(function (id) { new MutationObserver(seen).observe($(id), { childList: true, subtree: false }); }); seen();
     Array.prototype.forEach.call(document.querySelectorAll('#cmTabs button'), function (b) { new MutationObserver(paint).observe(b, { attributes: true, attributeFilter: ['class'] }); }); new MutationObserver(paint).observe($('cmSearch'), { attributes: true, attributeFilter: ['class'] }); new MutationObserver(paint).observe($('cmTop'), { attributes: true, attributeFilter: ['hidden'] });
     var mo = new MutationObserver(paint); ['settings', 'people', 'chat', 'comm', 'adView', 'cmJobTop', 'groups', 'room', 'me', 'meEdit', 'biz', 'bizView', 'cartComm'].forEach(function (id) { var n = $(id); if (n) { mo.observe(n, { attributes: true, attributeFilter: ['hidden'] }); } });
     ['dockPeople'].forEach(function (id) { mo.observe($(id), { attributes: true, attributeFilter: ['class'] }); }); mo.observe($('meBtnPic'), { childList: true, subtree: true, characterData: true }); if ($('fdSaved')) { mo.observe($('fdSaved'), { attributes: true, attributeFilter: ['aria-pressed'] }); }
