@@ -1,0 +1,106 @@
+-- ДайФу, файл 92: бесплатная помощь и лестница акции «Приведи друга».
+-- 1) Бесплатные приведённые по месяцам от первого включения акции: 500, 400, 300, 200, 100, 50, дальше 20 в месяц.
+--    Считаются новые люди, которые подписались на страницу по ссылке участника. Сверх бесплатного числа гость сохраняется,
+--    но пока не засчитывается (отложен): ни в счёте участника, ни в таблице, ни для награды.
+-- 2) Новые страницы: первые 60 дней и пока подписчиков меньше 1000 приложение ставит страницу первой на её полках.
+-- Файл можно выполнять повторно. Сначала должны быть выполнены файлы 89, 90 и 91.
+
+alter table public.bring_refs add column if not exists held boolean not null default false;
+
+-- Бесплатное число на текущий месяц акции, сколько использовано и сколько отложено.
+create or replace function public.bring_quota(s uuid)
+returns table (month integer, free integer, used integer, held integer, since timestamptz, till timestamptz)
+language plpgsql stable security definer set search_path = public as $$
+declare f timestamptz; m integer; a timestamptz;
+begin
+  select b.first_on into f from public.bring b where b.shop = s;
+  if f is null then f := now(); end if;
+  m := greatest(0, floor(extract(epoch from (now() - f)) / (30 * 86400))::integer);
+  a := f + make_interval(days => m * 30);
+  return query select m + 1,
+    case when m < 6 then (array[500, 400, 300, 200, 100, 50])[m + 1] else 20 end,
+    (select count(*)::integer from public.bring_refs r where r.shop = s and not r.held and r.followed_at >= a),
+    (select count(*)::integer from public.bring_refs r where r.shop = s and r.held),
+    a, a + interval '30 days';
+end $$;
+
+-- Гость подписался (новая версия): если бесплатное число месяца исчерпано, переход откладывается.
+create or replace function public.bring_on_follow() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare q record;
+begin
+  if new.shop is not null and exists (select 1 from public.bring_refs r where r.shop = new.shop and r.guest = new.who and r.followed_at is null) then
+    select * into q from public.bring_quota(new.shop);
+    update public.bring_refs set followed_at = now(), held = (q.used >= q.free) where shop = new.shop and guest = new.who and followed_at is null;
+  end if;
+  return new;
+end $$;
+
+-- Мой счёт (новая версия): отложенные не считаются как подписавшиеся и заказавшие.
+create or replace function public.bring_mine(s uuid)
+returns table (opened integer, followed integer, ordered integer)
+language sql stable security definer set search_path = public as $$
+  select count(*)::integer, count(r.followed_at) filter (where not r.held)::integer, count(r.ordered_at) filter (where not r.held)::integer
+  from public.bring_refs r where r.shop = s and r.inviter = auth.uid();
+$$;
+
+-- Таблица хозяина (новая версия): отложенные не считаются.
+create or replace function public.bring_table(s uuid)
+returns table (id uuid, name text, handle text, photo text, opened integer, followed integer, ordered integer, last_at timestamptz, given integer[], used integer[], spam integer, off boolean)
+language plpgsql stable security definer set search_path = public as $$
+#variable_conflict use_column
+begin
+  if not exists (select 1 from public.shops x where x.id = s and x.owner = auth.uid()) then return; end if;
+  return query
+  with t as (
+    select r.inviter as pid, count(*)::integer as o, count(r.followed_at) filter (where not r.held)::integer as f, count(r.ordered_at) filter (where not r.held)::integer as d,
+           max(greatest(r.opened_at, coalesce(r.followed_at, r.opened_at), coalesce(r.ordered_at, r.opened_at))) as la
+    from public.bring_refs r where r.shop = s group by r.inviter
+  ), sp as (select x.inviter as pid, count(*)::integer as n from public.bring_spam x where x.shop = s group by x.inviter),
+  ids as (select pid from t union select pid from sp)
+  select p.id, p.name, p.handle, p.photo, coalesce(t.o, 0), coalesce(t.f, 0), coalesce(t.d, 0), t.la,
+         coalesce((select array_agg(w.step order by w.step) from public.bring_rewards w where w.shop = s and w.inviter = p.id), '{}'),
+         coalesce((select array_agg(w.step order by w.step) from public.bring_rewards w where w.shop = s and w.inviter = p.id and w.used_at is not null), '{}'),
+         coalesce(sp.n, 0), coalesce(sp.n, 0) >= 3
+  from ids join public.people p on p.id = ids.pid left join t on t.pid = ids.pid left join sp on sp.pid = ids.pid
+  order by coalesce(t.d, 0) desc, coalesce(t.f, 0) desc, coalesce(t.o, 0) desc, t.la desc nulls last
+  limit 200;
+end $$;
+
+-- Награда за ступень (новая версия): отложенные гости не считаются.
+create or replace function public.bring_reward(s uuid, person uuid, st integer)
+returns text language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); n integer; txt text; c text;
+begin
+  if not exists (select 1 from public.shops x where x.id = s and x.owner = me) then raise exception 'Награду выдаёт только владелец страницы.'; end if;
+  if st not in (3, 10, 30) then raise exception 'Такой ступени нет.'; end if;
+  select count(r.ordered_at) filter (where not r.held) into n from public.bring_refs r where r.shop = s and r.inviter = person;
+  if coalesce(n, 0) < st then raise exception 'У участника пока меньше % гостей с выполненным заказом.', st; end if;
+  select b.reward into txt from public.bring b where b.shop = s;
+  select w.code into c from public.bring_rewards w where w.shop = s and w.inviter = person and w.step = st;
+  if c is not null then return c; end if;
+  c := upper(substr(md5(random()::text || clock_timestamp()::text || person::text), 1, 6));
+  insert into public.bring_rewards (shop, inviter, step, reward, code) values (s, person, st, coalesce(nullif(txt, ''), 'Награда'), c);
+  return c;
+end $$;
+
+-- Бесплатное число для хозяина страницы.
+create or replace function public.bring_free(s uuid)
+returns table (month integer, free integer, used integer, held integer, till timestamptz)
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not exists (select 1 from public.shops x where x.id = s and x.owner = auth.uid()) then return; end if;
+  return query select q.month, q.free, q.used, q.held, q.till from public.bring_quota(s) q;
+end $$;
+
+-- Новые страницы, которым приложение помогает бесплатно: моложе 60 дней и меньше 1000 подписчиков.
+create or replace function public.shops_new()
+returns setof uuid language sql stable security definer set search_path = public as $$
+  select x.id from public.shops x
+  where not coalesce(x.draft, false) and x.created_at > now() - interval '60 days'
+    and (select count(*) from public.follows f where f.shop = x.id) < 1000
+  order by x.created_at desc limit 1000;
+$$;
+
+revoke all on function public.bring_quota(uuid), public.bring_on_follow(), public.bring_mine(uuid), public.bring_table(uuid), public.bring_reward(uuid, uuid, integer), public.bring_free(uuid), public.shops_new() from public, anon;
+grant execute on function public.bring_mine(uuid), public.bring_table(uuid), public.bring_reward(uuid, uuid, integer), public.bring_free(uuid), public.shops_new() to authenticated;

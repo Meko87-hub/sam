@@ -82,6 +82,19 @@ try:
     T.evaluate("document.getElementById('chBack')&&document.getElementById('chBack').click()"); T.wait_for_timeout(400); T.evaluate("()=>{var d=JSON.parse(localStorage.getItem('fake.db'));APP_CHAT.openWith(d.people.filter(p=>p.id==='q6')[0])}"); T.wait_for_timeout(1500); n1=len(db(T)['messages'])
     T.fill('#chText',LINK); T.evaluate("document.getElementById('chForm').requestSubmit()"); T.wait_for_timeout(900); ok('тому, кто уже писал, приглашение уходит',len(db(T)['messages'])==n1+1,[n1,len(db(T)['messages'])])
     ok('шаг 4: ошибок нет',not T.er,T.er)
+    # шаг 5: лестница бесплатных и новые страницы
+    T.evaluate("document.getElementById('chat').hidden=true"); T.reload(); T.wait_for_timeout(1800); T.evaluate(VIEW,'shM0'); T.wait_for_timeout(1300); T.click('#bvBringTable'); T.wait_for_timeout(1300); fr=T.evaluate("(document.getElementById('brgFree')||{}).innerText||''")
+    ok('хозяин видит: бесплатно в этом месяце 500 гостей, засчитано 5','Бесплатно в этом месяце: 500 гостей' in fr and 'Засчитано 5, осталось 495' in fr and '1-й месяц' in fr,fr)
+    ok('лестница объяснена одной строкой','500, 400, 300, 200, 100, 50, дальше 20' in fr and 'Сверх бесплатного' not in fr); T.screenshot(path='wip/br_free.png')
+    T.evaluate("()=>{var d=JSON.parse(localStorage.getItem('fake.db'));d.bring.shM0.first_on=new Date(Date.now()-200*864e5).toISOString();d.bring_refs.push({shop:'shM0',guest:'q7',inviter:d.bring_refs[0].inviter,opened_at:new Date().toISOString(),held:true});localStorage.setItem('fake.db',JSON.stringify(d))}")
+    T.evaluate("document.querySelector('#brgTable .brg-x').click()"); T.click('#bvBringTable'); T.wait_for_timeout(1300); fr=T.evaluate("(document.getElementById('brgFree')||{}).innerText||''")
+    ok('седьмой месяц: 20 бесплатных, отложенный гость показан честно','Бесплатно в этом месяце: 20 гостей' in fr and 'Сверх бесплатного пришли ещё 1 гость' in fr and 'пока не засчитаны' in fr,fr)
+    T.evaluate("document.querySelector('#brgTable .brg-x').click()"); T.evaluate("()=>{var d=JSON.parse(localStorage.getItem('fake.db'));d.shops.forEach(s=>{s.created_at=s.id==='shA'?new Date(Date.now()-5*864e5).toISOString():new Date(Date.now()-300*864e5).toISOString()});var c=JSON.parse(JSON.stringify(d.shops.filter(x=>x.id==='shA')[0]));c.id='shOld';c.name='Кафе «Старое»';c.created_at=new Date(Date.now()-400*864e5).toISOString();d.shops.unshift(c);localStorage.setItem('fake.db',JSON.stringify(d))}")
+    T.reload(); T.wait_for_timeout(1800); T.evaluate("APP_FEED.go('new')"); T.wait_for_timeout(1200); T.evaluate("APP_COMM.shelf('food','Кафе и рестораны','Национальная кухня')"); T.wait_for_timeout(1800)
+    sh=[x.inner_text().replace('\n',' ') for x in T.locator('#comm .cm-shop').all()]
+    ok('на полке новая страница стоит первой и отмечена «Новое место»',len(sh)>=2 and 'Айна' in sh[0] and 'Новое место' in sh[0] and all('Новое место' not in x for x in sh[1:]),sh); T.screenshot(path='wip/br_new.png')
+    T.evaluate("localStorage.setItem('fake.no92','1')"); T.reload(); T.wait_for_timeout(1800); T.evaluate("APP_FEED.go('new')"); T.wait_for_timeout(1200); T.evaluate("APP_COMM.shelf('food','Кафе и рестораны','Национальная кухня')"); T.wait_for_timeout(1500)
+    ok('без файла 92 полка как раньше, отметок нет',T.locator('#comm .cm-shop').count()>=2 and T.locator('#comm .cm-new').count()==0 and not T.er,T.er); T.evaluate("localStorage.removeItem('fake.no92')")
     # гость жалуется
     G.evaluate("()=>{var d=JSON.parse(localStorage.getItem('fake.db'));d.bring_refs=[];localStorage.setItem('fake.db',JSON.stringify(d))}"); G.goto('http://127.0.0.1:8916/?m=shopAina01&r=kerim'); G.wait_for_timeout(3200)
     ok('на приглашении есть «это спам»',G.is_visible('#bvBringSpam')); G.click('#bvBringSpam'); G.wait_for_timeout(300); ok('первое нажатие только спрашивает',len(db(G).get('bring_spam',[]))==0 and 'ещё раз' in G.inner_text('#bvBringSpam'))

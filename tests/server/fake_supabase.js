@@ -720,6 +720,14 @@ rows = rows.filter(function (r) { return r.id === u.id; });
           if (!wown) { return WE('Отмечает только владелец страницы.'); } var wx = W9.filter(function (x) { return x.shop === args.s && x.code === String(args.c || '').trim().toUpperCase(); })[0];
           if (!wx) { return WE('Такого кода у этой страницы нет.'); } if (wx.used_at) { return WE('Эта награда уже получена.'); } wx.used_at = new Date().toISOString(); return WK(wx.reward);
         }
+        if (name === 'bring_free' || name === 'shops_new') {
+          if (localStorage.getItem('fake.no92') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + name } }); }
+          var fd = db(), fu = me();
+          if (name === 'shops_new') { return Promise.resolve({ data: (fd.shops || []).filter(function (x) { return !x.draft && Date.now() - new Date(x.created_at).getTime() < 60 * 864e5 && (fd.follows || []).filter(function (f) { return f.shop === x.id; }).length < 1000; }).map(function (x) { return x.id; }), error: null }); }
+          var fsh = (fd.shops || []).filter(function (x) { return x.id === args.s; })[0]; if (!fu || !fsh || fsh.owner !== fu.id) { return Promise.resolve({ data: [], error: null }); }
+          var fb = (fd.bring || {})[args.s] || {}, fm = Math.max(0, Math.floor((Date.now() - new Date(fb.first_on || Date.now()).getTime()) / (30 * 864e5)));
+          return Promise.resolve({ data: [{ month: fm + 1, free: fm < 6 ? [500, 400, 300, 200, 100, 50][fm] : 20, used: (fd.bring_refs || []).filter(function (x) { return x.shop === args.s && !x.held && (fd.follows || []).some(function (f) { return f.who === x.guest && f.shop === args.s; }); }).length, held: (fd.bring_refs || []).filter(function (x) { return x.shop === args.s && x.held; }).length, till: new Date(new Date(fb.first_on || Date.now()).getTime() + (fm + 1) * 30 * 864e5).toISOString() }], error: null });
+        }
         if (name === 'bring_mine' || name === 'bring_table') {
           if (localStorage.getItem('fake.no89') === '1' || localStorage.getItem('fake.no90') === '1') { return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + name } }); }
           var cd = db(), cu = me(), cb = (cd.bring || {})[args.s] || {}, K9 = { order: ['pickup', 'hall'], book: ['table', 'event'], appt: ['appt'] }[cb.goal];

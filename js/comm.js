@@ -256,8 +256,12 @@
     all.at = Date.now();
     SRV.posts().then(function (d) { if (!d) { return; } all = { at: Date.now(), list: d.list, data: d }; if (!$('comm').hidden && lvl === 0) { draw(); } }).catch(function () { all.at = 0; });
   }
+  /* Новые страницы (моложе 60 дней и меньше 1000 подписчиков) приложение бесплатно ставит первыми на их полках. Список даёт сервер, файл 92. */
+  var fresh = {}, freshAt = 0;
+  function loadFresh() { if (!SRV || !SRV.shopsNew || Date.now() - freshAt < 600000) { return; } freshAt = Date.now(); SRV.shopsNew().then(function (l) { var f = {}; (l || []).forEach(function (id) { f[id] = 1; }); var ch = Object.keys(f).join() !== Object.keys(fresh).join(); fresh = f; if (ch && !$('comm').hidden && lvl === 2) { draw(); } }, function () { freshAt = 0; }); }
+  function newFirst(l) { return l.map(function (x, i) { return [x, i]; }).sort(function (a, b) { return ((fresh[b[0].id] ? 1 : 0) - (fresh[a[0].id] ? 1 : 0)) || (a[1] - b[1]); }).map(function (x) { return x[0]; }); }
   function shopRow(p) {
-    var b = el('button', 'cm-shop'); b.type = 'button';
+    var b = el('button', 'cm-shop'); b.type = 'button'; if (fresh[p.id]) { b.classList.add('fresh'); b.appendChild(el('em', 'cm-new', 'Новое место')); }
     var pic = el('span', 'cm-pic'); if (p.photo) { var im = el('img'); im.src = p.photo; im.alt = ''; pic.appendChild(im); } else { pic.textContent = (p.name || 'Д').charAt(0).toUpperCase(); } b.appendChild(pic);
     var t = el('span', 'cm-shop-t'); t.appendChild(el('strong', '', p.name));
     t.appendChild(el('span', '', [window.APP_BIZ ? window.APP_BIZ.kindName(p.kind) : '', p.city, p.area].filter(Boolean).join(' · ')));
@@ -480,7 +484,7 @@
       list.appendChild(grid);
       list.appendChild(el('h3', 'cm-sec', 'Всё в сообществе «' + com.n + '»'));
     }
-    var kinds = sb ? sb.kinds : com.kinds, found = shops.filter(function (s) { return onShelf(s, grp, com, sb); });
+    loadFresh(); var kinds = sb ? sb.kinds : com.kinds, found = newFirst(shops.filter(function (s) { return onShelf(s, grp, com, sb); }));
     list.className = 'cm-rows';
     /* Подать объявление и добавить своё дело можно только в последнем подразделе: так каждое объявление встаёт на свою полку.
        Кнопки стоят сверху, над списком. В сообществе с полками кнопок нет — сначала выбирают полку. */
@@ -615,6 +619,7 @@
     if (grp.id === 'food' && !com && window.APP_VENUE && window.APP_VENUE.find) { var vb = el('button', 'cm-venue'); vb.type = 'button'; vb.id = 'cmVenue'; var vt = el('span', ''); vt.appendChild(el('b', '', 'Подобрать заведение')); vt.appendChild(el('span', '', 'Свадьба, юбилей, поминки, выездной банкет — по числу гостей и удобствам')); vb.appendChild(el('i', '', '🎉')); vb.appendChild(vt); vb.appendChild(el('em', '', '›')); vb.addEventListener('click', function () { window.APP_VENUE.find(); }); main.appendChild(vb); }
     if (lgOn && (set.length || LGS.active(lg))) { main.appendChild(LGS.bar(function () { wf.more = 0; fill(); }, lg)); }
     var found = shops.filter(function (s) { return onShelf(s, grp, com, sb); }), G0 = window.APP_GEO; if (G0 && G0.here()) { found = found.slice().sort(function (a, b) { var x = G0.km(a), y = G0.km(b); return (x === null ? 1e9 : x) - (y === null ? 1e9 : y); }); }
+    loadFresh(); found = newFirst(found);
     if (found.length) {
       var sh = el('section', 'wsf-shops'); sh.id = 'wsfShops'; sh.appendChild(el('h3', '', 'Бизнес-страницы · ' + found.length)); var sg = el('div', 'wsf-sg'), openAll = wf.shops === key;
       (openAll ? found : found.slice(0, 3)).forEach(function (p) { sg.appendChild(shopRow(p)); }); sh.appendChild(sg);

@@ -7,13 +7,13 @@ await db.exec(`
   create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.sub', true), '')::uuid $$;
   grant usage on schema auth to anon, authenticated; grant usage on schema public to authenticated;
   create table public.people (id uuid primary key, name text, handle text, photo text);
-  create table public.shops (id uuid primary key default gen_random_uuid(), owner uuid, name text);
+  create table public.shops (id uuid primary key default gen_random_uuid(), owner uuid, name text, draft boolean default false, created_at timestamptz default now());
   create table public.follows (who uuid, person uuid, shop uuid);
   create table public.blocks (blocker uuid, blocked uuid);
   create table public.dine_orders (id bigint generated always as identity primary key, shop uuid, buyer uuid, kind text, status text default 'new', created_at timestamptz default now());
 `);
 const F = n => fs.readFileSync('/home/claude/sam/db/' + n, 'utf8');
-for (const f of ['89-bring-friend.txt', '90-bring-count.txt', '91-bring-reward.txt', '89-bring-friend.txt', '90-bring-count.txt', '91-bring-reward.txt']) { try { await db.exec(F(f)); } catch (e) { ok('файл ' + f + ' выполняется (и повторно)', false, e.message); } }
+for (const f of ['89-bring-friend.txt', '90-bring-count.txt', '91-bring-reward.txt', '92-bring-free.txt', '89-bring-friend.txt', '90-bring-count.txt', '91-bring-reward.txt', '92-bring-free.txt']) { try { await db.exec(F(f)); } catch (e) { ok('файл ' + f + ' выполняется (и повторно)', false, e.message); } }
 ok('файлы 89, 90 и 91 выполняются дважды', bad === 0);
 const U = (await db.query(`insert into auth.users (email) values ('o'),('i'),('g1'),('g2'),('g3') returning id`)).rows.map(r => r.id); const [O, I, G1, G2, G3] = U;
 await db.query(`insert into public.people values ($1,'Хозяин','owner',''),($2,'Керим','kerim',''),($3,'Гость1','g1',''),($4,'Гость2','g2',''),($5,'Гость3','g3','')`, U);
@@ -73,4 +73,26 @@ r = await as(NEW, () => q(`select public.bring_open($1,'kerim') as n`, [S])); ok
 r = await as(I, () => q(`select * from public.bring_mine($1)`, [S])); ok('выполненные заказы после жалоб не пропали', r.rows[0].ordered === 3, r.rows);
 r = await as(O, () => q(`select public.bring_set($1,'Десерт в подарок','Купон на скидку 15%','book',current_date+14,false)`, [S])); r = await as(G2, () => q(`select * from public.bring_of($1)`, [S])); ok('выключенную акцию гость не видит', r.rows.length === 0);
 r = await as(O, () => q(`select * from public.bring_of($1)`, [S])); ok('хозяин видит свою выключенную акцию', r.rows.length === 1 && r.rows[0].mine === true && r.rows[0].active === false);
+// файл 92: лестница и новые страницы
+const S2 = (await db.query(`insert into public.shops (owner,name) values ($1,'Пекарня') returning id`, [O])).rows[0].id;
+await as(O, () => q(`select public.bring_set($1,'Булочка в подарок','Хлеб на неделю','any',current_date+30,true)`, [S2]));
+r = await as(O, () => q(`select * from public.bring_free($1)`, [S2])); ok('первый месяц: бесплатно 500, использовано 0', r.rows?.[0]?.month === 1 && r.rows[0].free === 500 && r.rows[0].used === 0 && r.rows[0].held === 0, r);
+r = await as(I, () => q(`select * from public.bring_free($1)`, [S2])); ok('чужой лестницу не видит', r.rows.length === 0);
+await q(`update public.bring set first_on = now() - interval '200 days' where shop = $1`, [S2]);
+r = await as(O, () => q(`select * from public.bring_free($1)`, [S2])); ok('седьмой месяц: бесплатно 20', r.rows[0].month === 7 && r.rows[0].free === 20, r.rows);
+await q(`update public.bring set first_on = now() - interval '155 days' where shop = $1`, [S2]);
+r = await as(O, () => q(`select * from public.bring_free($1)`, [S2])); ok('шестой месяц: бесплатно 50', r.rows[0].month === 6 && r.rows[0].free === 50, r.rows);
+await q(`update public.bring set first_on = now() - interval '200 days' where shop = $1`, [S2]);
+const many = (await db.query(`insert into auth.users (email) select 'm'||g from generate_series(1,22) g returning id`)).rows.map(x => x.id);
+for (const [i, h] of many.entries()) { await q(`insert into public.people values ($1,$2,$3,'')`, [h, 'М' + i, 'many' + i]); await as(h, () => q(`select public.bring_open($1,'kerim')`, [S2])); await q(`insert into public.follows (who,shop) values ($1,$2)`, [h, S2]); }
+r = await as(O, () => q(`select * from public.bring_free($1)`, [S2])); ok('22 подписались при 20 бесплатных: 20 засчитаны, 2 отложены', r.rows[0].used === 20 && r.rows[0].held === 2, r.rows);
+r = await as(I, () => q(`select * from public.bring_mine($1)`, [S2])); ok('в счёте участника 22 открыли и 20 подписались', r.rows[0].opened === 22 && r.rows[0].followed === 20, r.rows);
+const lastG = many[21]; const oh = (await q(`insert into public.dine_orders (shop,buyer,kind,status) values ($1,$2,'pickup','accepted') returning id`, [S2, lastG])).rows[0].id; await q(`update public.dine_orders set status='done' where id=$1`, [oh]);
+r = await as(I, () => q(`select * from public.bring_mine($1)`, [S2])); ok('заказ отложенного гостя в счёт не идёт', r.rows[0].ordered === 0, r.rows);
+r = await as(O, () => q(`select * from public.bring_table($1)`, [S2])); ok('в таблице хозяина тоже 20', r.rows[0].followed === 20 && r.rows[0].ordered === 0, r.rows);
+r = await as(G1, () => q(`select * from public.shops_new()`)); ok('новые страницы: обе моложе 60 дней', r.rows?.length === 2, r);
+await q(`update public.shops set created_at = now() - interval '70 days' where id = $1`, [S]); await q(`update public.shops set draft = true where id = $1`, [S2]);
+r = await as(G1, () => q(`select * from public.shops_new()`)); ok('старая и скрытая страницы в список не попадают', r.rows.length === 0, r.rows);
+await q(`update public.shops set draft = false where id = $1`, [S2]); await q(`insert into public.follows (who,shop) select gen_random_uuid(), $1 from generate_series(1,1000)`, [S2]);
+r = await as(G1, () => q(`select * from public.shops_new()`)); ok('страница с 1000 подписчиков больше не «новая»', r.rows.length === 0, r.rows);
 console.log('ИТОГО ошибок:', bad);

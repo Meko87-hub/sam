@@ -71,6 +71,12 @@
       if (l === null) { var n = el('div', 'cartp-empty'); n.appendChild(el('strong', '', 'Счёт включится после обновления базы')); n.appendChild(el('p', '', 'Нужен файл базы 90. Акция и ссылки уже работают, переходы записываются.')); body.appendChild(n); return; }
       var sum = { opened: 0, followed: 0, ordered: 0 }; l.forEach(function (x) { sum.opened += x.opened; sum.followed += x.followed; sum.ordered += x.ordered; });
       body.appendChild(three(sum));
+      /* лестница: сколько приведённых в этом месяце приложение считает бесплатно */
+      var qb = el('div'); body.appendChild(qb); if (SRV.bringFree) { SRV.bringFree(shop.id).then(function (q) { if (!q || tbP.hidden) { return; } var w = el('div', 'brg-free'); w.id = 'brgFree'; var left = Math.max(0, q.free - q.used);
+        w.appendChild(el('b', '', 'Бесплатно в этом месяце: ' + q.free + ' ' + pl(q.free, 'гость', 'гостя', 'гостей'))); var bar = el('div', 'brg-bar'), fi = el('i'); fi.style.width = Math.min(100, Math.round(q.used / Math.max(1, q.free) * 100)) + '%'; bar.appendChild(fi); w.appendChild(bar);
+        w.appendChild(el('span', '', 'Засчитано ' + q.used + ', осталось ' + left + '. ' + q.month + '-й месяц акции' + (q.till ? ', новый отсчёт с ' + new Date(q.till).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' }) : '') + '.'));
+        if (q.held) { w.classList.add('over'); w.appendChild(el('p', 'brg-warn', 'Сверх бесплатного пришли ещё ' + q.held + ' ' + pl(q.held, 'гость', 'гостя', 'гостей') + '. Они сохранены, но пока не засчитаны участникам. Платные пакеты появятся позже: мы сообщим, и эти гости засчитаются.')); }
+        w.appendChild(el('small', 'brg-rule', 'Считаются новые люди, которые подписались на вашу страницу по ссылке участника. По месяцам: 500, 400, 300, 200, 100, 50, дальше 20.')); qb.appendChild(w); }, function () { /* без лестницы */ }); }
       var has91 = l.some(function (x) { return Array.isArray(x.given); });
       if (has91 && l.some(function (x) { return x.given.length > x.used.length; })) {
         var uf = el('form', 'brg-use'); uf.id = 'brgUse'; uf.appendChild(el('b', 'brg-l', 'Участник пришёл за наградой')); var ur = el('div', 'brg-userow'), ui = el('input'); ui.type = 'text'; ui.id = 'brgCode'; ui.maxLength = 6; ui.placeholder = 'Код из 6 знаков'; ui.autocomplete = 'off'; ui.setAttribute('aria-label', 'Код награды'); ur.appendChild(ui);
