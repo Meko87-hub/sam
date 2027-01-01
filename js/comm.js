@@ -138,30 +138,36 @@
   /* Картинки разделов: у раздела несколько вариантов, примерно раз в две секунды одна из видимых плиток плавно меняет свою. */
   var PICS = { food: 13, grocery: 17, malls: 10, clothes: 15, beauty: 9, health: 8, home: 7, tech: 8, build: 8, masters: 8, auto: 8, realty: 8, gifts: 8, services: 8, sport: 8, fun: 8, kids: 8, jobs: 8, travel: 9, biz: 8, pets: 8, neighbors: 8 }, picAt = {}, live = [], turn = 0;
   function picUrl(g, k) { return 'img/tiles/' + g.id + '-' + (k + 1) + '.webp'; }
+  /* светлые кадры раздела (шапки его сообществ) и сферы «Работы»: ими плитки чередуют свои картинки */
+  function lightOf(g, c, job) { var H = window.APP_HERO; if (!H) { return []; } var v = job ? (H.job[job] || []) : (c ? [H.com[g.id + '-' + (g.s.indexOf(c) + 1)]] : g.s.map(function (x, k) { return H.com[g.id + '-' + (k + 1)]; })); return v.filter(function (n, k, a) { return n && H.have.indexOf(n) >= 0 && a.indexOf(n) === k; }).map(function (n) { return 'img/hero/' + n + '.webp'; }); }
+  /* тёмные и светлые картинки через одну: плитка каждый раз выглядит по-новому */
+  function mix(a, b) { var o = [], n = Math.max(a.length, b.length); for (var k = 0; k < n; k += 1) { if (k < a.length) { o.push(a[k]); } if (k < b.length) { o.push(b[k]); } } return o; }
   function spin() {
-    if (document.hidden || $('comm').hidden || lvl !== 0 || tab !== 'cat') { return; }
-    var pool = live.filter(function (x) { return PICS[x.g.id] > 1 && x.b.isConnected; }); if (!pool.length) { return; }
+    if (document.hidden || $('comm').hidden) { return; }
+    live = live.filter(function (x) { return x.b.isConnected; }); var pool = live.filter(function (x) { return x.urls.length > 1; }); if (!pool.length) { return; }
     /* меняем только плитки, которые сейчас видны на экране, и не ту же, что в прошлый раз: так движение заметно сразу */
-    var H = window.innerHeight || 800, seen = pool.filter(function (x) { var r = x.b.getBoundingClientRect(); return r.bottom > 60 && r.top < H - 40; }); if (seen.length) { pool = seen; }
+    var H = window.innerHeight || 800, seen = pool.filter(function (x) { var r = x.b.getBoundingClientRect(); return r.width > 0 && r.bottom > 60 && r.top < H - 40; }); if (!seen.length) { return; } pool = seen;
     if (pool.length > 1) { pool = pool.filter(function (x) { return x.b !== spin.last; }); }
     var t = pool[(turn + Math.floor(Math.random() * 3)) % pool.length]; turn += 1; spin.last = t.b;
-    var k = (picAt[t.g.id] + 1) % PICS[t.g.id], im = el('img', 'new'); im.alt = ''; im.decoding = 'async';
+    var k = (t.at + 1) % t.urls.length, im = el('img', 'new'); im.alt = ''; im.decoding = 'async';
     im.onload = function () {
-      if (!t.b.isConnected) { return; } picAt[t.g.id] = k; t.ph.appendChild(im); im.getBoundingClientRect(); im.classList.remove('new');
+      if (!t.b.isConnected) { return; } t.at = k; if (t.key) { picAt[t.key] = k; } t.ph.appendChild(im); im.getBoundingClientRect(); im.classList.remove('new');
       window.setTimeout(function () { while (t.ph.children.length > 1) { t.ph.removeChild(t.ph.firstChild); } }, 1100);
     };
-    im.src = picUrl(t.g, k);
+    im.onerror = function () { t.urls.splice(k, 1); };
+    im.src = t.urls[k];
   }
   if (!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) { window.setInterval(spin, 1700); }
   function tile(g, i) {
     var b = el('button', 'cm-tile'); b.type = 'button'; b.style.setProperty('--c', g.c); b.style.animationDelay = Math.min(i * 0.03, 0.4) + 's';
     var ic = el('span', 'cm-ic'); ic.innerHTML = g.i; b.appendChild(ic); b.appendChild(el('strong', '', g.n));
     if (PICS[g.id]) {
-      if (picAt[g.id] === undefined) { picAt[g.id] = Math.floor(Math.random() * PICS[g.id]); }
-      var ph = el('span', 'cm-ph'), im = el('img'); im.alt = ''; im.decoding = 'async'; im.src = picUrl(g, picAt[g.id]);
+      var dark = [], k0; for (k0 = 0; k0 < PICS[g.id]; k0 += 1) { dark.push(picUrl(g, k0)); } var urls = mix(dark, lightOf(g));
+      if (picAt[g.id] === undefined || picAt[g.id] >= urls.length) { picAt[g.id] = 2 * Math.floor(Math.random() * Math.min(PICS[g.id], 4)); if (picAt[g.id] >= urls.length) { picAt[g.id] = 0; } }
+      var ph = el('span', 'cm-ph'), im = el('img'); im.alt = ''; im.decoding = 'async'; im.src = urls[picAt[g.id]];
       /* картинка не пришла — плитка остаётся прежней, с иконкой */
       im.onerror = function () { b.classList.remove('pic'); if (ph.parentNode) { ph.parentNode.removeChild(ph); } live = live.filter(function (x) { return x.b !== b; }); };
-      ph.appendChild(im); b.insertBefore(ph, b.firstChild); b.classList.add('pic'); live.push({ g: g, b: b, ph: ph });
+      ph.appendChild(im); b.insertBefore(ph, b.firstChild); b.classList.add('pic'); live.push({ b: b, ph: ph, urls: urls, at: picAt[g.id], key: g.id });
     }
     var n = count(g); b.appendChild(el('span', 'cm-n', n ? pages(n) : g.s.length + ' ' + (g.s.length === 1 ? 'сообщество' : (g.s.length < 5 ? 'сообщества' : 'сообществ'))));
     b.addEventListener('click', function () { grp = g; lvl = 1; draw(); });
@@ -179,15 +185,23 @@
     var b = el('div', 'cm-hero'); b.style.setProperty('--c', g.c); b.style.setProperty('--pic', cssPic('img/hero/' + n + '.webp')); var im = el('img'); im.alt = ''; im.decoding = 'async'; im.src = 'img/hero/' + n + '.webp'; im.onerror = function () { if (b.parentNode) { b.parentNode.removeChild(b); } };
     b.appendChild(im); var t = el('span', 'cm-hero-t'); t.appendChild(el('strong', '', title)); if (sub) { t.appendChild(el('small', '', sub)); } b.appendChild(t); return b;
   }
-  function miniTile(name, note, g, src, i, onTap) {
+  function miniTile(name, note, g, src, i, onTap, more) {
     var b = el('button', 'cm-tile cm-mini'); b.type = 'button'; b.style.setProperty('--c', g.c); b.style.animationDelay = Math.min(i * 0.03, 0.4) + 's';
     var ic = el('span', 'cm-ic'); ic.innerHTML = g.i; b.appendChild(ic); b.appendChild(el('strong', '', name)); if (note) { b.appendChild(el('span', 'cm-n', note)); }
     if (src) {
       var ph = el('span', 'cm-ph'), im = el('img'); im.alt = ''; im.decoding = 'async'; im.src = src;
       im.onerror = function () { b.classList.remove('pic'); if (ph.parentNode) { ph.parentNode.removeChild(ph); } };
       ph.appendChild(im); b.insertBefore(ph, b.firstChild); b.classList.add('pic');
+      if (more && more.length) { live.push({ b: b, ph: ph, urls: [src].concat(more), at: 0 }); }
     }
     b.addEventListener('click', onTap); return b;
+  }
+  /* пустой раздел: вместо «пусто» — три шага и одна кнопка. Человеку, который здесь впервые, понятно, что делать */
+  function firstSteps(name, onPost) {
+    var e = el('div', 'cm-empty cm-first'); e.appendChild(el('strong', '', 'Станьте первым в разделе «' + name + '»')); e.appendChild(el('p', '', 'Здесь пока пусто. Первое объявление видят все, кто сюда заходит. Это бесплатно и занимает пару минут.'));
+    var ol = el('ol', 'cm-steps'); [['Нажмите «Подать объявление»', 'Раздел уже выбран — этот.'], ['Добавьте фото и цену', 'С фото откликаются чаще. Цену можно не указывать.'], ['Ждите сообщений', 'Покупатели напишут вам в чат или позвонят в приложении.']].forEach(function (x, i) { var li = el('li'); li.appendChild(el('i', '', String(i + 1))); var t = el('span'); t.appendChild(el('b', '', x[0])); t.appendChild(el('small', '', x[1])); li.appendChild(t); ol.appendChild(li); }); e.appendChild(ol);
+    if (onPost) { var b = el('button', 'pf-main cm-first-go', 'Подать объявление'); b.type = 'button'; b.addEventListener('click', onPost); e.appendChild(b); }
+    return e;
   }
   function adsOn(c, u) { var pre = c.n + ' › '; return ((ads[c.g.id] || { list: [] }).list || []).filter(function (p) { return u ? p.sub === pre + u.n : String(p.sub).indexOf(pre) === 0; }).length; }
   function note(nShops, nAds, fallback) {
@@ -444,7 +458,7 @@
       var best = base ? rows.filter(function (p) { return score[p.id] && score[p.id].fit; }).slice(0, 3) : [];
       if (best.length) { var bh = el('h3', 'cm-sec', 'Подходят вам'); bh.id = 'cmJobBest'; list.appendChild(bh); var bb = el('div', 'cm-jobs best'); best.forEach(function (p) { bb.appendChild(jobCard(p, score[p.id])); }); list.appendChild(bb); }
       var grid = el('div', 'cm-grid cm-subs'), inSph = function (u) { return all.filter(function (p) { return p.sub === pre + u.n; }).length; };
-      jc.u.forEach(function (u, i) { grid.appendChild(miniTile(u.n, note(0, inSph(u), ''), grp, subSrc(jc, i + 1), i, function () { jobSph = u.n; draw(); $('cmBody').scrollTop = 0; })); });
+      jc.u.forEach(function (u, i) { grid.appendChild(miniTile(u.n, note(0, inSph(u), ''), grp, subSrc(jc, i + 1), i, function () { jobSph = u.n; draw(); $('cmBody').scrollTop = 0; }, lightOf(grp, null, u.n))); });
       list.appendChild(grid);
       if (rows.length) { list.appendChild(el('h3', 'cm-sec', jobTab === 'cv' ? 'Все резюме' : 'Все вакансии')); }
     }
@@ -482,7 +496,7 @@
       if (grp.id === 'food' && window.APP_VENUE && window.APP_VENUE.find) { var vb = el('button', 'cm-venue'); vb.type = 'button'; vb.id = 'cmVenue'; var vt = el('span', ''); vt.appendChild(el('b', '', 'Подобрать заведение')); vt.appendChild(el('span', '', 'Свадьба, юбилей, поминки, выездной банкет — по числу гостей и удобствам')); vb.appendChild(el('i', '', '🎉')); vb.appendChild(vt); vb.appendChild(el('em', '', '›')); vb.addEventListener('click', function () { window.APP_VENUE.find(); }); list.appendChild(vb); }
       grp.s.forEach(function (c, i) {
         var p = subPics(c), cover = p.have.indexOf(0) >= 0, k = cover ? 0 : (p.have.length ? p.have[Math.floor(Math.random() * p.have.length)] : 0);   /* у сообщества своя общая картинка (номер 0), иначе случайная из его полок */
-        list.appendChild(miniTile(c.n, note(count(grp, c), adsOn(c), c.u.length + ' ' + (c.u.length === 1 ? 'полка' : (c.u.length < 5 ? 'полки' : 'полок'))), grp, (k || cover) ? subSrc(c, k) : '', i, function () { com = c; sb = null; lvl = 2; via = false; draw(); }));
+        list.appendChild(miniTile(c.n, note(count(grp, c), adsOn(c), c.u.length + ' ' + (c.u.length === 1 ? 'полка' : (c.u.length < 5 ? 'полки' : 'полок'))), grp, (k || cover) ? subSrc(c, k) : '', i, function () { com = c; sb = null; lvl = 2; via = false; draw(); }, (k || cover) ? lightOf(grp, c) : []));
       });
       loadAds(grp.id);
       return;
@@ -565,7 +579,7 @@
     if (!found.length && !mineAds.length) {
       var box = el('div', 'cm-empty');
       if (seek) { box.appendChild(el('strong', '', 'Здесь пока пусто')); box.appendChild(el('p', '', leaf ? 'В разделе «' + (sb ? sb.n : com.n) + '» пока нет ни объявлений, ни дел. Загляните позже или поищите в соседнем разделе.' : 'Откройте подраздел выше: объявления лежат по полкам.')); }
-      else if (leaf) { box.appendChild(el('strong', '', 'Здесь пока пусто')); box.appendChild(el('p', '', 'Станьте первым в разделе «' + (sb ? sb.n : com.n) + '»: первое объявление видят все, кто сюда заходит.')); }
+      else if (leaf) { box = firstSteps(sb ? sb.n : com.n, ONLINE ? function () { window.APP_ADS.open({ topic: grp.id, comm: com.n, sub: sb ? sb.n : '' }); } : null); }
       else { box.appendChild(el('strong', '', 'Здесь пока пусто')); box.appendChild(el('p', '', 'Чтобы подать объявление или добавить своё дело, откройте нужный подраздел выше.')); }
       list.appendChild(box);
     }
@@ -659,7 +673,7 @@
       rs.hidden = !dirty(); fl.classList.toggle('none', !fl.querySelector('h4'));
       if (rows.length > lim) { var m2 = el('button', 'wsf-more', 'Показать ещё ' + Math.min(36, rows.length - lim)); m2.type = 'button'; m2.id = 'wsfMore'; m2.addEventListener('click', function () { wf.more += 36; fill(); }); foot.appendChild(m2); }
       if (!rows.length && set.length) { var e1 = el('div', 'cm-empty'); e1.appendChild(el('strong', '', 'По этим условиям ничего нет')); e1.appendChild(el('p', '', 'Уберите одно из условий слева или сбросьте фильтры.')); var rb = btn('Сбросить фильтры', function () { rs.click(); }, false); e1.appendChild(rb); foot.appendChild(e1); }
-      else if (!set.length && !loading && !found.length) { var e2 = el('div', 'cm-empty'); e2.appendChild(el('strong', '', 'Здесь пока пусто')); e2.appendChild(el('p', '', seek ? 'В разделе «' + (sb ? sb.n : (com ? com.n : grp.n)) + '» пока нет объявлений. Загляните в соседний раздел слева.' : 'Станьте первым в разделе «' + (sb ? sb.n : (com ? com.n : grp.n)) + '»: первое объявление видят все, кто сюда заходит.')); foot.appendChild(e2); }
+      else if (!set.length && !loading && !found.length) { var e2; if (seek) { e2 = el('div', 'cm-empty'); e2.appendChild(el('strong', '', 'Здесь пока пусто')); e2.appendChild(el('p', '', 'В разделе «' + (sb ? sb.n : (com ? com.n : grp.n)) + '» пока нет объявлений. Загляните в соседний раздел слева.')); } else { e2 = firstSteps(sb ? sb.n : (com ? com.n : grp.n), ONLINE ? function () { window.APP_ADS.open({ topic: grp.id, comm: com ? com.n : '', sub: sb ? sb.n : '' }); } : null); } foot.appendChild(e2); }
     }
     list.appendChild(side); list.appendChild(main); fill();
     side.scrollTop = kids.side || 0; main.scrollTop = moved ? 0 : (kids.main || 0); if (moved) { var cur = nav.querySelector('.on'); if (cur && cur.scrollIntoView) { cur.scrollIntoView({ block: 'nearest' }); } }
