@@ -85,18 +85,24 @@
     book.appendChild(bf); var bl = el('div', 'dl-blist'); bl.id = 'dlBList'; book.appendChild(bl); page.appendChild(book);
     page.appendChild(tabs);
     document.body.appendChild(page);
-    t3.addEventListener('click', function () { setTab('book'); });
+    t3.addEventListener('click', function () { chosen = true; setTab('book'); });
     bq.addEventListener('input', function () { window.clearTimeout(bookT); bookT = window.setTimeout(drawBook, 250); });
 
     back.addEventListener('click', close);
-    t1.addEventListener('click', function () { setTab('pad'); }); t2.addEventListener('click', function () { setTab('log'); });
+    t1.addEventListener('click', function () { setTab('pad'); }); t2.addEventListener('click', function () { chosen = true; setTab('log'); });
     var holdT = 0;
     keys.addEventListener('click', function (e) { var b = e.target.closest('.dl-key'); if (b) { press(b.getAttribute('data-k')); } });
     keys.addEventListener('pointerdown', function (e) { var b = e.target.closest('.dl-key'); if (b && b.getAttribute('data-k') === 'back') { holdT = window.setTimeout(function () { digits = ''; draw(); seek(); }, 550); } });
     ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (ev) { keys.addEventListener(ev, function () { window.clearTimeout(holdT); }); });
     bc.addEventListener('click', function () { act('call'); }); bv.addEventListener('click', function () { act('video'); }); bw.addEventListener('click', function () { act('write'); });
     document.addEventListener('keydown', function (e) {
-      if (!page || page.hidden || tab !== 'pad' || (sheet && !sheet.hidden) || (cardBox && !cardBox.hidden)) { return; }
+      var w = web(), tg = e.target, ty = tg && (/^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName) || tg.isContentEditable), cl = $('call');
+      if (!page || page.hidden || ty || e.ctrlKey || e.metaKey || e.altKey || (!w && tab !== 'pad') || (sheet && !sheet.hidden) || (cardBox && !cardBox.hidden) || (cl && !cl.hidden && !cl.classList.contains('mini'))) { return; }
+      if (w) {
+        if (document.documentElement.classList.contains('ws-open')) { return; }
+        if (e.key === 'Escape') { if (one) { setTab('pad'); } else if (digits) { digits = ''; draw(); seek(); } return; }
+        if (one && /^[0-9]$/.test(e.key)) { setTab('pad'); } if (e.key === 'Enter' && (one || !digits || (tg && tg.tagName === 'BUTTON' && !tg.classList.contains('dl-key')))) { return; }
+      }
       if (/^[0-9]$/.test(e.key)) { press(e.key); e.preventDefault(); } else if (e.key === 'Backspace') { press('back'); e.preventDefault(); } else if (e.key === 'Enter') { act('call'); } else if (e.key === 'Escape') { close(); }
     });
     page.addEventListener('paste', function (e) { var t = (e.clipboardData && e.clipboardData.getData('text')) || ''; take(t); e.preventDefault(); });
@@ -166,6 +172,7 @@
     CL.to(t.shop ? { shop: t.shop } : { person: t.person }, kind === 'video');
   }
   function setTab(t) {
+    if (web()) { webTab(t); return; } if (webOn) { webOn = false; webHide(); }
     tab = t; $('dlTabPad').classList.toggle('on', t === 'pad'); $('dlTabLog').classList.toggle('on', t === 'log'); $('dlTabBook').classList.toggle('on', t === 'book');
     $('dlPad').hidden = t !== 'pad'; $('dlLog').hidden = t !== 'log'; $('dlBook').hidden = t !== 'book';
     $('dlSub').textContent = t === 'pad' ? 'Набор номера' : (t === 'log' ? 'Последние звонки' : (book ? bookCount() : 'Контакты'));
@@ -173,7 +180,7 @@
   }
   function open(prefill, which) {
     if (!page) { build(); }
-    page.hidden = false; digits = String(prefill || '').replace(/\D/g, '').slice(0, 12); found = []; pick = 0;
+    page.hidden = false; one = null; digits = String(prefill || '').replace(/\D/g, '').slice(0, 12); found = []; pick = 0;
     setTab(which === 'log' || which === 'book' ? which : (which === 'last' ? lastTab : 'pad')); draw(); seek(); peekMissed();
     if (!myPre && ONLINE && NUM() && NUM().get) { SRV.myId().then(function (id) { return NUM().get('man', id); }).then(function (v) { if (v && v[0] && v[0].length === 12) { myPre = v[0].slice(0, 5); draw(); } }).catch(function () {}); }
   }
@@ -187,22 +194,24 @@
   }
   function long(s) { s = Math.max(0, Math.round(s)); if (s < 60) { return s + ' с'; } var m = Math.floor(s / 60); return m + ' мин' + (s % 60 ? ' ' + (s % 60) + ' с' : ''); }
   function loadLog() {
-    var box = $('dlLog'); box.textContent = '';
+    var box = $('dlLog'), w = web(); if (!w || !logs) { box.textContent = ''; }
     if (!ONLINE) { box.appendChild(el('p', 'dl-empty', 'В режиме показа журнала нет.')); return; }
-    box.appendChild(el('p', 'dl-empty', 'Загружаю…'));
+    if (!w || !logs) { box.appendChild(el('p', 'dl-empty', 'Загружаю…')); }
     SRV.callLog().then(function (list) {
-      box.textContent = ''; seenMissed(list);
+      logs = list; if (!page.hidden && (!w || tab === 'log')) { seenMissed(list); } box.textContent = ''; if (w && one) { paintOne(); }
+      /* на ноутбуке у каждого одна строка с последним звонком: вся история открывается справа */
+      if (w) { if (!list.length && !chosen && tab === 'log') { setTab('book'); return; } var key = {}; list = list.filter(function (c) { var k = c.shop || c.other.id; if (key[k]) { key[k].n += 1; return false; } c.n = 1; key[k] = c; return true; }); }
       if (!list.length) { var e = el('div', 'dl-empty big'); e.innerHTML = svg(IC.call); e.appendChild(el('b', '', 'Звонков пока нет')); e.appendChild(el('span', '', 'Наберите номер или позвоните со страницы человека — звонок появится здесь.')); box.appendChild(e); return; }
       list.forEach(function (c) {
         var kind = c.missed ? (c.out ? 'none' : 'miss') : (c.out ? 'out' : 'inn');
-        var r = el('div', 'dl-row ' + kind); r.setAttribute('data-id', c.id);
+        var r = el('div', 'dl-row ' + kind); r.setAttribute('data-id', c.id); r.setAttribute('data-who', c.shop || c.other.id);
         var main = el('button', 'dl-rmain'); main.type = 'button';
         var av = el('span', 'dl-ava' + (c.shop ? ' biz' : '')); avatar(av, c.shop ? { name: c.shopName } : c.other); main.appendChild(av);
         var tx = el('span', 'dl-wt'); tx.appendChild(el('b', '', c.shop ? (c.shopName || 'Страница дела') : (c.other.name || '@' + c.other.handle)));
         var sub = el('span', 'dl-rs'); sub.innerHTML = svg(kind === 'out' ? IC.out : (kind === 'inn' ? IC.inn : IC.miss));
-        sub.appendChild(el('em', '', (kind === 'miss' ? 'Пропущенный' : (kind === 'none' ? 'Не дозвонились' : (c.out ? 'Исходящий' : 'Входящий'))) + (c.video ? ' · видео' : '') + (c.dur ? ' · ' + long(c.dur) : '')));
+        sub.appendChild(el('em', '', (kind === 'miss' ? 'Пропущенный' : (kind === 'none' ? 'Не дозвонились' : (c.out ? 'Исходящий' : 'Входящий'))) + (c.video ? ' · видео' : '') + (c.n > 1 ? ' · всего ' + c.n : (c.dur ? ' · ' + long(c.dur) : ''))));
         tx.appendChild(sub); var nl = el('span', 'dl-rn'); tx.appendChild(nl); main.appendChild(tx);
-        main.appendChild(el('time', 'dl-rt', when(c.at)));
+        main.appendChild(el('time', 'dl-rt', w ? when(c.at).split(',')[0] : when(c.at)));
         var who = c.shop ? { shop: { id: c.shop, name: c.shopName, photo: '' } } : { person: c.other }, numOf = '', numKind = '';
         if (NUM() && NUM().get) { NUM().get(c.shop ? 'shop' : 'man', c.shop || c.other.id).then(function (v) { if (v) { numOf = v[0]; numKind = v[1]; nl.textContent = fmt(v[0]); } }); }
         main.addEventListener('click', function () { menu({ num: numOf, kind: numKind, person: who.person || null, shop: who.shop || null }); });
@@ -210,15 +219,17 @@
         call.addEventListener('click', function () { if (window.APP_CALL) { window.APP_CALL.to(who, false); } });
         r.appendChild(main); r.appendChild(call); box.appendChild(r);
       });
-    }).catch(function () { box.textContent = ''; box.appendChild(el('p', 'dl-empty', 'Журнал не загрузился. Проверьте связь.')); });
+      if (w) { mark(); }
+    }).catch(function () { if (w && logs) { return; } box.textContent = ''; box.appendChild(el('p', 'dl-empty', 'Журнал не загрузился. Проверьте связь.')); });
   }
 
   /* пропущенные: точка на вкладке «Последние», пока журнал не открыт */
   function seenAt() { try { return window.localStorage.getItem('dial.seen') || ''; } catch (e) { return ''; } }
-  function seenMissed(list) { var top = list.length ? list[0].at : ''; if (top) { try { window.localStorage.setItem('dial.seen', top); } catch (e) { /* закрыто */ } } var d = $('dlDot'); if (d) { d.hidden = true; } }
+  function seenMissed(list) { var top = list.length ? list[0].at : ''; if (top) { try { window.localStorage.setItem('dial.seen', top); } catch (e) { /* закрыто */ } } missN = 0; var d = $('dlDot'); if (d) { d.hidden = true; } }
+  var missN = 0;
   function peekMissed() {
-    if (!ONLINE || tab === 'log') { return; }
-    SRV.callLog().then(function (list) { var s = seenAt(), n = list.filter(function (c) { return c.missed && !c.out && c.at > s; }).length, d = $('dlDot'); if (d) { d.hidden = !n; d.textContent = n > 9 ? '9+' : String(n || ''); } }).catch(function () {});
+    if (!ONLINE || (tab === 'log' && (!web() || (page && !page.hidden)))) { return; }
+    SRV.callLog().then(function (list) { var s = seenAt(), n = list.filter(function (c) { return c.missed && !c.out && c.at > s; }).length, d = $('dlDot'); missN = n; if (web() && window.APP_WEB && window.APP_WEB.paint) { window.APP_WEB.paint(); } if (d) { d.hidden = !n; d.textContent = n > 9 ? '9+' : String(n || ''); } }).catch(function () {});
   }
 
   /* ================= контакты ================= */
@@ -252,7 +263,7 @@
   }
   function who(c) { return c.shop ? { shop: { id: c.id, name: c.name, city: c.city, photo: c.photo || '' } } : { person: { id: c.id, name: c.name, handle: c.handle, city: c.city, photo: c.photo } }; }
   function bookRow(c, stranger) {
-    var r = el('div', 'dl-row dl-crow'); r.setAttribute('data-id', c.id);
+    var r = el('div', 'dl-row dl-crow'); r.setAttribute('data-id', c.id); r.setAttribute('data-who', c.id);
     var main = el('button', 'dl-rmain'); main.type = 'button';
     var av = el('span', 'dl-ava' + (c.shop ? ' biz' : '')); avatar(av, c); main.appendChild(av);
     var tx = el('span', 'dl-wt'); var nm = el('b', '', c.name || '@' + c.handle); if (!stranger && isFav(c.id)) { var st = el('i', 'dl-star'); st.innerHTML = svg(IC.star, true); nm.appendChild(st); } tx.appendChild(nm);
@@ -264,7 +275,8 @@
     call.addEventListener('click', function () { if (window.APP_CALL) { window.APP_CALL.to(w, false); } });
     r.appendChild(main); r.appendChild(call); return r;
   }
-  function drawBook() {
+  function drawBook() { paintBook(); if (web()) { mark(); } }
+  function paintBook() {
     var box = $('dlBList'); if (!box || !book) { return; } box.textContent = '';
     var q = ($('dlQ').value || '').trim(), s = q.toLowerCase().replace(/^@/, ''), dq = /^[\d\s]+$/.test(q) ? q.replace(/\D/g, '') : '';
     var list = !s ? book : book.filter(function (c) { return String(c.name || '').toLowerCase().indexOf(s) >= 0 || String(c.handle || '').toLowerCase().indexOf(s) >= 0 || (dq && c.num && c.num.indexOf(dq) >= 0); });
@@ -301,9 +313,66 @@
     }
   }
 
+  /* ================= ноутбук: слева последние и контакты, справа набор и мой номер или карточка человека ================= */
+  var one = null, logs = null, chosen = false, webOn = false, mineKey = '';
+  function web() { return document.documentElement.classList.contains('web'); }
+  function btn(cls, icon, text, fn, id) { var b = el('button', cls); b.type = 'button'; if (id) { b.id = id; } if (icon) { b.innerHTML = svg(icon); } b.appendChild(el('span', '', text)); b.addEventListener('click', fn); return b; }
+  function webBuild() {
+    webOn = true; if ($('dlGo')) { $('dlGo').hidden = false; return; }
+    var g = btn('dl-goto', IC.pad, 'Набрать номер', function () { setTab('pad'); }, 'dlGo'); page.appendChild(g);
+    var m = el('section', 'dl-mine'); m.id = 'dlMine'; page.appendChild(m); var o = el('section', 'dl-one'); o.id = 'dlOne'; o.hidden = true; page.appendChild(o);
+    document.addEventListener('paste', function (e) { var t = e.target; if (!web() || !page || page.hidden || (t && /^(INPUT|TEXTAREA)$/.test(t.tagName)) || page.contains(t)) { return; } var d = (e.clipboardData && e.clipboardData.getData('text')) || ''; if (/\d{3}/.test(d)) { if (one) { setTab('pad'); } take(d); e.preventDefault(); } });
+    var call = $('call'); if (call && window.MutationObserver) { new MutationObserver(function () { if (call.hidden && page && !page.hidden && web()) { window.setTimeout(loadLog, 1500); } }).observe(call, { attributes: true, attributeFilter: ['hidden'] }); }
+  }
+  function webHide() { ['dlGo', 'dlMine', 'dlOne'].forEach(function (id) { if ($(id)) { $(id).hidden = true; } }); }
+  function webTab(t) {
+    var first = !webOn; webBuild(); if (t === 'pad') { one = null; } var was = tab; tab = t === 'pad' ? (was === 'book' ? 'book' : 'log') : t;
+    $('dlTabPad').classList.remove('on'); $('dlTabLog').classList.toggle('on', tab === 'log'); $('dlTabBook').classList.toggle('on', tab === 'book'); $('dlLog').hidden = tab !== 'log'; $('dlBook').hidden = tab !== 'book';
+    right(); if (t !== 'pad' || first || was === 'pad' || !logs) { if (tab === 'log') { loadLog(); if (!book) { loadBook(); } } else { loadBook(); loadLog(); } }
+  }
+  function right() { $('dlPad').hidden = !!one; $('dlMine').hidden = !!one; $('dlOne').hidden = !one; $('dlGo').classList.toggle('on', !one); mark(); if (one) { paintOne(); } else { paintMine(); } }
+  function mark() { Array.prototype.forEach.call(page.querySelectorAll('.dl-row'), function (r) { r.classList.toggle('on', !!one && r.getAttribute('data-who') === one.id); }); }
+  function showOne(o) {
+    var x = o.shop || o.person || {}, id = x.id; one = { id: id, num: o.num || '', kind: o.kind || '', person: o.person || null, shop: o.shop || null }; right(); $('dlOne').scrollTop = 0;
+    if (!one.num && NUM() && NUM().get) { NUM().get(o.shop ? 'shop' : 'man', id).then(function (v) { if (v && one && one.id === id) { one.num = v[0]; one.kind = v[1]; paintOne(); } }); }
+  }
+  function kindOf(c) { return c.missed ? (c.out ? 'none' : 'miss') : (c.out ? 'out' : 'inn'); }
+  function plateOf(o) { var pl = el('div', 'ns-num' + (o.kind === 'gold' || o.kind === 'founder' ? ' gold' : (o.shop ? ' biz' : ''))), f = fmt(o.num); if (o.num.length === 12) { pl.appendChild(el('small', '', f.slice(0, 6))); pl.appendChild(el('span', '', f.slice(7))); } else { pl.appendChild(el('span', '', f)); } return pl; }
+  function paintOne() {
+    var b = $('dlOne'), o = one, x = o.shop || o.person || {}, CL = window.APP_CALL, can = CL && CL.able && CL.able(), tgt = o.shop ? { shop: o.shop } : { person: o.person }, y = b.scrollTop; b.textContent = '';
+    var top = el('div', 'dl-otop'), av = el('span', 'dl-ava huge' + (o.shop ? ' biz' : '')); avatar(av, x); top.appendChild(av); top.appendChild(el('h2', '', x.name || (x.handle ? '@' + x.handle : 'Страница')));
+    top.appendChild(el('p', '', [o.shop ? 'Бизнес-страница' : (x.handle ? '@' + x.handle : ''), x.city || ''].filter(Boolean).join(' · '))); if (o.num) { top.appendChild(plateOf(o)); } b.appendChild(top);
+    var big = el('div', 'dl-big'); if (can) { big.appendChild(btn('c-call', IC.call, 'Позвонить', function () { CL.to(tgt, false); }, 'doCall')); big.appendChild(btn('c-video', IC.video, 'Видеозвонок', function () { CL.to(tgt, true); }, 'doVideo')); }
+    big.appendChild(btn('c-write', IC.write, 'Написать', function () { close(); if (CL) { CL.write(o.person || null, o.shop || null); } }, 'doWrite')); b.appendChild(big); if (!can) { b.appendChild(el('p', 'dl-hint', 'Этот браузер не умеет звонить. Откройте DaiFu в Chrome или Edge.')); }
+    var sm = el('div', 'dl-small'); sm.appendChild(btn('', IC.page, 'Открыть страницу', function () { openPage(o.person ? { person: o.person } : { shop: o.shop }); }, 'doPage'));
+    if (o.num) { sm.appendChild(btn('', IC.copy, 'Скопировать номер', function () { copy(fmt(o.num), 'Номер ' + fmt(o.num) + ' скопирован'); }, 'doCopy')); }
+    if (book && book.some(function (c) { return c.id === o.id; })) { var f = isFav(o.id); sm.appendChild(btn(f ? 'gold' : '', IC.star, f ? 'В избранном' : 'В избранное', function () { setFav(o.id, !f); toast(f ? 'Убрано из избранного.' : 'Добавлено в избранное.'); drawBook(); mark(); paintOne(); }, 'doFav')); } b.appendChild(sm);
+    var h = (logs || []).filter(function (c) { return (c.shop || c.other.id) === o.id; }), box = el('div', 'dl-hist'); box.id = 'dlHist'; box.appendChild(el('h3', '', 'История звонков'));
+    if (!h.length) { box.appendChild(el('p', 'dl-hint', 'Вы ещё не созванивались.')); }
+    h.forEach(function (c) { var k = kindOf(c), r = el('div', 'dl-hrow ' + k); r.innerHTML = svg(k === 'out' ? IC.out : (k === 'inn' ? IC.inn : IC.miss)); r.appendChild(el('b', '', (k === 'miss' ? 'Пропущенный' : k === 'none' ? 'Не дозвонились' : c.out ? 'Исходящий' : 'Входящий') + (c.video ? ', видео' : ''))); r.appendChild(el('span', '', c.dur ? long(c.dur) : '')); r.appendChild(el('time', '', when(c.at))); box.appendChild(r); });
+    b.appendChild(box); b.appendChild(el('p', 'dl-hint', 'Звонок идёт внутри DaiFu: настоящий телефон никто не видит.')); b.scrollTop = y;
+  }
+  /* моя визитка справа от набора: номер, QR-код и ссылка всегда под рукой. В режиме бизнеса — рабочий номер, если он есть */
+  function paintMine() {
+    var b = $('dlMine'); if (!ONLINE || !NUM() || !NUM().get) { b.textContent = ''; return; } var as = window.APP_WEB && window.APP_WEB.as ? window.APP_WEB.as() : '', shop = as && window.APP_BIZ ? window.APP_BIZ.pages().filter(function (p) { return p.id === as; })[0] : null, me = window.APP_ME && window.APP_ME.card ? window.APP_ME.card() : {};
+    (shop ? NUM().get('shop', shop.id) : Promise.resolve(null)).then(function (v) { if (v) { return { num: v[0], kind: v[1], shop: shop }; } return SRV.myId().then(function (id) { return NUM().get('man', id); }).then(function (z) { return z ? { num: z[0], kind: z[1], person: me } : null; }); }).then(function (o) {
+      if (one) { mineKey = ''; } var name = o ? (o.shop ? o.shop.name : me.name || '') : '', photo = o ? (o.shop ? o.shop.photo : me.photo) || '' : '', k = o ? [o.num, name, photo.length].join('|') : 'нет'; if (k === mineKey && b.firstChild) { return; } mineKey = k; b.textContent = '';
+      if (!o) { b.appendChild(el('h3', '', 'Ваш номер в DaiFu')); b.appendChild(el('p', 'dl-hint', 'Номер появится, когда вы заполните свою страницу.')); return; }
+      b.appendChild(el('h3', '', o.shop ? 'Рабочий номер' : 'Ваш номер в DaiFu')); b.appendChild(el('p', '', 'Отправьте визитку — и вам позвонят, не зная настоящего телефона.'));
+      var cv = el('canvas', 'dl-vis'); cv.width = 1080; cv.height = 1350; cv.id = 'dlVis'; cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', 'Визитка: ' + name + ', номер ' + fmt(o.num)); b.appendChild(cv);
+      var row = el('div', 'dl-mbtn'); row.appendChild(btn('', IC.copy, 'Номер', function () { copy(fmt(o.num), 'Номер ' + fmt(o.num) + ' скопирован'); }, 'mnCopy')); row.appendChild(btn('', IC.share, 'Ссылка', function () { copy(linkOf(o.num), 'Ссылка скопирована. По ней сразу открывается набор вашего номера.'); }, 'mnLink'));
+      row.appendChild(btn('main', IC.qr, 'Сохранить', function () { cv.toBlob(function (bl) { if (!bl) { toast('Картинка не собралась.'); return; } var a = document.createElement('a'); a.href = URL.createObjectURL(bl); a.download = 'Визитка DaiFu.png'; document.body.appendChild(a); a.click(); a.remove(); window.setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000); toast('Визитка сохранена в загрузки.'); }, 'image/png'); }, 'mnSave')); b.appendChild(row);
+      Promise.all([needQr(), loadImg(photo)]).then(function (z) { paintCard(cv, o, name, o.shop ? 'Бизнес-страница' : (me.handle ? '@' + me.handle : ''), z[1]); try { cv.toDataURL('image/png').length; } catch (e) { paintCard(cv, o, name, '', null); } }).catch(function () { cv.remove(); });
+    }).catch(function () { /* без связи — без визитки */ });
+  }
+  window.setInterval(function () { if (ONLINE && web() && !document.hidden && window.APP_ME && window.APP_ME.ready && window.APP_ME.ready()) { peekMissed(); } }, 90000);
+  window.setTimeout(function () { if (ONLINE && web() && window.APP_ME && window.APP_ME.ready && window.APP_ME.ready()) { peekMissed(); } }, 7000);
+  window.addEventListener('resize', function () { window.setTimeout(function () { if (!page || page.hidden || web() === webOn) { return; } one = null; if (web()) { webTab('pad'); } else { webOn = false; webHide(); setTab(tab); } }, 60); });
+
   /* ================= меню номера ================= */
   var sheet = null;
   function menu(o) {
+    if (web() && page && !page.hidden && !o.own && (o.person || o.shop)) { showOne(o); return; }
     if (!sheet) {
       sheet = el('section', 'ns'); sheet.id = 'numSheet'; sheet.hidden = true; sheet.setAttribute('role', 'dialog'); sheet.setAttribute('aria-modal', 'true');
       sheet.appendChild(el('div', 'ns-card')); document.body.appendChild(sheet);
@@ -431,6 +500,7 @@
   var pd = $('peDial'); if (pd) { pd.addEventListener('click', function () { open(($('peQ') && /^[\d\s]+$/.test($('peQ').value)) ? $('peQ').value : ''); }); }
 
   window.APP_DIAL = {
+    missed: function () { return missN; },
     query: function (v) { if (tab !== 'book') { setTab('book'); } var q = $('dlQ'); q.value = v; q.dispatchEvent(new Event('input', { bubbles: true })); },
     open: open, close: close, menu: menu, card: card2, rich: rich, log: function () { open('', 'log'); }, book: function () { open('', 'book'); },
     back: function () {

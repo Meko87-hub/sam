@@ -85,7 +85,7 @@
     $('callYesT').textContent = video ? 'Ответить с видео' : 'Ответить';
     $('callCam').hidden = !video; $('callFlip').hidden = !video; $('callSelf').hidden = !video;
     $('callMic').classList.remove('off'); $('callCam').classList.remove('off');
-    document.documentElement.classList.add('in-call');
+    document.documentElement.classList.add('in-call'); mini(false); tabTitle(incomingMode ? 'Звонит ' + (other.name || '@' + (other.handle || '')) : '');
     /* номер того, с кем говорим: видно, что номер настоящий и по нему дозваниваются */
     var nb = $('callNum'); if (nb) { nb.hidden = true; nb.textContent = ''; nb.className = 'call-num'; }
   }
@@ -98,7 +98,12 @@
     }).catch(function () {});
   }
   function status(t) { $('callStatus').textContent = t; }
-  function hide() { $('call').hidden = true; $('callRemote').srcObject = null; $('callSelf').srcObject = null; $('callAudio').srcObject = null; document.documentElement.classList.remove('in-call'); }
+  /* на ноутбуке разговор сворачивается в угол меню: можно смотреть переписку или объявления и говорить */
+  function mini(on) { var b = $('callMini'); $('call').classList.toggle('mini', on); b.lastChild.textContent = on ? 'Развернуть' : 'Свернуть'; b.title = on ? 'Развернуть разговор' : 'Свернуть разговор'; b.setAttribute('aria-label', b.title); document.documentElement.classList.toggle('call-mini', on); }
+  /* вкладка в фоне: на её ярлыке видно, кто звонит */
+  var title0 = '';
+  function tabTitle(t) { if (!document.documentElement.classList.contains('web')) { return; } if (t) { if (!title0) { title0 = document.title; } document.title = t; } else if (title0) { document.title = title0; title0 = ''; } }
+  function hide() { mini(false); tabTitle(''); $('call').hidden = true; $('callRemote').srcObject = null; $('callSelf').srcObject = null; $('callAudio').srcObject = null; document.documentElement.classList.remove('in-call'); }
 
   /* ---------- уровень голоса: кольца вокруг аватара дышат в такт ---------- */
   var meterRaf = 0;
@@ -239,7 +244,7 @@
   }
   function answer() {
     if (!c || c.out || c.local) { return; }
-    stopTone(); $('callIn').hidden = true; $('callBar').hidden = false; status('Соединяем…');
+    stopTone(); tabTitle(''); $('callIn').hidden = true; $('callBar').hidden = false; status('Соединяем…');
     media(c.video).then(function (stream) {
       if (!c) { stream.getTracks().forEach(function (t) { t.stop(); }); return; }
       c.local = stream; if (c.video) { $('callSelf').srcObject = stream; } c.accepted = true; noLink();
@@ -269,6 +274,8 @@
   }
 
   /* ---------- кнопки ---------- */
+  $('callMini').addEventListener('click', function () { mini(!$('call').classList.contains('mini')); });
+  $('callWho').addEventListener('click', function () { if ($('call').classList.contains('mini')) { mini(false); } });
   $('callEnd').addEventListener('click', function () { finish(false, c && c.live ? 'Звонок завершён · ' + mmss((Date.now() - c.at) / 1000) : ''); });
   $('callYes').addEventListener('click', answer);
   $('callNo').addEventListener('click', decline);

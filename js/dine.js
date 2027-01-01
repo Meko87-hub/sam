@@ -590,8 +590,8 @@
   function ring() { var L = (shopState.data && shopState.data.list) || []; if (Date.now() - rang > 30000 && L.some(function (o) { return o.status === 'new' && !isE(o) && !isV(o) && left(o) > 0; })) { chime(); } }
   function freshN() { var d = shopState.data || {}; return (d.list || []).concat(d.goods || []).filter(function (o) { return o.status === 'new'; }).length; }
   /* новые заказы видно и на ярлыке вкладки браузера, когда открыта другая вкладка */
-  function titleSet() { if (!TITLE0) { TITLE0 = document.title; } var n = freshN(), t = n ? '(' + n + ') ' + (n === 1 ? 'Новый заказ' : 'Новые заказы') + ' · DaiFu' : TITLE0; if (document.title !== t) { document.title = t; } }
-  function wideOff() { if (TITLE0 && document.title !== TITLE0) { document.title = TITLE0; } if (rootEl.classList.contains('dn-full')) { full(false); } }
+  function titleSet() { if (rootEl.classList.contains('in-call')) { return; } if (!TITLE0) { TITLE0 = document.title; } var n = freshN(), t = n ? '(' + n + ') ' + (n === 1 ? 'Новый заказ' : 'Новые заказы') + ' · DaiFu' : TITLE0; if (document.title !== t) { document.title = t; } }
+  function wideOff() { if (TITLE0 && !rootEl.classList.contains('in-call') && document.title !== TITLE0) { document.title = TITLE0; } if (rootEl.classList.contains('dn-full')) { full(false); } }
   function full(on) {
     rootEl.classList.toggle('dn-full', on);
     try { if (on) { rootEl.requestFullscreen().catch(function () { /* останется просто широкий вид */ }); } else if (document.fullscreenElement) { document.exitFullscreen(); } } catch (e) { /* браузер не умеет */ }
