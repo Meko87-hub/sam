@@ -528,3 +528,8 @@ html.web .hlo { align-items: center; padding: 24px; } html.web .hlo-box { width:
 html.web .hlo-box h2 { font-size: 32px; margin-bottom: 8px; } html.web .hlo-sub { font-size: 17px; margin-bottom: 24px; } html.web .hlo-x { top: 18px; right: 18px; }
 html.web .hlo-grid { flex-direction: row; gap: 18px; } html.web .hlo-card { flex: 1 1 0; flex-direction: column; } html.web .hlo-card:hover { border-color: #7DD3FC; transform: translateY(-4px); } html.web .hlo-pic { flex: 0 0 auto; aspect-ratio: 16 / 9; min-height: 0; } html.web .hlo-t { padding: 18px 20px 20px; gap: 8px; } html.web .hlo-t strong { font-size: 21px; } html.web .hlo-t span { font-size: 15px; } html.web .hlo-t em { margin-top: 10px; font-size: 15px; padding: 10px 18px; }
 html.web .hlo-foot { flex-direction: row; align-items: center; justify-content: space-between; margin-top: 24px; } html.web .hlo-skip { width: auto; padding: 0 26px; cursor: pointer; } html.web .hlo-foot small { text-align: right; font-size: 14px; }
+
+/* ---------- меню проще (02.01): шестерёнка подписана, кошелёк в разделе «Моя страница» ---------- */
+.wb-gear { flex: 0 0 auto; width: auto; min-width: 62px; height: auto; padding: 6px 6px 5px; border-radius: 16px; grid-auto-flow: row; gap: 2px; } .wb-gear svg { width: 22px; height: 22px; } .wb-gear span { font-size: 11px; font-weight: 600; line-height: 1.1; letter-spacing: 0; }
+.wb-acts[hidden] { display: none; } .wb-m.on { background: rgba(56,189,248,0.16); color: #fff; }
+@media (max-width: 1180px) { html.web .wb-gear { min-width: 54px; padding: 5px 2px 4px; } html.web .wb-gear span { font-size: 10px; } }

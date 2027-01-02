@@ -26,6 +26,8 @@ try:
         c.evaluate("c=>{var t=c.querySelector('.fd-text'),f=document.createElement('div');f.className='zz';f.style.cssText='order:3;height:900px';t.insertBefore(f,t.firstChild)}"); m=c.locator('.fd-btn.main').bounding_box(); ok(n+'длинное описание: «Написать» всё равно видна',m['y']>0 and m['y']+m['height']<=h-24,str(m)); c.evaluate("c=>c.querySelector('.zz').remove()")
         A.keyboard.press('ArrowDown'); A.wait_for_timeout(900); ok(n+'стрелка вниз листает ленту',A.evaluate("fdList.scrollTop")>h/2-80,A.evaluate("fdList.scrollTop"))
         for k,sel in (('new','#comm'),('jobs','#cmJobTop'),('chats','#people'),('comm','#groups'),('me','#me'),('orders','#ordersPage'),('wallet','#fdPop'),('set','#webSet'),('calls','.dl'),('saved','#feed'),('feed','#feed')):
+            if k=='wallet' and w<=1180: continue   # в узком меню из значков кошелёк открывается через «Настройки»
+            if k=='wallet': A.evaluate("()=>{var l=document.getElementById('webMineL');if(!l||l.hidden||!l.offsetParent){document.getElementById('webMineH').click()}}"); A.wait_for_timeout(300)
             A.click('[data-k=%s]'%k); A.wait_for_timeout(450); A.screenshot(path='wip/wq_%s.png'%k) if w==1440 else None; ok(n+'меню → '+k,A.locator(sel).first.is_visible() and ('on' in A.locator('[data-k=%s]'%k).get_attribute('class').split()) and A.is_visible('#webSide'),A.evaluate("[...document.querySelectorAll('[data-k].on')].map(x=>x.dataset.k)"))
             if over(A)>0: ok(n+k+': вбок не ползёт',False,over(A))
             if k in ('wallet','set'): A.keyboard.press('Escape'); A.wait_for_timeout(150)
