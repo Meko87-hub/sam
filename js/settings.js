@@ -139,6 +139,7 @@
     body.appendChild(group([rows.mic, rows.cam, rows.geo], 'Нажмите, чтобы разрешить. Выключить — в настройках ' + (web() ? 'браузера.' : 'телефона.'), 'Доступ'));
 
     body.appendChild(group([
+      row({ title: 'С чего начать', sub: 'Подсказка: найти, продать, открыть бизнес-страницу', icon: 'info', color: '#38BDF8', id: 'stHello', click: function () { if (window.APP_WEBSET && window.APP_WEBSET.shown && window.APP_WEBSET.shown()) { window.APP_WEBSET.close(); } close(); if (window.APP_HELLO) { window.setTimeout(window.APP_HELLO.show, 120); } } }),
       row({ title: 'Условия и правила', sub: 'Соглашение, данные, оплата', icon: 'doc', color: '#64748B', id: 'stTerms', click: function () { if (window.APP_AUTH) { window.APP_AUTH.terms(); } } }),
       row({ title: 'Безопасные сделки', sub: 'Как не попасть на мошенников', icon: 'shield', color: '#22C55E', id: 'stSafe', click: function () { if (window.APP_AUTH) { window.APP_AUTH.terms('safe'); } } })
     ], '', 'Помощь'));

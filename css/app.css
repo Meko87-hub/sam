@@ -4175,3 +4175,5 @@ html, body { touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; text-siz
 .hlo-pic { flex: 0 0 32%; position: relative; min-height: 104px; background: linear-gradient(140deg, #1E3A8A, #312E81); } .hlo-pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
 .hlo-t { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 5px; padding: 12px 12px 12px 14px; } .hlo-t strong { font-size: 18px; line-height: 1.2; color: #F8FAFC; } .hlo-t span { font-size: 14px; line-height: 1.4; color: #B6C4DE; } .hlo-t em { margin-top: auto; align-self: flex-start; padding: 8px 14px; border-radius: 999px; background: linear-gradient(135deg, #38BDF8, #6366F1); color: #fff; font-style: normal; font-weight: 700; font-size: 14px; }
 .hlo-foot { display: flex; flex-direction: column; align-items: stretch; gap: 10px; margin-top: 16px; } .hlo-foot small { font-size: 13px; line-height: 1.4; color: #94A3B8; text-align: center; } .hlo-skip { min-height: 48px; margin: 0; }
+
+.cartp-empty-go { width: auto; min-height: 48px; margin: 18px auto 0; padding: 0 26px; }

@@ -253,7 +253,12 @@
     document.addEventListener('click', function () { window.setTimeout(soon, 0); });
     ['dockPeople'].forEach(function (id) { mo.observe($(id), { attributes: true, attributeFilter: ['class'] }); }); mo.observe($('meBtnPic'), { childList: true, subtree: true, characterData: true }); if ($('fdSaved')) { mo.observe($('fdSaved'), { attributes: true, attributeFilter: ['aria-pressed'] }); }
     /* правая половина чатов, пока переписка не выбрана */
-    var em = el('div', 'wb-empty'); em.id = 'webEmpty'; em.appendChild(el('i')); em.appendChild(el('strong', '', 'Выберите чат слева')); em.appendChild(el('p', '', 'Или найдите человека по имени, @имени или номеру.')); $('people').parentNode.insertBefore(em, $('people').nextSibling);
+    var em = el('div', 'wb-empty'); em.id = 'webEmpty'; em.appendChild(el('i')); var emH = el('strong', '', 'Выберите чат слева'), emP = el('p', '', 'Или найдите человека по имени, @имени или номеру.'), emB = el('div', 'wb-empty-b'); em.appendChild(emH); em.appendChild(emP); em.appendChild(emB);
+    /* чатов ещё нет — «выберите чат слева» сбивает с толку. Говорим, как начать переписку, и даём две кнопки */
+    [['Найти человека', function () { var f = $('webFind'); if (f) { f.focus(); } }, 'pf-main'], ['Открыть объявления', function () { go('new'); }, 'pf-ghost']].forEach(function (x) { var b0 = el('button', x[2], x[0]); b0.type = 'button'; b0.addEventListener('click', x[1]); emB.appendChild(b0); });
+    var emDraw = function () { var none = !document.querySelector('#peList > *, #people .pe-row, #people .ch-row'); var pe = $('peEmpty'); if (pe) { none = !pe.hidden; } emH.textContent = none ? 'Чатов пока нет' : 'Выберите чат слева'; emP.textContent = none ? 'Найдите человека по имени, @имени или номеру в строке сверху. Или напишите продавцу прямо из объявления.' : 'Или найдите человека по имени, @имени или номеру.'; emB.hidden = !none; };
+    new MutationObserver(emDraw).observe($('peEmpty'), { attributes: true, attributeFilter: ['hidden'] }); emDraw();
+    $('people').parentNode.insertBefore(em, $('people').nextSibling);
     Array.prototype.forEach.call(document.querySelectorAll('#cmJobTabs button, #rmTabC, #rmTabG'), function (b) { b.addEventListener('click', function () { var s = SCOPE[scope()], v = $('webFind').value.trim(); soon(); if (v && s.put) { window.setTimeout(function () { s.put(v); }, 0); } }); });
     window.setInterval(function () { if (!document.hidden) { paint(); } }, 3000);
     /* мышью можно перетащить снимок в объявление и в переписку; в переписку снимок ещё и вставляется через Ctrl+V */

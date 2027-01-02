@@ -183,7 +183,7 @@
       var rows = listed.orders.filter(function (o) { return tab === 'buy' ? o.buyer === meId : o.seller === meId; }).map(function (o) { return { at: o.created_at, live: ['new', 'offer', 'ok'].indexOf(o.status) >= 0, kind: 'goods', node: goodsRow(o) }; });
       if (tab === 'sell') {
         fl.hidden = true;
-        if (extra.length) { body.appendChild(el('h3', 'orp-h', 'Страницы дела')); extra.forEach(function (s) { body.appendChild(s.node); }); if (rows.length) { body.appendChild(el('h3', 'orp-h', 'Товары по объявлениям')); } }
+        if (extra.length) { body.appendChild(el('h3', 'orp-h', 'Ваши бизнес-страницы')); extra.forEach(function (s) { body.appendChild(s.node); }); if (rows.length) { body.appendChild(el('h3', 'orp-h', 'Товары по объявлениям')); } }
         rows.sort(function (a, b) { return (b.live - a.live) || String(b.at).localeCompare(String(a.at)); }).forEach(function (r) { body.appendChild(r.node); });
         if (!rows.length && !extra.length) { var em = el('div', 'cartp-empty'); em.appendChild(el('strong', '', 'У вас пока ничего не заказали')); em.appendChild(el('p', '', failed ? 'Не получилось загрузить заказы. Проверьте связь.' : 'Когда покупатель оформит заказ по вашему объявлению или странице дела, он появится здесь.')); body.appendChild(em); }
         return;
@@ -194,7 +194,10 @@
       fl.textContent = ''; fl.hidden = kinds < 2;
       if (kinds >= 2) { KINDS.forEach(function (k) { if (k[0] !== 'all' && !has[k[0]]) { return; } var c = el('button', 'orp-chip' + (filt === k[0] ? ' on' : ''), k[1]); c.type = 'button'; c.setAttribute('data-k', k[0]); c.setAttribute('aria-pressed', filt === k[0] ? 'true' : 'false'); c.addEventListener('click', function () { filt = k[0]; drawList(); }); fl.appendChild(c); }); }
       var list = rows.filter(function (r) { return filt === 'all' || r.kind === filt; }).sort(function (a, b) { return (b.live - a.live) || String(b.at).localeCompare(String(a.at)); });
-      if (!list.length) { var e2 = el('div', 'cartp-empty'); e2.appendChild(el('strong', '', 'Заказов пока нет')); e2.appendChild(el('p', '', failed ? 'Не получилось загрузить заказы. Проверьте связь.' : 'Здесь будет всё, что вы заказали: товары из корзины, еда из кафе, брони столиков и записи к мастерам.')); body.appendChild(e2); return; }
+      if (!list.length) { var e2 = el('div', 'cartp-empty'); e2.appendChild(el('strong', '', 'Заказов пока нет')); e2.appendChild(el('p', '', failed ? 'Не получилось загрузить заказы. Проверьте связь.' : (tab === 'sell' ? 'Здесь появятся заказы на ваши объявления. Подайте объявление — и покупатели смогут заказать у вас.' : 'Здесь будет всё, что вы заказали: товары из корзины, еда из кафе, брони столиков и записи к мастерам.')));
+        /* пустой экран не тупик: одна кнопка ведёт туда, где заказ можно сделать или получить */
+        if (!failed) { var eb = el('button', 'pf-main cartp-empty-go', tab === 'sell' ? 'Подать объявление' : 'Открыть каталог'); eb.type = 'button'; eb.id = 'orEmptyGo'; eb.addEventListener('click', function () { var sell = tab === 'sell'; close(); if (window.APP_WEBSET && window.APP_WEBSET.shown && window.APP_WEBSET.shown()) { window.APP_WEBSET.close(); } if (sell) { if (window.APP_ADS) { window.APP_ADS.open(); } } else if (window.APP_FEED) { window.APP_FEED.go('new'); } }); e2.appendChild(eb); }
+        body.appendChild(e2); return; }
       var liveN = list.filter(function (r) { return r.live; }).length;
       if (liveN && liveN < list.length) { body.appendChild(el('h3', 'orp-h', 'Сейчас в работе')); }
       list.forEach(function (r, i) { if (liveN && liveN < list.length && i === liveN) { body.appendChild(el('h3', 'orp-h', 'История')); } body.appendChild(r.node); });
