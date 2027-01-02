@@ -614,7 +614,7 @@
     side.appendChild(nav);
     var LGS = window.APP_LOGIST, lg = com && LGS ? LGS.mode(com.n) : '', lgOn = !!lg && !(sb && /Экспедиторы/.test(sb.n));
     var fl = el('div', 'wsf-f'); fl.id = 'wsfF'; side.appendChild(fl);
-    var sec = function (t) { var h = el('h4', '', t); fl.appendChild(h); var row = el('div', 'wsf-row'); fl.appendChild(row); return row; };
+    var host = fl, sec = function (t) { var h = el('h4', '', t); host.appendChild(h); var row = el('div', 'wsf-row'); host.appendChild(row); return row; };
     var chip = function (host, text, on, fn, n) { var b = el('button', 'wsf-chip' + (on ? ' on' : ''), text); b.type = 'button'; b.setAttribute('aria-pressed', on ? 'true' : 'false'); if (n) { b.appendChild(el('i', '', String(n))); } b.addEventListener('click', fn); host.appendChild(b); return b; };
     /* цена: если на полке несколько валют, границы считаются в выбранной */
     var curs = {}; set.forEach(function (p) { if (typeof p.price === 'number' && p.price > 0) { var c = p.cur || 'TMT'; curs[c] = (curs[c] || 0) + 1; } });
@@ -632,11 +632,19 @@
     var keys = [], vals = {}; set.forEach(function (p) { (p.facts || []).forEach(function (x) { if (!x || !x[0] || x[0].charAt(0) === '_' || !x[1]) { return; } var k = x[0], v = String(x[1]); if (v.length > 26) { return; } if (!vals[k]) { vals[k] = {}; keys.push(k); } vals[k][v] = (vals[k][v] || 0) + 1; }); });
     if (keys.indexOf('Марка') < 0 && set.some(function (p) { return factOf(p, 'Марка'); })) { keys.unshift('Марка'); vals['Марка'] = {}; } if (vals['Марка']) { vals['Марка'] = {}; set.forEach(function (p) { var v = factOf(p, 'Марка'); if (v) { vals['Марка'][v] = (vals['Марка'][v] || 0) + 1; } }); }
     Object.keys(wf.f).forEach(function (k) { if (!vals[k] || !vals[k][wf.f[k]]) { delete wf.f[k]; } });
+    /* главное (цена, где, доставка) всегда на виду; остальное свёрнуто под «Ещё фильтры», чтобы колонка не пугала длиной */
+    var extra = el('div', 'wsf-extra'); extra.id = 'wsfExtra'; host = extra;
     var shownF = 0; keys.forEach(function (k) {
       var vs = Object.keys(vals[k]).sort(function (a, b) { return vals[k][b] - vals[k][a] || (a < b ? -1 : 1); }); if (vs.length < 2 || vs.length > 14 || shownF >= 6 || (lgOn && /^(Откуда|Куда)$/.test(k))) { return; } shownF += 1;
       var row = sec(k); row.setAttribute('data-f', k); vs.slice(0, 10).forEach(function (v) { chip(row, v, wf.f[k] === v, function () { if (wf.f[k] === v) { delete wf.f[k]; } else { wf.f[k] = v; } wf.more = 0; draw(); }, vals[k][v]); });
     });
     if (set.some(function (p) { return !!p.url; }) && set.some(function (p) { return !p.url; })) { var ph = sec('Фото'); chip(ph, 'Только с фото', wf.photo, function () { wf.photo = !wf.photo; wf.more = 0; draw(); }); } else { wf.photo = false; }
+    host = fl;
+    if (extra.firstChild) {
+      var nx = Object.keys(wf.f).length + (wf.photo ? 1 : 0), open = !!wf.open, xb = el('button', 'wsf-more' + (open ? ' on' : '')); xb.type = 'button'; xb.id = 'wsfFx'; xb.setAttribute('aria-expanded', open ? 'true' : 'false'); xb.setAttribute('aria-controls', 'wsfExtra');
+      xb.appendChild(el('span', '', open ? 'Свернуть фильтры' : 'Ещё фильтры')); if (nx) { xb.appendChild(el('i', '', String(nx))); } xb.appendChild(el('b', '', '')); xb.addEventListener('click', function () { wf.open = !open; draw(); });
+      fl.appendChild(xb); extra.hidden = !open; fl.appendChild(extra);
+    }
     var dirty = function () { return !!(wf.min || wf.max || wf.city || wf.photo || wf.dlv || Object.keys(wf.f).length || (lgOn && LGS.active(lg))); };
     var rs = el('button', 'wsf-reset', 'Сбросить фильтры'); rs.type = 'button'; rs.id = 'wsfReset'; rs.addEventListener('click', function () { wf.min = wf.max = ''; wf.city = wf.photo = wf.dlv = false; wf.f = {}; wf.more = 0; if (lgOn && LGS.active(lg)) { var bar = $('lgBar'); if (bar) { Array.prototype.forEach.call(bar.querySelectorAll('input'), function (i) { i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); }); var a0 = bar.querySelector('[data-side=""]'); if (a0) { a0.click(); } var ow = bar.querySelector('.lg-own.on'); if (ow) { ow.click(); } } } draw(); }); fl.appendChild(rs);
     /* ---------- справа ---------- */
