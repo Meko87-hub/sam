@@ -9,4 +9,6 @@ p = root / 'index.html'; s = p.read_text(encoding='utf-8')
 s = re.sub(r'((?:href|src)="(?:css|js)/[^"?]+)(?:\?v=\d+)?"', r'\1?v=' + tag + '"', s)
 s = re.sub(r'(<small class="ver" id="ver">)[^<]*(</small>)', r'\g<1>версия ' + shown + r'\2', s)
 p.write_text(s, encoding='utf-8')
+import sys; sys.path.insert(0, str(root / 'tools'))
+import precache; precache.make()   # список картинок для памяти устройства всегда свежий
 print('версия', shown)

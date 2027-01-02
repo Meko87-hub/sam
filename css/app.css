@@ -4177,3 +4177,7 @@ html, body { touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; text-siz
 .hlo-foot { display: flex; flex-direction: column; align-items: stretch; gap: 10px; margin-top: 16px; } .hlo-foot small { font-size: 13px; line-height: 1.4; color: #94A3B8; text-align: center; } .hlo-skip { min-height: 48px; margin: 0; }
 
 .cartp-empty-go { width: auto; min-height: 48px; margin: 18px auto 0; padding: 0 26px; }
+
+/* ---------- память приложения ---------- */
+.mem-box { max-width: 560px; } .mem-st { margin: 0 2px 8px; font-size: 17px; font-weight: 700; color: #F8FAFC; } .mem-bar { display: block; height: 10px; border-radius: 999px; background: rgba(255,255,255,0.1); overflow: hidden; } .mem-bar i { display: block; height: 100%; width: 0; border-radius: 999px; background: linear-gradient(90deg, #38BDF8, #34D399); transition: width .3s; }
+.mem-note { min-height: 20px; margin: 8px 2px 0; font-size: 14px; line-height: 1.4; color: #A7F3D0; } .mem-btns { display: flex; flex-direction: column; gap: 10px; margin: 14px 0 12px; } .mem-btns button { width: 100%; min-height: 50px; margin: 0; } .mem-btns button[hidden] { display: none; } .mem-fine { display: block; font-size: 13px; line-height: 1.45; color: #94A3B8; }

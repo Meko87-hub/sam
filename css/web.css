@@ -571,3 +571,4 @@ html.web .orp > .cartp-body > .cartp-empty { padding: 30px 28px; border-radius: 
 .wb-empty-b { display: flex; gap: 10px; margin-top: 8px; } .wb-empty-b[hidden] { display: none; } .wb-empty-b button { width: auto; min-height: 46px; margin: 0; padding: 0 22px; cursor: pointer; }
 /* невысокий экран: сфера становится строкой, чтобы все пункты меню были видны без прокрутки */
 @media (max-height: 720px) and (min-width: 1181px) { html.web .wb-voice { flex-direction: row; justify-content: center; gap: 10px; padding: 6px 0 0; } html.web .wb-orb { width: 42px; height: 42px; margin: 0; } html.web .wb-orb::after { inset: -4px; } html.web .wb-voice strong { font-size: 15px; } html.web .wb-i { min-height: 38px; } html.web .wb-mid > .wb-mine { margin-bottom: 4px; } }
+html.web .mem .hlo-box { width: min(560px, 100%); } html.web .mem-btns { flex-direction: row; } html.web .mem-btns button { width: auto; flex: 1 1 0; cursor: pointer; }
