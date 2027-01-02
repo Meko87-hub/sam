@@ -555,3 +555,13 @@ html.web .fdw-acts .fd-act::after, html.web .fdw-acts .fd-avawrap::after { conte
 html.web .fd-list > .fd-card[data-rail] > .fd-text { gap: 12px; }
 @media (max-height: 720px) { html.web .fd-list .fd-text > .wb-asks { display: none !important; } }
 @media (max-height: 720px) { html.web .fd-list > .fd-card[data-rail] > .fd-text { padding: 16px 18px 0; gap: 8px; } html.web .fd-list > .fd-card[data-rail] .fd-who { font-size: 21px; } html.web .fd-list > .fd-card[data-rail] .fd-text > .fd-btns { gap: 8px; padding-bottom: 14px; } html.web .fd-list > .fd-card[data-rail] .fd-btns .fd-btn { min-height: 42px; } html.web .fdw-acts .fd-avawrap, html.web .fdw-acts .fd-act { min-height: 48px; padding: 3px 1px; } html.web .fd-list .fd-text > .fd-side.fdw-acts { padding: 6px 0 0; } }
+
+/* ---------- страница бизнеса, хозяин (02.01): «что осталось настроить» ---------- */
+html.web .bz-todo { max-width: none; width: 100%; margin: 0 0 14px; }
+.bzs { display: flex; flex-direction: column; gap: 10px; padding: 18px 20px 16px; border-radius: 20px; border: 1px solid rgba(233,196,106,0.4); background: linear-gradient(180deg, rgba(60,42,8,0.55), rgba(20,16,10,0.55)); text-align: left; }
+.bzs-h { display: flex; flex-direction: column; gap: 3px; } .bzs-h strong { font-size: 19px; color: #FDE9B4; } .bzs-h span { font-size: 14px; line-height: 1.4; color: #D9C9A3; }
+.bzs-bar { display: block; height: 8px; border-radius: 999px; background: rgba(255,255,255,0.1); overflow: hidden; } .bzs-bar i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #E0A93B, #FDE68A); }
+.bzs-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 58px; padding: 8px 10px 8px 12px; border-radius: 14px; border: 1px solid rgba(233,196,106,0.25); background: rgba(8,10,24,0.55); color: #F8FAFC; font: inherit; text-align: left; cursor: pointer; } .bzs-row:hover { border-color: #E9C46A; background: rgba(233,196,106,0.1); }
+.bzs-row > i { flex: 0 0 30px; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; border: 1.5px solid #E9C46A; color: #FDE9B4; font-style: normal; font-weight: 700; font-size: 14px; } .bzs-t { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; } .bzs-t b { font-size: 15.5px; } .bzs-t small { font-size: 13px; line-height: 1.35; color: #B8C3D9; }
+.bzs-row em { flex: 0 0 auto; padding: 8px 14px; border-radius: 10px; background: linear-gradient(135deg, #E0A93B, #F5D57A); color: #2A1A02; font-style: normal; font-weight: 700; font-size: 13.5px; }
+.bzs-done { margin: 2px 0 0; font-size: 13.5px; line-height: 1.4; color: #86EFAC; }

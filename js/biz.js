@@ -531,10 +531,25 @@
 
   /* ---------- бизнес-страница ---------- */
   var viewing = null;
+  /* ноутбук, хозяин: список «что осталось настроить». Каждый шаг открывает нужное место в настройках */
+  function steps(p, w) {
+    var box = $('bvTodo'), W = window.APP_WEBSET; if (!box || !W || !W.on || !W.on() || w.pct >= 100) { return; }
+    var left = w.steps.filter(function (x) { return !x.done; }), done = w.steps.filter(function (x) { return x.done; }); if (!left.length) { return; }
+    var c = el('div', 'bzs'); c.id = 'bvSteps'; var h = el('div', 'bzs-h'); h.appendChild(el('strong', '', 'Заполнено на ' + w.pct + '%')); h.appendChild(el('span', '', 'Осталось: ' + left.length + ' ' + (left.length === 1 ? 'шаг' : (left.length < 5 ? 'шага' : 'шагов')) + '. Заполненные страницы клиенты выбирают чаще.')); c.appendChild(h);
+    var bar = el('i', 'bzs-bar'), fill = el('i'); fill.style.width = w.pct + '%'; bar.appendChild(fill); c.appendChild(bar);
+    left.forEach(function (x, i) {
+      var b = el('button', 'bzs-row'); b.type = 'button'; b.setAttribute('data-go', x.go); b.appendChild(el('i', '', String(i + 1))); var t = el('span', 'bzs-t'); t.appendChild(el('b', '', x.title)); t.appendChild(el('small', '', x.hint)); b.appendChild(t); b.appendChild(el('em', '', 'Настроить'));
+      b.addEventListener('click', function () { if (x.go === 'menu') { W.biz(p.id, 'menu'); return; } if (W.biz(p.id, 'page')) { window.setTimeout(function () { W.part(x.go); }, 80); } }); c.appendChild(b);
+    });
+    if (done.length) { c.appendChild(el('p', 'bzs-done', 'Уже готово: ' + done.map(function (x) { return x.title.charAt(0).toLowerCase() + x.title.slice(1); }).join(', ') + '.')); }
+    box.appendChild(c); box.hidden = false;
+  }
   function power(p) {
     var parts = [[!!p.photo, 'Добавьте фото или логотип: страницы с фото открывают чаще.'], [p.items.length >= 3, food(p) ? 'Добавьте три фирменных блюда: гость увидит их первыми.' : 'Добавьте хотя бы три услуги или товара.'], [p.items.some(function (i) { return !!i.p; }), 'Укажите цену «от» хотя бы у одной строки: людям проще решиться.'], [!!p.area, 'Укажите район: так вас найдут те, кто рядом.'], [typeof p.lat === 'number' || p.mode === 'visit' || !SRV.hasAddress || !SRV.hasAddress(), 'Поставьте точку «Я сейчас здесь»: людям покажется расстояние до вас.'], [!!p.about, 'Напишите пару слов о деле.'], [!!p.hours, 'Укажите часы работы.']];
     var done = parts.filter(function (x) { return x[0]; }).length, next = parts.filter(function (x) { return !x[0]; })[0];
-    return { pct: Math.round((2 + done) / (2 + parts.length) * 100), tip: next ? next[1] : 'Страница заполнена полностью.' };
+    /* короткие названия шагов и место в настройках, где шаг делается: для списка «что осталось настроить» */
+    var NAMES = [['Фото или логотип', 'media'], [food(p) ? 'Три фирменных блюда' : 'Три услуги или товара', 'menu'], ['Цена хотя бы у одной строки', 'menu'], ['Район', 'where'], ['Точка на карте', 'where'], ['Пара слов о бизнесе', 'about'], ['Часы работы', 'about']];
+    return { pct: Math.round((2 + done) / (2 + parts.length) * 100), tip: next ? next[1] : 'Страница заполнена полностью.', steps: parts.map(function (x, i) { return { done: !!x[0], hint: x[1], title: NAMES[i][0], go: NAMES[i][1] }; }) };
   }
   /* Фото и видео на странице дела: лента маленьких картинок, касание открывает на весь экран. */
   var gal = [], galAt = 0;
@@ -749,7 +764,7 @@
     if (window.APP_INBOX) { window.APP_INBOX.button(p, real && has(p, 'chat') && can(p)); }
     $('bvNoNum').hidden = true;
     if (window.APP_NUM && window.APP_NUM.placeShop) { window.APP_NUM.placeShop($('bvWhere').parentNode, real ? p.id : '', $('bvAddr'), function (has) { if (viewing === p && top && has === false) { $('bvNoNum').hidden = false; $('bvSetBtn').classList.add('news'); } }, { shop: { id: p.id, name: p.name, photo: /^https?:/.test(p.photo || '') ? p.photo : '' }, own: top }); }
-    if (top) { var w = power(p); $('bvBar').style.width = w.pct + '%'; $('bvPct').textContent = 'Заполнено на ' + w.pct + '%'; $('bvTip').textContent = w.tip; $('bvPower').hidden = w.pct >= 100; }
+    if (top) { var w = power(p); $('bvBar').style.width = w.pct + '%'; $('bvPct').textContent = 'Заполнено на ' + w.pct + '%'; $('bvTip').textContent = w.tip; $('bvPower').hidden = w.pct >= 100; steps(p, w); }
     $('bvDel').textContent = 'Удалить страницу'; $('bvDel').removeAttribute('data-sure');
     if (window.APP_ME) { window.APP_ME.hide(); }
     $('biz').hidden = true; $('bizView').hidden = false; $('bizViewBody').scrollTop = 0; $('bvSpace').style.setProperty('--sy', '0px'); $('bvAct').classList.remove('dim');
