@@ -480,7 +480,8 @@
       head(seek ? 'Поиск' : 'Объявления', seek ? 'Товары и услуги города. Напишите, что ищете, или выберите раздел.' : 'Всё, что есть в городе, по полкам. Выберите, куда подать объявление.', false);
       if (finding) { Array.prototype.forEach.call($('cmTabs').children, function (b) { b.classList.remove('on'); b.setAttribute('aria-selected', 'false'); }); findDraw(list, q); return; }
       /* Пока человек сам не выбрал вкладку: «В тренде», если есть живое, иначе каталог — пустоту первым экраном не показываем. */
-      if (!picked) { tab = active().length ? 'trend' : 'cat'; }
+      /* первым всегда открывается «Каталог» (решение MMEKO 02.01): новичку понятнее разделы с картинками, чем поток объявлений */
+      if (!picked) { tab = 'cat'; }
       Array.prototype.forEach.call($('cmTabs').children, function (b) { var on = !finding && b.getAttribute('data-tab') === tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
       if (tab === 'trend') { trend(list, chips); return; }
       list.className = 'cm-grid'; live = []; G.forEach(function (g, i) { list.appendChild(tile(g, i)); });

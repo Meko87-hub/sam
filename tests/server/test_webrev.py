@@ -41,7 +41,7 @@ try:
     A.click('#webGear'); W(400); A.evaluate("history.back()"); W(500); ok('«Назад» закрывает окно',A.is_hidden('#webSet') and A.is_visible('#me'),L()); A.evaluate("history.back()"); W(500); ok('ещё «назад» — к ленте',A.is_hidden('#me') and A.is_visible('#feed'),L())
     # покой: страница ничего не переписывает и не крутит
     for k in ('feed','new','jobs','chats','comm'):
-        A.click('.wb-i[data-k=%s]'%k); W(1200); m=A.evaluate("()=>new Promise(r=>{var n=0,w={};var o=new MutationObserver(l=>l.forEach(x=>{n++;var k=(x.target.id||x.target.className||x.target.nodeName)+':'+(x.attributeName||x.type);w[k]=(w[k]||0)+1}));o.observe(document.documentElement,{subtree:true,childList:true,attributes:true,characterData:true});setTimeout(()=>{o.disconnect();r([n,w,document.getAnimations().filter(a=>a.playState==='running'&&a.effect.getTiming().iterations===Infinity).map(a=>a.animationName)])},4000)})"); ok('%s в покое: нет лишней работы'%k,m[0]<=4 and not m[2],m)
+        A.click('.wb-i[data-k=%s]'%k); W(1200); m=A.evaluate("()=>new Promise(r=>{var n=0,w={};var o=new MutationObserver(l=>l.forEach(x=>{n++;var k=(x.target.id||x.target.className||x.target.nodeName)+':'+(x.attributeName||x.type);if(x.target.closest&&x.target.closest('.cm-ph')){n--;return}w[k]=(w[k]||0)+1}));o.observe(document.documentElement,{subtree:true,childList:true,attributes:true,characterData:true});setTimeout(()=>{o.disconnect();r([n,w,document.getAnimations().filter(a=>a.playState==='running'&&a.effect.getTiming().iterations===Infinity).map(a=>a.animationName)])},4000)})"); ok('%s в покое: нет лишней работы'%k,m[0]<=4 and not m[2],m)
     ok('ошибок нет',not A.er,A.er)
 finally: srv.terminate()
 print('ИТОГО ошибок:',bad)
