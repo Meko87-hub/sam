@@ -43,6 +43,9 @@ try:
     A=mk(b,390,800,True); A.evaluate("()=>{APP_COMM.shelf('auto','Продажа автомобилей','Легковые')}"); A.wait_for_timeout(1000); A.locator('.cm-adc, .cm-ad',has_text='Corolla').first.click(); A.wait_for_timeout(1200)
     r=A.evaluate("({open:!document.getElementById('adView').hidden, web:!!document.querySelector('.ad-web'), close:getComputedStyle(document.getElementById('adClose')).display})")
     ok('телефон: страница объявления прежняя',r['open'] and not r['web'] and r['close']!='none',r)
+    Q=mk(b,1366,625); openad(Q,'Camry'); r=Q.evaluate("(()=>{var g=s=>document.querySelector(s).getBoundingClientRect();return [g('.ad-web .fd-btns .main').top,g('.ad-web .wb-asks').top,g('.ad-web .adw-acts').top,document.querySelectorAll('.ad-web .wb-asks button').length,g('.ad-web .fd-btns .main').height,innerHeight]})()")
+    ok('«Написать» стоит первой: выше быстрых вопросов и прочих действий',r[0]<r[1]<r[2],r); ok('быстрых вопросов не больше трёх, подпись «Быстрый вопрос продавцу»',1<=r[3]<=3 and 'Быстрый вопрос продавцу' in Q.inner_text('.ad-web .wb-asks'),r)
+    ok('«Написать» — самая крупная кнопка и видна без прокрутки на экране 625',r[4]>=58 and r[0]+r[4]<r[5],r); ok('экран 1366: ошибок нет',not Q.er,Q.er)
     b.close()
 finally:
     srv.terminate()

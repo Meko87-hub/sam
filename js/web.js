@@ -103,8 +103,8 @@
   var ASK = ['Ещё есть?', 'Где посмотреть?', 'Торг есть?'], ASKM = ['Когда свободны?', 'Сколько стоит?', 'Приедете?'];
   function asks(c) {
     if (c.getAttribute('data-ask') || !c.classList.contains('fd-post')) { return; } var m = c.querySelector('.fd-btns .fd-btn.main'), bs = c.querySelector('.fd-btns'); if (!m || !bs || m.textContent !== 'Написать' || !c.querySelector('.fd-price, .fd-facts')) { return; }
-    c.setAttribute('data-ask', '1'); var sub = (c.querySelector('.fd-sub') || {}).textContent || '', w = el('div', 'wb-asks'), svc = /электрик|сантехник|мастер|ремонт|красот|услуг|уборк|репетитор/i.test(sub); w.appendChild(el('span', '', 'Спросите одним нажатием'));
-    (svc ? ASKM : ASK).forEach(function (q) { var b = el('button', '', q); b.type = 'button'; b.addEventListener('click', function (e) { e.stopPropagation(); m.click(); var n = 0, t = window.setInterval(function () { n += 1; var f = $('chText'); if (shown('chat') && f) { window.clearInterval(t); if (!f.value) { f.value = q; f.dispatchEvent(new Event('input', { bubbles: true })); } f.focus(); } else if (n > 40) { window.clearInterval(t); } }, 100); }); w.appendChild(b); });
+    c.setAttribute('data-ask', '1'); var sub = (c.querySelector('.fd-sub') || {}).textContent || '', w = el('div', 'wb-asks'), svc = /электрик|сантехник|мастер|ремонт|красот|услуг|уборк|репетитор/i.test(sub); w.appendChild(el('span', '', 'Быстрый вопрос продавцу'));
+    (svc ? ASKM : ASK).slice(0, 3).forEach(function (q) { var b = el('button', '', q); b.type = 'button'; b.addEventListener('click', function (e) { e.stopPropagation(); m.click(); var n = 0, t = window.setInterval(function () { n += 1; var f = $('chText'); if (shown('chat') && f) { window.clearInterval(t); if (!f.value) { f.value = q; f.dispatchEvent(new Event('input', { bubbles: true })); } f.focus(); } else if (n > 40) { window.clearInterval(t); } }, 100); }); w.appendChild(b); });
     bs.parentNode.insertBefore(w, bs);
   }
   /* ---------- кто я сейчас: личная страница и бизнес, одна строка под логотипом ---------- */
