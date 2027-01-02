@@ -82,7 +82,7 @@
     cats(); finder();
   }
   /* Что это за экран и что здесь делать — одной строкой, чтобы не гадать. */
-  var TITLE = { feed: ['Лента', 'Листайте колёсиком или стрелками'], new: ['Объявления', 'Выберите раздел или листайте новые'], jobs: ['Работа', 'Вакансии и резюме рядом'], chats: ['Чаты', 'Выберите человека слева'], comm: ['Каналы и группы', 'Выберите слева или по теме'], calls: ['Звонки', 'Бесплатно внутри ДайФу'],
+  var TITLE = { feed: ['Лента', 'Листайте колёсиком или стрелками'], new: ['Объявления', 'Выберите раздел или листайте новые'], jobs: ['Работа', 'Вакансии и резюме рядом'], chats: ['Чаты', 'Выберите человека слева'], comm: ['Каналы и группы', 'Выберите слева или по теме'], calls: ['Звонки', 'Бесплатно внутри DaiFu'],
     me: ['Моя страница', 'Так вас видят другие'], saved: ['Избранное', 'То, что вы сохранили'], orders: ['Мои заказы', 'Товары, еда, брони и записи'], wallet: ['Кошелёк', 'Баланс и история'], set: ['Настройки', 'Профиль, звонки, уведомления'], post: ['Новое объявление', 'Отвечайте на вопросы по одному'], ad: ['Объявление', 'Напишите продавцу или спросите'], mybiz: ['Ваш бизнес', 'Так вас видят клиенты'], biz: ['Страница дела', 'Цены, запись, отзывы'], man: ['Страница человека', 'Напишите или позвоните'] };
   /* Разделы объявлений в один ряд: до любого — одно нажатие. Те же картинки, что в каталоге. */
   var row = null;
@@ -101,6 +101,14 @@
   }
   /* Готовые вопросы продавцу: нажал — открылась переписка, вопрос уже в строке, осталось отправить. */
   var ASK = ['Ещё есть?', 'Где посмотреть?', 'Торг есть?'], ASKM = ['Когда свободны?', 'Сколько стоит?', 'Приедете?'];
+  /* лента на ноутбуке: действия с подписями стоят в панели справа, а не значками поверх картинки — картинка остаётся чистой, а новичку понятно, что делает каждая кнопка */
+  var RAIL = { 'fd-like': 'Нравится', 'fd-cmt': 'Отзывы', 'fd-save': 'Сохранить', 'fd-share': 'Поделиться' };
+  function rail(c) {
+    if (c.getAttribute('data-rail') || c.parentNode !== $('fdList')) { return; } var sd = null, tx = null; Array.prototype.forEach.call(c.children, function (n) { if (n.classList.contains('fd-side')) { sd = n; } if (n.classList.contains('fd-text')) { tx = n; } }); if (!sd || !tx || !c.querySelector(':scope > .fd-photo')) { return; }
+    c.setAttribute('data-rail', '1'); sd.classList.add('fdw-acts'); Array.prototype.forEach.call(sd.querySelectorAll('.fd-act'), function (b) { Object.keys(RAIL).forEach(function (k) { if (b.classList.contains(k)) { b.setAttribute('data-t', RAIL[k]); } }); });
+    var aw = sd.querySelector('.fd-avawrap'); if (aw) { aw.setAttribute('data-t', 'Автор'); }
+    tx.insertBefore(sd, tx.querySelector(':scope > .fd-btns') || tx.querySelector(':scope > .fd-report') || null);
+  }
   function asks(c) {
     if (c.getAttribute('data-ask') || !c.classList.contains('fd-post')) { return; } var m = c.querySelector('.fd-btns .fd-btn.main'), bs = c.querySelector('.fd-btns'); if (!m || !bs || m.textContent !== 'Написать' || !c.querySelector('.fd-price, .fd-facts')) { return; }
     c.setAttribute('data-ask', '1'); var sub = (c.querySelector('.fd-sub') || {}).textContent || '', w = el('div', 'wb-asks'), svc = /электрик|сантехник|мастер|ремонт|красот|услуг|уборк|репетитор/i.test(sub); w.appendChild(el('span', '', 'Быстрый вопрос продавцу'));
@@ -214,7 +222,7 @@
     mine = el('div', 'wb-mine'); mine.id = 'webMine'; var mh = el('button', 'wb-mine-h'); mh.type = 'button'; mh.id = 'webMineH'; mh.innerHTML = '<span></span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
     mh.addEventListener('click', function () { var o = !mine.classList.contains('open'); mine.classList.toggle('open', o); mid.scrollTo({ top: 0, behavior: 'smooth' }); mh.setAttribute('aria-expanded', o ? 'true' : 'false'); try { window.localStorage.setItem('web.more', o ? '1' : '0'); } catch (e) { /* закрыто */ } });
     var ml = el('div', 'wb-mine-l'); ml.id = 'webMineL'; mine.appendChild(mh); mine.appendChild(ml); var tall = window.innerHeight >= 1140, mo = tall; try { var sv = window.localStorage.getItem('web.more'); mo = sv === null ? tall : sv === '1'; } catch (e2) { mo = tall; } mine.classList.toggle('open', mo); mh.setAttribute('aria-expanded', mo ? 'true' : 'false'); mid.insertBefore(mine, mid.firstChild);   /* решение MMEKO: своё — сразу под «Подать объявление», разделы приложения ниже */
-    var v = el('button', 'wb-voice'); v.type = 'button'; v.id = 'webVoice'; v.title = 'Сказать ДайФу'; v.innerHTML = '<i class="wb-orb"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11a6.500 6.500 0 0013 0M12 17.500V21"/></svg></i>'; v.appendChild(el('strong', '', 'Сказать ДайФу')); v.appendChild(el('small', '', '«Найди электрика»')); v.addEventListener('click', function () { window.APP_SAM.voice(); }); side.appendChild(v);
+    var v = el('button', 'wb-voice'); v.type = 'button'; v.id = 'webVoice'; v.title = 'Сказать DaiFu'; v.innerHTML = '<i class="wb-orb"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11a6.500 6.500 0 0013 0M12 17.500V21"/></svg></i>'; v.appendChild(el('strong', '', 'Сказать DaiFu')); v.appendChild(el('small', '', '«Найди электрика»')); v.addEventListener('click', function () { window.APP_SAM.voice(); }); side.appendChild(v);
     top = el('header', 'wb-top'); top.id = 'webTop';
     var h = el('div', 'wb-title'); h.appendChild(el('strong', '', 'Лента')); h.appendChild(el('span', '', '')); top.appendChild(h);
     var f = el('form', 'wb-find'); f.setAttribute('role', 'search'); f.innerHTML = svg(IC.find); var i = el('input'); i.type = 'search'; i.id = 'webFind'; i.maxLength = 60; i.placeholder = 'Что ищете? Например, электрик или диван'; i.setAttribute('aria-label', 'Поиск по объявлениям'); i.autocomplete = 'off'; f.appendChild(i); f.appendChild(el('kbd', '', '/'));
@@ -238,7 +246,7 @@
     r.appendChild(me); top.appendChild(r);
     document.body.insertBefore(top, document.body.firstChild); document.body.insertBefore(side, document.body.firstChild);
     var st = el('div', 'wb-step'); [['up', 'Предыдущая', -1], ['down', 'Следующая', 1]].forEach(function (x) { var b = el('button'); b.type = 'button'; b.title = x[1]; b.setAttribute('aria-label', x[1] + ' публикация'); b.innerHTML = svg(IC[x[0]]); b.addEventListener('click', function () { step(x[2]); }); st.appendChild(b); }); $('feed').appendChild(st);
-    var seen = function () { if (!root.classList.contains('web')) { return; } Array.prototype.forEach.call(document.querySelectorAll('#fdList > .fd-post, #adBody > .fd-post, #adBody .fd-post'), asks); }; ['fdList', 'adBody'].forEach(function (id) { new MutationObserver(seen).observe($(id), { childList: true, subtree: false }); }); seen();
+    var seen = function () { if (!root.classList.contains('web')) { return; } Array.prototype.forEach.call(document.querySelectorAll('#fdList > .fd-post, #adBody > .fd-post, #adBody .fd-post'), asks); Array.prototype.forEach.call(document.querySelectorAll('#fdList > .fd-card'), rail); }; ['fdList', 'adBody'].forEach(function (id) { new MutationObserver(seen).observe($(id), { childList: true, subtree: false }); }); seen();
     Array.prototype.forEach.call(document.querySelectorAll('#cmTabs button'), function (b) { new MutationObserver(paint).observe(b, { attributes: true, attributeFilter: ['class'] }); }); new MutationObserver(paint).observe($('cmSearch'), { attributes: true, attributeFilter: ['class'] }); new MutationObserver(paint).observe($('cmTop'), { attributes: true, attributeFilter: ['hidden'] });
     var due = 0, soon = function () { if (!due) { due = window.setTimeout(function () { due = 0; paint(); }, 20); } };
     var mo = new MutationObserver(soon); mo.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['hidden'] });

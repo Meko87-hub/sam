@@ -1,4 +1,4 @@
-/* ДайФу: фоновый помощник телефона. Уведомления и мгновенный запуск: приложение хранится в памяти телефона и обновляется само. */
+/* DaiFu: фоновый помощник телефона. Уведомления и мгновенный запуск: приложение хранится в памяти телефона и обновляется само. */
 self.addEventListener('install', function () { self.skipWaiting(); });
 self.addEventListener('activate', function (e) { e.waitUntil(self.clients.claim()); });
 

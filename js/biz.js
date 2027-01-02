@@ -8,7 +8,7 @@
   var W = window.APP_WORLD || null;
   var ONLINE = !!(SRV && SRV.available && SRV.available()) && !/[?&]demo(?:[=&]|$)/.test(window.location.search);
   var MAX = 3, PHOTO_MAX = 60000, KEY = 'biz.pages';
-  /* Виды деятельности: услуги берём из справочника, по которому ДайФу разбирает запросы, и добавляем заведения и товары. */
+  /* Виды деятельности: услуги берём из справочника, по которому DaiFu разбирает запросы, и добавляем заведения и товары. */
   var EXTRA = [
     ['Еда и кафе', [['cafe', 'Кафе, ресторан'], ['fastfood', 'Фастфуд, шаурма'], ['kofe', 'Кофейня, чайхана'], ['dostavka_edy', 'Доставка еды'], ['vypechka', 'Выпечка и торты на заказ'], ['banket', 'Банкетный зал, той-мекан'], ['stolovaya', 'Столовая, домашняя кухня'], ['pizza', 'Пиццерия, бургерная'], ['shashlyk', 'Шашлычная']]],
     ['Продукты и базары', [['supermarket', 'Маркет, супермаркет'], ['produkty', 'Продуктовый магазин'], ['bazar', 'Базар, рынок'], ['tc', 'Торговый центр'], ['myaso', 'Мясо и птица'], ['moloko', 'Молочные продукты'], ['hleb', 'Хлеб и лепёшки'], ['ovoshi', 'Овощи и фрукты'], ['suhofrukty', 'Сухофрукты и орехи'], ['sladosti', 'Сладости и кондитерская'], ['chay', 'Чай, кофе, специи'], ['ryba', 'Рыба и морепродукты'], ['voda', 'Вода и напитки, доставка воды'], ['zamorozka', 'Полуфабрикаты и заморозка']]],
@@ -334,7 +334,7 @@
     var done = !!draft.kind && !choosing; $('bizChosen').hidden = !done; $('bizFind').hidden = done; box.hidden = done; if (done) { $('bizChosenName').textContent = NAME[draft.kind] || 'Своё дело'; return; }
     if (q.length > 1) {
       var hit = []; GROUPS.forEach(function (g) { g.kinds.forEach(function (k) { if (k.name.toLowerCase().replace(/ё/g, 'е').indexOf(q) >= 0) { hit.push(k); } }); });
-      /* слова человека могут не совпасть с названием: спрашиваем тот же справочник, которым пользуется ДайФу */
+      /* слова человека могут не совпасть с названием: спрашиваем тот же справочник, которым пользуется DaiFu */
       if (!hit.length && CAT && CAT.find) { try { var f = CAT.find(q); if (f && f.id && NAME[String(f.id).toLowerCase()]) { hit.push({ id: String(f.id).toLowerCase(), name: NAME[String(f.id).toLowerCase()] }); } } catch (e) { /* справочник не понял слово */ } }
       if (!hit.length) { box.appendChild(el('p', 'bz-none', 'Такого вида в списке нет. Выберите «Другое дело» и назовите его сами в поле «Название».')); hit = [{ id: 'other', name: 'Другое дело' }]; }
       hit.slice(0, 24).forEach(function (k) { box.appendChild(kindBtn(k)); });
@@ -803,7 +803,7 @@
   $('bvShare').addEventListener('click', function () {
     var p = viewing; if (!p) { return; }
     var send = function (num) {
-      var url = window.location.origin + window.location.pathname + (num ? '?n=' + num : ''), text = 'Страница «' + p.name + '» в приложении ДайФу' + (num && window.APP_NUM ? '. Номер: ' + window.APP_NUM.fmt(num) : '');
+      var url = window.location.origin + window.location.pathname + (num ? '?n=' + num : ''), text = 'Страница «' + p.name + '» в приложении DaiFu' + (num && window.APP_NUM ? '. Номер: ' + window.APP_NUM.fmt(num) : '');
       if (navigator.share) { navigator.share({ title: p.name, text: text, url: url }).catch(function () { /* закрыли окно */ }); }
       else if (navigator.clipboard) { navigator.clipboard.writeText(text + ' ' + url).then(function () { toast('Ссылка скопирована.'); }, function () { toast('Не получилось скопировать.'); }); }
     };

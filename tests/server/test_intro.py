@@ -18,7 +18,7 @@ try:
     ok('у нового человека без страницы карточки нет', A.locator('#intro').count()==0)
     A.evaluate("localStorage.setItem('intro.test','1');localStorage.setItem('me.profile',JSON.stringify({handle:'meko_dad',name:'Меко',city:'Ашхабад',photo:'',tags:[],synced:''}))"); A.reload(); A.wait_for_timeout(1600)
     ok('при запуске появилась карточка', A.is_visible('#intro') and A.is_visible('#inGo') and A.is_visible('#inSkip'))
-    t1=A.inner_text('#intro .in-text strong'); ok('первая карточка — про ДайФу', t1=='Скажите ДайФу, что нужно', t1); A.screenshot(path='shots/intro1.png')
+    t1=A.inner_text('#intro .in-text strong'); ok('первая карточка — про DaiFu', t1=='Скажите DaiFu, что нужно', t1); A.screenshot(path='shots/intro1.png')
     A.click('#inSkip'); A.wait_for_timeout(500); ok('«Пропустить» закрывает', A.locator('#intro').count()==0)
     A.reload(); A.wait_for_timeout(1600); ok('в той же сессии второй раз не показывается', A.locator('#intro').count()==0)
     seen=[t1]

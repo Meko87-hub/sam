@@ -96,7 +96,7 @@
     if (d.mark) { w.appendChild(el('span', '', 'Ориентир: ' + d.mark)); }
     w.appendChild(el('span', 'dlv-pr', (owner ? 'Возьмите с покупателя за доставку — ' : 'Доставка ') + (ZNAME[o.deliv_zone] || '') + (d.km ? ', ' + d.km + ' км' : '') + ': ' + money(o.deliv_price || 0, (o.lines && o.lines[0] && o.lines[0].cur) || '')));
     if (owner && o.buyer && o.buyer.id && (o.status === 'new' || o.status === 'accepted' || o.status === 'ready')) {
-      var who = { id: o.buyer.id, name: o.buyer.name, handle: o.buyer.handle }, bb = el('div', 'dlv-btns'), cb = el('button', 'pf-ghost dlv-call', 'Звонок в ДайФу'), wb = el('button', 'pf-ghost dlv-write', 'Написать'); cb.type = 'button'; wb.type = 'button';
+      var who = { id: o.buyer.id, name: o.buyer.name, handle: o.buyer.handle }, bb = el('div', 'dlv-btns'), cb = el('button', 'pf-ghost dlv-call', 'Звонок в DaiFu'), wb = el('button', 'pf-ghost dlv-write', 'Написать'); cb.type = 'button'; wb.type = 'button';
       cb.addEventListener('click', function (e) { e.stopPropagation(); if (window.APP_CALL && window.APP_CALL.to) { window.APP_CALL.to(who, false); } });
       wb.addEventListener('click', function (e) { e.stopPropagation(); if (window.APP_CHAT && window.APP_CHAT.openWith) { var sp = document.getElementById('dnShop'); if (sp && !(window.APP_WEB && window.APP_WEB.on && window.APP_WEB.on())) { sp.hidden = true; } window.APP_CHAT.openWith(who); } });
       bb.appendChild(cb); bb.appendChild(wb); w.appendChild(bb);

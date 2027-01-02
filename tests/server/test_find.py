@@ -34,11 +34,11 @@ try:
     for q in NOT:
         r=pg.evaluate("q=>{var C=APP_CATALOG,pr=C.find(q,1)[0],f=APP_FIND.find(q,pr);return f?APP_FIND.label(f):null}",q)
         ok('не полка: '+q, r is None or q=='маникюр', r)
-    # полный путь через ДайФу
+    # полный путь через DaiFu
     def say(q):
         pg.evaluate("APP_FEED.go('feed'); document.getElementById('openAssistant').click()"); pg.wait_for_timeout(300)
         pg.fill('#q',q); pg.press('#q','Enter'); pg.wait_for_timeout(900)
-    say('ДайФу, мне нужны кроссовки')
+    say('DaiFu, мне нужны кроссовки')
     ok('панель закрыта, открыта полка', pg.is_hidden('#assistant') and pg.is_visible('#comm') and pg.inner_text('#cmTitle')=='Кроссовки', pg.inner_text('#cmTitle'))
     pg.screenshot(path='shots/find_shoes.png')
     say('хочу найти посуду'); ok('посуда', pg.inner_text('#cmTitle')=='Посуда', pg.inner_text('#cmTitle'))

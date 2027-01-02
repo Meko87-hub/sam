@@ -62,7 +62,7 @@ try:
     B.evaluate(SHARE); vc=B.locator('#feed .fd-post:has(video)').first; vc.locator('[aria-label="Поделиться"]').click(); B.wait_for_timeout(600); B.click('#fdSendOut'); B.wait_for_timeout(1500)
     sh=B.evaluate("window.__sh"); clip=B.evaluate("window.__clip")
     ok('ролик уходит файлом', len(sh)==1 and len(sh[0]['files'])==1 and sh[0]['files'][0][0].startswith('sam-video.') and sh[0]['files'][0][2]>1000, sh)
-    ok('подпись со ссылкой на публикацию скопирована в буфер', '?p=' in clip and 'в приложении ДайФу' in clip, clip)
+    ok('подпись со ссылкой на публикацию скопирована в буфер', '?p=' in clip and 'в приложении DaiFu' in clip, clip)
     link=clip.split(': ')[-1].strip()
     B.evaluate("window.__sh=[]"); B.locator('#feed .fd-post:not(:has(video))').first.locator('[aria-label="Поделиться"]').click(); B.wait_for_timeout(600); B.click('#fdSendOut'); B.wait_for_timeout(500); sh=B.evaluate("window.__sh")
     ok('у фото уходит ссылка на эту публикацию, без файла', len(sh)==1 and sh[0]['files']==[] and '?p=' in sh[0]['url'], sh)

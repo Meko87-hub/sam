@@ -1,4 +1,4 @@
-/* Главный экран: лента «Рядом» и сфера ДайФу с разделами на орбите.
+/* Главный экран: лента «Рядом» и сфера DaiFu с разделами на орбите.
    Первое касание сферы раскрывает разделы, второе включает микрофон. Нижней панели больше нет. */
 (function () {
   'use strict';
@@ -24,7 +24,7 @@
   function isOpen() { return orb.classList.contains('open'); }
   function say(t) { hint.textContent = t || ''; hint.hidden = !t; }
   function open() {
-    orb.classList.add('open'); sphere.setAttribute('aria-expanded', 'true'); sphere.setAttribute('aria-label', 'Сказать ДайФу');
+    orb.classList.add('open'); sphere.setAttribute('aria-expanded', 'true'); sphere.setAttribute('aria-label', 'Сказать DaiFu');
     /* Разделы встают дугой над сферой, от каждого к сфере идёт тонкий луч. Радиус подстраивается под ширину экрана. */
     var R = Math.max(124, Math.min(178, window.innerWidth / 2 - 42)), n = planets.length, NS = 'http://www.w3.org/2000/svg', svg = $('orbLines'); svg.textContent = '';
     var arc = document.createElementNS(NS, 'path'); arc.setAttribute('d', 'M' + (-R) + ' 0A' + R + ' ' + R + ' 0 0 1 ' + R + ' 0'); arc.setAttribute('class', 'orb-arc'); svg.appendChild(arc);
@@ -35,10 +35,10 @@
       l.style.strokeDasharray = len; l.style.strokeDashoffset = len; l.style.transitionDelay = (0.1 + i * 0.04) + 's'; svg.appendChild(l);
     });
     svg.getBoundingClientRect(); Array.prototype.forEach.call(svg.querySelectorAll('line'), function (l) { l.style.strokeDashoffset = 0; });
-    document.documentElement.classList.add('orb-open');   // строка «ДайФу слушает» поднимается над разделами
+    document.documentElement.classList.add('orb-open');   // строка «DaiFu слушает» поднимается над разделами
   }
   function close() {
-    orb.classList.remove('open'); sphere.setAttribute('aria-expanded', 'false'); sphere.setAttribute('aria-label', 'ДайФу: открыть разделы');
+    orb.classList.remove('open'); sphere.setAttribute('aria-expanded', 'false'); sphere.setAttribute('aria-label', 'DaiFu: открыть разделы');
     planets.forEach(function (p) { p.style.transitionDelay = '0s'; p.style.transform = ''; }); say(''); document.documentElement.classList.remove('orb-open');
   }
   sphere.addEventListener('click', function () {
@@ -64,7 +64,7 @@
   }
   planets.forEach(function (p) { p.addEventListener('click', function () { go(p.getAttribute('data-go')); }); });
 
-  /* Сфера прячется там, где внизу своё поле или своя кнопка: чат, формы, разговор со ДайФу. */
+  /* Сфера прячется там, где внизу своё поле или своя кнопка: чат, формы, разговор со DaiFu. */
   var HIDE = ['chat', 'meEdit', 'biz', 'request', 'flow', 'voiceSheet', 'assistant', 'post', 'adView', 'fdSheet', 'room', 'rmSheet'];
   function sync() {
     var hide = HIDE.some(function (id) { var n = $(id); return n && !n.hidden; });
@@ -96,7 +96,7 @@
   var sharing = false;
   function shareVideo(title, vurl, url) {
     url = url || window.location.href.split('?')[0].split('#')[0];
-    var note = title + '. Все объявления города — в приложении ДайФу: ' + url;
+    var note = title + '. Все объявления города — в приложении DaiFu: ' + url;
     if (sharing) { return; }
     if (!navigator.share || !navigator.canShare || !window.File) { share(title, url); return; }
     sharing = true; if (window.APP_SAM) { window.APP_SAM.toast('Готовлю видео…'); }
@@ -109,7 +109,7 @@
   }
   function share(title, url) {
     url = url || window.location.href.split('?')[0].split('#')[0];
-    if (navigator.share) { navigator.share({ title: title, text: title + ' — в приложении ДайФу', url: url }).catch(function () { /* человек передумал */ }); return; }
+    if (navigator.share) { navigator.share({ title: title, text: title + ' — в приложении DaiFu', url: url }).catch(function () { /* человек передумал */ }); return; }
     if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(url).then(function () { if (window.APP_SAM) { window.APP_SAM.toast('Ссылка на приложение скопирована.'); } }); }
   }
   function card(o) {
@@ -173,7 +173,7 @@
   /* почему человек в списке: только настоящая причина из базы (файл 88) */
   function whyText(p) {
     var w = p.why, n = +p.n || 0;
-    if (w === 'inviter') { return 'Позвал вас в ДайФу'; } if (w === 'invitee') { return 'Пришёл по вашей ссылке'; }
+    if (w === 'inviter') { return 'Позвал вас в DaiFu'; } if (w === 'invitee') { return 'Пришёл по вашей ссылке'; }
     if (w === 'chat') { return 'Вы переписывались'; } if (w === 'follows_you') { return 'Подписан на вас'; }
     if (w === 'mutual' && n) { var m10 = n % 10, m100 = n % 100; return n + ' ' + (m10 === 1 && m100 !== 11 ? 'общий знакомый' : 'общих знакомых'); }
     return '';
@@ -629,7 +629,7 @@
       saves = !put ? [p.id].concat(saves) : saves.filter(function (x) { return x !== p.id; }); bump(p.id, 'saves', 'saved', !put); paintCounts(c); toast(e && e.noFn ? 'Избранное включится после обновления базы.' : 'Не сохранилось: нет связи.');
     });
   }
-  /* «Поделиться»: сверху друзья и собеседники из ДайФу, одно касание — и публикация у человека в чате.
+  /* «Поделиться»: сверху друзья и собеседники из DaiFu, одно касание — и публикация у человека в чате.
      Ниже — отправка в другие приложения: ролик уходит файлом, чтобы выложить его в TikTok. */
   var sendBox = null;
   function sendSheet(p, title, url) {
@@ -775,7 +775,7 @@
     SRV.myCoupons().then(function (l) {
       b.textContent = ''; if (l === null) { b.appendChild(el('p', 'fd-sheet-empty', 'Купоны включатся после обновления базы.')); return; }
       var by = {}; l.forEach(function (k) { if (k.used_at && k.saved) { var c = k.cur || 'TMT'; by[c] = (by[c] || 0) + +k.saved; } });   // разные валюты не складываем
-      var pig = el('div', 'cp-pig'); pig.appendChild(el('span', '', 'Вы сэкономили с ДайФу')); pig.appendChild(el('strong', '', Object.keys(by).map(function (c) { return money(by[c], c); }).join(' + ') || money(0, window.APP_REGION.cur()))); b.appendChild(pig);
+      var pig = el('div', 'cp-pig'); pig.appendChild(el('span', '', 'Вы сэкономили с DaiFu')); pig.appendChild(el('strong', '', Object.keys(by).map(function (c) { return money(by[c], c); }).join(' + ') || money(0, window.APP_REGION.cur()))); b.appendChild(pig);
       if (!l.length) { b.appendChild(el('p', 'fd-sheet-empty', 'Купонов пока нет. Загляните во вкладку «Акции» в ленте.')); return; }
       l.forEach(function (k) {
         var r = el('div', 'cp-row' + (k.used_at ? ' used' : '')), t = el('div', 'cp-t');
@@ -916,7 +916,7 @@
   /* Первое знакомство: сфера один раз сама раскрывает разделы. */
   /* в автоматических проверках знакомство не мешает нажатиям, если проверка не просит его явно */
   if (!load('orb.told', false) && (!navigator.webdriver || load('orb.force', false))) {
-    window.setTimeout(function () { if (orb.hidden || isOpen() || document.documentElement.classList.contains('web')) { return; } save('orb.told', true); open(); say('Это разделы. Коснитесь сферы ещё раз, чтобы сказать ДайФу.'); }, 1400);
+    window.setTimeout(function () { if (orb.hidden || isOpen() || document.documentElement.classList.contains('web')) { return; } save('orb.told', true); open(); say('Это разделы. Коснитесь сферы ещё раз, чтобы сказать DaiFu.'); }, 1400);
   }
 
   /* Город объявления; страна добавляется, только если она не та, где живёт читатель. */

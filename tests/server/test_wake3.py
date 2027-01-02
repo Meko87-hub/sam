@@ -23,14 +23,14 @@ try:
     pg=ctx.new_page(); pg.on('pageerror',lambda e:errs.append(str(e))); pg.add_init_script(REC)
     pg.goto(U); pg.wait_for_timeout(200); pg.evaluate("localStorage.setItem('orb.told','true'); localStorage.setItem('sam.wake','true')"); pg.reload(); pg.wait_for_timeout(1200)
     W=lambda t: pg.evaluate("t=>APP_SAM._wake(t)",t)
-    for t in ['Привет, ДайФу','привет дай фу','привет тайфун','эй дайву','окей тофу','ДайФу найди пиццу','привет дай фу открой чаты','hey daifu','дай фу найди пиццу']:
+    for t in ['Привет, DaiFu','привет дай фу','привет тайфун','эй дайву','окей тофу','DaiFu найди пиццу','привет дай фу открой чаты','hey daifu','дай фу найди пиццу']:
         ok('зовёт: '+t, W(t) is not None, W(t))
     for t in ['спасибо всем','дай мне воды','тайфун идёт','привет давай встретимся','привет как дела','дай пять','фу как некрасиво']:
         ok('не зовёт: '+t, W(t) is None, W(t))
     pg.mouse.click(200,400); pg.wait_for_timeout(300)
     ok('дежурный слушатель запущен', pg.evaluate("window.__recs.length")>=1)
     pg.evaluate("window.__say(['привет всех','привет дайфу'])"); pg.wait_for_timeout(800)
-    ok('«ДайФу» во втором варианте → открылся', pg.is_visible('#assistant') and 'слушаю' in pg.inner_text('#log'))
+    ok('«DaiFu» во втором варианте → открылся', pg.is_visible('#assistant') and 'слушаю' in pg.inner_text('#log'))
     pg.evaluate("document.getElementById('closeAssistant').click()"); pg.wait_for_timeout(800)
     pg.evaluate("window.__say(['привет тайфун найди пиццу'])"); pg.wait_for_timeout(1200)
     ok('«привет тайфун найди пиццу» → полка', pg.is_visible('#comm') and pg.inner_text('#cmTitle')=='Пицца и бургеры', pg.inner_text('#cmTitle') if pg.is_visible('#comm') else '')

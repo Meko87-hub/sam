@@ -43,7 +43,7 @@ try:
     ok('работа: сферы тоже с картинками', A.locator('.po-tr.u').count()==18); A.click('.po-tr.u >> text="Водители"'); A.wait_for_timeout(400)
     ok('сфера выбрана: сразу профессии этой сферы', Q()=='Кем вы можете работать?' and 'Водитель такси' in A.locator('#poProfAc .po-ac-b').all_inner_texts()); A.click('#poBack'); A.wait_for_timeout(300); ok('назад из профессий: к сферам', A.locator('.po-tr.u').count()==18)
     A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(200); A.evaluate("window.APP_ADS.open()") if A.is_hidden('#post') else None; A.wait_for_timeout(300)
-    # голос ДайФу: фраза из разговора по-прежнему ставит объявление на полку
+    # голос DaiFu: фраза из разговора по-прежнему ставит объявление на полку
     A.evaluate("window.APP_ADS.open({voice:'Продам Тойота Камри 2015 года, 150 тысяч манат'})"); A.wait_for_timeout(600)
     ok('голос: машина сразу на полке, строка места видна', 'Продажа автомобилей' in A.inner_text('#poSum') and A.locator('.po-tile').count()==0, A.inner_text('#poBody')[:200])
     A.click('#poSum .shelf'); A.wait_for_timeout(400); ok('голос: «Изменить» открывает «матрёшку»', A.locator('.po-tr.u').count()>3)

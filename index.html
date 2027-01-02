@@ -14,7 +14,7 @@ if(app||L.getItem('site.app')||S.getItem('site.in')||q.length>1||h.length>1||nav
 if(L.getItem('auth.mail')||L.getItem('me.place')){return;}
 var s=JSON.parse(L.getItem('sam.session')||'null'),u=s&&(s.user||(s.currentSession&&s.currentSession.user)||(s.id?s:null));if(u&&!u.is_anonymous&&(u.email||u.phone)){return;}
 location.replace('welcome/');}());}catch(e){}</script>
-<meta name="description" content="ДайФу сводит тех, кто продаёт, с теми, кто ищет: вещи, мастера, залы, работа. Без посредников, в любой стране.">
+<meta name="description" content="DaiFu сводит тех, кто продаёт, с теми, кто ищет: вещи, мастера, залы, работа. Без посредников, в любой стране.">
 <meta property="og:type" content="website"><meta property="og:url" content="https://daifu.one/"><meta property="og:title" content="DaiFu: напрямую к нужному человеку">
 <meta property="og:description" content="Вещи, мастера, залы и работа. Договариваетесь сами, без посредников."><meta property="og:image" content="https://daifu.one/welcome/img/og.jpg">
 <link rel="manifest" href="manifest.webmanifest">
@@ -26,8 +26,8 @@ location.replace('welcome/');}());}catch(e){}</script>
 <meta name="apple-mobile-web-app-title" content="DaiFu">
 <script>try{if(localStorage.getItem('lock.on')&&localStorage.getItem('lock.id')){document.documentElement.classList.add('locked');}}catch(e){}</script>
 <script>try{(function(){var L=localStorage,t=L.getItem('auth.test');if(navigator.webdriver&&!t){return;}if(/[?&]demo(?:[=&]|$)/.test(location.search)){return;}var s=JSON.parse(L.getItem('sam.session')||'null'),u=s&&(s.user||(s.currentSession&&s.currentSession.user)||(s.id?s:null));var f=L.getItem('auth.force');if((f&&f!=='null'&&f!=='false')||!u||u.is_anonymous||!(u.email||u.phone)){document.documentElement.classList.add('au-wait');setTimeout(function(){document.documentElement.classList.remove('au-wait');},9000);}})();}catch(e){}</script>
-<link rel="stylesheet" href="css/app.css?v=01021110">
-<link rel="stylesheet" href="css/web.css?v=01021110">
+<link rel="stylesheet" href="css/app.css?v=01021130">
+<link rel="stylesheet" href="css/web.css?v=01021130">
 </head>
 <body>
 <div class="app" id="app">
@@ -57,11 +57,11 @@ location.replace('welcome/');}());}catch(e){}</script>
 
   <main class="hero">
     <h1>Весь ваш мир в одном месте</h1>
-    <p>Скажите ДайФу, что вам нужно. Одной фразой.</p>
+    <p>Скажите DaiFu, что вам нужно. Одной фразой.</p>
 
     <button class="ask" id="openAssistant" type="button">
       <span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
-      <span class="ask-text">Напишите ДайФу</span>
+      <span class="ask-text">Напишите DaiFu</span>
       <span class="ask-go" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></span>
     </button>
 
@@ -73,7 +73,7 @@ location.replace('welcome/');}());}catch(e){}</script>
   <nav class="dock" aria-label="Основные разделы">
     <button type="button" class="on">Сегодня</button>
     <button type="button" data-soon="Лента">Лента</button>
-    <button type="button" class="dock-mic" id="dockMic" aria-label="Сказать ДайФу">
+    <button type="button" class="dock-mic" id="dockMic" aria-label="Сказать DaiFu">
       <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0M12 18v3"></path></svg>
     </button>
     <button type="button" id="dockDeals">Дела</button>
@@ -83,7 +83,7 @@ location.replace('welcome/');}());}catch(e){}</script>
   <!-- Лента «Рядом»: главный экран приложения -->
   <section class="feed" id="feed" aria-label="Лента">
     <div class="fd-top">
-      <small class="ver" id="ver">версия 02.01 11:10</small>
+      <small class="ver" id="ver">версия 02.01 11:30</small>
       <button type="button" class="fd-new" id="fdNew" aria-label="Новая публикация" hidden><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
       <div class="fd-tabs2" id="fdTabs" role="tablist" aria-label="Лента">
         <button type="button" role="tab" data-tab="friends">Друзья</button>
@@ -110,7 +110,7 @@ location.replace('welcome/');}());}catch(e){}</script>
     </div>
   </div>
 
-  <!-- Сфера ДайФу и разделы на её орбите -->
+  <!-- Сфера DaiFu и разделы на её орбите -->
   <div class="orb" id="orb">
     <div class="orb-veil" id="orbVeil"></div>
     <svg class="orb-lines" id="orbLines" width="1" height="1" aria-hidden="true"></svg>
@@ -121,7 +121,7 @@ location.replace('welcome/');}());}catch(e){}</script>
     <button type="button" class="orb-pl" data-go="chats" aria-label="Чаты"><span class="b"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M4.5 6.5a2 2 0 012-2h11a2 2 0 012 2v7a2 2 0 01-2 2H11l-4 3.5v-3.5h-.5a2 2 0 01-2-2z"></path></svg></span>Чаты</button>
     <button type="button" class="orb-pl" data-go="calls" aria-label="Мои звонки"><span class="b"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M6.6 3.5h3l1.5 4.2-2.2 1.5a11 11 0 005.9 5.9l1.5-2.2 4.2 1.5v3a2 2 0 01-2.2 2A17 17 0 014.6 5.7a2 2 0 012-2.2z"></path></svg></span>Звонки</button>
     <button type="button" class="orb-pl" data-go="me" aria-label="Я"><span class="b orb-me" id="orbMe">Я</span>Я</button>
-    <button type="button" class="orb-sphere" id="orbSphere" aria-label="ДайФу: открыть разделы" aria-expanded="false"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5.5 11a6.5 6.5 0 0013 0M12 17.5V21"></path></svg></button>
+    <button type="button" class="orb-sphere" id="orbSphere" aria-label="DaiFu: открыть разделы" aria-expanded="false"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5.5 11a6.5 6.5 0 0013 0M12 17.5V21"></path></svg></button>
     <span class="orb-say">Сказать</span>
     <p class="orb-hint" id="orbHint" hidden></p>
   </div>
@@ -129,7 +129,7 @@ location.replace('welcome/');}());}catch(e){}</script>
   <!-- Общий живой фон всех экранов: один на всё приложение. Любой новый экран получает его сам. -->
   <div class="cosmos" aria-hidden="true"><div class="pf-sky"><i></i><b></b></div></div>
 
-  <section class="assistant" id="assistant" aria-label="Помощник ДайФу" hidden>
+  <section class="assistant" id="assistant" aria-label="Помощник DaiFu" hidden>
     <header class="a-head">
       <div class="mini-earth" id="miniEarth" aria-hidden="true"></div>
       <div class="a-title">
@@ -137,14 +137,14 @@ location.replace('welcome/');}());}catch(e){}</script>
         <span id="aStatus">Отвечаю на ваши вопросы</span>
       </div>
       <span class="a-wave" id="aWave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
-      <button type="button" class="icon-btn" id="voiceBtn" aria-label="Настройки голоса ДайФу">
+      <button type="button" class="icon-btn" id="voiceBtn" aria-label="Настройки голоса DaiFu">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"></path><circle cx="16" cy="7" r="2"></circle><circle cx="8" cy="17" r="2"></circle></svg>
       </button>
       <button type="button" class="icon-btn" id="closeAssistant" aria-label="Закрыть помощника">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"></path></svg>
       </button>
     </header>
-    <div class="v-switch" id="vSwitch" role="group" aria-label="Голос ДайФу" hidden>
+    <div class="v-switch" id="vSwitch" role="group" aria-label="Голос DaiFu" hidden>
       <span>Голос</span>
       <button type="button" id="vsF" aria-pressed="false">Женский</button>
       <button type="button" id="vsM" aria-pressed="false">Мужской</button>
@@ -223,8 +223,8 @@ location.replace('welcome/');}());}catch(e){}</script>
 
   <section class="sheet" id="voiceSheet" role="dialog" aria-modal="true" aria-labelledby="vsTitle" hidden>
     <div class="sheet-card">
-      <h2 id="vsTitle">Голос ДайФу</h2>
-      <p class="sheet-sub">Выберите, каким голосом ДайФу будет с вами говорить. Поменять можно в любой момент.</p>
+      <h2 id="vsTitle">Голос DaiFu</h2>
+      <p class="sheet-sub">Выберите, каким голосом DaiFu будет с вами говорить. Поменять можно в любой момент.</p>
       <div class="vs-kinds" id="vsKinds"></div>
       <p class="vs-note" id="vsNote" hidden></p>
       <div class="vs-sound"><span>Отвечать голосом</span>
@@ -233,10 +233,10 @@ location.replace('welcome/');}());}catch(e){}</script>
         <svg id="soundOff" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" hidden><path d="M4 10v4h4l5 4V6L8 10H4z"></path><path d="M17 9l5 6M22 9l-5 6"></path></svg>
       </button>
       </div>
-      <div class="vs-sound"><span>Отзываться на «Привет, ДайФу»</span>
-        <button type="button" class="switch" id="wakeBtn" role="switch" aria-checked="false" aria-label="Отзываться на слова «Привет, ДайФу»"><i></i></button>
+      <div class="vs-sound"><span>Отзываться на «Привет, DaiFu»</span>
+        <button type="button" class="switch" id="wakeBtn" role="switch" aria-checked="false" aria-label="Отзываться на слова «Привет, DaiFu»"><i></i></button>
       </div>
-      <button type="button" class="wake-teach" id="wakeTeach">Научить ДайФу моему голосу</button>
+      <button type="button" class="wake-teach" id="wakeTeach">Научить DaiFu моему голосу</button>
       <p class="wake-teach-msg" id="wakeTeachMsg" aria-live="polite" hidden></p>
       <p class="wake-learned" id="wakeLearned"></p>
       <button type="button" class="wake-forget" id="wakeForget" hidden>Забыть выученное</button>
@@ -680,7 +680,7 @@ location.replace('welcome/');}());}catch(e){}</script>
     <div class="page-body">
       <div class="push-bar" id="pushBar" hidden>
         <span class="push-ic" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 1112 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 004 0"/></svg></span>
-        <span class="push-t"><strong>Включите уведомления</strong><span>Звонки и сообщения — даже когда ДайФу закрыт</span></span>
+        <span class="push-t"><strong>Включите уведомления</strong><span>Звонки и сообщения — даже когда DaiFu закрыт</span></span>
         <button type="button" class="push-on" id="pushOn">Включить</button>
         <button type="button" class="push-x" id="pushLater" aria-label="Позже"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       </div>
@@ -713,7 +713,7 @@ location.replace('welcome/');}());}catch(e){}</script>
 <div class="pe-ask ch-sheet" id="chContacts" hidden role="dialog" aria-modal="true" aria-labelledby="chContactsT">
     <div class="pe-ask-box">
       <strong id="chContactsT">Отправить контакт</strong>
-      <p>Кого показать собеседнику? Номер телефона не передаётся — только страница в ДайФу.</p>
+      <p>Кого показать собеседнику? Номер телефона не передаётся — только страница в DaiFu.</p>
       <div class="ch-clist" id="chCList"></div>
       <button type="button" class="pe-ask-no" id="chContactsX">Отмена</button>
     </div>
@@ -730,7 +730,7 @@ location.replace('welcome/');}());}catch(e){}</script>
   </div>
   <div class="pe-ask" id="outAsk" hidden role="dialog" aria-modal="true" aria-labelledby="outTitle">
     <div class="pe-ask-box">
-      <strong id="outTitle">Выйти из ДайФу?</strong>
+      <strong id="outTitle">Выйти из DaiFu?</strong>
       <p id="outText"></p>
       <button type="button" class="big-btn" id="outLink" hidden>Привязать номер или почту</button>
       <button type="button" class="pe-ask-yes" id="outYes">Выйти</button>
@@ -842,7 +842,7 @@ location.replace('welcome/');}());}catch(e){}</script>
     <div class="au-box">
       <div class="au-orb" aria-hidden="true"><i></i><b><img src="img/df-white.webp" alt="" width="46" height="31"></b></div>
       <div class="au-step" id="auStart">
-        <h2 id="auTitle">Добро пожаловать в ДайФу</h2>
+        <h2 id="auTitle">Добро пожаловать в DaiFu</h2>
         <p class="au-lead" id="auLead">Войдите по номеру или почте: страница, переписки и купоны сохранятся, даже если смените телефон.</p>
         <p class="au-inv" id="auInv" hidden></p>
         <div class="au-tabs" id="auTabs" role="tablist"><button type="button" role="tab" data-m="phone" class="on">Телефон</button><button type="button" role="tab" data-m="email">Почта</button></div>
@@ -850,7 +850,7 @@ location.replace('welcome/');}());}catch(e){}</script>
         <input type="email" class="au-in" id="auEmail" inputmode="email" autocomplete="email" maxlength="120" placeholder="Электронная почта" aria-label="Электронная почта" hidden>
         <small class="au-note" id="auNote"></small>
         <label class="au-terms"><input type="checkbox" id="auTerms"><span>Я принимаю <button type="button" class="au-tlink" id="auTermsOpen">условия использования и политику конфиденциальности</button></span></label>
-        <small class="au-tsmall">Отмечая галочку и нажимая «Получить код», вы подтверждаете, что вам есть 18 лет и вы принимаете все условия приложения ДайФу.</small>
+        <small class="au-tsmall">Отмечая галочку и нажимая «Получить код», вы подтверждаете, что вам есть 18 лет и вы принимаете все условия приложения DaiFu.</small>
         <button type="button" class="big-btn" id="auGo" disabled>Получить код</button>
         <small class="au-safe">Номер и почту видите только вы. Мы не показываем их другим людям.</small>
         <button type="button" class="au-link" id="auHave">У меня уже есть страница — войти</button>
@@ -898,13 +898,13 @@ location.replace('welcome/');}());}catch(e){}</script>
         <button type="button" class="big-btn" id="auDone" disabled>Готово</button>
       </div>
       <div class="au-step" id="auPerm" hidden>
-        <h2>Разрешения ДайФу</h2>
+        <h2>Разрешения DaiFu</h2>
         <p class="au-lead">Это стандартные настройки приложения. Телефон спросит разрешение для каждого пункта. Отключить любое можно потом в настройках телефона или браузера.</p>
         <small class="au-tsmall">Телефон спросит один раз. Чтобы вопрос не повторялся, выбирайте «Разрешить» или «При использовании приложения», а не «Только в этот раз». Место телефон спросит позже — когда вы впервые его отправите.</small>
         <div class="au-perms" id="auPerms">
-          <div class="au-pm" data-p="mic"><span class="au-pm-ic"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0013 0M12 17.5V21"/></svg></span><span class="au-pm-t"><strong>Микрофон</strong><small>Звонки, голосовые сообщения, «Расскажи ДайФу»</small></span><em></em></div>
+          <div class="au-pm" data-p="mic"><span class="au-pm-ic"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0013 0M12 17.5V21"/></svg></span><span class="au-pm-t"><strong>Микрофон</strong><small>Звонки, голосовые сообщения, «Расскажи DaiFu»</small></span><em></em></div>
           <div class="au-pm" data-p="cam"><span class="au-pm-ic"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="13" height="10" rx="2.5"/><path d="M16 10.5l5-3v9l-5-3z"/></svg></span><span class="au-pm-t"><strong>Камера</strong><small>Видеозвонки, фото и видео для объявлений</small></span><em></em></div>
-          <div class="au-pm" data-p="push"><span class="au-pm-ic"><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0112 0v5l1.5 2h-15zM10 20a2 2 0 004 0"/></svg></span><span class="au-pm-t"><strong>Уведомления</strong><small>Звонки и сообщения, когда ДайФу закрыт</small></span><em></em></div>
+          <div class="au-pm" data-p="push"><span class="au-pm-ic"><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0112 0v5l1.5 2h-15zM10 20a2 2 0 004 0"/></svg></span><span class="au-pm-t"><strong>Уведомления</strong><small>Звонки и сообщения, когда DaiFu закрыт</small></span><em></em></div>
         </div>
         <small class="au-note" id="auPermNote"></small>
         <button type="button" class="big-btn" id="auPermGo">Разрешить</button>
@@ -924,9 +924,9 @@ location.replace('welcome/');}());}catch(e){}</script>
     <div class="au-box">
       <div class="au-orb" aria-hidden="true"><i></i><b><img src="img/df-white.webp" alt="" width="46" height="31"></b></div>
       <h2 id="taTitle">Мы обновили условия</h2>
-      <p class="au-lead">Чтобы продолжить пользоваться ДайФу, прочитайте и примите новую редакцию.</p>
+      <p class="au-lead">Чтобы продолжить пользоваться DaiFu, прочитайте и примите новую редакцию.</p>
       <label class="au-terms"><input type="checkbox" id="taCheck"><span>Я принимаю <button type="button" class="au-tlink" id="taOpen">условия использования и политику конфиденциальности</button></span></label>
-      <small class="au-tsmall">Отмечая галочку, вы подтверждаете, что вам есть 18 лет и вы принимаете все условия приложения ДайФу.</small>
+      <small class="au-tsmall">Отмечая галочку, вы подтверждаете, что вам есть 18 лет и вы принимаете все условия приложения DaiFu.</small>
       <small class="au-note" id="taNote"></small>
       <button type="button" class="big-btn" id="taOk" disabled>Принимаю</button>
     </div>
@@ -937,7 +937,7 @@ location.replace('welcome/');}());}catch(e){}</script>
     <div class="au-box inv-box">
       <button type="button" class="icon-btn au-x" id="invX" aria-label="Закрыть"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
       <h2 id="invTitle">Пригласить и поделиться</h2>
-      <p class="au-lead" id="invLead">Покажите код или отправьте ссылку: у друга откроется ваша страница. Если он новенький в ДайФу — станет вашим приглашённым.</p>
+      <p class="au-lead" id="invLead">Покажите код или отправьте ссылку: у друга откроется ваша страница. Если он новенький в DaiFu — станет вашим приглашённым.</p>
       <div class="inv-qr"><div class="inv-ring" aria-hidden="true"></div><canvas id="invQr" width="560" height="560" aria-label="QR-код приглашения"></canvas></div>
       <strong class="inv-h" id="invH"></strong>
       <div class="inv-acts">
@@ -988,73 +988,73 @@ location.replace('welcome/');}());}catch(e){}</script>
 
   <div class="toast" id="toast" role="status" hidden></div>
 </div>
-<script src="js/move.js?v=01021110"></script>
-  <script src="js/faq.js?v=01021110"></script>
-<script src="js/matcher.js?v=01021110"></script>
-<script src="js/region.js?v=01021110"></script>
-<script src="js/places.js?v=01021110"></script>
-<script src="js/catalog.js?v=01021110"></script>
-<script src="js/vendor/supabase.js?v=01021110"></script>
-<script src="js/config.js?v=01021110"></script>
-<script src="js/server.js?v=01021110"></script>
-<script src="js/app.js?v=01021110"></script>
-<script src="js/net.js?v=01021110"></script>
-<script src="js/deals.js?v=01021110"></script>
-<script src="js/me.js?v=01021110"></script>
-<script src="js/geo.js?v=01021110"></script>
-<script src="js/world.js?v=01021110"></script>
-<script src="js/logo.js?v=01021110"></script>
-<script src="js/staff.js?v=01021110"></script>
-<script src="js/inbox.js?v=01021110"></script>
-<script src="js/biz.js?v=01021110"></script>
-<script src="js/forms.js?v=01021110"></script>
-<script src="js/logist.js?v=01021110"></script>
-<script src="js/shelves.js?v=01021110"></script>
-<script src="js/subpics.js?v=01021110"></script>
-<script src="js/heropics.js?v=01021110"></script>
-<script src="js/comm.js?v=01021110"></script>
-<script src="js/stars.js?v=01021110"></script>
-<script src="js/globe.js?v=01021110"></script>
-<script src="js/trust.js?v=01021110"></script>
-<script src="js/roomfind.js?v=01021110"></script>
-<script src="js/rooms.js?v=01021110"></script>
-<script src="js/social.js?v=01021110"></script>
-<script src="js/people.js?v=01021110"></script>
-<script src="js/intro.js?v=01021110"></script>
-<script src="js/viewer.js?v=01021110"></script>
-<script src="js/stage.js?v=01021110"></script>
-<script src="js/feed.js?v=01021110"></script>
-<script src="js/tell.js?v=01021110"></script>
-<script src="js/find.js?v=01021110"></script>
-<script src="js/shelfwords.js?v=01021110"></script>
-  <script src="js/jobs.js?v=01021110"></script>
-<script src="js/ads.js?v=01021110"></script>
-<script src="js/chat.js?v=01021110"></script>
-<script src="js/auth.js?v=01021110"></script>
-<script src="js/call.js?v=01021110"></script>
-<script src="js/push.js?v=01021110"></script>
-<script src="js/pushtest.js?v=01021110"></script>
-<script src="js/lock.js?v=01021110"></script>
-<script src="js/bday.js?v=01021110"></script>
-<script src="js/cardtexts.js?v=01021110"></script>
-<script src="js/numbers.js?v=01021110"></script>
-<script src="js/dial.js?v=01021110"></script>
-<script src="js/numshop.js?v=01021110"></script>
-<script src="js/hours.js?v=01021110"></script>
-<script src="js/venue.js?v=01021110"></script>
-<script src="js/bring.js?v=01021110"></script>
-<script src="js/delivery.js?v=01021110"></script>
-<script src="js/dine.js?v=01021110"></script>
-<script src="js/menu.js?v=01021110"></script>
-<script src="js/cart.js?v=01021110"></script>
-<script src="js/orders.js?v=01021110"></script>
-<script src="js/cardfx.js?v=01021110"></script>
-<script src="js/cardpics.js?v=01021110"></script>
-<script src="js/cards.js?v=01021110"></script>
-<script src="js/settings.js?v=01021110"></script>
-<script src="js/home.js?v=01021110"></script>
-<script src="js/hello.js?v=01021110"></script>
-<script src="js/webset.js?v=01021110"></script>
-<script src="js/web.js?v=01021110"></script>
+<script src="js/move.js?v=01021130"></script>
+  <script src="js/faq.js?v=01021130"></script>
+<script src="js/matcher.js?v=01021130"></script>
+<script src="js/region.js?v=01021130"></script>
+<script src="js/places.js?v=01021130"></script>
+<script src="js/catalog.js?v=01021130"></script>
+<script src="js/vendor/supabase.js?v=01021130"></script>
+<script src="js/config.js?v=01021130"></script>
+<script src="js/server.js?v=01021130"></script>
+<script src="js/app.js?v=01021130"></script>
+<script src="js/net.js?v=01021130"></script>
+<script src="js/deals.js?v=01021130"></script>
+<script src="js/me.js?v=01021130"></script>
+<script src="js/geo.js?v=01021130"></script>
+<script src="js/world.js?v=01021130"></script>
+<script src="js/logo.js?v=01021130"></script>
+<script src="js/staff.js?v=01021130"></script>
+<script src="js/inbox.js?v=01021130"></script>
+<script src="js/biz.js?v=01021130"></script>
+<script src="js/forms.js?v=01021130"></script>
+<script src="js/logist.js?v=01021130"></script>
+<script src="js/shelves.js?v=01021130"></script>
+<script src="js/subpics.js?v=01021130"></script>
+<script src="js/heropics.js?v=01021130"></script>
+<script src="js/comm.js?v=01021130"></script>
+<script src="js/stars.js?v=01021130"></script>
+<script src="js/globe.js?v=01021130"></script>
+<script src="js/trust.js?v=01021130"></script>
+<script src="js/roomfind.js?v=01021130"></script>
+<script src="js/rooms.js?v=01021130"></script>
+<script src="js/social.js?v=01021130"></script>
+<script src="js/people.js?v=01021130"></script>
+<script src="js/intro.js?v=01021130"></script>
+<script src="js/viewer.js?v=01021130"></script>
+<script src="js/stage.js?v=01021130"></script>
+<script src="js/feed.js?v=01021130"></script>
+<script src="js/tell.js?v=01021130"></script>
+<script src="js/find.js?v=01021130"></script>
+<script src="js/shelfwords.js?v=01021130"></script>
+  <script src="js/jobs.js?v=01021130"></script>
+<script src="js/ads.js?v=01021130"></script>
+<script src="js/chat.js?v=01021130"></script>
+<script src="js/auth.js?v=01021130"></script>
+<script src="js/call.js?v=01021130"></script>
+<script src="js/push.js?v=01021130"></script>
+<script src="js/pushtest.js?v=01021130"></script>
+<script src="js/lock.js?v=01021130"></script>
+<script src="js/bday.js?v=01021130"></script>
+<script src="js/cardtexts.js?v=01021130"></script>
+<script src="js/numbers.js?v=01021130"></script>
+<script src="js/dial.js?v=01021130"></script>
+<script src="js/numshop.js?v=01021130"></script>
+<script src="js/hours.js?v=01021130"></script>
+<script src="js/venue.js?v=01021130"></script>
+<script src="js/bring.js?v=01021130"></script>
+<script src="js/delivery.js?v=01021130"></script>
+<script src="js/dine.js?v=01021130"></script>
+<script src="js/menu.js?v=01021130"></script>
+<script src="js/cart.js?v=01021130"></script>
+<script src="js/orders.js?v=01021130"></script>
+<script src="js/cardfx.js?v=01021130"></script>
+<script src="js/cardpics.js?v=01021130"></script>
+<script src="js/cards.js?v=01021130"></script>
+<script src="js/settings.js?v=01021130"></script>
+<script src="js/home.js?v=01021130"></script>
+<script src="js/hello.js?v=01021130"></script>
+<script src="js/webset.js?v=01021130"></script>
+<script src="js/web.js?v=01021130"></script>
 </body>
 </html>

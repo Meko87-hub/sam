@@ -66,7 +66,7 @@ try:
       localStorage.setItem('fake.db',JSON.stringify(d));}""",sid)
     A.set_viewport_size({'width':390,'height':844}); A.reload(); A.wait_for_timeout(700)
     q=A.evaluate("window.APP_VENUE.voice('найди ресторан на 200 мест для свадьбы с парковкой')")
-    ok('ДайФу понимает фразу: свадьба, 200 гостей, парковка', q and q['guests']==200 and q['event']=='wedding' and q['need']==['feats:parking'] and 'свадьба' in q['say'] and 'от 200 гостей' in q['say'], json.dumps(q,ensure_ascii=False))
+    ok('DaiFu понимает фразу: свадьба, 200 гостей, парковка', q and q['guests']==200 and q['event']=='wedding' and q['need']==['feats:parking'] and 'свадьба' in q['say'] and 'от 200 гостей' in q['say'], json.dumps(q,ensure_ascii=False))
     q2=A.evaluate("window.APP_VENUE.voice('нужен выездной банкет во двор на 80 человек, халяль')"); q3=A.evaluate("window.APP_VENUE.voice('обеды для офиса кейтеринг')"); q4=A.evaluate("window.APP_VENUE.voice('хочу пиццу')"); q5=A.evaluate("window.APP_VENUE.voice('кафе рядом')"); q6=A.evaluate("window.APP_VENUE.voice('зал для поминок на 150 гостей с намазханой')")
     ok('выездной банкет, кейтеринг, поминки — понимает; «хочу пиццу» и «кафе рядом» оставляет обычному поиску', q2 and q2['guests']==80 and 'extra:outside' in q2['need'] and 'extra:halal' in q2['need'] and q3 and 'extra:officelunch' in q3['need'] and q4 is None and q5 is None and q6 and q6['event']=='memorial' and q6['guests']==150 and 'feats:prayer' in q6['need'], json.dumps([q2,q3,q6],ensure_ascii=False)[:400])
     A.evaluate("window.APP_VENUE.find()"); A.wait_for_timeout(900)
@@ -89,7 +89,7 @@ try:
     ok('касание открывает страницу заведения с карточкой «О заведении»', A.is_hidden('#vnFind') and A.is_visible('#bizView') and 'Алтын Асыр' in A.inner_text('#bvName') and A.is_visible('#bvVenue'))
     A.evaluate("document.getElementById('bizViewClose').click()"); A.wait_for_timeout(300)
     A.evaluate("window.APP_VENUE.find({guests:200,event:'wedding',need:['feats:parking'],cuisine:[]})"); A.wait_for_timeout(900)
-    ok('подбор с готовыми условиями от ДайФу: отмечены свадьба, от 200, парковка', A.locator('#vfEvent .vn-chip.on').inner_text()=='Свадьба' and A.locator('#vfGuests .vn-chip.on').inner_text()=='от 200' and A.locator('#vfNeed .vn-chip.on').inner_text()=='Парковка' and A.locator('#vfRes .vf-card').count()==1)
+    ok('подбор с готовыми условиями от DaiFu: отмечены свадьба, от 200, парковка', A.locator('#vfEvent .vn-chip.on').inner_text()=='Свадьба' and A.locator('#vfGuests .vn-chip.on').inner_text()=='от 200' and A.locator('#vfNeed .vn-chip.on').inner_text()=='Парковка' and A.locator('#vfRes .vf-card').count()==1)
     A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(200); ok('«назад» закрывает подбор', A.is_hidden('#vnFind'))
     A.evaluate("localStorage.setItem('orb.told','true')"); A.reload(); A.wait_for_timeout(900); A.click('#orbSphere',force=True); A.wait_for_timeout(500); A.click('.orb-pl[data-go=new]'); A.wait_for_timeout(900); A.click('#cmTabs button[data-tab=cat]'); A.wait_for_timeout(300)
     if A.locator('.cm-tile', has_text='Еда и рестораны').count():

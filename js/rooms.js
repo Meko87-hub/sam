@@ -602,7 +602,7 @@
     var base = window.location.href.split('?')[0].split('#')[0], admin = cur.role === 'owner' || cur.role === 'admin';
     if (!admin && cur.open === false) { toast('Приглашать в закрытый может владелец.'); return; }
     (admin ? SRV.roomCode(cur.id) : Promise.resolve('')).then(function (code) {
-      var url = base + (code ? '?room=' + code : '?r=' + cur.id), text = '«' + cur.title + '» в приложении ДайФу';
+      var url = base + (code ? '?room=' + code : '?r=' + cur.id), text = '«' + cur.title + '» в приложении DaiFu';
       if (navigator.share && !web()) { navigator.share({ title: cur.title, text: text, url: url }).catch(function () { /* передумал */ }); return; }
       if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(url).then(function () { toast('Ссылка-приглашение скопирована.'); }, function () { toast(url); }); } else { toast(url); }
     }).catch(function (e) { toast(why(e)); });
@@ -879,7 +879,7 @@
     }, 1500);
   }());
 
-  /* Для ДайФу: «найди канал про футбол» и «подпиши». */
+  /* Для DaiFu: «найди канал про футбол» и «подпиши». */
   function joinTop() {
     var r = Array.isArray(found) ? found[0] : null; if (!r) { return Promise.resolve(null); }
     if (r.mine) { openRoom(r.id); return Promise.resolve(r); }

@@ -43,7 +43,7 @@ try:
     S.evaluate("document.getElementById('meBtn').click()"); S.wait_for_timeout(700); S.evaluate("()=>{APP_BIZ.view(APP_BIZ.pages()[0])}"); S.wait_for_timeout(1200); S.evaluate("window.APP_DINE.pult()"); S.wait_for_timeout(1300)
     S.evaluate("()=>{var t=[].filter.call(document.querySelectorAll('#dnShop button'),b=>/В работе/.test(b.textContent))[0];if(t){t.click()}}"); S.wait_for_timeout(900)
     t=S.inner_text('#dnShop'); ok('принятая доставка: кнопка «Передал курьеру», а не «Заказ готов»','Передал курьеру' in t and 'Заказ готов' not in t,t[:300])
-    ok('продавцу: «Возьмите с покупателя за доставку», «Звонок в ДайФу», «Написать»','Возьмите с покупателя за доставку' in t and S.locator('#dnShop .dlv-call').count()==1 and S.locator('#dnShop .dlv-write').count()==1); S.screenshot(path='wip/dl3_pult.png')
+    ok('продавцу: «Возьмите с покупателя за доставку», «Звонок в DaiFu», «Написать»','Возьмите с покупателя за доставку' in t and S.locator('#dnShop .dlv-call').count()==1 and S.locator('#dnShop .dlv-write').count()==1); S.screenshot(path='wip/dl3_pult.png')
     S.locator('#dnShop button',has_text='Передал курьеру').click(); S.wait_for_timeout(1200); t=S.inner_text('#dnShop'); ok('после передачи: «Доставлен» и «Не застали»',db(S)['dine_orders'][0]['status']=='ready' and 'Доставлен' in t and 'Не застали' in t,t[:300])
     S.locator('#dnShop button',has_text='Доставлен').first.click(); S.wait_for_timeout(1200); ok('доставлен: заказ выполнен',db(S)['dine_orders'][0]['status']=='done'); ok('пульт: ошибок нет',not S.er,S.er)
     # покупатель видит «Курьер в пути»

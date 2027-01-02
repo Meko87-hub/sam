@@ -143,7 +143,7 @@
     if (!me.handle) { toast('Сначала заполните свою страницу: имя и короткое имя через @.'); if (window.APP_ME && window.APP_ME.edit) { window.APP_ME.edit(); } return; }
     if (!b || !b.active) { toast('Акция уже закончилась.'); return; }
     if (!shP) { shP = sheet('brgShare', 'Моя ссылка', 'Отправьте её тем, кого знаете'); } var body = shP._body; body.textContent = ''; shP.hidden = false;
-    var url = linkOf(shop, me.handle), text = 'Приглашаю в «' + shop.name + '» в приложении ДайФу. Тебе подарок: ' + b.gift + '.';
+    var url = linkOf(shop, me.handle), text = 'Приглашаю в «' + shop.name + '» в приложении DaiFu. Тебе подарок: ' + b.gift + '.';
     var two = el('div', 'brg-two'); [['Другу', b.gift], ['Вам', b.reward]].forEach(function (x) { var c = el('div', 'brg-win'); c.appendChild(el('small', '', x[0])); c.appendChild(el('b', '', x[1])); two.appendChild(c); }); body.appendChild(two);
     body.appendChild(el('p', 'brg-cond', 'Награда ваша, когда друг сделает ' + GOAL[b.goal][0] + '. Акция до ' + dateRu(b.until) + (daysLeft(b.until) <= 3 ? ' — осталось ' + (daysLeft(b.until) || 'меньше') + ' дн.' : '') + '.'));
     var sc = el('div'); body.appendChild(sc); if (SRV.bringMine) { SRV.bringMine(shop.id).then(function (c) { if (c && !shP.hidden) { sc.appendChild(score(c, b.goal)); } }, function () { /* счёт появится позже */ }); }

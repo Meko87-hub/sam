@@ -1,4 +1,4 @@
-/* Сайт ДайФу: окна дома, вкладки, меню, свежие данные об APK */
+/* Сайт DaiFu: окна дома, вкладки, меню, свежие данные об APK */
 (function () {
   'use strict';
   var $ = function (s) { return document.querySelector(s); }, all = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };

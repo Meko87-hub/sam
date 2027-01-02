@@ -354,7 +354,7 @@
     var rows = el('div', 'cm-rows'), grid = el('div', 'cm-adgrid');
     if (has) {
       var hit = []; G.forEach(function (g) { g.s.forEach(function (c) { if ((g.n + ' ' + c.n + ' ' + c.u.map(function (x) { return x.n; }).join(' ')).toLowerCase().replace(/ё/g, 'е').indexOf(q) >= 0) { hit.push(c); } }); });
-      /* «кеды», «кастрюля», «шаурма»: такого слова нет в названиях, но ДайФу знает, где это лежит */
+      /* «кеды», «кастрюля», «шаурма»: такого слова нет в названиях, но DaiFu знает, где это лежит */
       if (window.APP_FIND) { window.APP_FIND.list(q, 4).reverse().forEach(function (p) { if (hit.indexOf(p.c) < 0) { hit.unshift(p.c); } }); }
       if (n) { hit = hit.filter(function (c) { return state(leaves(c.g, c)).v !== 'off'; }); }
       hit.forEach(function (c) { rows.appendChild(comRow(c, true)); });
@@ -362,7 +362,7 @@
     /* сами объявления: в отмеченных темах и со словом из строки поиска */
     var ads = allAds().filter(function (p) { return (!n || adPicked(p)) && (!has || ((p.title || '') + ' ' + (p.body || '') + ' ' + p.sub + ' ' + (p.facts || []).map(function (x) { return x && x[1]; }).join(' ')).toLowerCase().replace(/ё/g, 'е').indexOf(q) >= 0); });
     if (n || ads.length) { ads.slice(0, 40).forEach(function (p, i) { var r = adCard(p, i); if (r) { grid.appendChild(r); } }); }
-    if (!rows.firstChild && !grid.firstChild) { list.className = 'cm-rows'; list.appendChild(el('p', 'cm-none', n && !has ? 'В отмеченных темах объявлений пока нет. Отметьте другие темы или загляните в каталог.' : 'Ничего не нашлось. Попробуйте другое слово или скажите ДайФу, что вам нужно.')); return; }
+    if (!rows.firstChild && !grid.firstChild) { list.className = 'cm-rows'; list.appendChild(el('p', 'cm-none', n && !has ? 'В отмеченных темах объявлений пока нет. Отметьте другие темы или загляните в каталог.' : 'Ничего не нашлось. Попробуйте другое слово или скажите DaiFu, что вам нужно.')); return; }
     list.className = 'cm-found'; if (rows.firstChild) { list.appendChild(rows); } if (grid.firstChild) { list.appendChild(grid); }
   }
   function setFind(on) {

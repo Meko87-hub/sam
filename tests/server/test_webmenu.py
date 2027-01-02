@@ -30,7 +30,7 @@ try:
     A.click('#webGear'); A.wait_for_timeout(1200); ok('настройки бизнеса открывает шестерёнка в углу',A.evaluate("!!window.APP_WEBSET&&APP_WEBSET.shown()")); ok('без ошибок',not A.er,A.er)
     C=mk(b,1535,702); ok('невысокий экран: раздел свёрнут, главное меню видно целиком',C.get_attribute('#webMineH','aria-expanded')=='false' and C.evaluate("(()=>{var m=document.getElementById('webMid');return m.scrollHeight<=m.clientHeight+1})()"),C.evaluate("[document.getElementById('webMid').scrollHeight,document.getElementById('webMid').clientHeight]"))
     C.click('#webMineH'); C.wait_for_timeout(900); ok('раскрыли: весь раздел виден сразу под «Подать объявление»',C.evaluate("(()=>{var l=document.querySelector('#webMineL .wb-m:last-child').getBoundingClientRect(),v=document.getElementById('webVoice').getBoundingClientRect();return l.bottom<=v.top+2&&l.height>20})()"))
-    ok('сфера «Сказать ДайФу» на месте и не перекрыта',C.evaluate("(()=>{var v=document.getElementById('webVoice').getBoundingClientRect();return v.bottom<=innerHeight+1&&v.height>50})()")); ok('невысокий экран: без ошибок',not C.er,C.er)
+    ok('сфера «Сказать DaiFu» на месте и не перекрыта',C.evaluate("(()=>{var v=document.getElementById('webVoice').getBoundingClientRect();return v.bottom<=innerHeight+1&&v.height>50})()")); ok('невысокий экран: без ошибок',not C.er,C.er)
     N=mk(b,1100,700); ok('узкое меню из значков: раздела нет, всё остальное как было',not N.is_visible('#webMine') and N.is_visible('.wb-i[data-k=feed]'))
     M=mk(b,390,800,True); M.evaluate("document.getElementById('meBtn').click()"); M.wait_for_timeout(1200); ok('телефон: кнопки на странице остались',M.is_visible('#pfActions') and M.is_visible('#pfAlbumBtn') and not M.er,M.er)
     b.close()

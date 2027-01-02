@@ -22,7 +22,7 @@ with sync_playwright() as p:
         pg.fill('#q',q); pg.press('#q','Enter'); pg.wait_for_timeout(250)
     opts=lambda: pg.evaluate("[...document.querySelectorAll('#suggest button')].map(b=>b.textContent)")
     # 1. всё сказано одной фразой: один вопрос (где) и подтверждение
-    typ('ДайФу, у меня течёт кран на кухне, нужно завтра'); chk('спрашивает только место','районе' in last(pg),last(pg)[:50]); print('   ',opts())
+    typ('DaiFu, у меня течёт кран на кухне, нужно завтра'); chk('спрашивает только место','районе' in last(pg),last(pg)[:50]); print('   ',opts())
     typ('Парахат 7'); chk('подтверждение', 'Сантехник' in last(pg) and 'Завтра, Парахат 7' in last(pg) and 'Сохранить?' in last(pg), last(pg)); print('   ',opts()); pg.screenshot(path='shots/dlg_confirm.png')
     typ('да'); pg.wait_for_timeout(300); chk('сохранён без формы', pg.is_hidden('#request') and 'Нужно что-нибудь ещё?' in last(pg), last(pg)[:60]); typ('нет, спасибо'); pg.wait_for_timeout(300); chk('ответ на «нет»', last(pg).startswith('Хорошо. Скажу'), last(pg)[:40]); pg.wait_for_timeout(4200); chk('сообщение о предложениях', pg.is_visible('#toast.tap') and 'Есть предложения' in pg.inner_text('#toast')); pg.click('#toast'); pg.wait_for_timeout(300); chk('по нажатию открылись предложения', pg.is_visible('#flow') and pg.locator('.offer').count()==3)
     pg.wait_for_timeout(2900); chk('три предложения', pg.locator('.offer').count()==3, pg.inner_text('.offer-price >> nth=0').replace('\n',' '))
@@ -38,7 +38,7 @@ with sync_playwright() as p:
     typ('нужен электрик, искрит розетка, сегодня, на улице Гёроглы'); chk('всё понял сам, сразу подтверждение','Сохранить?' in last(pg) and 'Гёроглы' in last(pg), last(pg))
     typ('отмена'); chk('отмена','отменён' in last(pg)); chk('после отмены обычные подсказки', len(opts())==6)
     typ('как найти мастера'); chk('вопросы работают как раньше','Как найти мастера' in last(pg))
-    # 4. голосом: после вопроса ДайФу сам слушает ответ
+    # 4. голосом: после вопроса DaiFu сам слушает ответ
     pg.click('#closeAssistant'); pg.evaluate("()=>{window.__queue=['У меня не морозит холодильник','сегодня','пропустить','да сохранить']}"); pg.evaluate("document.getElementById('dockMic').click()"); pg.wait_for_timeout(500)
     chk('голос: спрашивает когда','сегодня, завтра' in last(pg),last(pg)[:40])
     pg.wait_for_timeout(1600); chk('голос: сам услышал ответ','районе' in last(pg),last(pg)[:40])

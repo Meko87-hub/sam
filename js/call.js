@@ -220,7 +220,7 @@
       return joinCall(c.id, onCallMsg).then(function (ch) {
         if (!c) { SRV.unchannel(ch); return; }
         c.ch = ch;
-        SRV.notify(c.chat, 'call', { video: c.video });   // если у собеседника ДайФу закрыт — телефон зазвонит уведомлением
+        SRV.notify(c.chat, 'call', { video: c.video });   // если у собеседника DaiFu закрыт — телефон зазвонит уведомлением
         var targets = c.team || [other.id], boxes = targets.map(function (id) { return SRV.channel('ring-' + id); }); c.boxes = boxes;
         return SRV.myId().then(function (me) { myId = myId || me;
           var card = window.APP_ME ? window.APP_ME.card() : {};

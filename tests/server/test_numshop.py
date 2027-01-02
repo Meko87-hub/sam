@@ -52,7 +52,7 @@ try:
     B.evaluate("(function(){var b=document.getElementById('nshBody');b.scrollTop=b.scrollHeight;})()"); B.wait_for_timeout(1100)
     ok('листаю вниз — подгружаются ещё', B.locator('.nsh-item').count()>60, B.locator('.nsh-item').count())
     # продажа открыта, но почты нет
-    d=D(B); d['people'].append({'id':'seller','handle':'sam_nomera','name':'Номера ДайФу','city':'Ашхабад','about':'','photo':'','tags':[],'seen_at':'2026-12-25T01:00:00.000Z','created_at':'2026-12-01T01:00:00.000Z'})
+    d=D(B); d['people'].append({'id':'seller','handle':'sam_nomera','name':'Номера DaiFu','city':'Ашхабад','about':'','photo':'','tags':[],'seen_at':'2026-12-25T01:00:00.000Z','created_at':'2026-12-01T01:00:00.000Z'})
     d['num_shop']['sale']=True; d['num_shop']['contact']='seller'; setdb(d); openShop()
     ok('продажа открыта: строки «скоро» нет', B.locator('#nshSoon').count()==0)
     B.fill('#nshQ','77777'); B.wait_for_timeout(900); B.locator('.nsh-item').first.click(); B.wait_for_timeout(400)
@@ -67,7 +67,7 @@ try:
     B.screenshot(path='/home/claude/wip/shop_hold.png')
     B.locator('.nsh-item').first.click(); B.wait_for_timeout(400); ok('вторую бронь взять нельзя', B.is_disabled('#nshWant') and 'уже есть бронь' in B.inner_text('#nshWant').lower()); B.evaluate("window.APP_NAV.back()"); B.wait_for_timeout(200)
     B.click('#nshWrite'); B.wait_for_timeout(1500)
-    ok('«Написать продавцу» открывает переписку с готовой фразой про номер', B.is_visible('#chText') and 'Номера ДайФу' in B.inner_text('#chName') and '77 777' in B.input_value('#chText'), B.input_value('#chText') if B.locator('#chText').count() else '')
+    ok('«Написать продавцу» открывает переписку с готовой фразой про номер', B.is_visible('#chText') and 'Номера DaiFu' in B.inner_text('#chName') and '77 777' in B.input_value('#chText'), B.input_value('#chText') if B.locator('#chText').count() else '')
     # отказ
     openShop(); B.click('#nshCancel'); B.wait_for_timeout(200); ok('отказ — со вторым нажатием', B.inner_text('#nshCancel')=='Точно отказаться?' and B.is_visible('#nshHold'))
     B.click('#nshCancel'); B.wait_for_timeout(1000); ok('отказался: брони нет, номер снова в витрине', B.locator('#nshHold').count()==0 and [i for i in D(B)['num_shop']['items'] if i['num']=='77777'][0]['status']=='free')

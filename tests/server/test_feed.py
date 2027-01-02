@@ -32,8 +32,8 @@ try:
     pos=A.evaluate("(()=>{const r=n=>document.querySelector('.orb-pl[data-go='+n+']').getBoundingClientRect();return ['feed','comm','chats','me'].map(n=>[Math.round(r(n).left),Math.round(r(n).right),Math.round(r(n).top)])})()")
     ok('лента слева внизу, «Я» справа внизу, все на экране', pos[0][0]>=0 and pos[3][1]<=390 and pos[0][2]>pos[1][2] and pos[3][2]>pos[2][2], str(pos))
     A.click('#orbVeil'); A.wait_for_timeout(400); ok('касание мимо закрывает', A.evaluate("!document.getElementById('orb').classList.contains('open')"))
-    sph(A); sph(A); ok('второе касание включает ДайФу', A.is_visible('#assistant') and A.is_hidden('#orb'))
-    A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(400); ok('«назад» из ДайФу возвращает в ленту, сфера на месте', A.is_hidden('#assistant') and A.is_visible('#orbSphere'))
+    sph(A); sph(A); ok('второе касание включает DaiFu', A.is_visible('#assistant') and A.is_hidden('#orb'))
+    A.evaluate("window.APP_NAV.back()"); A.wait_for_timeout(400); ok('«назад» из DaiFu возвращает в ленту, сфера на месте', A.is_hidden('#assistant') and A.is_visible('#orbSphere'))
     sph(A); ok('шесть разделов дугой, к каждому луч', A.locator('.orb-pl').evaluate_all("l=>l.map(n=>n.getAttribute('aria-label'))")==['Лента','Сообщества','Объявления','Поиск','Чаты','Я'] and A.locator('#orbLines line').count()==6); A.wait_for_timeout(500); A.screenshot(path='shots/orb_arc.png')
     tops=A.evaluate("['feed','comm','new','find','chats','me'].map(n=>Math.round(document.querySelector('.orb-pl[data-go='+n+'] .b').getBoundingClientRect().top))"); ok('дуга симметрична и поднимается к середине', tops[0]==tops[5] and tops[1]==tops[4] and tops[2]==tops[3] and tops[0]>tops[1]>tops[2], str(tops))
     A.click('.orb-pl[data-go=find]'); A.wait_for_timeout(400); ok('«Поиск» открывает сообщества с курсором в поиске', A.is_visible('#comm') and A.evaluate("document.activeElement.id")=='cmFind'); sph(A); A.click('.orb-pl[data-go=feed]'); A.wait_for_timeout(300)
@@ -61,7 +61,7 @@ try:
     top=A.evaluate("Math.round(document.querySelector('.fd-card .fd-btns').getBoundingClientRect().bottom)"); sp=A.evaluate("Math.round(document.getElementById('orbSphere').getBoundingClientRect().top)")
     ok('кнопки карточки не под сферой', top<sp-6, f'{top} {sp}')
     # первое знакомство
-    F=user(told=False); F.wait_for_timeout(1200); ok('при первом входе сфера сама показывает разделы', F.evaluate("document.getElementById('orb').classList.contains('open')") and 'сказать ДайФу' in F.inner_text('#orbHint')); F.screenshot(path='shots/f_first.png')
+    F=user(told=False); F.wait_for_timeout(1200); ok('при первом входе сфера сама показывает разделы', F.evaluate("document.getElementById('orb').classList.contains('open')") and 'сказать DaiFu' in F.inner_text('#orbHint')); F.screenshot(path='shots/f_first.png')
     F.click('#orbVeil'); F.reload(); F.wait_for_timeout(2000); ok('второй раз не показывает', F.evaluate("!document.getElementById('orb').classList.contains('open')"))
     # пустая лента
     E=user(db={"requests":[],"offers":[],"profiles":[{"id":"op","role":"operator"}],"people":[],"shops":[]})
@@ -73,7 +73,7 @@ try:
     ok('без связи честная строка', 'Нет связи' in O.inner_text('#fdList'))
     # режим показа
     D=user(url=U+'?demo',db=None,fake=False); ok('режим показа: примеры с пометкой', D.locator('.fd-card:not(.fd-endcard)').count()==2 and D.inner_text('#fdList').count('Пример')>=1)
-    sph(D); sph(D); ok('режим показа: ДайФу открывается', D.is_visible('#assistant'))
+    sph(D); sph(D); ok('режим показа: DaiFu открывается', D.is_visible('#assistant'))
     # планшет
     T=user(w=800,h=1280); ok('планшет: вбок не ползёт', side(T)==0); sph(T); T.screenshot(path='shots/f_tab.png')
     ok('ошибок в консоли нет', not errs, str(errs[:3]))

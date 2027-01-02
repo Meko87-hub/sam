@@ -30,7 +30,7 @@ with sync_playwright() as p:
         pg.reload(); pg.evaluate("document.getElementById('dockDeals').click()"); pg.wait_for_timeout(300); st3=pg.inner_text('.d-status')
         good = s1=='Ищем мастеров' and n==3 and terms==6 and st=='Мастер выбран' and dis and st2=='Завершён' and st3=='Завершён' and '★★★★★' in card and not o
         bad+=(not good); print('OK ' if good else 'BAD',name,s1,n,terms,st,dis,st2,st3,o)
-        if name=='phone': print('  ДайФу сказал:',spoken[-150:])
+        if name=='phone': print('  DaiFu сказал:',spoken[-150:])
         # отмена выбранного заказа
         pg.evaluate("APP_DEALS.openRequest('')"); pg.fill('#rText','Собрать шкаф в спальне'); pg.click('#rSend'); pg.wait_for_timeout(3200); pg.click('.offer >> nth=2 >> button'); pg.click('#fMain'); pg.wait_for_timeout(300)
         pg.click('.d-card >> nth=0 >> .d-del'); pg.click('.d-card >> nth=0 >> .d-del'); pg.wait_for_timeout(200)

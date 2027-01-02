@@ -28,7 +28,7 @@ with sync_playwright() as p:
         else:
             ok=pg.is_visible('#assistant') and exp.lower() in last(pg).lower(); got=last(pg)[:60].replace('\n',' ')
         bad+=(not ok); print('OK ' if ok else 'BAD',q,'->',got)
-    say('ДайФу, мне нужен юрист составить договор','req','Юрист')
+    say('DaiFu, мне нужен юрист составить договор','req','Юрист')
     say('хочу подстричься завтра','req','Парикмахер')
     say('парикмахер','req','Парикмахер')
     say('болит зуб','req','Стоматолог')

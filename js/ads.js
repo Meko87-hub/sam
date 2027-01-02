@@ -38,7 +38,7 @@
   function opt(text, on, fn, extra) { var b = el('button', 'po-opt' + (on ? ' on' : '') + (extra ? ' ' + extra : ''), text); b.type = 'button'; b.addEventListener('click', fn); return b; }
   function go(ph, qi) { st.ph = ph; st.qi = qi || 0; info(''); draw(); if (inTree()) { toOpen(); } else { $('poBody').scrollTop = 0; } }
   function answered(q) { return q.t === 'price' ? (st.deal || typeof st.price === 'number') : (q.parts ? q.parts.some(function (x) { return !!st.ans[x.k]; }) : !!st.ans[q.k]); }
-  /* после «Расскажи ДайФу» уже понятые ответы не переспрашиваем: они видны вверху и правятся касанием */
+  /* после «Расскажи DaiFu» уже понятые ответы не переспрашиваем: они видны вверху и правятся касанием */
   function nextQ() { var i = st.qi + 1; if (st.voice) { while (i < qs().length && answered(qs()[i])) { i += 1; } } if (i < qs().length) { go('q', i); } else { go('final'); } }
   function answer(k, v) { if (v === '' || v === null || v === undefined) { delete st.ans[k]; } else { st.ans[k] = String(v); } }
   function head(ic, q, hint) { $('poIc').innerHTML = icon(ic); $('poQ').textContent = q; $('poHint').textContent = hint || ''; $('poHint').hidden = !hint; }
@@ -74,7 +74,7 @@
   /* подсказка полки по словам: человек пишет, что продаёт, — приложение само предлагает место */
   /* Подсказка — это умолчание, по нему пойдёт большинство. Поэтому она строгая: лучше честно «не узнал», чем отправить человека не на ту полку.
      Сначала ищем слова объявления в названиях полок; общие слова («продам», «куплю», «новый») не считаются. Если не нашли —
-     берём правила разговора со ДайФу, но только уверенные (машины, жильё, телефоны, работа). */
+     берём правила разговора со DaiFu, но только уверенные (машины, жильё, телефоны, работа). */
   var GSTOP = /^(прода[а-я]*|купл[а-я]*|купи[а-я]*|ищу|ищем|ищет|сда[а-я]*|сниму|нуж[а-я]*|нов[а-я]{2,3}|хорош[а-я]*|отличн[а-я]*|срочн[а-я]*|недорог[а-я]*|дешев[а-я]*|дорог[а-я]*|цена|цены|состояни[а-я]*|доставк[а-я]*|услуг[а-я]*|товар[а-я]*|разн[а-я]*|друг[а-я]*|больш[а-я]*|маленьк[а-я]*|очень|есть|будет|можно|город[а-я]*|ашхабад[а-я]*|ашгабат[а-я]*)$/;
   function gStem(w) { return w.length > 7 ? w.slice(0, w.length - 2) : (w.length > 4 ? w.slice(0, w.length - 1) : w); }
   function gWords(s) { return String(s || '').toLowerCase().replace(/ё/g, 'е').split(/[^a-zа-я0-9]+/).filter(function (w) { return w.length >= 4 && !GSTOP.test(w); }).map(gStem); }
@@ -407,7 +407,7 @@
     }
     typed();
   }
-  /* ---------- «Расскажи ДайФу»: голосом или текстом, одной фразой ---------- */
+  /* ---------- «Расскажи DaiFu»: голосом или текстом, одной фразой ---------- */
   var Rec = window.SpeechRecognition || window.webkitSpeechRecognition || null, rec = null, hearing = false;
   var MIC_ERR = { 'not-allowed': 'Микрофон закрыт. Разрешите доступ к микрофону в настройках браузера или напишите текстом.', 'service-not-allowed': 'Микрофон закрыт. Разрешите доступ к микрофону или напишите текстом.', 'audio-capture': 'Микрофон не найден. Напишите текстом.', network: 'Для распознавания речи нужен интернет. Напишите текстом.', 'no-speech': 'Ничего не слышно. Нажмите микрофон и скажите ещё раз.', 'language-not-supported': 'Браузер не распознаёт русскую речь. Напишите текстом.' };
   function micStop() { if (rec && hearing) { try { rec.stop(); } catch (e) { /* уже остановлено */ } } }
@@ -439,7 +439,7 @@
   function heard() {
     var T = window.APP_TELL, v = st.voice; st.text = v.charAt(0).toUpperCase() + v.slice(1);
     var g = T ? T.shelf(v, groups()) : null;
-    if (!g) { st.topic = null; go('topic'); info('Не понял, в какой раздел. Выберите его, остальное ДайФу заполнит сам.'); return; }
+    if (!g) { st.topic = null; go('topic'); info('Не понял, в какой раздел. Выберите его, остальное DaiFu заполнит сам.'); return; }
     st.topic = g.g; st.comm = g.c; st.plain = false; st.promo = false;
     if (!g.u) { st.sub = null; go('sub'); info('Раздел: ' + g.c.n + '. Выберите полку.'); return; }
     st.sub = g.u; st.form = F.pick(g.g.id, g.c.n, g.u.n); useVoice();
@@ -451,7 +451,7 @@
     st.guess = r.guess;
     var first = -1; qs().forEach(function (q, i) { if (first < 0 && !answered(q)) { first = i; } });
     if (first < 0) { go('final'); } else { go('q', first); }
-    info(r.n ? 'ДайФу понял: ' + st.comm.n + ' › ' + st.sub.n + '. Заполнено ответов: ' + r.n + ' — проверьте их вверху.' : 'Полка: ' + st.sub.n + '. Ответьте на пару вопросов.');
+    info(r.n ? 'DaiFu понял: ' + st.comm.n + ' › ' + st.sub.n + '. Заполнено ответов: ' + r.n + ' — проверьте их вверху.' : 'Полка: ' + st.sub.n + '. Ответьте на пару вопросов.');
   }
   function final(A) {
     var ad = !st.plain;
@@ -704,7 +704,7 @@
       if (c) { st.topic = g; st.comm = c; st.pre = true; if (u) { st.sub = u; st.form = F.pick(g.id, c.n, u.n); st.ph = 'q'; } else { st.ph = 'sub'; } }
     }
     info(''); draw(); under = !$('comm').hidden; if (under) { $('comm').hidden = true; } $('post').hidden = false; if (inTree()) { toOpen(); } else { $('poBody').scrollTop = 0; }
-    /* фраза из разговора со ДайФу: «продам кроссовки 42 размер, 300 манат» — ответы заполняются сами */
+    /* фраза из разговора со DaiFu: «продам кроссовки 42 размер, 300 манат» — ответы заполняются сами */
     if (pre && pre.voice) { st.voice = String(pre.voice).replace(/^\s*((дай\s?фу|дайву|тайфу)[\s,!.]+)/i, '').trim(); st.text = st.voice.charAt(0).toUpperCase() + st.voice.slice(1); if (st.sub) { useVoice(); } else if (!st.comm) { heard(); } }
   }
   /* busy — объявление начато и ещё не подано: меню на ноутбуке переспросит, прежде чем уйти */

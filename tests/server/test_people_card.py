@@ -41,7 +41,7 @@ try:
     tx=A.inner_text('.fd-people')
     ok('есть настоящие связи — заголовок «Возможно, вы знакомы»', 'Возможно, вы знакомы' in tx and 'Люди вашего города' not in tx, tx[:120])
     why=A.evaluate("Array.prototype.map.call(document.querySelectorAll('.fd-people .fd-face-w'),function(b){return b.textContent})")
-    ok('причины написаны словами, знакомые стоят первыми', why[:5]==['Позвал вас в ДайФу','Вы переписывались','3 общих знакомых','1 общий знакомый','Подписан на вас'] and 'Новый в городе' in why, str(why))
+    ok('причины написаны словами, знакомые стоят первыми', why[:5]==['Позвал вас в DaiFu','Вы переписывались','3 общих знакомых','1 общий знакомый','Подписан на вас'] and 'Новый в городе' in why, str(why))
     A.screenshot(path='wip/pc_3.png'); ok('ряд не шире экрана', A.evaluate("document.documentElement.scrollWidth-document.documentElement.clientWidth")<=0)
     A.evaluate("document.getElementById('fdInvite').click()"); A.wait_for_timeout(700)
     ok('«Позвать знакомых» открывает приглашение с QR-кодом и ссылкой', A.is_visible('#invite') and '@meret_p' in A.inner_text('#invite'))

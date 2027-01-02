@@ -6,7 +6,7 @@ REC=re.search(r'REC="""(.*?)"""',open('scripts/tm2.py',encoding='utf-8').read(),
 bad=0; errs=[]
 def last(pg): return pg.evaluate("(()=>{const m=[...document.querySelectorAll('#log .msg.bot')].pop();return m?m.textContent:''})()")
 CASES=[
- ('ДайФу мне нужен парикмахер завтра в 16:00 в районе МИР 2 с хорошим рейтингом', 'Парикмахер. Завтра в 16:00, Мир 2. Подберу мастеров с лучшим рейтингом. Сохранить?'),
+ ('DaiFu мне нужен парикмахер завтра в 16:00 в районе МИР 2 с хорошим рейтингом', 'Парикмахер. Завтра в 16:00, Мир 2. Подберу мастеров с лучшим рейтингом. Сохранить?'),
  ('нужен сантехник сегодня к 9 утра на улице Ленина 5 подешевле', 'Сантехник. Сегодня к 9:00, ул. Ленина, 5. Подберу тех, кто дешевле. Сохранить?'),
  ('мне нужен электрик завтра в 4 часа дня в районе Чиланзар', 'Электрик. Завтра в 16:00, в районе Чиланзар. Сохранить?'),
  ('нужен парикмахер в районе Мир 2 завтра после 18:30', 'Парикмахер. Завтра после 18:30, Мир 2. Сохранить?'),
@@ -23,7 +23,7 @@ with sync_playwright() as p:
         if want is None:
             good='Когда нужно' not in got and ('В каком районе' in got); print('ok ' if good else 'BAD', text,'->',got[:90]); bad+=(not good); pg.close(); continue
         good = got==want; bad+=(not good); print('ok ' if good else 'BAD', text,'\n      ->',got)
-        if text.startswith('ДайФу'):
+        if text.startswith('DaiFu'):
             pg.fill('#q','да'); pg.press('#q','Enter'); pg.wait_for_timeout(4500); pg.click('#toast'); pg.wait_for_timeout(300)
             r=json.loads(pg.evaluate("localStorage.getItem('deals.requests')"))[0]
             names=pg.locator('.offer strong').all_inner_texts(); best=pg.inner_text('.offer-best'); headt=pg.inner_text('#fSub')

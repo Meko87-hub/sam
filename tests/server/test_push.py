@@ -61,7 +61,7 @@ try:
     A.evaluate("APP_CONFIG.ice=[]"); A.click('#chCall'); A.wait_for_timeout(2500)
     ok('звонок: сигнал «звонок» сразу', any(x['kind']=='call' for x in db(A).get('notifies',[])))
     A.click('#callEnd'); A.wait_for_timeout(600)
-    # уведомление, когда ДайФу закрыт
+    # уведомление, когда DaiFu закрыт
     ctx=B.context; cdp=ctx.new_cdp_session(B)
     regs=[]; cdp.on('ServiceWorker.workerRegistrationUpdated', lambda e: regs.extend(e['registrations'])); cdp.send('ServiceWorker.enable'); B.wait_for_timeout(500)
     rid=[r['registrationId'] for r in regs if not r.get('isDeleted')][0]
@@ -70,7 +70,7 @@ try:
     cdp2.send('ServiceWorker.deliverPushMessage',{'origin':'http://localhost:8800','registrationId':rid,'data':json.dumps({'type':'call','title':'📞 Звонок — Мерет','body':'Нажмите, чтобы ответить','tag':'call-'+chat_id,'url':U+'?call='+chat_id})})
     B.wait_for_timeout(1200); B.goto(U); B.wait_for_timeout(900)
     nots=B.evaluate("navigator.serviceWorker.ready.then(r=>r.getNotifications()).then(l=>l.map(n=>({t:n.title,b:n.body,ri:n.requireInteraction,a:n.actions.map(x=>x.title)})))")
-    ok('ДайФу закрыт: телефон показал звонок с кнопками', any(x['t']=='Мерет' and x['b']=='Входящий звонок' and 'Нажмите' not in x['b'] and x['ri'] and x['a']==['Ответить','Отклонить'] for x in nots), nots)
+    ok('DaiFu закрыт: телефон показал звонок с кнопками', any(x['t']=='Мерет' and x['b']=='Входящий звонок' and 'Нажмите' not in x['b'] and x['ri'] and x['a']==['Ответить','Отклонить'] for x in nots), nots)
     sync(A,B); B.goto(U+'?chat='+chat_id); B.wait_for_timeout(2500)
     ok('нажатие на уведомление открывает этот чат', B.is_visible('#chat') and 'Мерет' in B.inner_text('#chName') and 'chat=' not in B.url, B.url)
     # подписки на сервере стёрли (переезд на новый адрес): телефон сам возвращает свою при следующем запуске
