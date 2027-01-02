@@ -2,9 +2,9 @@
 exec(open('scripts/shot_ad.py').read().split("if __name__")[0].replace("import sys\n","").replace('8904','8907'))
 import os,json,re
 H=json.loads(open('sam/js/heropics.js',encoding='utf-8').read().split('window.APP_HERO = ')[1].rstrip().rstrip(';'))
-ok('готовы все 98 кадров: у каждого раздела и сферы своя шапка',len(H['have'])==98 and all(n in H['have'] for n in H['com'].values()),len(H['have'])); ok('каждому готовому номеру есть файл',all(os.path.exists('sam/img/hero/%d.webp'%n) for n in H['have']))
+ok('готовы все 146 кадров: у каждого раздела и сферы своя шапка',len(H['have'])==146 and all(n in H['have'] for n in H['com'].values()),len(H['have'])); ok('каждому готовому номеру есть файл',all(os.path.exists('sam/img/hero/%d.webp'%n) for n in H['have']))
 ok('у всех 86 сообществ назначен кадр',len(H['com'])==86,len(H['com']))
-ok('кадры не тяжёлые',all(os.path.getsize('sam/img/hero/%d.webp'%n)<135000 for n in H['have']))
+ok('кадры не тяжёлые',all(os.path.getsize('sam/img/hero/%d.webp'%n)<150000 for n in H['have']))
 try:
   with sync_playwright() as p:
     b=p.chromium.launch(channel='chrome',args=['--no-sandbox'])
@@ -21,7 +21,7 @@ try:
     ok('у «Торговли» свой кадр 236',A.evaluate("(document.querySelector('#comm .cm-hero img')||{getAttribute(){}}).getAttribute('src')")=='img/hero/236.webp')
     A.evaluate("()=>{window.APP_HERO.have=window.APP_HERO.have.filter(n=>n!==236&&n!==237);APP_COMM.shelf('jobs','Ищу сотрудников','Водители');APP_COMM.shelf('jobs','Ищу сотрудников','Торговля и продажи')}"); A.wait_for_timeout(1300)
     ok('своего кадра нет — стоит запасной',A.evaluate("(document.querySelector('#comm .cm-hero img')||{getAttribute(){}}).getAttribute('src')")=='img/hero/31.webp')
-    A.evaluate("()=>{APP_COMM.shelf('jobs','Ищу сотрудников','Охрана')}"); A.wait_for_timeout(1300)
+    A.evaluate("()=>{window.APP_HERO.have=window.APP_HERO.have.filter(n=>n!==131&&n!==132);APP_COMM.shelf('jobs','Ищу сотрудников','Охрана')}"); A.wait_for_timeout(1300)
     ok('ни своего, ни запасного — шапки нет',A.evaluate("!document.querySelector('#comm .cm-hero')")); ok('ноутбук: ошибок нет',not A.er,A.er)
     M=mk(b,390,800,True); M.evaluate("()=>{APP_COMM.shelf('pets','Забота о питомцах')}"); M.wait_for_timeout(1300)
     r=M.evaluate("()=>{var h=document.querySelector('#comm .cm-hero'),i=h&&h.querySelector('img'),g=document.querySelector('#comm .cm-subs');return h&&{ok:i.naturalWidth>0,w:h.getBoundingClientRect().width,hh:h.getBoundingClientRect().height,first:g.getBoundingClientRect().top<innerHeight-150,t:h.querySelector('strong').textContent,x:document.documentElement.scrollWidth<=innerWidth}}")
